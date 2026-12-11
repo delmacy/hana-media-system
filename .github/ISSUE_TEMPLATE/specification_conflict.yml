@@ -1,0 +1,36 @@
+name: Specification Conflict
+description: Divergência entre fontes canônicas
+body:
+  - type: markdown
+    attributes:
+      value: "Leia AGENTS.md. Não inclua segredos, dados reais ou mídia privada."
+  - type: textarea
+    id: field_1
+    attributes:
+      label: "Base commit e tarefa afetada"
+    validations:
+      required: true
+  - type: textarea
+    id: field_2
+    attributes:
+      label: "Fontes, IDs e trechos conflitantes"
+    validations:
+      required: true
+  - type: textarea
+    id: field_3
+    attributes:
+      label: "Precedência explícita ou ausência dela"
+    validations:
+      required: true
+  - type: textarea
+    id: field_4
+    attributes:
+      label: "Impacto, bloqueio e alternativas"
+    validations:
+      required: true
+  - type: textarea
+    id: field_5
+    attributes:
+      label: "Decisão necessária e testes afetados"
+    validations:
+      required: true
