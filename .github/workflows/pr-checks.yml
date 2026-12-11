@@ -11,6 +11,30 @@ jobs:
   application:
     name: lint-type-test-build
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17.7
+        env:
+          POSTGRES_DB: hana_test
+          POSTGRES_USER: hana_test
+          POSTGRES_PASSWORD: hana_test_local_only
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U hana_test -d hana_test"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      neo4j:
+        image: neo4j:5.26.21-community
+        env:
+          NEO4J_AUTH: neo4j/hana_test_local_only
+        ports: ["7687:7687"]
+        options: >-
+          --health-cmd "cypher-shell -u neo4j -p hana_test_local_only 'RETURN 1'"
+          --health-interval 10s --health-timeout 10s --health-retries 30
+    env:
+      DATABASE_URL: postgres://hana_test:hana_test_local_only@localhost:5432/hana_test
+      GRAPH_URI: bolt://localhost:7687
+      GRAPH_USER: neo4j
+      GRAPH_PASSWORD: hana_test_local_only
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
