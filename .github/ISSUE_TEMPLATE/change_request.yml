@@ -1,0 +1,42 @@
+name: Change Request
+description: Proposta de mudança sujeita a aprovação
+body:
+  - type: markdown
+    attributes:
+      value: "Leia AGENTS.md. Não inclua segredos, dados reais ou mídia privada."
+  - type: textarea
+    id: field_1
+    attributes:
+      label: "Contexto e IDs afetados"
+    validations:
+      required: true
+  - type: textarea
+    id: field_2
+    attributes:
+      label: "Alternativas e proposta"
+    validations:
+      required: true
+  - type: textarea
+    id: field_3
+    attributes:
+      label: "Impacto de escopo, arquitetura, segurança e custo"
+    validations:
+      required: true
+  - type: textarea
+    id: field_4
+    attributes:
+      label: "Compatibilidade, migração e rollback"
+    validations:
+      required: true
+  - type: textarea
+    id: field_5
+    attributes:
+      label: "Testes e critérios de aceite"
+    validations:
+      required: true
+  - type: textarea
+    id: field_6
+    attributes:
+      label: "Responsável pela decisão e evidência de aprovação (ou PENDING)"
+    validations:
+      required: true
