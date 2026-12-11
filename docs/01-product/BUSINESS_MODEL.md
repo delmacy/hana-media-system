@@ -1,6 +1,6 @@
 # HANA Media System — Business Model
 
-**Versão:** 0.2.0  
+**Versão:** 0.2.1  
 **Identificador:** BUS-001  
 **Status:** Base comercial registrada; família HANA Pass aprovada; demais hipóteses e regras pendentes de revisão quando indicadas  
 **Data:** 2026-12-11  
@@ -99,7 +99,26 @@ O catálogo de ofertas deverá permitir configuração e versionamento de preço
 
 O backend determina os direitos efetivos de acesso. A presença de uma obra no catálogo não autoriza automaticamente a reprodução.
 
-### 7.6 Evolução
+### 7.6 Central de Gestão Comercial — decisão aprovada
+
+O MVP deverá incluir um painel administrativo de controle comercial (HANA Commercial Manager), acessível exclusivamente a administradores autorizados, para ajustar pacotes e valores sem modificar código ou publicar novamente o frontend.
+
+Escopo mínimo proposto para detalhamento em MVP_SCOPE, SCREEN_SPECIFICATIONS e BUSINESS_RULES:
+
+- Consultar os grupos HANA Pass e suas ofertas vigentes.
+- Configurar nome comercial, preço em BRL, quantidade de universos e disponibilidade para novas contratações.
+- Configurar elegibilidade dos universos e modalidade integral, respeitando disponibilidade do catálogo.
+- Validar alterações, apresentar resumo antes da publicação e versionar as ofertas comerciais.
+- Preservar as condições dos contratos existentes; alterações de preço e benefícios de assinaturas vigentes exigem política contratual específica e fluxo próprio.
+- Registrar autoria, data, valores anteriores e posteriores de cada alteração.
+- Desativar ofertas para novas vendas sem revogar automaticamente direitos vigentes.
+- Refletir no catálogo público e no checkout apenas ofertas publicadas e elegíveis. A publicação deve depender da consistência com o provedor de pagamento quando aplicável; falhas de sincronização não devem liberar ofertas inconsistentes.
+
+O painel não deverá permitir editar diretamente pagamentos confirmados, conceder acesso sem autorização, alterar silenciosamente contratos ou ignorar as regras de cobrança. Promoções avançadas, segmentação, testes de preço e precificação automatizada ficam para evolução posterior.
+
+A existência do painel para ajuste de pacotes e preços foi aprovada em 2026-12-11. Os comportamentos detalhados acima são propostas de engenharia e segurança a revisar, não aprovação automática de todas as regras comerciais.
+
+### 7.7 Evolução
 
 Planos anuais, familiares, acessos promocionais, combos, benefícios adicionais e novos pacotes poderão ser validados posteriormente. Não constituem requisitos obrigatórios do MVP. Não implementar um motor comercial genérico complexo sem necessidade demonstrada.
 
