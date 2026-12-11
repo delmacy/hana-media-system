@@ -1,7 +1,7 @@
 # HANA Media System — Data Architecture
 
 **ID:** ARQ-04
-**Versão:** 0.2.0
+**Versão:** 0.2.1
 **Data:** 2026-12-11
 **Status:** baseline de engenharia para implementação incremental; modelo lógico proposto, DDL e regras pendentes a detalhar.
 **Referências:** [MVP Scope](../01-product/MVP_SCOPE.md), [Business Model](../01-product/BUSINESS_MODEL.md), [System Architecture](SYSTEM_ARCHITECTURE.md), [Backend Architecture](BACKEND_ARCHITECTURE.md), [Frontend Architecture](FRONTEND_ARCHITECTURE.md), [Deployment](../04-infrastructure/DEPLOYMENT.md), [Screen Specifications](../02-design/SCREEN_SPECIFICATIONS.md).
@@ -10,9 +10,9 @@
 
 ## 1. Objetivo e invariantes
 
-Persistência poliglota: PostgreSQL relacional como fonte canônica dos dados transacionais do HANA; grafo como fonte canônica dos dados descritivos e relacionamentos do catálogo (ARQ-11). Uma instância inicialmente na VPS Hostinger, banco isolado por ambiente, organização lógica por schemas. Bunny Stream armazena e distribui vídeo; PostgreSQL registra referências, direitos, disponibilidade, estados e histórico. Não armazenar acervo audiovisual em BYTEA, nem retransmitir vídeo pelo banco/API. Filesystem local em DEV é adaptador de mídia, não persistência de negócio.
+Persistência poliglota: PostgreSQL relacional como fonte canônica dos dados transacionais do HANA; grafo como fonte canônica dos dados descritivos e relacionamentos do catálogo (ARQ-11). Uma instância de cada SGBD inicialmente na VPS Hostinger, bancos isolados por ambiente; schemas organizam a parte SQL. Bunny Stream armazena e distribui vídeo; PostgreSQL registra referências, direitos, disponibilidade, estados e histórico. Não armazenar acervo audiovisual em BYTEA, nem retransmitir vídeo pelo banco/API. Filesystem local em DEV é adaptador de mídia, não persistência de negócio.
 
-MVP limitado aos três núcleos e universo Doramas, Single Pass inicialmente contratável. Estruturas básicas permitem expansão sem obrigar implementação de leitores, multiuniverso completo, BI, busca federada, tradução automática ou inteligência de aquisição. Dados e operações de clientes centralizados por conta; não é produto multi-tenant B2B no MVP. Não introduzir DB por assinante, NoSQL, Elasticsearch, Redis ou data warehouse por antecipação. Separar entidade, estado, evento e projeção. Uma fonte de verdade por atributo. Normalizar até forma apropriada (3FN como referência), desnormalizar somente mediante necessidade e estratégia de atualização.
+MVP limitado aos três núcleos e universo Doramas, Single Pass inicialmente contratável. Estruturas básicas permitem expansão sem obrigar implementação de leitores, multiuniverso completo, BI, busca federada, tradução automática ou inteligência de aquisição. Dados e operações de clientes centralizados por conta; não é produto multi-tenant B2B no MVP. Não introduzir DB por assinante, terceiro SGBD, Elasticsearch, Redis ou data warehouse por antecipação. Separar entidade, estado, evento e projeção. Uma fonte de verdade por atributo. Normalizar até forma apropriada (3FN como referência), desnormalizar somente mediante necessidade e estratégia de atualização.
 
 ## 2. Schemas, propriedade e identificadores
 
@@ -59,26 +59,28 @@ Convenção documental proposta SCH-nn, ENT-<domínio>-nnn, REL-<domínio>-nnn, 
 
 ExternalIdentity inclui telefone normalizado E.164 quando aplicável, Telegram user ID e WhatsApp identidade verificada conforme fluxo real. Não equiparar automaticamente número, chat ID e conta. Histórico de desvinculação e verificação conforme privacidade; não fundir contas por números reciclados. Chaves/tokens de sessão e OTP não armazenados em claro; OTP de baixa entropia exige proteção contra ataque offline (ex.: HMAC com segredo servidor), limites e expiração. Segredos externos em configuração segura, não tabelas de domínio. Dados de recuperação, MFA e dispositivos detalhados em IDENTITY_AND_ACCESS. Limites de dispositivos/stream simultâneo, recuperação e prazo de sessão pendentes; não cristalizar política no schema.
 
-## 5. Catálogo, metadados e direitos
+## 5. Catálogo, metadados e direitos — modelo lógico poliglota
 
-| ID | Entidade | Campos essenciais e relações |
-|---|---|---|
-| ENT-CAT-001 | Universe | id, code, name, theme_key, visibility/status |
-| ENT-CAT-002 | Work | id, slug, canonical_title, original_title, work_type, production_status, year, primary_language, format, editorial_state |
-| ENT-CAT-003 | WorkUniverse | work_id, universe_id, association_status, effective dates se necessário |
-| ENT-CAT-004 | Season | id, work_id, number/order, title |
-| ENT-CAT-005 | Episode | id, season_id, number/order, title, duration_ms opcional |
-| ENT-CAT-006 | WorkMetadata | work_id, locale, revision, synopsis, editorial_comment, source_ref, status |
-| ENT-CAT-007 | WorkAlias | work_id, locale, title, type/source |
-| ENT-CAT-008 | Country / WorkCountry | code, name; associação N:M |
-| ENT-CAT-009 | Genre / WorkGenre | code, label; associação N:M |
-| ENT-CAT-010 | Person | id, name, external refs, artwork autorizado |
-| ENT-CAT-011 | WorkCredit | work_id, person_id, role, character, order |
-| ENT-CAT-012 | ExternalWorkReference | work_id, source, namespace, external_id, retrieved_at, attribution/license |
-| ENT-CAT-013 | ContentRights | work_id, episode_id opcional, scope, valid_from/to, status, license_ref, restrictions |
-| ENT-CAT-014 | Artwork | work_id/episode_id/person_id via relações tipadas, provider/object ref, aspect/focal point, rights/source |
-| ENT-CAT-015 | RelatedWork | work_id, related_work_id, relation_type, source |
-| ENT-CAT-016 | OfficialLink | work_id, link_type (OST etc.), URL, source, rights |
+A tabela abaixo é um inventário de entidades de domínio, não um DDL relacional. A coluna Autoridade distingue persistência descritiva no grafo de controles operacionais SQL. WorkRef, SeasonRef e EpisodeRef são projeções SQL de identidade/revisão/tombstone com FKs locais; não duplicam a autoridade descritiva. Estado de publicação da ficha, aprovação e vigência de direitos são SQL, ainda que apresentados no WorkView. Duração editorial pertence ao catálogo, duração técnica pertence a MediaAsset SQL.
+
+| ID | Entidade | Campos essenciais e relações | Autoridade |
+|---|---|---|---|
+| ENT-CAT-001 | Universe | id, code, name, theme_key, visibility/status | PostgreSQL |
+| ENT-CAT-002 | Work | id, slug, canonical_title, original_title, work_type, production_status, year, primary_language, format, editorial_state | Grafo (estado editorial no SQL) |
+| ENT-CAT-003 | WorkUniverse | work_id, universe_id, association_status, effective dates se necessário | PostgreSQL |
+| ENT-CAT-004 | Season | id, work_id, number/order, title | Grafo |
+| ENT-CAT-005 | Episode | id, season_id, number/order, title, duration_ms opcional | Grafo |
+| ENT-CAT-006 | WorkMetadata | work_id, locale, revision, synopsis, editorial_comment, source_ref, status | Grafo |
+| ENT-CAT-007 | WorkAlias | work_id, locale, title, type/source | Grafo |
+| ENT-CAT-008 | Country / WorkCountry | code, name; associação N:M | Grafo |
+| ENT-CAT-009 | Genre / WorkGenre | code, label; associação N:M | Grafo |
+| ENT-CAT-010 | Person | id, name, external refs, artwork autorizado | Grafo |
+| ENT-CAT-011 | WorkCredit | work_id, person_id, role, character, order | Grafo |
+| ENT-CAT-012 | ExternalWorkReference | work_id, source, namespace, external_id, retrieved_at, attribution/license | Grafo |
+| ENT-CAT-013 | ContentRights | work_id, episode_id opcional, scope, valid_from/to, status, license_ref, restrictions | PostgreSQL |
+| ENT-CAT-014 | Artwork | work_id/episode_id/person_id via relações tipadas, provider/object ref, aspect/focal point, rights/source | Grafo (direitos no SQL) |
+| ENT-CAT-015 | RelatedWork | work_id, related_work_id, relation_type, source | Grafo |
+| ENT-CAT-016 | OfficialLink | work_id, link_type (OST etc.), URL, source, rights | Grafo (direitos no SQL) |
 
 REL-CAT-001 Work N:M Universe via WorkUniverse. Não duplicar obras ao mudar formato/universo ou aparecer em prateleiras diferentes. Universo é agrupamento de produto/comercial, país, idioma, gênero, tipo e formato são dimensões independentes. Minidorama pode entrar em Doramas antes de eventual separação comercial.
 REL-CAT-002 Work 1:N Season 1:N Episode. Temporada padrão para obra sem temporadas explícitas se necessário (a validar); ordem/especial/numeração não presumir inteiro estritamente positivo para todos formatos. Filme futuro não precisa forçar schema de leitor no MVP. Unicidade de identificadores/ordem no escopo da temporada conforme regra.
@@ -215,6 +217,8 @@ Nomes/transições são propostas, refinadas em documentos específicos. Estado 
 
 ## 12. Índices, busca e consultas
 
+Índices IDX-CAT-001/002/003/005 descritivos são implementados no grafo por constraints e índices do SGBD escolhido; índices SQL aplicam-se às referências locais e campos de projeção que justificarem. IDX-CAT-004 divide associação comercial no SQL e filtros de gênero/país no grafo. Não criar tabelas relacionais canônicas adicionais apenas para reproduzir os exemplos lógicos.
+
 Inventário inicial de índices relevantes (validar queries, cardinalidade e EXPLAIN ANALYZE em dados sintéticos/real autorizados; não criar indiscriminadamente):
 | ID | Entidade / chave | Finalidade |
 |---|---|---|
@@ -222,7 +226,7 @@ Inventário inicial de índices relevantes (validar queries, cardinalidade e EXP
 | IDX-IDN-002 | sessions(token_digest) unique | Resolver sessão |
 | IDX-CAT-001 | external_work_reference(source, namespace, external_id) unique | Deduplicar importação |
 | IDX-CAT-002 | work slug unique no escopo; work aliases | Deep link |
-| IDX-CAT-003 | título/alias normalizado, GIN pg_trgm/FTS conforme consulta | Busca por correspondência |
+| IDX-CAT-003 | título/alias no grafo, índice textual; GIN/FTS SQL somente para projeção medida | Busca por correspondência |
 | IDX-CAT-004 | work_universe(universe_id, work_id), work_country(country_id, work_id), work_genre(genre_id, work_id) | Filtrar catálogo |
 | IDX-CAT-005 | season(work_id, ordem), episode(season_id, ordem) | Listar episódios |
 | IDX-MED-001 | media_asset(episode_id, status); provider ref unique | Resolver mídia |
@@ -246,7 +250,7 @@ Fronteiras de unidade de trabalho: verificação/consumo de desafio + sessão; a
 
 ## 14. Migrações, seed e ambientes
 
-PostgreSQL real em DEV/CI com fixtures, não substituir por SQLite/in-memory nos testes que verificam comportamento relacional/locking. Bancos e credenciais separados para DEV, CI, staging e production. Dados sintéticos; sem dump de cliente real em CI. Drizzle candidato; migrations SQL versionadas, revisadas no PR, ordenadas, checksums/registro de aplicação conforme ferramenta. CI testa banco vazio e upgrade da versão anterior com dados representativos. Migração única no release, não cada réplica; preferir expand/contract: adição compatível, backfill em lotes, troca de consumidores, remoção posterior. Evitar DDL bloqueante sem janela e plano. Rollback de imagem só com compatibilidade de schema; não reverter destrutivamente transações financeiras.
+PostgreSQL e grafo reais em DEV/CI com fixtures; não substituir por SQLite/in-memory nos testes que verificam comportamento relacional, locking, constraints ou transações do grafo. Bancos e credenciais separados para DEV, CI, staging e production. Dados sintéticos; sem dump de cliente real em CI. Drizzle candidato; migrations SQL e scripts versionados de grafo com registro independente, migrations SQL versionadas, revisadas no PR, ordenadas, checksums/registro de aplicação conforme ferramenta. CI testa banco vazio e upgrade da versão anterior com dados representativos. Migração única no release, não cada réplica; preferir expand/contract: adição compatível, backfill em lotes, troca de consumidores, remoção posterior. Evitar DDL bloqueante sem janela e plano. Rollback de imagem só com compatibilidade dos dois modelos; não reverter destrutivamente transações financeiras.
 
 | ID | Seed | Ambiente |
 |---|---|---|
@@ -273,6 +277,6 @@ Dados mínimos por finalidade, controles LGPD a detalhar em SECURITY/OPERATIONS:
 
 ## 17. Sequência de implementação e pendências
 
-EP-00: convenções, PostgreSQL local/CI, ferramenta ORM/migrations, schemas mínimos e seed bootstrap seguro. EP-01/02: DTOs e fixtures de catálogo/player sem exigir banco completo. EP-03: catalog/media/editorial e ingestão local. EP-04: identity/access/commercial/billing/engagement e integration necessárias, transações e conciliação. EP-05: referências e adapters reais; EP-06/07: homologação, carga, recuperação, produção. Jobs e segurança entram assim que houver necessidade, sem esperar fase final.
+EP-00: convenções, PostgreSQL e grafo local/CI, ORM SQL/driver grafo/migrations, modelos mínimos e seed bootstrap seguro. EP-01/02: DTOs e fixtures de catálogo/player sem exigir banco completo. EP-03: catalog/media/editorial e ingestão local. EP-04: identity/access/commercial/billing/engagement e integration necessárias, transações e conciliação. EP-05: referências e adapters reais; EP-06/07: homologação, carga, recuperação, produção. Jobs e segurança entram assim que houver necessidade, sem esperar fase final.
 
 Decisões consolidadas: PostgreSQL, separação lógica por domínio, ficha independente de mídia, upload em lote prioritário, três modos de publicação, oferta versionada, entitlement independente, mocks, Hostinger+Bunny. Propostos: nomes de entidades e schemas, IDs documentais, ORM Drizzle, tipos, estados, índices e política de concorrência preliminar. Pendentes: DDL físico, versão PostgreSQL/ORM, regras comerciais (carência, troca, prorrata, estorno, elegibilidade), conteúdo gratuito, dispositivo/simultaneidade, recuperação, DRM/TTL, política de progresso, direitos e retenção, gateway financeiro, local de staging, RPO/RTO definitivos. Resolver antes da fatia correspondente. Não há schema, migration, benchmark, backup ou teste executado por este documento.
