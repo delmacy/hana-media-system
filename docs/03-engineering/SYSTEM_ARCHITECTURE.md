@@ -1,13 +1,13 @@
 # HANA Media System — System Architecture
 
 **ID:** ARQ-01
-**Versão:** 0.2.0
+**Versão:** 0.2.1
 **Data:** 2026-12-11
 **Status:** Arquitetura de referência aprovada; parâmetros técnicos e dimensionamento sujeitos a validação.
 **Dependências:** [MVP_SCOPE](../01-product/MVP_SCOPE.md), [BUSINESS_MODEL](../01-product/BUSINESS_MODEL.md), [PRODUCT_ROADMAP](../01-product/PRODUCT_ROADMAP.md).
 **Documento associado:** [DEPLOYMENT](../04-infrastructure/DEPLOYMENT.md).
 
-> **Revisão arquitetural ADR-DATA-001 (2026-12-11):** Persistência poliglota: PostgreSQL transacional e banco de grafos como autoridade dos dados descritivos do catálogo. A composição de referência passa a seis containers centrais, incluindo CTN-009 hana-graph. O diagrama e inventário anteriores de banco único são históricos até revisão física final; incluir API/worker -> grafo em rede privada NET-007 e backup externo dos dois. O sizing anterior de KVM 2/8 GB não é a referência de contratação com dois bancos; avaliar 4 vCPU/16 GB ou equivalente por benchmark. ORM SQL não administra grafo. ARQ-11 define a distribuição de autoridade, espelhamento, consistência e gates. [ARQ-11 — Knowledge Graph Architecture](KNOWLEDGE_GRAPH_ARCHITECTURE.md).
+> **Revisão arquitetural ADR-DATA-001 (2026-12-11):** Persistência poliglota: PostgreSQL transacional e banco de grafos como autoridade dos dados descritivos do catálogo. A composição de referência passa a seis containers centrais, incluindo CTN-009 hana-graph. Diagrama e inventário incorporam API/worker -> grafo em rede privada NET-007 e backup externo dos dois. O sizing anterior de KVM 2/8 GB não é a referência de contratação com dois bancos; avaliar 4 vCPU/16 GB ou equivalente por benchmark. ORM SQL não administra grafo. ARQ-11 define a distribuição de autoridade, espelhamento, consistência e gates. [ARQ-11 — Knowledge Graph Architecture](KNOWLEDGE_GRAPH_ARCHITECTURE.md).
 
 ## 1. Escopo e princípios
 
@@ -52,7 +52,7 @@ Hostinger é a hospedagem escolhida. Bunny Stream é o provedor audiovisual esco
 | hana-web | Next.js | Front Office e Backoffice |
 | hana-api | NestJS | API REST, domínios, autorização, webhooks |
 | hana-worker | Node.js/NestJS | Jobs persistentes, reconciliação, publicação |
-| hana-db | PostgreSQL | Persistência, busca local, filas |
+| hana-db | PostgreSQL | Transações, referências de catálogo e filas |
 | hana-graph | Neo4j candidato | Catálogo descritivo e relações de conhecimento |
 | backup | host/job dedicado | Cópias externas e recuperação dos dois bancos |
 
@@ -81,7 +81,7 @@ Preservar IDs CS/FO/BO do MVP_SCOPE. CS-19/20/21 e inteligência avançada não 
 
 ## 6. Persistência
 
-Um PostgreSQL e um SGBD de grafos por ambiente, conforme ARQ-11. O inventário de schemas abaixo é lógico e os dados descritivos de catálogo têm autoridade no grafo; as tabelas de referência SQL não são segunda autoridade. Schemas propostos: identity, catalog, media, editorial, commercial, billing, access, engagement, integration, operations. Validação da divisão e ORM (Drizzle proposto) no DATA_ARCHITECTURE. Migrações versionadas; chaves e restrições relacionais; transações para invariantes. PostgreSQL Full Text Search e pg_trgm como referência de busca local. Sem armazenamento de vídeos no banco.
+Um PostgreSQL e um SGBD de grafos por ambiente, conforme ARQ-11. O inventário de schemas abaixo é lógico e os dados descritivos de catálogo têm autoridade no grafo; as tabelas de referência SQL não são segunda autoridade. Schemas propostos: identity, catalog, media, editorial, commercial, billing, access, engagement, integration, operations. Validação da divisão e ORM (Drizzle proposto) no DATA_ARCHITECTURE. Migrações versionadas; chaves e restrições relacionais; transações para invariantes. Busca descritiva local por índices textuais e consultas no grafo; PostgreSQL FTS/pg_trgm somente para projeções justificadas. Sem armazenamento de vídeos no banco.
 
 Entidades conceituais:
 - Account (UUID), ExternalIdentity, Session, Device, Challenge; telefone é identificador verificável, não PK.
@@ -117,7 +117,7 @@ Fila PostgreSQL (biblioteca a selecionar), worker separado, retries com backoff,
 
 ## 11. Rede e segurança
 
-Domínio fictício hana.example: / para consumidor, /admin para backoffice, /api/v1 e /api/webhooks/{provider} encaminhados à API. CDN de mídia e assets em domínios próprios quando configurados. Traefik único ponto de entrada público HTTP/HTTPS. Redes Compose edge, application e data; banco, workers e painel administrativo de infraestrutura não expostos por porta pública. Controle de acesso do Backoffice em todas as operações, não só interface. Tailscale ou administração privada equivalente a validar. Segredos fora do repositório; proteção contra abuso, SSRF na ingestão remota, validação de uploads, webhooks e CSRF conforme fluxo.
+Domínio fictício hana.example: / para consumidor, /admin para backoffice, /api/v1 e /api/webhooks/{provider} encaminhados à API. CDN de mídia e assets em domínios próprios quando configurados. Traefik único ponto de entrada público HTTP/HTTPS. Redes Compose edge, application, data, egress e catalog-data; ambos os bancos, workers e painel administrativo de infraestrutura não expostos por porta pública. Controle de acesso do Backoffice em todas as operações, não só interface. Tailscale ou administração privada equivalente a validar. Segredos fora do repositório; proteção contra abuso, SSRF na ingestão remota, validação de uploads, webhooks e CSRF conforme fluxo.
 
 ## 12. Repositório e ambientes
 
@@ -127,7 +127,7 @@ Fluxo obrigatório DEV local → PR → CI Actions → merge aprovado e build de
 
 ## 13. Resiliência e evolução
 
-Backups criptografados fora da VPS, restauração testada, rollback de aplicação com compatibilidade de schema. RPO 1h/RTO 4h são propostas, não SLA medido; requerem estratégia de WAL/backup e teste. Separar banco/worker/aplicação quando carga justificar. Nenhuma garantia de capacidade sem benchmarks.
+Backups criptografados dos dois SGBDs fora da VPS, restauração conjunta e reconciliação testadas, rollback de aplicação com compatibilidade de ambos os schemas. RPO 1h/RTO 4h são propostas, não SLA medido; requerem estratégia de WAL/backup e teste. Separar banco/worker/aplicação quando carga justificar. Nenhuma garantia de capacidade sem benchmarks.
 
 ## 14. Decisões e pendências
 
