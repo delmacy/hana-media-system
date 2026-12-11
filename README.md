@@ -7,14 +7,11 @@ Plataforma web-first para catálogo e distribuição audiovisual autorizada, com
 As aplicações e a fundação de desenvolvimento estão em construção incremental conforme [IMPLEMENTATION_PLAN](docs/05-planning/IMPLEMENTATION_PLAN.md). O setup atual exige Node.js 24 e npm 11 ou superior.
 
 ```powershell
-Copy-Item .env.example .env
-# Edite .env e substitua os valores locais de exemplo por senhas aleatórias.
-docker compose up -d
 npm ci
 npm run check
 ```
 
-O Compose atual inicia apenas PostgreSQL e Neo4j na rede interna `data`, sem portas publicadas. Serviços de aplicação e conectividade com os bancos serão adicionados nas próximas tarefas da EP-00. Docker não é necessário para lint, tipos, build e testes unitários; é necessário para testes de banco e Compose.
+Esse fluxo roda Next.js, API, worker e testes unitários sem Docker nem privilégios administrativos. Testes de integração de banco rodam quando `DATABASE_URL` e `GRAPH_URI` estão configurados; no GitHub Actions, usam PostgreSQL e Neo4j descartáveis e reais. Para executar os serviços de banco localmente com Docker, copie `.env.example` para `.env`, troque os segredos e rode `docker compose up -d`. O Compose publica os bancos somente em loopback (`127.0.0.1`), na rede interna `data`.
 
 ## Arquitetura aprovada
 
