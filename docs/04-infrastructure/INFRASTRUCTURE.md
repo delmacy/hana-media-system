@@ -1,10 +1,12 @@
 # HANA Media System — Infrastructure Architecture
 
 **ID:** INF-ARC-001
-**Versão:** 0.1.0
+**Versão:** 0.2.0
 **Data:** 2026-12-11
 **Status:** baseline de infraestrutura; dimensionamento e escolhas operacionais propostos, não provisionados.
 **Referências:** [MVP Scope](../01-product/MVP_SCOPE.md), [System Architecture](../03-engineering/SYSTEM_ARCHITECTURE.md), [Backend Architecture](../03-engineering/BACKEND_ARCHITECTURE.md), [Data Architecture](../03-engineering/DATA_ARCHITECTURE.md), [Media Architecture](../03-engineering/MEDIA_ARCHITECTURE.md), [Platform Compatibility](../03-engineering/PLATFORM_COMPATIBILITY.md), [Deployment](DEPLOYMENT.md).
+
+> **Revisão arquitetural ADR-DATA-001 (2026-12-11):** ADR-DATA-001 adiciona CTN-009 hana-graph, VOL-008 hana-graph-data, NET-007 catalog-data e backup externo de ambos. Seis containers centrais, não cinco. Neo4j Community candidato, sem compra ou provisionamento. Co-localização inicial permitida, mas KVM 2/8 GB, envelopes de 8 GB/100 GB e diagramas de banco único abaixo são referência histórica anterior à decisão, não sizing atual. Nova hipótese 4 vCPU/16 GB: OS/Docker 1.5, proxy .25, web 1, API 1.5, worker 1, SQL 3, grafo 4 e reserva 3.75 GiB. Avaliar disco, heap/page cache/native, I/O compartilhado e backup; 8 GB apenas piloto pequeno após teste. Escala de 500 mil obras e 300–350 mil streams é cenário extremo a testar por etapas, não capacidade da VPS inicial. DEV/CI/staging/prod com volumes, credenciais e migrations dos dois bancos isolados. ARQ-11 prevalece. [ARQ-11 — Knowledge Graph Architecture](../03-engineering/KNOWLEDGE_GRAPH_ARCHITECTURE.md).
 
 ## 1. Objetivo e restrições
 
@@ -27,6 +29,7 @@ IDs de recurso propostos, distintos de INF-01..09 e dos documentos INF-ARC/INF-D
 | RES-010 | DNS/domínio/TLS | entrada pública e certificados | domínio a selecionar |
 | RES-011 | Administração privada | Tailscale ou alternativa privada | a validar |
 | RES-012 | Provedores de comunicação/pagamento/metadados | APIs externas | elegibilidade e contratos pendentes |
+| RES-013 | Banco de grafos | Catálogo descritivo e conhecimento | Neo4j candidato, a configurar |
 
 Um recurso lógico pode compartilhar host físico quando risco e capacidade permitirem, mas ambiente não compartilha credenciais, DB, volumes ou filas. Não considerar recurso criado pela simples presença no inventário. Cada recurso deve ter owner, ambiente, configuração versionada, dependências, custo/renovação, exposição, backup, evidências e runbook quando provisionado. Não registrar credenciais nem identificadores sensíveis em repo público.
 
@@ -44,6 +47,8 @@ flowchart TD
     PROXY --> API[hana-api / NestJS]
     WEB --> API
     API --> DB[(hana-db / PostgreSQL)]
+    API --> KG[(hana-graph / Graph DB)]
+    WORKER --> KG
     WORKER[hana-worker] --> DB
   end
   U <-->|Authorized HLS / TUS direct| BUNNY[Bunny Stream / CDN]
@@ -53,6 +58,7 @@ flowchart TD
   WORKER --> EXT
   WORKER --> META[TVmaze]
   DB --> BACKUP[External encrypted backups]
+  KG --> BACKUP
   ADMIN[Authorized operator] -->|private administration| PROD
 ```
 Traefik único ingress público de aplicação, HTTP redirecionado a HTTPS. DB/worker/infra admin não publicam portas externas. API/worker consomem APIs externas via egress HTTPS controlado conforme necessidade. Frontend SSR acessa API interna autorizada; browser usa /api/v1 same-origin. Bunny entrega e recebe mídia diretamente de browser autorizado. Diagrama não representa ligações físicas já existentes. NETWORK_TOPOLOGY detalha redes, portas, DNS, firewall e fluxos.
@@ -92,8 +98,9 @@ IDs CTN propostos, não IDs de capacidade:
 | CTN-006 | hana-backup | job/host/container opcional | backup, upload externo, verificações | spool limitado e externo |
 | CTN-007 | hana-portainer | opcional | administração privada | volume próprio |
 | CTN-008 | monitoring | opcional, ferramenta a selecionar | métricas/alertas mínimos | retenção limitada |
+| CTN-009 | hana-graph | Neo4j candidato | grafo canônico de catálogo | volume dedicado |
 
-Cinco containers centrais, não 21 serviços de domínio. Backup é capacidade obrigatória para produção, implementação pode ser job de host/container; não confundir opcionalidade do container com opcionalidade do backup. Portainer e stack de métricas completos não são requisitos de lançamento. API e worker reutilizam módulos server-only, builds separados ou mesma base quando justificado; não executar scheduler duplicado sem coordenação. Migração como tarefa one-shot do release, credencial dedicada, não serviço permanente nem tarefa executada simultaneamente por réplicas. Docker restart policy controlada, graceful shutdown, healthchecks e dependências com retry; depends_on não garante disponibilidade contínua. Liveness distingue processo vivo de readiness dependências essenciais. Worker heartbeat/lease e backlog; DB readiness mais teste funcional/migration compatibility; não considerar HTTP 200 prova de jornada íntegra.
+Seis containers centrais, não 21 serviços de domínio. Backup é capacidade obrigatória para produção, implementação pode ser job de host/container; não confundir opcionalidade do container com opcionalidade do backup. Portainer e stack de métricas completos não são requisitos de lançamento. API e worker reutilizam módulos server-only, builds separados ou mesma base quando justificado; não executar scheduler duplicado sem coordenação. Migração como tarefa one-shot do release, credencial dedicada, não serviço permanente nem tarefa executada simultaneamente por réplicas. Docker restart policy controlada, graceful shutdown, healthchecks e dependências com retry; depends_on não garante disponibilidade contínua. Liveness distingue processo vivo de readiness dependências essenciais. Worker heartbeat/lease e backlog; DB readiness mais teste funcional/migration compatibility; não considerar HTTP 200 prova de jornada íntegra.
 
 ## 7. Storage e volumes
 
@@ -119,6 +126,7 @@ WAL pode crescer por falha de archiving/replication slot/transação longa; moni
 | VOL-005 | backup-spool | se necessário | temporário criptografado, quota, cleanup |
 | VOL-006 | portainer-data | se habilitado | privado, configuração rastreável |
 | VOL-007 | monitoring-data | se necessário | retenção e limites explícitos |
+| VOL-008 | hana-graph-data | todos, isolados | dados do grafo, backup independente |
 
 Volumes não são backups. Compose down -v e reset proibidos em produção sem procedimento destrutivo autorizado. Não montar pasta de desenvolvimento/host root/Docker socket em containers de aplicação. Mounts read-only quando possível; ownership e permissões mínimas. Configuração por ambiente; credenciais fora da imagem e do Git, sem segredos em build args. Bunny Stream para vídeos; Bunny Storage/CDN candidato para artes/objetos autorizados, validar acesso e custo; backup externo independente de VPS e preferencialmente de mesma credencial/conta do provedor de mídia. Masters conforme direitos e política de DR. Não colocar original permanente em VPS nem presumir redundância de storage como backup.
 
