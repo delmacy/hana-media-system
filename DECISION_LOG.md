@@ -9,6 +9,7 @@ Registro de navegação para decisões da arquitetura. Os documentos referenciad
 | SYS-001 | Aprovada como arquitetura de referência | Next.js, NestJS modular, API/worker, Docker Compose; parâmetros técnicos ainda sujeitos a validação. | [System Architecture](docs/03-engineering/SYSTEM_ARCHITECTURE.md) |
 | QA-001 | Obrigatória | GitHub Actions desde EP-00; testes automatizados e regressões em fatias; bancos reais descartáveis onde integração exigir. | [Testing Strategy](docs/05-planning/TESTING_STRATEGY.md) |
 | INT-001 | Aprovada como princípio | Adaptadores externos mock-first; mock não pode bypassar invariantes nem ir a produção. | [AGENTS.md](AGENTS.md), [System Architecture](docs/03-engineering/SYSTEM_ARCHITECTURE.md) |
+| EP00-DB-001 | Decisão de engenharia para Foundation | PostgreSQL usa driver `pg` e migrations SQL versionadas; Neo4j usa driver oficial `neo4j-driver` e migrations Cypher versionadas. Sem ORM no pacote Foundation: adiar Drizzle até a primeira fatia de domínio SQL, quando schema e consultas justificarem a camada. Runners independentes, checksum e ledger local em cada banco. | [Database foundation](packages/database/src/health.ts) |
 | PLN-001 EP-00 | Planejado, aguarda aprovação do plano inicial | Dez work packages da fundação, detalhados em [Implementation Plan](docs/05-planning/IMPLEMENTATION_PLAN.md). | [Implementation Plan](docs/05-planning/IMPLEMENTATION_PLAN.md) |
 
 ## Pendências que não são decisões
