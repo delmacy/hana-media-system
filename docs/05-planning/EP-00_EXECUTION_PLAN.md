@@ -18,7 +18,7 @@ Status: refinamento autorizado pelo PO em 2026-12-11; execução de código não
 | INC-009 | PROD-002 ainda chama Bunny Stream de candidato; PLN-001/AGENTS registram escolhido. Preservar escolha registrada e propor harmonização editorial após verificar autoridade, sem provisionar. |
 
 ## Backlog refinado
-Dependências numéricas referem-se a FND-xxx. Todas as tarefas de código BACKLOG até autorização e DoR; FND-002/003 em revisão parcial. Cada linha define entrega e teste/aceite mínimo. Antes de abrir issue, fixar base SHA, paths permitidos, exclusões, IDs específicos de PLN-002, risco e ownership. Não criar 38 issues antecipadamente.
+Dependências numéricas referem-se a FND-xxx. Todas as tarefas de código BACKLOG até autorização e DoR; FND-001 BLOCKED; FND-002/003 em preparação/revisão parcial, sem aceite integral até FND-001 concluída. FND-004 não pode entrar em READY enquanto FND-001 estiver bloqueada. Cada linha define entrega e teste/aceite mínimo. Antes de abrir issue, fixar base SHA, paths permitidos, exclusões, IDs específicos de PLN-002, risco e ownership. Não criar 38 issues antecipadamente.
 
 | WP | Task | Dependências | Entrega | Aceite/teste | Papel |
 |---|---|---|---|---|---|
@@ -26,7 +26,7 @@ Dependências numéricas referem-se a FND-xxx. Todas as tarefas de código BACKL
 | WP-00-01 | FND-002 | 001 | Documentos transversais | README, índice, decisões e contribuição consistentes; links conferidos | AGT-004 |
 | WP-00-01 | FND-003 | 001 | Templates GitHub | Forms e PR template válidos; simular preenchimento | AGT-005 |
 | WP-00-01 | FND-004 | 001 | Tooling e versões | Matriz de compatibilidade/licença, versões fixadas e decisão revisada | AGT-003 |
-| WP-00-01 | FND-005 | 004 | Monorepo e lockfile | Instalação congelada e estrutura mínima; smoke de workspace | AGT-010 |
+| WP-00-01 | FND-005 | 004 | Monorepo, lockfile e ignore | Instalação congelada e estrutura mínima; smoke de workspace; .gitignore verificado para dependências, builds, caches, env local e credenciais, preservando exemplos sintéticos | AGT-010 |
 | WP-00-01 | FND-006 | 005 | Scripts comuns | Setup documentado e reproduzido; comandos falham corretamente | AGT-010 |
 | WP-00-02 | FND-007 | 005 | Compose dev | Config válida, serviços iniciam e não expõem bancos publicamente | AGT-010 |
 | WP-00-02 | FND-008 | 007 | Redes, volumes e env | Isolamento e persistência testados; env sintético sem secrets | AGT-010 |
@@ -54,7 +54,7 @@ Dependências numéricas referem-se a FND-xxx. Todas as tarefas de código BACKL
 | WP-00-09 | FND-030 | 021 | Ports externos | Contratos mídia/canais/pagamento/metadados mínimos; testes | AGT-009 |
 | WP-00-09 | FND-031 | 019,030 | Adapters mock | Sem chamadas externas; casos sucesso/erro testados | AGT-009 |
 | WP-00-09 | FND-032 | 022,031 | Fixtures/clock | Repetibilidade e controle de tempo demonstrados | AGT-009 |
-| WP-00-09 | FND-033 | 031 | Fail closed | Configuração produtiva com mock rejeitada por teste negativo | AGT-009 |
+| WP-00-09 | FND-033 | 022,031 | Fail closed | Configuração produtiva com mock rejeitada por teste negativo obrigatório no CI | AGT-009 |
 | WP-00-10 | FND-034 | WP-00-01..09 | Clone limpo | Setup reproduzido sem intervenção não documentada | AGT-011 |
 | WP-00-10 | FND-035 | 034 | Smoke integrado | Web/API/worker e SQL/grafo reais; evidência de health e persistência | AGT-011 |
 | WP-00-10 | FND-036 | 035 | CI positivo | Run do commit candidato aprovado | AGT-011 |
@@ -62,10 +62,13 @@ Dependências numéricas referem-se a FND-xxx. Todas as tarefas de código BACKL
 | WP-00-10 | FND-038 | 037 | Aceite GATE-00 | Revisão independente, critérios, SHAs, runs, riscos e integração autorizada | AGT-012 |
 
 ## Sequência de integração
-PR documental (atual); seleção/tooling e scaffold com CI inicial no mesmo PR de primeiro código; Compose; SQL e grafo (independentes com ownership separado); contratos; apps; harness e mocks; gates; aceite. FND-026/027 não aguardam FND-028. FND-007 pode iniciar com candidato Neo4j explícito; fixação definitiva exige FND-013. Não aprovar versão/edição por inferência. Estrutura candidata apps/web, apps/api, apps/worker, packages/contracts, packages/config, packages/testing, infra/postgres, infra/neo4j; validar convenções existentes antes de criar. pnpm, Drizzle, driver oficial Neo4j, Jest ou Vitest, Testing Library e Playwright candidatos; sem redundância desnecessária.
+PR documental (atual); seleção/tooling e scaffold com CI inicial no mesmo PR de primeiro código; Compose; SQL e grafo (independentes com ownership separado); contratos; apps; harness e mocks; gates; aceite. FND-005/006/022/026/027 constituem uma unidade de integração do primeiro código: dependências internas indicam ordem de construção, não autorização de merge isolado. O PR deve incluir scripts reais, runner, workflow e checks aplicáveis executados com evidência; capacidades ainda inexistentes não recebem falso PASS. FND-026/027 não aguardam FND-028. Antes da primeira integração crítica, verificar proteção da main ou alternativa explicitamente aprovada; FND-029 consolida e revalida os gates ampliados. FND-007 pode iniciar com candidato Neo4j explícito; fixação definitiva exige FND-013. Não aprovar versão/edição por inferência. Estrutura candidata apps/web, apps/api, apps/worker, packages/contracts, packages/config, packages/testing, infra/postgres, infra/neo4j; validar convenções existentes antes de criar. pnpm, Drizzle, driver oficial Neo4j, Jest ou Vitest, Testing Library e Playwright candidatos; sem redundância desnecessária.
 
 ## GATE-00 / SL-00
 Documentação revisada; clone limpo; build web/API/worker; SQL e grafo reais descartáveis; migrations empty/upgrade e fixtures; contratos e mocks testados; fail closed; CI positivo e negativo; proteção main ou alternativa explicitamente aprovada; revisão independente e integração autorizada. Evidências reais com comandos, SHAs, runs, resultados e limitações. Nenhum gate aprovado neste PR. QA-R03 completo nas fatias de projeção EP-03; não antecipar funcionalidades de negócio na fundação.
+
+## Handoff para execução e revisão
+Codex é executor autorizado conforme GOV-001, em clone/worktree isolado e branch de tarefa. Verificar estado limpo, base SHA, instruções locais, dependências e autorização antes de escrever. Registrar comandos e resultados reais, arquivos, commits, PR e riscos. O papel AGT-012 deve revisar independentemente, sem autoaprovação; mudanças do autor exigem nova revisão do head atualizado. Não confundir conclusão documental com GATE-00 ou autorização de scaffold.
 
 ## Limites
 Sem pagamentos, publicação real, dados pessoais, deploy, aquisição de infraestrutura, serviços externos reais ou ampliação de MVP. Sem orquestrador próprio. Não alterar decisões aprovadas; change request para alteração semântica. Sem cronograma inventado. Próxima ação: completar auditoria da árvore, revisar PR documental, aprovar integração e só então autorizar scaffold com CI.
