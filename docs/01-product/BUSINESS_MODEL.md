@@ -1,6 +1,6 @@
 # HANA Media System — Business Model
 
-**Versão:** 0.2.1  
+**Versão:** 0.2.2  
 **Identificador:** BUS-001  
 **Status:** Base comercial registrada; família HANA Pass aprovada; demais hipóteses e regras pendentes de revisão quando indicadas  
 **Data:** 2026-12-11  
@@ -36,7 +36,7 @@ Publicidade contextual, afiliados, produtos temáticos, coleções licenciadas, 
 
 ## 4. Mercado inicial
 
-Consumidores de entretenimento asiático, prioritariamente doramas e minidoramas, com localização inicial em português brasileiro. A expansão geográfica e de universos deverá considerar demanda, direitos, custos, retenção, monetização, concorrência e capacidade operacional, comercial e jurídica. Não existe limitação geográfica permanente.
+Consumidores de entretenimento asiático, com doramas e minidoramas como mercados prioritários e localização inicial em português brasileiro. O lançamento comercial terá somente um universo; a seleção definitiva será registrada no MVP_SCOPE.md. A expansão geográfica e de universos deverá considerar demanda, direitos, custos, retenção, monetização, concorrência e capacidade operacional, comercial e jurídica. Não existe limitação geográfica permanente.
 
 ## 5. Aquisição
 
@@ -69,7 +69,13 @@ A conta é única. Os passes parciais representam quantidades de universos selec
 
 A exploração do catálogo informativo e dos conteúdos públicos não depende de assinatura, conforme direitos aplicáveis. O acesso premium depende de entitlement vigente.
 
-### 7.3 Disponibilização progressiva — proposta de operação
+### 7.3 Disponibilização progressiva
+
+**Decisão aprovada em 2026-12-11 — lançamento com um único universo.** O MVP comercial disponibilizará apenas um universo de conteúdo. Somente o Single Pass, a R$ 9,90/mês, será elegível para contratação no lançamento. Duo, Triple e Full Pass permanecerão definidos no catálogo comercial, porém indisponíveis para novas vendas até a expansão efetiva do acervo. A arquitetura e o painel comercial deverão permitir essa evolução sem exigir alterações estruturais ou nova publicação do frontend.
+
+O universo inicial específico será confirmado em MVP_SCOPE.md; doramas tradicionais permanecem a referência proposta. Não implementar antecipadamente leitores ou experiências específicas dos demais universos como condição de lançamento.
+
+Progressão de disponibilização proposta:
 
 | Universos premium ativos | Passes ofertados |
 |---:|---|
@@ -211,7 +217,7 @@ Buscar evidências de pagamento real, renovação, margem positiva, custos audio
 
 A família HANA Pass e os quatro preços iniciais estão aprovados. As demais seções consolidam o modelo discutido como base de trabalho, sem transformar propostas ainda não revisadas em requisitos obrigatórios.
 
-- Composição e tamanho do acervo inicial; cronograma de ativação dos passes.
+- Identidade definitiva e tamanho do acervo do único universo inicial; cronograma de expansão e ativação dos demais passes.
 - Provedor de pagamento e tarifas reais.
 - Direitos e condições de licenciamento.
 - Carência, inadimplência, estorno e reativação.
