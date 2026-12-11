@@ -1,10 +1,12 @@
 # HANA Media System — Network Topology
 
 **ID:** INF-NET-001
-**Versão:** 0.1.0
+**Versão:** 0.2.0
 **Data:** 2026-12-11
 **Status:** baseline de topologia e política de conectividade; configuração, endereços e testes pendentes de provisionamento.
 **Referências:** [Infrastructure](INFRASTRUCTURE.md), [Deployment](DEPLOYMENT.md), [System Architecture](../03-engineering/SYSTEM_ARCHITECTURE.md), [Backend Architecture](../03-engineering/BACKEND_ARCHITECTURE.md), [Media Architecture](../03-engineering/MEDIA_ARCHITECTURE.md), [Identity and Access](../03-engineering/IDENTITY_AND_ACCESS.md), [Channel Gateway](../03-engineering/CHANNEL_GATEWAY.md), [Payment Architecture](../03-engineering/PAYMENT_ARCHITECTURE.md), [Platform Compatibility](../03-engineering/PLATFORM_COMPATIBILITY.md).
+
+> **Revisão arquitetural ADR-DATA-001 (2026-12-11):** Adicionar NET-007 catalog-data, rede privada de hana-graph, API/worker e backup autorizado quando necessário. CTN-009 não participa de edge, application ou rede pública. Bolt TCP 7687 interno (Neo4j candidato); console HTTP 7474 somente administração privada quando necessário; nenhuma porta publicada na internet. PostgreSQL continua NET-003. Frontend não acessa diretamente nenhum banco. FLW-022 API->grafo e FLW-023 worker->grafo TCP 7687 internos; FLW-024 backup autorizado->grafo conforme método/edição homologados. FW-005/006/009 aplicam-se a ambos. Diagrama/inventário anterior não exaustivo; isolamento e negativos de exposição pública dos dois bancos são gate. ARQ-11 prevalece. [ARQ-11 — Knowledge Graph Architecture](../03-engineering/KNOWLEDGE_GRAPH_ARCHITECTURE.md).
 
 ## 1. Objetivo e invariantes
 
@@ -24,6 +26,7 @@ NET-nnn identifica rede ou segmento lógico; FLW-nnn identifica fluxo autorizado
 | NET-004 | egress | bridge com saída controlada, API/worker e backup uploader quando necessário |
 | NET-005 | management | overlay privada Tailscale ou alternativa; acesso administrativo ao host |
 | NET-006 | public | internet, ingress e endpoints de provedores externos |
+| NET-007 | catalog-data | bridge privada de grafo, API/worker e backup quando necessário |
 
 NET-005 não é necessariamente uma bridge Docker; NET-006 não é rede Compose. edge permite saída necessária ao proxy para DNS/ACME, não autoriza tráfego irrestrito dos demais participantes. Segmentos propostos: a configuração efetiva deve ser validada. Bridges compartilhadas permitem conectividade entre participantes, não impõem por si ACL por fluxo. NET-002 e NET-003 podem ser internal: true, desde que fluxos necessários e resolução funcionem; não assumir que internal impede saída de container multihomed por outra rede. Para controle estrito de fluxos entre pares/portas, usar firewall/política de rede compatível com Docker e testar. NET-001/004 com egress quando necessário; restringir ou combinar redes somente se a simplificação mantiver a política.
 
@@ -38,6 +41,8 @@ flowchart TD
   T -->|NET-001 HTTP| API[CTN-003 hana-api]
   WEB -->|NET-002 internal API| API
   API -->|NET-003 TCP 5432| DB[(CTN-005 PostgreSQL)]
+  API -->|NET-007 TCP 7687| KG[(CTN-009 Graph DB)]
+  W -->|NET-007 TCP 7687| KG
   W[CTN-004 worker] -->|NET-003 TCP 5432| DB
   API -->|NET-004 HTTPS| PROVIDERS[External APIs]
   W -->|NET-004 HTTPS| PROVIDERS
@@ -45,6 +50,7 @@ flowchart TD
   API -->|HTTPS control| BUNNY
   W -->|HTTPS reconcile| BUNNY
   DB --> BK[Backup job]
+  KG --> BK
   BK -->|Encrypted outbound| STORE[Independent backup storage]
   ADM[Authorized administrator] -->|NET-005 private access| HOST[Host management]
 ```
@@ -92,6 +98,9 @@ Ports are baseline proposals (Traefik 80/443, Next 3000, API 8080, PostgreSQL 54
 | FLW-019 | host CI/deploy | registry and approved update sources | HTTPS 443 outbound | pull immutable release and packages |
 | FLW-020 | Traefik | ACME CA | HTTPS 443 outbound | certificates |
 | FLW-021 | external uptime monitor | public minimal health endpoint | HTTPS 443 | availability check |
+| FLW-022 | hana-api | hana-graph | TCP 7687 internal | catalog operations |
+| FLW-023 | hana-worker | hana-graph | TCP 7687 internal | projection and reconciliation |
+| FLW-024 | authorized backup job | hana-graph | private/local method per edition | graph backup |
 
 Provider webhooks use FLW-001/004, not extra public ports. Browser checkout hosted by provider uses HTTPS direct; HANA never proxies card entry. Overlay Tailscale connection requirements (control plane, relay, NAT traversal/direct UDP if needed) must be confirmed and allowed narrowly during implementation; FLW-016 is logical SSH path, not complete overlay firewall config. Stateful return traffic allowed, IPv4/IPv6 both considered. Outbound restrictions cannot rely solely on static IP allowlists for dynamic SaaS; use approved DNS/egress policies, validated destinations, timeouts, credentials and SSRF controls. No arbitrary internet access for DB. Do not block legitimate DNS/ACME/registry/overlay traffic blindly.
 
@@ -130,7 +139,7 @@ Proxy policy: explicit routes, request/body size limits appropriate to JSON/webh
 | FW-002 | Allow public TCP 443 | Traefik only |
 | FW-003 | Allow public TCP 80 | redirect/ACME only as needed |
 | FW-004 | SSH private overlay preferred | authorized operators and deploy identity only |
-| FW-005 | Block public DB/API/web internal ports | 5432/8080/3000 and other unpublished ports |
+| FW-005 | Block public DB/API/web internal ports | 5432/7687/7474/8080/3000 and other unpublished ports |
 | FW-006 | Block public infrastructure consoles | Portainer, Traefik dashboard, metrics, Docker API |
 | FW-007 | Stateful established/related + essential network control | return traffic and necessary ICMP/IPv6 without broad exposure |
 | FW-008 | Egress policy by role | approved external API/DNS/registry/time/backup needs |
