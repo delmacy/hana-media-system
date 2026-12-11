@@ -53,3 +53,16 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - name: Validate Compose syntax
         run: docker compose --env-file .env.example -f compose.yaml config --quiet
+  required-checks:
+    name: required-checks
+    if: always()
+    needs: [application, compose-config]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail unless all required jobs succeeded
+        env:
+          APPLICATION_RESULT: ${{ needs.application.result }}
+          COMPOSE_RESULT: ${{ needs.compose-config.result }}
+        run: |
+          test "$APPLICATION_RESULT" = success
+          test "$COMPOSE_RESULT" = success
