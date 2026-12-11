@@ -1,14 +1,16 @@
 # HANA Media System — Data Architecture
 
 **ID:** ARQ-04
-**Versão:** 0.1.0
+**Versão:** 0.2.0
 **Data:** 2026-12-11
 **Status:** baseline de engenharia para implementação incremental; modelo lógico proposto, DDL e regras pendentes a detalhar.
 **Referências:** [MVP Scope](../01-product/MVP_SCOPE.md), [Business Model](../01-product/BUSINESS_MODEL.md), [System Architecture](SYSTEM_ARCHITECTURE.md), [Backend Architecture](BACKEND_ARCHITECTURE.md), [Frontend Architecture](FRONTEND_ARCHITECTURE.md), [Deployment](../04-infrastructure/DEPLOYMENT.md), [Screen Specifications](../02-design/SCREEN_SPECIFICATIONS.md).
 
+> **Revisão arquitetural ADR-DATA-001 (2026-12-11):** Este documento passa a descrever a parte relacional da persistência poliglota, complementada por ARQ-11. Grafo é autoridade de Work, Season, Episode, Person, créditos, organizações, relações, metadados e referências descritivas; PostgreSQL conserva Universe e WorkUniverse comerciais, direitos, mídia, publicação, identidade, financeiro, progresso e referências locais WorkRef/SeasonRef/EpisodeRef. Os IDs ENT-CAT conceituais são preservados; campos, constraints, índices e relações descritivos das seções 5/12 são requisitos lógicos a implementar no grafo, não uma obrigação de tabelas duplicadas. FKs de operações apontam a refs locais; não existem FKs ou transação ACID global entre bancos. Espelhamento seletivo com outbox da origem, inbox, versões, tombstones e reconciliação, sem dual-write ingênuo. Busca descritiva consulta grafo, disponibilidade/autorização SQL. Migrations, seeds, backup/restore e testes dos dois bancos obrigatórios nas fatias correspondentes. ARQ-11 prevalece sobre passagens que supunham banco único. [ARQ-11 — Knowledge Graph Architecture](KNOWLEDGE_GRAPH_ARCHITECTURE.md).
+
 ## 1. Objetivo e invariantes
 
-PostgreSQL relacional como fonte canônica de dados de negócio do HANA. Uma instância inicialmente na VPS Hostinger, banco isolado por ambiente, organização lógica por schemas. Bunny Stream armazena e distribui vídeo; PostgreSQL registra referências, direitos, disponibilidade, estados e histórico. Não armazenar acervo audiovisual em BYTEA, nem retransmitir vídeo pelo banco/API. Filesystem local em DEV é adaptador de mídia, não persistência de negócio.
+Persistência poliglota: PostgreSQL relacional como fonte canônica dos dados transacionais do HANA; grafo como fonte canônica dos dados descritivos e relacionamentos do catálogo (ARQ-11). Uma instância inicialmente na VPS Hostinger, banco isolado por ambiente, organização lógica por schemas. Bunny Stream armazena e distribui vídeo; PostgreSQL registra referências, direitos, disponibilidade, estados e histórico. Não armazenar acervo audiovisual em BYTEA, nem retransmitir vídeo pelo banco/API. Filesystem local em DEV é adaptador de mídia, não persistência de negócio.
 
 MVP limitado aos três núcleos e universo Doramas, Single Pass inicialmente contratável. Estruturas básicas permitem expansão sem obrigar implementação de leitores, multiuniverso completo, BI, busca federada, tradução automática ou inteligência de aquisição. Dados e operações de clientes centralizados por conta; não é produto multi-tenant B2B no MVP. Não introduzir DB por assinante, NoSQL, Elasticsearch, Redis ou data warehouse por antecipação. Separar entidade, estado, evento e projeção. Uma fonte de verdade por atributo. Normalizar até forma apropriada (3FN como referência), desnormalizar somente mediante necessidade e estratégia de atualização.
 
@@ -17,7 +19,7 @@ MVP limitado aos três núcleos e universo Doramas, Single Pass inicialmente con
 | ID | Schema | Proprietário lógico | Responsabilidade |
 |---|---|---|---|
 | SCH-01 | identity | CS-01/02 | Contas, identidades, desafios, sessões, dispositivos |
-| SCH-02 | catalog | CS-03/04 | Universos, obras, temporadas, episódios, metadados, direitos |
+| SCH-02 | catalog | CS-03/04 | Universos comerciais, direitos e referências relacionais de obra/temporada/episódio; dados descritivos canônicos no grafo |
 | SCH-03 | media | CS-05 | Assets, referências externas, lotes e itens |
 | SCH-04 | editorial | CS-13 | Prateleiras, palco, decisões e agenda de publicação |
 | SCH-05 | commercial | CS-06 | Passes, ofertas versionadas e elegibilidade |
@@ -40,7 +42,7 @@ Convenção documental proposta SCH-nn, ENT-<domínio>-nnn, REL-<domínio>-nnn, 
 - FKs e restrições NOT NULL/UNIQUE/CHECK aplicáveis. NULL significa ausência/desconhecido, não estado arbitrário. Enums ou texto com check/tabela de referência conforme mutabilidade; evitar enum para categoria editorial dinâmica. Defaults conservadores (rascunho/pendente/sem direito).
 - JSONB para payloads externos minimizados, metadados extensíveis não centrais e snapshots versionados; não esconder entidades relacionais, valores financeiros, direitos ou FKs em JSON. Payload com versão e limites. Não guardar segredos ou payloads pessoais indefinidamente.
 - Exclusão física, arquivamento, anonimização e soft delete por finalidade. Não soft-delete tudo automaticamente. Histórico financeiro e auditoria preservados pelo prazo necessário; não apagar cascata de registros financeiros ao remover usuário. Cascata restrita a dependências efêmeras realmente pertencentes ao agregado. Referências históricas preservadas por snapshot/ID quando necessário.
-- Slugs humanos únicos no escopo definido, mutáveis com redirects quando necessário; UUID imutável. Concurrency por constraints, row locking ou versão otimista conforme caso. ORM Drizzle proposto; SQL explícito para operações complexas. Escolha de versão e migrations no EP-00, não há DDL executado.
+- Slugs humanos únicos no escopo definido, mutáveis com redirects quando necessário; UUID imutável. Concurrency por constraints, row locking ou versão otimista conforme caso. ORM Drizzle proposto para SQL; driver e Cypher para o grafo conforme ARQ-11; SQL explícito para operações complexas. Escolha de versão e migrations no EP-00, não há DDL executado.
 
 ## 4. Identidade e autorização
 
@@ -179,7 +181,7 @@ Entitlement é a autoridade interna de acesso, separado do pagamento, assinatura
 
 LibraryItem unique (account_id, work_id) para salvo básico. WatchProgress unique (account_id, episode_id); não referenciar somente MediaAsset para não perder histórico ao substituir vídeo. Histórico da obra derivado do progresso, materializar último episódio se medição justificar. Separar última posição de maior posição atingida e conclusão se política exigir. Usuário pode retroceder/reassistir, logo MAX(position) não resolve conflitos. Proposta: eventos identificados por sessão e sequência monotônica dentro dela; servidor aceita atualização válida e resolve disputa entre sessões por política de atividade/versão, com horário do servidor e proteção a eventos antigos/offline. Regra final de conflito, limiar de conclusão e frequência de sincronização em MEDIA_ARCHITECTURE/BUSINESS_RULES; testar duas telas, seek para trás, replay, eventos duplicados e atrasados. Não gravar progresso a cada frame. Persistência de evento detalhado só pelo período/finalidade necessários; agregação quando apropriado.
 
-Busca local por títulos/aliases e metadados permitidos, FTS + pg_trgm como referência, sem chamada externa por tecla. SearchEvent apenas pesquisa submetida, normalizar e limitar texto, evitar PII inserida em busca; minimização/retention e anonimização. Métricas mínimas de view/start/duration/completion e financeiro, sem ranking de aquisição automático. WorkInterest, DemandAggregate, AcquisitionCandidate, busca externa e translation pipeline POST-MVP; não criar como requisito agora. Contagem de interesse futuro diferencia usuário único, repetição, disponibilidade, assinante/visitante e homônimos; qualidade por IA posterior, sem algoritmo fixo aprovado.
+Busca local por títulos/aliases e metadados permitidos no grafo, com índices textuais do SGBD escolhido; FTS + pg_trgm apenas para projeções SQL justificadas, sem chamada externa por tecla. SearchEvent apenas pesquisa submetida, normalizar e limitar texto, evitar PII inserida em busca; minimização/retention e anonimização. Métricas mínimas de view/start/duration/completion e financeiro, sem ranking de aquisição automático. WorkInterest, DemandAggregate, AcquisitionCandidate, busca externa e translation pipeline POST-MVP; não criar como requisito agora. Contagem de interesse futuro diferencia usuário único, repetição, disponibilidade, assinante/visitante e homônimos; qualidade por IA posterior, sem algoritmo fixo aprovado.
 
 ## 10. Integrações, jobs, auditoria e telemetria
 
