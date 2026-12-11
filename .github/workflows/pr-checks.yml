@@ -62,13 +62,26 @@ jobs:
           docker compose --project-name "$COMPOSE_PROJECT_NAME"
           --env-file .env.example -f compose.yaml
           up --detach --wait --wait-timeout 120
-      - name: Verify loopback bindings and PostgreSQL readiness
+      - name: Verify PostgreSQL binds only to loopback
         env:
           COMPOSE_PROJECT_NAME: hana-ci-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
-          test "$(docker compose --project-name "$COMPOSE_PROJECT_NAME" --env-file .env.example -f compose.yaml port postgres 5432)" = "127.0.0.1:5432"
-          test "$(docker compose --project-name "$COMPOSE_PROJECT_NAME" --env-file .env.example -f compose.yaml port graph 7687)" = "127.0.0.1:7687"
-          docker compose --project-name "$COMPOSE_PROJECT_NAME" --env-file .env.example -f compose.yaml exec -T postgres pg_isready -U hana -d hana
+          container_id="$(docker compose --project-name "$COMPOSE_PROJECT_NAME" --env-file .env.example -f compose.yaml ps -q postgres)"
+          host_ip="$(docker inspect --format '{{(index (index .HostConfig.PortBindings "5432/tcp") 0).HostIp}}' "$container_id")"
+          echo "PostgreSQL host binding: $host_ip"
+          test "$host_ip" = "127.0.0.1"
+      - name: Verify Neo4j Bolt binds only to loopback
+        env:
+          COMPOSE_PROJECT_NAME: hana-ci-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          container_id="$(docker compose --project-name "$COMPOSE_PROJECT_NAME" --env-file .env.example -f compose.yaml ps -q graph)"
+          host_ip="$(docker inspect --format '{{(index (index .HostConfig.PortBindings "7687/tcp") 0).HostIp}}' "$container_id")"
+          echo "Neo4j host binding: $host_ip"
+          test "$host_ip" = "127.0.0.1"
+      - name: Verify PostgreSQL readiness
+        env:
+          COMPOSE_PROJECT_NAME: hana-ci-${{ github.run_id }}-${{ github.run_attempt }}
+        run: docker compose --project-name "$COMPOSE_PROJECT_NAME" --env-file .env.example -f compose.yaml exec -T postgres pg_isready -U hana -d hana
       - name: Remove isolated Compose services and volumes
         if: always() && steps.checkout.outcome == 'success'
         env:
