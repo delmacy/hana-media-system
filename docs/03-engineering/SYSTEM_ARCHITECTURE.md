@@ -1,11 +1,13 @@
 # HANA Media System — System Architecture
 
 **ID:** ARQ-01
-**Versão:** 0.1.0
+**Versão:** 0.2.0
 **Data:** 2026-12-11
 **Status:** Arquitetura de referência aprovada; parâmetros técnicos e dimensionamento sujeitos a validação.
 **Dependências:** [MVP_SCOPE](../01-product/MVP_SCOPE.md), [BUSINESS_MODEL](../01-product/BUSINESS_MODEL.md), [PRODUCT_ROADMAP](../01-product/PRODUCT_ROADMAP.md).
 **Documento associado:** [DEPLOYMENT](../04-infrastructure/DEPLOYMENT.md).
+
+> **Revisão arquitetural ADR-DATA-001 (2026-12-11):** Persistência poliglota: PostgreSQL transacional e banco de grafos como autoridade dos dados descritivos do catálogo. A composição de referência passa a seis containers centrais, incluindo CTN-009 hana-graph. O diagrama e inventário anteriores de banco único são históricos até revisão física final; incluir API/worker -> grafo em rede privada NET-007 e backup externo dos dois. O sizing anterior de KVM 2/8 GB não é a referência de contratação com dois bancos; avaliar 4 vCPU/16 GB ou equivalente por benchmark. ORM SQL não administra grafo. ARQ-11 define a distribuição de autoridade, espelhamento, consistência e gates. [ARQ-11 — Knowledge Graph Architecture](KNOWLEDGE_GRAPH_ARCHITECTURE.md).
 
 ## 1. Escopo e princípios
 
@@ -23,6 +25,8 @@ flowchart TD
     T --> A[NestJS API e webhooks]
     W --> A
     A --> D[(PostgreSQL)]
+    A --> KG[(Graph DB)]
+    J --> KG
     J[Worker] --> D
     A --> J
   end
@@ -35,6 +39,7 @@ flowchart TD
   U -->|HLS autorizado direto| B
   U -->|Upload TUS autorizado| B
   D -->|Backup externo| O[Armazenamento de recuperação]
+  KG -->|Backup externo| O
 ```
 
 Hostinger é a hospedagem escolhida. Bunny Stream é o provedor audiovisual escolhido. Bunny Storage/CDN para imagens e objetos é opção de referência a dimensionar. Meta, Telegram, pagamentos e metadados são serviços externos; apenas adaptadores e regras ficam na VPS. Smart TV condicionada à homologação. Não retransmitir vídeos pela VPS nem transcodificar o acervo nela.
@@ -48,9 +53,10 @@ Hostinger é a hospedagem escolhida. Bunny Stream é o provedor audiovisual esco
 | hana-api | NestJS | API REST, domínios, autorização, webhooks |
 | hana-worker | Node.js/NestJS | Jobs persistentes, reconciliação, publicação |
 | hana-db | PostgreSQL | Persistência, busca local, filas |
-| backup | host/job dedicado | Cópias externas e recuperação |
+| hana-graph | Neo4j candidato | Catálogo descritivo e relações de conhecimento |
+| backup | host/job dedicado | Cópias externas e recuperação dos dois bancos |
 
-Docker Compose; Portainer opcional, administração privada. Linux Debian/Ubuntu LTS a selecionar. KVM 2 (2 vCPU, 8 GB RAM, 100 GB de disco) é hipótese de dimensionamento a confirmar por oferta vigente e testes. Não há alta disponibilidade inicial; uma VPS é ponto único de falha. Escalonamento guiado por gargalos medidos, não quantidade arbitrária de usuários. Não requer Redis, Elasticsearch, RabbitMQ, Kubernetes ou servidor de IA no MVP.
+Docker Compose; Portainer opcional, administração privada. Linux Debian/Ubuntu LTS a selecionar. 4 vCPU/16 GB é a nova hipótese de dimensionamento a confirmar por oferta vigente e testes; 8 GB somente piloto pequeno após medição. Não há alta disponibilidade inicial; uma VPS é ponto único de falha. Escalonamento guiado por gargalos medidos, não quantidade arbitrária de usuários. Não requer Redis, Elasticsearch, RabbitMQ, Kubernetes ou servidor de IA no MVP.
 
 ## 4. Frontend
 
@@ -75,7 +81,7 @@ Preservar IDs CS/FO/BO do MVP_SCOPE. CS-19/20/21 e inteligência avançada não 
 
 ## 6. Persistência
 
-Um PostgreSQL por ambiente. Schemas propostos: identity, catalog, media, editorial, commercial, billing, access, engagement, integration, operations. Validação da divisão e ORM (Drizzle proposto) no DATA_ARCHITECTURE. Migrações versionadas; chaves e restrições relacionais; transações para invariantes. PostgreSQL Full Text Search e pg_trgm como referência de busca local. Sem armazenamento de vídeos no banco.
+Um PostgreSQL e um SGBD de grafos por ambiente, conforme ARQ-11. O inventário de schemas abaixo é lógico e os dados descritivos de catálogo têm autoridade no grafo; as tabelas de referência SQL não são segunda autoridade. Schemas propostos: identity, catalog, media, editorial, commercial, billing, access, engagement, integration, operations. Validação da divisão e ORM (Drizzle proposto) no DATA_ARCHITECTURE. Migrações versionadas; chaves e restrições relacionais; transações para invariantes. PostgreSQL Full Text Search e pg_trgm como referência de busca local. Sem armazenamento de vídeos no banco.
 
 Entidades conceituais:
 - Account (UUID), ExternalIdentity, Session, Device, Challenge; telefone é identificador verificável, não PK.
