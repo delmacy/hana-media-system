@@ -1,12 +1,12 @@
 # HANA Media System — Infrastructure Architecture
 
 **ID:** INF-ARC-001
-**Versão:** 0.2.0
+**Versão:** 0.2.1
 **Data:** 2026-12-11
 **Status:** baseline de infraestrutura; dimensionamento e escolhas operacionais propostos, não provisionados.
 **Referências:** [MVP Scope](../01-product/MVP_SCOPE.md), [System Architecture](../03-engineering/SYSTEM_ARCHITECTURE.md), [Backend Architecture](../03-engineering/BACKEND_ARCHITECTURE.md), [Data Architecture](../03-engineering/DATA_ARCHITECTURE.md), [Media Architecture](../03-engineering/MEDIA_ARCHITECTURE.md), [Platform Compatibility](../03-engineering/PLATFORM_COMPATIBILITY.md), [Deployment](DEPLOYMENT.md).
 
-> **Revisão arquitetural ADR-DATA-001 (2026-12-11):** ADR-DATA-001 adiciona CTN-009 hana-graph, VOL-008 hana-graph-data, NET-007 catalog-data e backup externo de ambos. Seis containers centrais, não cinco. Neo4j Community candidato, sem compra ou provisionamento. Co-localização inicial permitida, mas KVM 2/8 GB, envelopes de 8 GB/100 GB e diagramas de banco único abaixo são referência histórica anterior à decisão, não sizing atual. Nova hipótese 4 vCPU/16 GB: OS/Docker 1.5, proxy .25, web 1, API 1.5, worker 1, SQL 3, grafo 4 e reserva 3.75 GiB. Avaliar disco, heap/page cache/native, I/O compartilhado e backup; 8 GB apenas piloto pequeno após teste. Escala de 500 mil obras e 300–350 mil streams é cenário extremo a testar por etapas, não capacidade da VPS inicial. DEV/CI/staging/prod com volumes, credenciais e migrations dos dois bancos isolados. ARQ-11 prevalece. [ARQ-11 — Knowledge Graph Architecture](../03-engineering/KNOWLEDGE_GRAPH_ARCHITECTURE.md).
+> **Revisão arquitetural ADR-DATA-001 (2026-12-11):** ADR-DATA-001 adiciona CTN-009 hana-graph, VOL-008 hana-graph-data, NET-007 catalog-data e backup externo de ambos. Seis containers centrais, não cinco. Neo4j Community candidato, sem compra ou provisionamento. Co-localização inicial permitida; o sizing e os diagramas abaixo incorporam os dois bancos. Nova hipótese 4 vCPU/16 GB: OS/Docker 1.5, proxy .25, web 1, API 1.5, worker 1, SQL 3, grafo 4 e reserva 3.75 GiB. Avaliar disco, heap/page cache/native, I/O compartilhado e backup; 8 GB apenas piloto pequeno após teste. Escala de 500 mil obras e 300–350 mil streams é cenário extremo a testar por etapas, não capacidade da VPS inicial. DEV/CI/staging/prod com volumes, credenciais e migrations dos dois bancos isolados. ARQ-11 prevalece. [ARQ-11 — Knowledge Graph Architecture](../03-engineering/KNOWLEDGE_GRAPH_ARCHITECTURE.md).
 
 ## 1. Objetivo e restrições
 
@@ -65,19 +65,20 @@ Traefik único ingress público de aplicação, HTTP redirecionado a HTTPS. DB/w
 
 ## 4. Servidor inicial e sizing
 
-Hipótese de referência: Hostinger KVM 2 (2 vCPU, 8 GB RAM, 100 GB disco conforme oferta discutida anteriormente, verificar configuração e contrato antes de contratar). KVM 4 ou plano equivalente com 4 vCPU/16 GB como hipótese de expansão, não compra aprovada. Região Brasil ou próxima do público conforme disponibilidade, latência, custo, condições de CPU e rede; não pressupor localização ou preço vigente. VPS compartilhada/virtualizada pode ter limites de CPU sustentada, I/O e tráfego; verificar documentação/plano e medir. Não inferir capacidade de assinantes pelo número de vCPU. CPU de vídeo fica na Bunny; tráfego de aplicação e DB continua na Hostinger. Assinantes cadastrados, usuários ativos simultâneos, streams concorrentes, requests/s e jobs/s são grandezas distintas.
+Hipótese de referência: 4 vCPU/16 GiB (Hostinger KVM 4 ou equivalente, confirmar oferta vigente). 8 GB somente piloto pequeno após teste, não baseline produtiva. Região Brasil ou próxima do público conforme disponibilidade, latência, custo, condições de CPU e rede; não pressupor localização ou preço vigente. VPS compartilhada/virtualizada pode ter limites de CPU sustentada, I/O e tráfego; verificar documentação/plano e medir. Não inferir capacidade de assinantes pelo número de vCPU. CPU de vídeo fica na Bunny; tráfego de aplicação e DB continua na Hostinger. Assinantes cadastrados, usuários ativos simultâneos, streams concorrentes, requests/s e jobs/s são grandezas distintas.
 
-Orçamento de memória ilustrativo para 8 GB (usar unidade consistente GiB no dimensionamento real; valores abaixo são aproximações de planejamento):
-| Componente | Envelope inicial |
+Orçamento ilustrativo de memória em GiB para host de 16 GiB:
+| Componente | Envelope inicial GiB |
 |---|---:|
-| OS + Docker + agentes mínimos | 1.00 |
+| OS + Docker | 1.50 |
 | Traefik | 0.25 |
 | Next.js | 1.00 |
-| NestJS API | 1.25 |
-| Worker | 0.75 |
-| PostgreSQL | 2.00 |
-| Reserva/variação/cache | 1.75 |
-| Total | 8.00 |
+| NestJS API | 1.50 |
+| Worker | 1.00 |
+| PostgreSQL | 3.00 |
+| Grafo (heap + page cache + memória nativa) | 4.00 |
+| Reserva/variação/cache | 3.75 |
+| Total | 16.00 |
 
 Não são limites Docker definitivos nem medições; contabilizar memória de processos, page cache, shared buffers, conexões, work_mem concorrente, build inexistente em produção, agentes opcionais, backup e picos. Limites/hard caps a estabelecer após load/soak; evitar OOM e swap thrashing. Node heap não equivale a RSS total; memória PostgreSQL depende de workload. Swap pequeno como proteção eventual conforme política Linux, não substituto de RAM. CPU: priorizar API/DB e preservar responsividade; limitar concorrência do worker e agendar operações pesadas. Não reservar 2 vCPU independentes a cada container. Se staging no mesmo host, recalcular capacidade conjunta, não assumir esta tabela suficiente; preferir staging local/temporário isolado ou VPS separada para carga real. Não rodar CI builds ou transcodificação no host produtivo.
 
@@ -92,9 +93,9 @@ IDs CTN propostos, não IDs de capacidade:
 |---|---|---|---|---|
 | CTN-001 | hana-proxy | Traefik | TLS, rotas, limites de entrada | ACME/cert state quando aplicável |
 | CTN-002 | hana-web | Next.js standalone ou equivalente | FO/BO/SSR e assets app | efêmera/cache controlado |
-| CTN-003 | hana-api | NestJS Node.js | REST, webhooks, domínios, gateways | PostgreSQL |
-| CTN-004 | hana-worker | Node.js/NestJS | jobs, reconciliação, publicação, envio | PostgreSQL |
-| CTN-005 | hana-db | PostgreSQL | dados, FTS, inbox/outbox e fila | volume dedicado |
+| CTN-003 | hana-api | NestJS Node.js | REST, webhooks, domínios, gateways | PostgreSQL + grafo |
+| CTN-004 | hana-worker | Node.js/NestJS | jobs, reconciliação, publicação, envio | PostgreSQL + grafo |
+| CTN-005 | hana-db | PostgreSQL | dados transacionais, refs, inbox/outbox e fila | volume dedicado |
 | CTN-006 | hana-backup | job/host/container opcional | backup, upload externo, verificações | spool limitado e externo |
 | CTN-007 | hana-portainer | opcional | administração privada | volume próprio |
 | CTN-008 | monitoring | opcional, ferramenta a selecionar | métricas/alertas mínimos | retenção limitada |
@@ -104,16 +105,18 @@ Seis containers centrais, não 21 serviços de domínio. Backup é capacidade ob
 
 ## 7. Storage e volumes
 
-Hipótese 100 GB disco local, valores ilustrativos de envelopes e limiares a medir, sem alocar partições rígidas nesta etapa:
+O disco será escolhido por benchmark dos stores SQL/grafo, índices, logs transacionais/WAL, imagens, spool de backup e reserva. Exemplo exclusivamente ilustrativo para 200 GB utilizáveis:
 | Categoria | Envelope indicativo GB |
 |---|---:|
-| OS + runtime Docker | 12 |
-| imagens/camadas de releases | 15 |
-| PostgreSQL data + WAL | 30 |
-| logs e métricas locais | 8 |
-| temporários operacionais/backup spool | 5 |
-| reserva livre | 30 |
-| Total | 100 |
+| OS e runtime | 15 |
+| Imagens/releases | 20 |
+| PostgreSQL e WAL | 40 |
+| Grafo, índices e transaction logs | 50 |
+| Logs/métricas | 10 |
+| Temporários/spool | 5 |
+| Reserva livre | 60 |
+| Total | 200 |
+Não é garantia de capacidade para 500 mil obras, nem confirmação do disco ofertado.
 
 WAL pode crescer por falha de archiving/replication slot/transação longa; monitorar espaço e crescimento, não apagar WAL manualmente. Docker images/cache, logs e volumes também ocupam disco. Retenção/rotação bounded, limpeza segura de imagens sem remover release de rollback necessário, nunca docker system prune indiscriminado em produção. Spool de backup não é cópia independente; enviar ao destino externo, verificar, limpar conforme política. Se backup excede spool, usar streaming seguro ou recurso dedicado. Não preencher disco com arquivos mestres. Monitorar inodes, I/O e espaço livre; aumentar disco/mover DB antes de saturação.
 
@@ -132,7 +135,7 @@ Volumes não são backups. Compose down -v e reset proibidos em produção sem p
 
 ## 8. Redes e exposição
 
-Redes Compose propostas edge, application e data. Proxy edge e application quando necessário; web/API conectadas conforme fluxo; DB somente data; API/worker conectam data; worker sem ingress público. Rede data sem egress direto se compatível com backup/operabilidade, serviços com egress necessário usam rede própria; não confundir internal network com firewall absoluto. Publicar apenas 80/443 para aplicação, acesso SSH/infra privado preferencial ou restrito de emergência. Não publicar 5432, portas internas Node, Portainer ou dashboard Traefik. Docker port publishing pode contornar regras de firewall do host; testar a exposição efetiva externamente e aplicar política em cadeia apropriada/firewall do provedor. DNS e domínio fictício hana.example, /admin, /api/v1, /api/webhooks/*; domínios reais e CDN a decidir. TLS e headers conforme SECURITY. Não criar VPN entre dispositivos consumidores e HANA. NETWORK_TOPOLOGY detalha matriz de origem/destino, portas e trust boundaries.
+Redes Compose propostas edge, application, data, egress e catalog-data. Grafo somente catalog-data, acessado por API/worker e backup autorizado. Proxy edge e application quando necessário; web/API conectadas conforme fluxo; DB somente data; API/worker conectam data; worker sem ingress público. Rede data sem egress direto se compatível com backup/operabilidade, serviços com egress necessário usam rede própria; não confundir internal network com firewall absoluto. Publicar apenas 80/443 para aplicação, acesso SSH/infra privado preferencial ou restrito de emergência. Não publicar 5432, 7687, 7474, portas internas Node, Portainer ou dashboard Traefik. Docker port publishing pode contornar regras de firewall do host; testar a exposição efetiva externamente e aplicar política em cadeia apropriada/firewall do provedor. DNS e domínio fictício hana.example, /admin, /api/v1, /api/webhooks/*; domínios reais e CDN a decidir. TLS e headers conforme SECURITY. Não criar VPN entre dispositivos consumidores e HANA. NETWORK_TOPOLOGY detalha matriz de origem/destino, portas e trust boundaries.
 
 ## 9. Ambientes e configuração
 
@@ -143,7 +146,7 @@ Redes Compose propostas edge, application e data. Proxy edge e application quand
 | Staging | homologar mesmos digests de release | dados sintéticos, mocks ou sandbox isolado |
 | Production | operação comercial autorizada | provedores reais homologados, dados reais mínimos |
 
-Separar Compose project names, redes, volumes, DB, credenciais, domínios, bot/número, bibliotecas Bunny, merchant e filas. Staging local/temporário inicialmente, VPS separada se necessidade; compartilhamento físico é hipótese com risco de competição de recursos e acesso, exige quota e isolamento. Nunca usar produção como staging, nem utilizar dump real em teste sem base/autorização e anonimização apropriada. Não confundir mock de serviço externo com bypass de negócio; produção falha fechada se adapter habilitado mockado. Variáveis propostas APP_ENV, DATABASE_URL, MEDIA_PROVIDER, WHATSAPP_PROVIDER, TELEGRAM_PROVIDER, PAYMENT_PROVIDER, METADATA_PROVIDER, MEDIA_LOCAL_ROOT conforme DEPLOYMENT. Config schema validado no boot, .env.example sem valores secretos, configuração server-side e public runtime segura separadas. NEXT_PUBLIC_* pode ser incorporada ao bundle; evitar rebuild por ambiente, preferir mesma origem e runtime config não secreta. Segredos reais em mecanismo de deploy/host com permissões restritas, rotacionáveis. Domínios/API versions e configuração rastreáveis em release manifest sem segredos.
+Separar Compose project names, redes, volumes, DB, credenciais, domínios, bot/número, bibliotecas Bunny, merchant e filas. Staging local/temporário inicialmente, VPS separada se necessidade; compartilhamento físico é hipótese com risco de competição de recursos e acesso, exige quota e isolamento. Nunca usar produção como staging, nem utilizar dump real em teste sem base/autorização e anonimização apropriada. Não confundir mock de serviço externo com bypass de negócio; produção falha fechada se adapter habilitado mockado. Variáveis propostas APP_ENV, DATABASE_URL, GRAPH_URI, GRAPH_USER, GRAPH_PASSWORD, MEDIA_PROVIDER, WHATSAPP_PROVIDER, TELEGRAM_PROVIDER, PAYMENT_PROVIDER, METADATA_PROVIDER, MEDIA_LOCAL_ROOT conforme DEPLOYMENT. Config schema validado no boot, .env.example sem valores secretos, configuração server-side e public runtime segura separadas. NEXT_PUBLIC_* pode ser incorporada ao bundle; evitar rebuild por ambiente, preferir mesma origem e runtime config não secreta. Segredos reais em mecanismo de deploy/host com permissões restritas, rotacionáveis. Domínios/API versions e configuração rastreáveis em release manifest sem segredos.
 
 ## 10. Repositório e execução
 
@@ -162,7 +165,7 @@ compose.prod.yaml
 .env.example
 .github/workflows/
 ```
-Dockerfiles multi-stage, lockfile e base versionados, builds reproduzíveis tanto quanto possível, artefatos OCI por digest, SBOM/scan conforme política; imagens não contêm dev secrets ou fixtures volumosas. Registry GHCR candidato. Traefik e PostgreSQL versões fixadas e upgrade deliberado. DEV pode rodar serviços com hot reload, sem exigir credencial Bunny/Meta/pagamento. Production usa imagens construídas por CI a partir do commit aprovado, nunca build no servidor. Promover mesmos digests homologados, migração única, smoke/health e rollback compatível. DEPLOYMENT é referência de release. Não alterar produção diretamente pelo Portainer/SSH como rotina; ação de emergência auditada e reconciliada no repositório.
+Dockerfiles multi-stage, lockfile e base versionados, builds reproduzíveis tanto quanto possível, artefatos OCI por digest, SBOM/scan conforme política; imagens não contêm dev secrets ou fixtures volumosas. Registry GHCR candidato. Traefik, PostgreSQL e SGBD de grafos versões fixadas e upgrade deliberado. DEV pode rodar serviços com hot reload, sem exigir credencial Bunny/Meta/pagamento. Production usa imagens construídas por CI a partir do commit aprovado, nunca build no servidor. Promover mesmos digests homologados, migração única, smoke/health e rollback compatível. DEPLOYMENT é referência de release. Não alterar produção diretamente pelo Portainer/SSH como rotina; ação de emergência auditada e reconciliada no repositório.
 
 ## 11. Observabilidade e administração
 
@@ -180,7 +183,7 @@ Não declarar quantidade de assinantes suportada sem medir. Modelar cargas disti
 | IV | réplicas web/API, balanceador, DB HA/backup adequado | disponibilidade/carga/receita justificam |
 | V | otimizações especializadas, cache/broker/busca | gargalo comprovado e benefício superior à complexidade |
 
-Não escalonar por regra de 100/500/1000 assinantes arbitrária. Indicadores preliminares de investigação (não gatilhos automáticos/SLA): CPU sustentada elevada, RAM livre/reserva insuficiente ou OOM, disco acima de ~70–80% com tendência de crescimento, DB pool/locks, latência de jornadas acima do orçamento, atraso de jobs e impacto no usuário. Definir janela, baseline, tolerância e teste antes de agir. Primeiro otimizar consulta/índice, concorrência, cache apropriado, limites e código; upgrade vertical quando recurso realmente insuficiente; separar serviços por necessidade, não modismo. Separar DB exige rede privada, latência, credenciais, migração, backup e teste; não expor porta pública. API/worker stateless fora de PostgreSQL, locks/lease e sessão centralizada permitem evolução, não garantem escala horizontal automática. CDN dimensiona independentemente, respeitar tarifas e limites.
+Não escalonar por regra de 100/500/1000 assinantes arbitrária. Indicadores preliminares de investigação (não gatilhos automáticos/SLA): CPU sustentada elevada, RAM livre/reserva insuficiente ou OOM, disco acima de ~70–80% com tendência de crescimento, DB pool/locks, latência de jornadas acima do orçamento, atraso de jobs e impacto no usuário. Definir janela, baseline, tolerância e teste antes de agir. Primeiro otimizar consulta/índice, concorrência, cache apropriado, limites e código; upgrade vertical quando recurso realmente insuficiente; separar serviços por necessidade, não modismo. Separar DB exige rede privada, latência, credenciais, migração, backup e teste; não expor porta pública. API/worker stateless fora de PostgreSQL e grafo, locks/lease e sessão centralizada permitem evolução, não garantem escala horizontal automática. CDN dimensiona independentemente, respeitar tarifas e limites.
 
 ## 13. Custos e sustentabilidade
 
@@ -188,7 +191,7 @@ Hostinger + Bunny selecionados, plano/região/preço e contrato vigentes não co
 
 ## 14. Continuidade e riscos
 
-VPS única: falha de host/disco/rede, manutenção, corrupção, erro de deploy, credential compromise, DNS/TLS, saturação e indisponibilidade de provedor. Backups criptografados fora da VPS, política de RPO 1h/RTO 4h preliminar (não SLA); exige WAL/backup frequente e restauração comprovada. Snapshot do host, volume e replica não substituem backup lógico/físico consistente e independente. DB restore e mídia restore separados; reconciliar efeitos externos (pagamento, Bunny, jobs/outbox) após recuperação. Proteger acesso de emergência, secrets e DNS, não depender de um único token/canal. DISASTER_RECOVERY definirá runbook, responsabilidades, testes e limites. Rollback de app só com compatibilidade de schema, não down migration destrutiva. Não prometer continuidade automática do player se API indisponível; tokens válidos podem funcionar até expiração, renovação exige controle. Sem HA inicial explicitamente aceito como risco de arquitetura de referência, reavaliar antes do lançamento.
+VPS única: falha de host/disco/rede, manutenção, corrupção, erro de deploy, credential compromise, DNS/TLS, saturação e indisponibilidade de provedor. Backups criptografados fora da VPS, política de RPO 1h/RTO 4h preliminar (não SLA); exige WAL/backup frequente e restauração comprovada. Snapshot do host, volume e replica não substituem backup lógico/físico consistente e independente. Restore dos dois bancos coordenado com replay/reconciliação; recuperação de mídia separada; reconciliar efeitos externos (pagamento, Bunny, jobs/outbox) após recuperação. Proteger acesso de emergência, secrets e DNS, não depender de um único token/canal. DISASTER_RECOVERY definirá runbook, responsabilidades, testes e limites. Rollback de app só com compatibilidade de schema, não down migration destrutiva. Não prometer continuidade automática do player se API indisponível; tokens válidos podem funcionar até expiração, renovação exige controle. Sem HA inicial explicitamente aceito como risco de arquitetura de referência, reavaliar antes do lançamento.
 
 ## 15. Provisionamento e critérios de aceite
 
@@ -204,4 +207,4 @@ Gate antes de produção: inventário atualizado e owner, host/configuração ra
 
 ## 16. Decisões e pendências
 
-Consolidado: Hostinger+Bunny, monólito modular, cinco containers principais, PostgreSQL, Compose/Traefik referência, DEV mock, promoção PR/CI/staging/production e backup externo. Propostos: RES/CTN/VOL IDs, KVM 2 como sizing inicial, orçamento de memória/disco, Linux Debian/Ubuntu LTS, GHCR, Tailscale, Portainer opcional e monitoramento leve. Pendentes: oferta/plano/região reais, OS/versões, domínio, host de staging, registry, credenciais, storage de objetos/backup, limites Docker/DB/worker, métricas/alertas, RPO/RTO, orçamento e capacidade. Resolver por evidência, não considerar esta baseline infraestrutura já provisionada. Próximos documentos NETWORK_TOPOLOGY, SECURITY, PERFORMANCE_BUDGET e DISASTER_RECOVERY; DEPLOYMENT já registrado. Nenhum servidor, container, domínio, conta paga, credencial ou benchmark foi criado por este documento.
+Consolidado: Hostinger+Bunny, monólito modular, seis containers principais, PostgreSQL + grafo, Compose/Traefik referência, DEV mock, promoção PR/CI/staging/production e backup externo. Propostos: RES/CTN/VOL IDs, 4 vCPU/16 GiB como sizing inicial, orçamento de memória/disco, Linux Debian/Ubuntu LTS, GHCR, Tailscale, Portainer opcional e monitoramento leve. Pendentes: oferta/plano/região reais, OS/versões, domínio, host de staging, registry, credenciais, storage de objetos/backup, limites Docker/DB/worker, métricas/alertas, RPO/RTO, orçamento e capacidade. Resolver por evidência, não considerar esta baseline infraestrutura já provisionada. Próximos documentos NETWORK_TOPOLOGY, SECURITY, PERFORMANCE_BUDGET e DISASTER_RECOVERY; DEPLOYMENT já registrado. Nenhum servidor, container, domínio, conta paga, credencial ou benchmark foi criado por este documento.
