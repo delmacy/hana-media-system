@@ -47,6 +47,26 @@ Diagrama de dependências de integração, não sequência rígida. EP-02 protó
 | WP-00-09 | Mock Foundation | 00-05/06/07 | ports/adapters mínimos de mídia/canais/financeiro/metadados, fixtures/clock, fail closed prod; cenários completos nas fatias seguintes | AGT-009 |
 | WP-00-10 | Foundation Acceptance | 00-01..09 | clone/setup, CI positivo e negativo proposital em branch descartável autorizada, integração real dos dois bancos e prova de que gate bloqueia falha | AGT-011/012 |
 
+### Decomposição executável proposta para aprovação de execução
+
+Cada subtask produz um PR revisável; IDs WP permanecem como agrupadores. Dependência `Txx` significa aceite integrado da tarefa correspondente. Os gates são bloqueantes: não iniciar consumidor antes da evidência do pré-requisito.
+
+| Tarefa | Pacote / caminhos previstos | Dependências | Aceite verificável e regressão | Gate |
+|---|---|---|---|---|
+| EP00-T01 | Baseline e convenções; README, índice, decisões, contribuição, templates | Nenhuma | Inventário reflete o commit; decisões aprovadas separadas de candidatos; templates exigem refs, escopo, aceite e testes; links relativos válidos | G00-A: governança publicada |
+| EP00-T02 | Workspace e runtime; package manager, Node, scripts e `.gitignore` | T01 | Clone limpo instala por lockfile; scripts comuns falham em erro; nenhuma mídia/segredo/.env local entra no Git | G00-B: clone reproduzível |
+| EP00-T03 | Compose DEV; PostgreSQL e Neo4j candidato em redes privadas/volumes próprios | T02; versões/edição documentadas | `compose config` válido; healthchecks; sem portas públicas por padrão; credenciais sintéticas por env; reset restrito a DEV e testado sem tocar dados fora do projeto | G00-C: bancos locais isolados |
+| EP00-T04 | Persistência SQL; schema/migrations/seed mínimos | T03; escolha ORM aprovada tecnicamente | migration em banco vazio e upgrade; seed idempotente; teste com PostgreSQL real; prova de autoridade SQL conforme ADR-DATA-001 | G00-D: SQL validado |
+| EP00-T05 | Persistência grafo; driver, migração/constraints e fixtures descritivas | T03; versão/edição Neo4j validadas | testes no Neo4j real; IDs estáveis; nenhum direito/entitlement no grafo; scripts de banco vazio e upgrade/reconciliação documentados | G00-E: grafo validado |
+| EP00-T06 | Contratos compartilhados; erros, IDs, eventos e limites server/client | T02; decisão de formato | tipos/validação exercitados; nenhum segredo ou implementação de provedor atravessa contrato; teste unitário e contrato | G00-F: contratos estáveis |
+| EP00-T07 | Skeleton web Next.js, API NestJS e worker NestJS | T02, T06 | lint, typecheck e build executam; readiness verifica dependências sem expor segredo; teste unitário smoke; worker não duplica lógica de API | G00-G: aplicações mínimas |
+| EP00-T08 | Test harness e fixtures sintéticas | T02, T03, T04, T05 conforme suite | comandos unit/integração documentados; isolamento e limpeza confirmados; regressão para conexão indisponível e fixtures proibidas em produção | G00-H: testes confiáveis |
+| EP00-T09 | CI incremental e checks de PR | T02; T07/T08 incrementais | Actions executa lint, tipos, build, testes e Compose conforme prontidão; integração real dos dois bancos; check agregado falha em job falho/cancelado/ausente; Actions pinadas por SHA e permissões mínimas | G00-I: CI bloqueante |
+| EP00-T10 | Adapters mock-first (pagamento, mídia, canal, metadados) | T06, T07, T08 | contrato compartilhado; cenários determinísticos sucesso/timeout/duplicidade; regra de domínio idêntica; configuração prod rejeita mock; testes negativos | G00-J: mocks sem bypass |
+| EP00-T11 | Aceitação de fundação e integração ponta a ponta | T01–T10 | clone/setup documentados reproduzidos; bancos reais descartáveis; CI positivo e falho demonstrados em branches de teste; revisão independente; evidência nos PRs | GATE-00 |
+
+Ordem crítica: T01 → T02 → T03 → T04/T05; T02 → T06 → T07; T03–T05 → T08; T02 e T07/T08 → T09 incremental; T06–T08 → T10; todos → T11. T04/T05 podem ocorrer em paralelo apenas após T03 e ownership separado. Não fixar candidato técnico pendente sem registrar evidência e decisão. Ambiente local atual não tem Docker instalado; execução de T03 em diante dependerá de runner Docker disponível, mas especificação e validação estática podem avançar sem alegar teste de runtime.
+
 Dependências abreviadas 00-xx = WP-00-xx. WP-00-08 inicia assim que scripts reais existirem, não ao final. Se regras de proteção ou merge checks indisponíveis, documentar limitação e aprovar mecanismo alternativo antes de integrar código crítico. Não criar workflows de deploy que finjam operar com host/registry inexistentes: release-build/staging/promote evoluem quando pré-requisitos existirem. Ferramentas candidatas: pnpm workspace, Drizzle, Neo4j driver oficial, Vitest/Jest por necessidade, Playwright, Testing Library, Storybook, k6; validar versões/licenças, não instalar redundâncias. Resolver paths infra/ e compose.prod.yaml vs compose.production.yaml na fundação, uma convenção canônica, não árvores duplicadas.
 
 GATE-00: ambiente inicial reproduzível, dois bancos reais descartáveis, aplicação mínima, contratos, fixtures, CI executado e gate verificado, configuração/segurança mínimas. Evidência: PRs, run IDs, smoke, versões, comandos e riscos. Não requer compra de VPS ou provedor.
