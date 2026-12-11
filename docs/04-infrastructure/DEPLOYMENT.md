@@ -1,7 +1,7 @@
 # HANA Media System — Deployment Engineering
 
 **ID:** INF-DEP-001
-**Versão:** 0.2.0
+**Versão:** 0.2.1
 **Data:** 2026-12-11
 **Status:** Fluxo de entrega e desenvolvimento com mocks aprovado; mecanismos detalhados são especificação inicial para revisão e implementação.
 **Dependências:** [SYSTEM_ARCHITECTURE](../03-engineering/SYSTEM_ARCHITECTURE.md), [MVP_SCOPE](../01-product/MVP_SCOPE.md).
@@ -38,6 +38,7 @@ PR valida o candidato à integração; o merge pode produzir commit distinto, po
 |---|---|---|---|---|
 | web/api/worker | local Compose / hot reload | containers efêmeros | imagens candidatas | mesmas imagens aprovadas |
 | PostgreSQL | volume local | banco descartável | banco isolado, dados sintéticos | persistente |
+| Graph database | volume local | instância descartável | grafo isolado, fixtures | persistente |
 | Mídia | filesystem + servidor HTTP | fixtures pequenas | mock e biblioteca Bunny de teste | Bunny Stream |
 | WhatsApp | mock | mock | mock/número de teste | Cloud API aprovada |
 | Telegram | mock | mock | mock/bot separado | bot oficial |
@@ -53,7 +54,7 @@ Definir portas de aplicação antes de implementar adaptadores. Contratos compar
 
 Separar três níveis:
 1. Fixtures de frontend para desenvolver sem backend, usando camada de acesso a dados comum.
-2. Backend real com PostgreSQL e adaptadores externos simulados, exercitando regras reais.
+2. Backend real com PostgreSQL, grafo e adaptadores externos simulados, exercitando regras reais.
 3. Backend integrado a sandbox/teste real e finalmente produção.
 
 Não implementar lógica de negócios paralela nos mocks. Mocks não devem depender de serviços externos. Permitir simulação determinística por cenário, reset/seed reproduzível, inspeção de eventos e falhas; controles de mock disponíveis apenas em ambiente não produtivo, isolados e autenticados quando remotos. Nenhum modo misto em produção capaz de simular pagamento, autorização, identidade ou publicação.
@@ -149,7 +150,7 @@ main como branch integrável/protegida conforme recursos da conta. Branch de tra
 Etapas propostas, paralelizar quando útil:
 - checkout com permissões mínimas, instalação por lockfile, lint, formatação, typecheck.
 - testes unitários de regras e funções críticas.
-- PostgreSQL efêmero: migrações desde banco vazio e cenário de atualização; testes de integração e invariantes.
+- PostgreSQL e grafo efêmeros: migrações/constraints desde bancos vazios e cenário de atualização; testes de integração, referências, consistência e invariantes.
 - testes de contrato dos adaptadores mockados, com eventos e erros.
 - E2E de jornadas críticas com fixtures: catálogo, login, pagamento simulado, entitlement, ingestão e publicação, reprodução, progresso, cancelamento/revogação.
 - build de web/api/worker e validação de configuração Compose.
@@ -159,7 +160,7 @@ PR de fork/código não confiável não recebe secrets de produção nem executa
 
 ## 11. Build e promoção de release
 
-Após merge e checks, workflow confiável constrói imagens de web/api/worker, registra em registry (GHCR proposto), tags de commit/release e digest imutável. Registrar manifesto de release com commit, digests, revisão de schema, resultado de testes e versão/configuração esperada. Não usar latest como identidade da implantação. Não embutir segredos em imagens, layers ou logs. Staging recebe manifesto e configuração própria.
+Após merge e checks, workflow confiável constrói imagens de web/api/worker, registra em registry (GHCR proposto), tags de commit/release e digest imutável. Registrar manifesto de release com commit, digests, revisões dos modelos SQL/grafo, resultado de testes e versão/configuração esperada. Não usar latest como identidade da implantação. Não embutir segredos em imagens, layers ou logs. Staging recebe manifesto e configuração própria.
 
 ## 12. Homologação em staging
 
@@ -169,13 +170,13 @@ Critérios mínimos: build reproduzível, testes obrigatórios verdes, migraçõ
 
 ## 13. Deploy de produção
 
-Disparo de promoção manual/aprovada para manifesto já homologado, por workflow confiável. Credenciais e environment restritos, host conhecido/SSH key dedicada ou mecanismo seguro equivalente, host key verificada. Deploy com exclusão mútua por ambiente; não executar dois deploys simultâneos. Pré-checagem de disco/memória/configuração, backup verificável conforme risco da migração, pull por digest, migrator único, atualização Compose, health checks e smoke pós-deploy. Registrar versão anterior, nova versão, operador, data e resultado. Aplicar políticas de proteção de branches e environments quando disponíveis. Não usar imagens ou volumes de staging como dados de produção.
+Disparo de promoção manual/aprovada para manifesto já homologado, por workflow confiável. Credenciais e environment restritos, host conhecido/SSH key dedicada ou mecanismo seguro equivalente, host key verificada. Deploy com exclusão mútua por ambiente; não executar dois deploys simultâneos. Pré-checagem de disco/memória/configuração, backup verificável dos dois bancos conforme risco da migração, pull por digest, migrator único, atualização Compose, health checks e smoke pós-deploy. Registrar versão anterior, nova versão, operador, data e resultado. Aplicar políticas de proteção de branches e environments quando disponíveis. Não usar imagens ou volumes de staging como dados de produção.
 
 ## 14. Migrações, rollback e recuperação
 
 Migrações versionadas e testadas em staging. Preferir expand/contract: adicionar estruturas compatíveis, migrar dados, alterar consumidores e remover antigas somente em release posterior. Evitar operações destrutivas automáticas. Backup externo e teste de restauração; plano de migração com impacto, reversibilidade e tempo esperado.
 
-Rollback de app repõe digests anteriores apenas se schema e dados forem compatíveis. Não executar down migration destrutiva automaticamente. Se incompatível, correção progressiva ou recuperação controlada com análise de perda de dados; reconciliar eventos financeiros e mídia externos após restauração. Preservar logs sem segredos. Janela de manutenção quando necessária; Compose em VPS única não garante zero downtime.
+Rollback de app repõe digests anteriores apenas se os dois modelos e dados forem compatíveis. Não executar down migration destrutiva automaticamente. Se incompatível, correção progressiva ou recuperação controlada com análise de perda de dados; reconciliar eventos financeiros e mídia externos após restauração. Preservar logs sem segredos. Janela de manutenção quando necessária; Compose em VPS única não garante zero downtime.
 
 ## 15. Evolução do desenvolvimento por entregas
 
@@ -183,7 +184,7 @@ Rollback de app repõe digests anteriores apenas se schema e dados forem compat�
 |---|---|---|
 | E0 | Repositório, contratos, Compose dev, seeds, CI básico | setup local reproduzível, checks |
 | E1 | Frontend com fixtures e mock API | navegação, catálogo, Work Hub, player local |
-| E2 | Backend de acervo + PostgreSQL + pasta de mídia | ficha, lote, estados, publicação, reprodução autorizada |
+| E2 | Backend de acervo + grafo + refs PostgreSQL + pasta de mídia | ficha, lote, estados, publicação, reprodução autorizada |
 | E3 | Identidade, comercial/financeiro, canais e pagamento simulados | jornada completa, entitlement, comandos e testes de falha |
 | E4 | Bunny Stream real em teste | upload direto, transcodificação, proteção e reprodução verificadas |
 | E5 | WhatsApp/Telegram reais de teste e pagamento sandbox | webhooks, login, conciliação e política de canais homologados |
