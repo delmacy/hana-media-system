@@ -1,12 +1,12 @@
 # HANA Media System — Network Topology
 
 **ID:** INF-NET-001
-**Versão:** 0.2.0
+**Versão:** 0.2.1
 **Data:** 2026-12-11
 **Status:** baseline de topologia e política de conectividade; configuração, endereços e testes pendentes de provisionamento.
 **Referências:** [Infrastructure](INFRASTRUCTURE.md), [Deployment](DEPLOYMENT.md), [System Architecture](../03-engineering/SYSTEM_ARCHITECTURE.md), [Backend Architecture](../03-engineering/BACKEND_ARCHITECTURE.md), [Media Architecture](../03-engineering/MEDIA_ARCHITECTURE.md), [Identity and Access](../03-engineering/IDENTITY_AND_ACCESS.md), [Channel Gateway](../03-engineering/CHANNEL_GATEWAY.md), [Payment Architecture](../03-engineering/PAYMENT_ARCHITECTURE.md), [Platform Compatibility](../03-engineering/PLATFORM_COMPATIBILITY.md).
 
-> **Revisão arquitetural ADR-DATA-001 (2026-12-11):** Adicionar NET-007 catalog-data, rede privada de hana-graph, API/worker e backup autorizado quando necessário. CTN-009 não participa de edge, application ou rede pública. Bolt TCP 7687 interno (Neo4j candidato); console HTTP 7474 somente administração privada quando necessário; nenhuma porta publicada na internet. PostgreSQL continua NET-003. Frontend não acessa diretamente nenhum banco. FLW-022 API->grafo e FLW-023 worker->grafo TCP 7687 internos; FLW-024 backup autorizado->grafo conforme método/edição homologados. FW-005/006/009 aplicam-se a ambos. Diagrama/inventário anterior não exaustivo; isolamento e negativos de exposição pública dos dois bancos são gate. ARQ-11 prevalece. [ARQ-11 — Knowledge Graph Architecture](../03-engineering/KNOWLEDGE_GRAPH_ARCHITECTURE.md).
+> **Revisão arquitetural ADR-DATA-001 (2026-12-11):** Adicionar NET-007 catalog-data, rede privada de hana-graph, API/worker e backup autorizado quando necessário. CTN-009 não participa de edge, application ou rede pública. Bolt TCP 7687 interno (Neo4j candidato); console HTTP 7474 somente administração privada quando necessário; nenhuma porta publicada na internet. PostgreSQL continua NET-003. Frontend não acessa diretamente nenhum banco. FLW-022 API->grafo e FLW-023 worker->grafo TCP 7687 internos; FLW-024 backup autorizado->grafo conforme método/edição homologados. FW-005/006/009 aplicam-se a ambos. Diagrama e inventário incluem o novo segmento; isolamento e negativos de exposição pública dos dois bancos são gate. ARQ-11 prevalece. [ARQ-11 — Knowledge Graph Architecture](../03-engineering/KNOWLEDGE_GRAPH_ARCHITECTURE.md).
 
 ## 1. Objetivo e invariantes
 
@@ -28,7 +28,7 @@ NET-nnn identifica rede ou segmento lógico; FLW-nnn identifica fluxo autorizado
 | NET-006 | public | internet, ingress e endpoints de provedores externos |
 | NET-007 | catalog-data | bridge privada de grafo, API/worker e backup quando necessário |
 
-NET-005 não é necessariamente uma bridge Docker; NET-006 não é rede Compose. edge permite saída necessária ao proxy para DNS/ACME, não autoriza tráfego irrestrito dos demais participantes. Segmentos propostos: a configuração efetiva deve ser validada. Bridges compartilhadas permitem conectividade entre participantes, não impõem por si ACL por fluxo. NET-002 e NET-003 podem ser internal: true, desde que fluxos necessários e resolução funcionem; não assumir que internal impede saída de container multihomed por outra rede. Para controle estrito de fluxos entre pares/portas, usar firewall/política de rede compatível com Docker e testar. NET-001/004 com egress quando necessário; restringir ou combinar redes somente se a simplificação mantiver a política.
+NET-005 não é necessariamente uma bridge Docker; NET-006 não é rede Compose. edge permite saída necessária ao proxy para DNS/ACME, não autoriza tráfego irrestrito dos demais participantes. Segmentos propostos: a configuração efetiva deve ser validada. Bridges compartilhadas permitem conectividade entre participantes, não impõem por si ACL por fluxo. NET-002, NET-003 e NET-007 podem ser internal: true, desde que fluxos necessários e resolução funcionem; não assumir que internal impede saída de container multihomed por outra rede. Para controle estrito de fluxos entre pares/portas, usar firewall/política de rede compatível com Docker e testar. NET-001/004 com egress quando necessário; restringir ou combinar redes somente se a simplificação mantiver a política.
 
 ## 3. Topologia de referência
 
@@ -58,22 +58,23 @@ Bunny webhook ingress is control traffic only. Consumer HLS and operator TUS may
 
 ## 4. Membership and trust boundaries
 
-| Container | Edge | Application | Data | Egress | Published ports |
+| Container | Edge | Application | Data | Egress | Catalog-data | Published ports |
 |---|---|---|---|---|---|
-| CTN-001 hana-proxy | yes | no by default | no | via edge for ACME/DNS | 80/443 |
-| CTN-002 hana-web | yes | yes | no | none required by core baseline; constrain edge egress | none |
-| CTN-003 hana-api | yes | yes | yes | yes | none |
-| CTN-004 hana-worker | no | no by default | yes | yes | none |
-| CTN-005 hana-db | no | no | yes | no | none |
-| CTN-006 backup job | no | no | if required | if upload required | none |
-| CTN-007 Portainer optional | no public edge | no by default | no | if needed | private only |
-| CTN-008 monitoring optional | only if explicitly required | as needed | as needed | as needed | private only |
+| CTN-001 hana-proxy | yes | no by default | no | via edge for ACME/DNS | no | 80/443 |
+| CTN-002 hana-web | yes | yes | no | none required by core baseline; constrain edge egress | no | none |
+| CTN-003 hana-api | yes | yes | yes | yes | yes | none |
+| CTN-004 hana-worker | no | no by default | yes | yes | yes | none |
+| CTN-005 hana-db | no | no | yes | no | no | none |
+| CTN-006 backup job | no | no | if required | if upload required | if required | none |
+| CTN-007 Portainer optional | no public edge | no by default | no | if needed | no | private only |
+| CTN-008 monitoring optional | only if explicitly required | as needed | as needed | as needed | if required | private only |
+| CTN-009 hana-graph | no | no | no | no | yes | none |
 
-NET-001 allows proxy -> web/API. NET-002 is intended for SSR/server-to-server web -> API; since web and API also share edge, this is a logical distinction, not a hard isolation boundary. If stronger segmentation required, use dedicated ingress networks per target or explicit rules; do not claim bridge membership alone enforces direction. Web must never join data or use DATABASE_URL. DB not attached to public/egress. Worker no inbound public ports. API and worker need external providers; do not use privileged containers or host networking merely to simplify communication. Management overlay terminates on host, not every container. No published DB port even for dev unless loopback-bound and explicitly needed.
+NET-001 allows proxy -> web/API. NET-002 is intended for SSR/server-to-server web -> API; since web and API also share edge, this is a logical distinction, not a hard isolation boundary. If stronger segmentation required, use dedicated ingress networks per target or explicit rules; do not claim bridge membership alone enforces direction. Web must never join data/catalog-data or use database credentials. DB not attached to public/egress. Worker no inbound public ports. API and worker need external providers; do not use privileged containers or host networking merely to simplify communication. Management overlay terminates on host, not every container. No published DB port even for dev unless loopback-bound and explicitly needed.
 
 ## 5. Ports and flow matrix
 
-Ports are baseline proposals (Traefik 80/443, Next 3000, API 8080, PostgreSQL 5432); align Compose, service bindings, healthchecks and config. Internal ports not published, Docker DNS service names instead of static container IPs. Source/destination below describe allowed intention, not rules already installed.
+Ports are baseline proposals (Traefik 80/443, Next 3000, API 8080, PostgreSQL 5432, Neo4j candidate Bolt 7687; console 7474 private only); align Compose, service bindings, healthchecks and config. Internal ports not published, Docker DNS service names instead of static container IPs. Source/destination below describe allowed intention, not rules already installed.
 
 | ID | Source | Destination | Protocol / port | Purpose |
 |---|---|---|---|---|
@@ -175,7 +176,7 @@ Minimal public health response without internal hostnames, DB details or build s
 Before production:
 - Verify public DNS/TLS and redirect, valid cert and renewal procedure; IPv4/IPv6 separately where enabled.
 - External authorized exposure check: 80/443 intended; SSH not broadly public, 5432/3000/8080 and infrastructure consoles inaccessible. Check actual Docker/firewall behavior, not only compose file.
-- Verify positive flows proxy->web/API, web server->API, API/worker->DB, authorized provider outbound, backup external. Verify negatives web->DB, public->DB/worker/console, staging->prod DB and disallowed ingress. Where shared bridges permit lateral paths, either enforce required isolation or explicitly record accepted risk; don't claim deny without test.
+- Verify positive flows proxy->web/API, web server->API, API/worker->DB, authorized provider outbound, backup external. Verify negatives web->either DB, public->either DB/worker/console, staging->prod DB and disallowed ingress. Where shared bridges permit lateral paths, either enforce required isolation or explicitly record accepted risk; don't claim deny without test.
 - Verify route boundaries, unknown host/path, webhook verification, raw body, body limits, forwarded-header spoofing, CORS/CSRF as applicable.
 - Browser network trace demonstrates HLS/TUS direct to Bunny, signed resources protected, no bytes through VPS. Test denied segments/variants and no public origin fallback.
 - Verify admin private access, revoke operator/device, emergency console and firewall rollback; test CI deploy identity separately, no production access from untrusted PR.
@@ -186,4 +187,4 @@ Evidence: commit/digest, environment, network config revision, flow ID, expected
 
 ## 13. Decisions and pending work
 
-Consolidated: Hostinger+Bunny, Traefik/Compose reference, direct media traffic, PostgreSQL private, API/worker separated, isolated environments and controlled CI/staging/production promotion. Proposed: NET/FLW/RTE/FW IDs, five logical internal/management segments plus public, port 8080 API and 3000 web, domain/path examples, file provider preference, Tailscale, egress policy and firewall design. Pending: real domain/DNS, VPS region/OS, IP/IPv6, actual Compose network layout and CIDRs if necessary, TLS challenge, firewall backend and rules, overlay eligibility/ACL, deploy access, backup destination, provider hostnames/callbacks, metrics/alerts and test evidence. No domain, firewall, VPN, route, certificate, server or container was configured by this document. Next SECURITY.md details threat model, authentication, secrets, hardening, privacy and security gates.
+Consolidated: Hostinger+Bunny, Traefik/Compose reference, direct media traffic, PostgreSQL private, API/worker separated, isolated environments and controlled CI/staging/production promotion. Proposed: NET/FLW/RTE/FW IDs, six logical internal/management segments plus public, port 8080 API and 3000 web, domain/path examples, file provider preference, Tailscale, egress policy and firewall design. Pending: real domain/DNS, VPS region/OS, IP/IPv6, actual Compose network layout and CIDRs if necessary, TLS challenge, firewall backend and rules, overlay eligibility/ACL, deploy access, backup destination, provider hostnames/callbacks, metrics/alerts and test evidence. No domain, firewall, VPN, route, certificate, server or container was configured by this document. Next SECURITY.md details threat model, authentication, secrets, hardening, privacy and security gates.
