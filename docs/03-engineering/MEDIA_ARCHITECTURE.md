@@ -1,14 +1,14 @@
 # HANA Media System — Media Architecture
 
 **ID:** ARQ-05
-**Versão:** 0.1.0
+**Versão:** 0.1.1
 **Data:** 2026-12-11
 **Status:** baseline audiovisual consolidada; parâmetros de encoding, segurança, limites e custos sujeitos a homologação.
 **Referências:** [MVP Scope](../01-product/MVP_SCOPE.md), [System Architecture](SYSTEM_ARCHITECTURE.md), [Backend Architecture](BACKEND_ARCHITECTURE.md), [Frontend Architecture](FRONTEND_ARCHITECTURE.md), [Data Architecture](DATA_ARCHITECTURE.md), [Interaction Spec](../02-design/INTERACTION_SPEC.md), [Component Registry](../02-design/COMPONENT_REGISTRY.md), [Deployment](../04-infrastructure/DEPLOYMENT.md).
 
 ## 1. Escopo e princípios
 
-Hostinger executa o plano de controle HANA; Bunny Stream é o provedor escolhido para processamento, armazenamento e entrega audiovisual. Browser envia upload autorizado diretamente ao provedor e recebe segmentos diretamente da CDN. Não usar VPS, Next.js ou banco como proxy de vídeo nem transcodificar acervo na VPS. PostgreSQL mantém identidade, metadados, estados, direitos, referências externas, autorizações e progresso. Acervo exclusivamente próprio ou licenciado, com direitos verificados por mídia, território, período e canal. Ficha editorial independente da mídia; cadastro não autoriza reprodução.
+Hostinger executa o plano de controle HANA; Bunny Stream é o provedor escolhido para processamento, armazenamento e entrega audiovisual. Browser envia upload autorizado diretamente ao provedor e recebe segmentos diretamente da CDN. Não usar VPS, Next.js ou banco como proxy de vídeo nem transcodificar acervo na VPS. Grafo mantém identidade descritiva do catálogo, episódios e metadados editoriais. PostgreSQL mantém referências de identidade do catálogo, metadados técnicos, estados, direitos, referências externas de mídia, autorizações e progresso, conforme ARQ-11. Acervo exclusivamente próprio ou licenciado, com direitos verificados por mídia, território, período e canal. Ficha editorial independente da mídia; cadastro não autoriza reprodução.
 
 MVP inclui player universal, ingestão em lote, validação, publicação integral/progressiva/programada, autorização, ABR, legendas/áudio quando disponíveis e continuidade. Não implementar DRM, segundo provedor ou formatos futuros por antecipação; DRM torna-se condição de publicação se licença exigir. Compatibilidade TV, PWA offline de mídia, recursos contextuais avançados e qualidade 4K não são obrigações de lançamento.
 
@@ -136,7 +136,7 @@ Rede Volume candidata por custo, Standard alternativa se QoE exigir. Validar no 
 | token expirado | revalidar sessão/direito, renovar ou negar |
 | direitos expirados/revogados | suspender publicação e impedir nova autorização |
 | mídia substituída | versão nova validada, trocar referência ativa atomically, preservar episódio |
-| restore PostgreSQL | reconciliar referências Bunny, pagamentos e publicação, não reprocessar cegamente |
+| restore dos bancos | reconciliar referências grafo/SQL, Bunny, pagamentos e publicação, não reprocessar cegamente |
 
 Backup de metadados não é backup de vídeo. Definir política de masters autorizados, cópia independente quando contratualmente permitida, checksum/inventário, retenção e restore. Storage redundante/replicação na mesma conta não equivale a backup independente. Não manter originais do acervo na VPS. Não apagar master antes de política de recuperação definida. Recuperação de mídia é separada do RPO/RTO do banco. Exclusões autorizadas e auditadas; avaliar obrigações de expiração/licença e eliminar cópias conforme contrato.
 
