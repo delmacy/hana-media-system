@@ -1,7 +1,7 @@
 # HANA Media System — Deployment Engineering
 
 **ID:** INF-DEP-001
-**Versão:** 0.2.1
+**Versão:** 0.2.2
 **Data:** 2026-12-11
 **Status:** Fluxo de entrega e desenvolvimento com mocks aprovado; mecanismos detalhados são especificação inicial para revisão e implementação.
 **Dependências:** [SYSTEM_ARCHITECTURE](../03-engineering/SYSTEM_ARCHITECTURE.md), [MVP_SCOPE](../01-product/MVP_SCOPE.md).
@@ -147,6 +147,8 @@ main como branch integrável/protegida conforme recursos da conta. Branch de tra
 
 ## 10. CI — validação de PR
 
+**Regra aprovada em 2026-12-11:** testes automatizados e prevenção de regressões são obrigatórios desde EP-00. Cada fatia funcional inclui testes novos e regressão dos consumidores afetados; cada correção de bug inclui reprodução automatizada quando viável. Configurar checks obrigatórios de GitHub Actions e proteção da main, verificando que falhas, cancelamentos e skips indevidos impeçam merge/promoção. Não aceitar testes vazios, desabilitar assertivas ou usar mocks como bypass. A suíte cresce com as funcionalidades implementadas, com PostgreSQL e grafo reais descartáveis e mocks externos. Ver [QA-001 — Testing Strategy](../05-planning/TESTING_STRATEGY.md).
+
 Etapas propostas, paralelizar quando útil:
 - checkout com permissões mínimas, instalação por lockfile, lint, formatação, typecheck.
 - testes unitários de regras e funções críticas.
@@ -182,7 +184,7 @@ Rollback de app repõe digests anteriores apenas se os dois modelos e dados fore
 
 | Etapa | Entrega | Evidência de avanço |
 |---|---|---|
-| E0 | Repositório, contratos, Compose dev, seeds, CI básico | setup local reproduzível, checks |
+| E0 | Repositório, contratos, Compose dev, seeds, CI básico | setup local reproduzível, workflows executáveis e gates verificados em PR positivo e negativo |
 | E1 | Frontend com fixtures e mock API | navegação, catálogo, Work Hub, player local |
 | E2 | Backend de acervo + grafo + refs PostgreSQL + pasta de mídia | ficha, lote, estados, publicação, reprodução autorizada |
 | E3 | Identidade, comercial/financeiro, canais e pagamento simulados | jornada completa, entitlement, comandos e testes de falha |
