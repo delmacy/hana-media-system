@@ -1,6 +1,6 @@
 # HANA Media System — MVP Scope
 
-**Versão:** 0.2.0
+**Versão:** 0.2.1
 **Identificador:** PROD-002
 **Data:** 2026-12-11
 **Status:** Escopo de lançamento aprovado; requisitos detalhados e decisões técnicas pendentes conforme indicação.
@@ -131,7 +131,7 @@ Registrar desde o MVP dados operacionais necessários à assinatura, pagamentos 
 
 Site responsivo como referência. Telegram Mini App, WhatsApp via links e autenticação compatível, PWA: canais previstos, homologação e prioridade exatas pendentes. Respeitar políticas de plataformas e validar reprodução, gestos, autenticação e pagamentos. Smart TV / Media Station X mediante homologação, sem bloquear o site por incompatibilidade específica; aplicativos nativos fora do escopo imediato.
 
-Referência tecnológica a detalhar nos documentos de engenharia: Next.js, React, TypeScript, Tailwind/shadcn, NestJS modular, PostgreSQL, HTML5 Video/HLS, Docker/Traefik e Bunny Stream como candidato. Não assumir integração ou desempenho já testados.
+Referência tecnológica a detalhar nos documentos de engenharia: Next.js, React, TypeScript, Tailwind/shadcn, NestJS modular, PostgreSQL transacional e grafo canônico do catálogo (ADR-DATA-001/ARQ-11; Neo4j candidato), HTML5 Video/HLS, Docker/Traefik e Bunny Stream como candidato. Não assumir integração ou desempenho já testados.
 
 ## 8. Evolução planejada — explicitamente fora do lançamento
 
