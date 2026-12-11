@@ -1,7 +1,7 @@
 # HANA Media System — Backend Architecture
 
 **ID:** ARQ-03
-**Versão:** 0.2.0
+**Versão:** 0.2.1
 **Data:** 2026-12-11
 **Status:** baseline de engenharia consolidada; contratos detalhados, regras quantitativas e ferramentas auxiliares a validar por entrega.
 **Referências:** [MVP Scope](../01-product/MVP_SCOPE.md), [System Architecture](SYSTEM_ARCHITECTURE.md), [Frontend Architecture](FRONTEND_ARCHITECTURE.md), [Deployment](../04-infrastructure/DEPLOYMENT.md), [Screen Specifications](../02-design/SCREEN_SPECIFICATIONS.md), [Component Registry](../02-design/COMPONENT_REGISTRY.md).
@@ -19,7 +19,7 @@ Princípios: responsabilidade única, composição de casos de uso, contratos ex
 - Presentation: controllers REST, DTOs, validation, guards, webhooks, command handlers dos canais, serialização e erros.
 - Application: comandos, consultas, casos de uso, coordenação entre módulos e fronteiras transacionais.
 - Domain: entidades, value objects, políticas e invariantes; não depender de HTTP, SDK de fornecedor ou repositórios concretos.
-- Infrastructure: repositórios PostgreSQL, clientes de terceiros, jobs, adaptadores, configuração, observabilidade.
+- Infrastructure: repositórios PostgreSQL e grafo, clientes de terceiros, jobs, adaptadores, configuração, observabilidade.
 - Composition root: módulos NestJS e injeção de dependências conectam contratos às implementações; configuração validada.
 
 Não impor quatro diretórios vazios por módulo. Módulos CRUD simples podem usar estrutura direta; separar regras complexas, integrações e invariantes quando necessário. Controllers finos; nenhuma regra financeira, autorização ou publicação exclusiva do frontend ou controller. Dependências de código da infraestrutura apontam para portas internas, não domínio para implementações externas. Comunicação interna por interfaces/injeção, não HTTP entre módulos do mesmo processo.
@@ -163,7 +163,7 @@ apps/worker/src/
 packages/
   contracts/       # DTOs públicos, client-safe
   domain/          # regras compartilhadas apenas no servidor
-  database/        # schema, migrations, repos conforme propriedade
+  database/        # relational/ e graph/; migrations e repos por autoridade
   integrations/    # portas/implementações conforme direção de dependência
   testing/         # fixtures, builders e cenários
   config/
@@ -281,29 +281,29 @@ Contratos versionados, sem filas futuras vazias. Eventos são fatos passados, co
 
 Autorização por ação/recurso; guard de autenticação e políticas explícitas no caso de uso. Menor privilégio, separação de roles, credenciais fora do Git, validação de configuração, limites de corpo/arquivo, rate limits de login/webhook, CORS/CSRF conforme origem, HTTPS, proteção SSRF na importação, validação de entrada e parametrização SQL. Webhook autenticado conforme provedor, verificação de replay e deduplicação; não presumir suporte a assinatura universal. Logs sem tokens, OTP, cartão, URL assinada ou payload pessoal desnecessário. Operações administrativas sensíveis com ator, ação, alvo, data, motivo, correlationId e mudança relevante minimizada; acesso restrito e política de retenção. LGPD e direitos de conteúdo detalhados em documentos próprios.
 
-Liveness e readiness distintos; readiness verifica dependências críticas locais sem depender de todos provedores externos. Timeouts, backpressure, limites de conexões PostgreSQL, limites de concorrência, rate limits e retry controlado. Logs estruturados e métricas de latência/erros, backlog e idade de jobs, falhas de ingestão, conciliação, CPU/RAM/disco, expiração e backup. Alertas essenciais MVP, não dashboard de inteligência. Telemetria de busca submetida, ausência de resultado, visualização, início/tempo/fim de reprodução e eventos comerciais conforme minimização e retenção. Não gravar cada tecla, frame ou segredo. Eventos analíticos não são fonte de verdade financeira.
+Liveness e readiness distintos; readiness verifica dependências críticas locais sem depender de todos provedores externos. Timeouts, backpressure, limites dos pools PostgreSQL e grafo, limites de concorrência, rate limits e retry controlado. Logs estruturados e métricas de latência/erros, backlog e idade de jobs, falhas de ingestão, conciliação, CPU/RAM/disco, expiração e backup. Alertas essenciais MVP, não dashboard de inteligência. Telemetria de busca submetida, ausência de resultado, visualização, início/tempo/fim de reprodução e eventos comerciais conforme minimização e retenção. Não gravar cada tecla, frame ou segredo. Eventos analíticos não são fonte de verdade financeira.
 
-VPS única não oferece HA; backup externo e restauração testada. Sem rede pública do PostgreSQL. Escalonar worker/banco/API conforme gargalos medidos. Shutdown gracioso, health checks, migração única no deploy; ver DEPLOYMENT. RPO/RTO propostos em SYSTEM_ARCHITECTURE, não SLA homologado.
+VPS única não oferece HA; backup externo e restauração testada. Sem rede pública de PostgreSQL ou grafo. Escalonar worker/banco/API conforme gargalos medidos. Shutdown gracioso, health checks, migração única no deploy; ver DEPLOYMENT. RPO/RTO propostos em SYSTEM_ARCHITECTURE, não SLA homologado.
 
 ## 14. Estratégia de testes
 
 - Unitário: políticas e transições (oferta, assinatura, entitlement, publicação, direitos, login, progresso), sem rede.
-- Integração: PostgreSQL real descartável, migrations, constraints, transações, locking, filas, concorrência, reprocessamento.
+- Integração: PostgreSQL e grafo reais descartáveis, migrations, constraints, transações, locking, filas, concorrência, espelhamento e reprocessamento.
 - Contrato: DTOs e adapters mock/real de teste, erros, timeouts, payload inválido, duplicidade.
 - API: autenticação/autorização de cada recurso, input inválido, idempotência, paginação, erros seguros.
 - E2E: cadastro sem mídia -> lote -> estado ready -> publicação -> assinatura confirmada mock -> reprodução autorizada -> progresso -> revogação; cancelamento, falha e retorno.
 - Fault tests: webhook duplicado/fora de ordem/perdido, crash antes/depois do commit, criação externa sem persistência, worker parado, token expirado, direitos revogados, indisponibilidade do provedor.
 - Homologação real: Bunny teste, Meta/Telegram teste, pagamento sandbox, dispositivos; mock não comprova provedor.
-- Carga: API e PostgreSQL, sessões, autorização, jobs, busca e progresso; separar carga de vídeo CDN. Não estimar capacidade sem medir.
+- Carga: API, PostgreSQL e grafo, sessões, autorização, jobs, busca e progresso; separar carga de vídeo CDN. Não estimar capacidade sem medir.
 
 Testes e evidências por PR conforme DEPLOYMENT. Cobertura de invariantes críticas e cenários negativos mais importante que porcentagem global arbitrária. Teste de isolamento de ambiente e produção rejeitando mocks.
 
 ## 15. Planejamento incremental
 
-EP-00: estrutura NestJS, configuração, PostgreSQL descartável, contratos mínimos, fixtures, CI e health checks. EP-01/02: apoiar frontend mock-first, ajustar DTOs sem depender de provedor. EP-03: Universe/Catalog/Media/Editorial, armazenamento local e pipeline de publicação. EP-04: Identity/Authorization, Commercial/Subscription/Payment/Entitlement, Playback, Library/Progress, canais mockados e conciliação. Entregar por fatias verticais (ficha + publicação + consulta, pagamento mock + acesso etc.); não esperar todos módulos implementados para integrar. Playback local e regras de acesso podem começar antes conforme dependência. EP-05: adapters reais e testes sandbox. EP-06/07: staging, segurança, carga, recuperação, release e operação. Dashboards, busca avançada, tradução automática e aquisição por IA não são tarefas de lançamento.
+EP-00: estrutura NestJS, configuração, PostgreSQL e grafo descartáveis, contratos mínimos, fixtures, CI e health checks. EP-01/02: apoiar frontend mock-first, ajustar DTOs sem depender de provedor. EP-03: Universe/Catalog/Media/Editorial, armazenamento local e pipeline de publicação. EP-04: Identity/Authorization, Commercial/Subscription/Payment/Entitlement, Playback, Library/Progress, canais mockados e conciliação. Entregar por fatias verticais (ficha + publicação + consulta, pagamento mock + acesso etc.); não esperar todos módulos implementados para integrar. Playback local e regras de acesso podem começar antes conforme dependência. EP-05: adapters reais e testes sandbox. EP-06/07: staging, segurança, carga, recuperação, release e operação. Dashboards, busca avançada, tradução automática e aquisição por IA não são tarefas de lançamento.
 
 ## 16. Critérios de aceite e pendências
 
 Pronto por serviço: contrato e proprietário definidos, regras e erros testados, autorização, transação/idempotência quando relevantes, registro/consumidores e evidências. Pronto por processo: jornada ponta a ponta, falhas e recuperação testadas, sem bypass de mock, consistente entre API e worker. Não marcar implementação/teste sem evidência.
 
-Aprovado: Hostinger + Bunny, monólito modular como referência, composição por serviços, mocks iniciais, PostgreSQL, fluxo PR/CI/staging/production. Propostos: convenção SVC/UC/EVT/JOB, nomes de módulos/rotas, Fastify/Drizzle e biblioteca de jobs a validar. Pendentes: regras exatas de carência, prorrata, estorno, dispositivos, recuperação, conteúdo gratuito, provedor financeiro, bitrate/DRM/TTL, papéis administrativos, contratos API, esquema relacional, limites de carga, retenção e versões técnicas. Detalhar em DATA_ARCHITECTURE, MEDIA_ARCHITECTURE, CONTENT_INGESTION, IDENTITY_AND_ACCESS, CHANNEL_GATEWAY, PAYMENT_ARCHITECTURE, SECURITY, API_CONTRACTS e BUSINESS_RULES. Este documento não constitui código, testes executados ou infraestrutura provisionada.
+Aprovado: Hostinger + Bunny, monólito modular como referência, composição por serviços, mocks iniciais, PostgreSQL + grafo, fluxo PR/CI/staging/production. Propostos: convenção SVC/UC/EVT/JOB, nomes de módulos/rotas, Fastify/Drizzle e biblioteca de jobs a validar. Pendentes: regras exatas de carência, prorrata, estorno, dispositivos, recuperação, conteúdo gratuito, provedor financeiro, bitrate/DRM/TTL, papéis administrativos, contratos API, esquema relacional, limites de carga, retenção e versões técnicas. Detalhar em DATA_ARCHITECTURE, MEDIA_ARCHITECTURE, CONTENT_INGESTION, IDENTITY_AND_ACCESS, CHANNEL_GATEWAY, PAYMENT_ARCHITECTURE, SECURITY, API_CONTRACTS e BUSINESS_RULES. Este documento não constitui código, testes executados ou infraestrutura provisionada.
