@@ -1,10 +1,12 @@
 # HANA Media System — Product Roadmap
 
-**Versão:** 0.1.0
+**Versão:** 0.2.0
 **Identificador:** PROD-003
 **Data:** 2026-12-11
 **Status:** Diretriz de especialização aprovada; planejamento de evolução registrado, metas e decisões específicas pendentes.
 **Dependências:** [PRODUCT_VISION.md](PRODUCT_VISION.md), [BUSINESS_MODEL.md](BUSINESS_MODEL.md), [MVP_SCOPE.md](MVP_SCOPE.md).
+
+> **Revisão arquitetural ADR-DATA-001 (2026-12-11):** ADR-DATA-001: orientação a grafos torna-se fundação do catálogo no MVP (grafo canônico + PostgreSQL transacional, integração e espelhamento seletivo). EP-00/fundação inclui ambos os SGBDs, e entrega de acervo inclui obras, episódios, créditos, organizações e conexões essenciais. Não acrescentar GraphRAG, recomendações complexas, turismo, algoritmo de ciência de grafos ou busca federada ao lançamento. Graph Discovery avançado e exploração cultural são evolução nas fases já previstas; sem datas ou metas adicionais impostas. ARQ-11 define a persistência e o critério de escala. [ARQ-11 — Knowledge Graph Architecture](../03-engineering/KNOWLEDGE_GRAPH_ARCHITECTURE.md).
 
 ## 1. Objetivo
 
