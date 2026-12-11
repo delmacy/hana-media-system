@@ -1,10 +1,12 @@
 # HANA Media System — Deployment Engineering
 
 **ID:** INF-DEP-001
-**Versão:** 0.1.0
+**Versão:** 0.2.0
 **Data:** 2026-12-11
 **Status:** Fluxo de entrega e desenvolvimento com mocks aprovado; mecanismos detalhados são especificação inicial para revisão e implementação.
 **Dependências:** [SYSTEM_ARCHITECTURE](../03-engineering/SYSTEM_ARCHITECTURE.md), [MVP_SCOPE](../01-product/MVP_SCOPE.md).
+
+> **Revisão arquitetural ADR-DATA-001 (2026-12-11):** ADR-DATA-001: incluir PostgreSQL e banco de grafos desde EP-00, ambos com instâncias/volumes/credenciais/fixtures isolados por ambiente. CI testa migrations/constraints e integração real de ambos, espelhamento, falhas entre commits e restauração/reconciliação. Release manifest registra revisões de schemas SQL e grafo; migrations compatíveis e ordenadas, backup externo dos dois e rollback de app somente se ambos compatíveis. Produção recebe sexto container hana-graph, sem porta pública. Nenhum deploy existente foi alterado; procedimentos de backup e migração física detalhados após escolha de edição/versão. ARQ-11 prevalece sobre requisitos de banco único. [ARQ-11 — Knowledge Graph Architecture](../03-engineering/KNOWLEDGE_GRAPH_ARCHITECTURE.md).
 
 ## 1. Objetivo e decisão
 
