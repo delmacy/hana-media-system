@@ -1,0 +1,36 @@
+name: Bug Report
+description: Defeito reproduzível com regressão
+body:
+  - type: markdown
+    attributes:
+      value: "Leia AGENTS.md. Não inclua segredos, dados reais ou mídia privada."
+  - type: textarea
+    id: field_1
+    attributes:
+      label: "Versão / commit / ambiente"
+    validations:
+      required: true
+  - type: textarea
+    id: field_2
+    attributes:
+      label: "Requisito e comportamento esperado"
+    validations:
+      required: true
+  - type: textarea
+    id: field_3
+    attributes:
+      label: "Comportamento observado e passos de reprodução"
+    validations:
+      required: true
+  - type: textarea
+    id: field_4
+    attributes:
+      label: "Evidências sanitizadas e impacto"
+    validations:
+      required: true
+  - type: textarea
+    id: field_5
+    attributes:
+      label: "Teste de regressão e critérios de aceite"
+    validations:
+      required: true
