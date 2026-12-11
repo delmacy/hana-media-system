@@ -1,7 +1,7 @@
 # HANA Media System — Content Ingestion
 
 **ID:** ARQ-06
-**Versão:** 0.1.0
+**Versão:** 0.1.1
 **Data:** 2026-12-11
 **Status:** baseline de engenharia consolidada; contratos, limites e políticas de qualidade sujeitos a implementação e homologação.
 **Referências:** [MVP Scope](../01-product/MVP_SCOPE.md), [Media Architecture](MEDIA_ARCHITECTURE.md), [Data Architecture](DATA_ARCHITECTURE.md), [Backend Architecture](BACKEND_ARCHITECTURE.md), [Frontend Architecture](FRONTEND_ARCHITECTURE.md), [Deployment](../04-infrastructure/DEPLOYMENT.md), [Screen Specifications](../02-design/SCREEN_SPECIFICATIONS.md), [Component Registry](../02-design/COMPONENT_REGISTRY.md).
@@ -50,9 +50,9 @@ Pasta monitorada não implica acesso remoto à máquina do operador sem agente/p
 
 ## 4. Separação editorial e audiovisual
 
-Pipeline editorial: cadastrar Work -> aliases/países/gêneros -> temporadas/episódios -> sinopse e comentário editorial -> procedência/licença -> revisão -> publicar ficha quando autorizada. Pode ocorrer antes de mídia. Não inventar sinopse, comentários de usuários, notas ou disponibilidade. Metadados originais e localizados versionados, fonte e licença separadas de material autoral HANA. TVmaze via adapter; dedupe por source/namespace/external_id; título sozinho não identifica obra. Importação administrativa pode preparar ficha para revisão. Tradução automática e auto-cadastro por pesquisa do consumidor fora do MVP.
+Pipeline editorial: cadastrar Work no grafo (ARQ-11), projetar WorkRef/SeasonRef/EpisodeRef no PostgreSQL antes de mutações operacionais; -> aliases/países/gêneros -> temporadas/episódios -> sinopse e comentário editorial -> procedência/licença -> revisão -> publicar ficha quando autorizada. Pode ocorrer antes de mídia. Não inventar sinopse, comentários de usuários, notas ou disponibilidade. Metadados originais e localizados versionados, fonte e licença separadas de material autoral HANA. TVmaze via adapter; dedupe por source/namespace/external_id; título sozinho não identifica obra. Importação administrativa pode preparar ficha para revisão. Tradução automática e auto-cadastro por pesquisa do consumidor fora do MVP.
 
-Pipeline audiovisual: selecionar ficha/episódios -> registrar lote -> identificar/associar -> transferência -> encoding -> validação -> plano de publicação. Se não existe ficha, operador cria ou importa ficha básica autorizada; não publicar automaticamente obra identificada só pelo nome de arquivo. Não duplicar ficha ao substituir asset, nem perder progresso. Eixos independentes de produção original, ficha editorial, processamento, direitos, publicação e progresso individual.
+Pipeline audiovisual: selecionar ficha/episódios -> registrar lote -> identificar/associar -> transferência -> encoding -> validação -> plano de publicação. Se não existe ficha, operador cria ou importa ficha básica autorizada; não publicar automaticamente obra identificada só pelo nome de arquivo. A associação somente se torna operacional após confirmação de identidade e referências SQL sincronizadas; lag/conflito bloqueia ingestão/publicação dependente. Não duplicar ficha ao substituir asset, nem perder progresso. Eixos independentes de produção original, ficha editorial, processamento, direitos, publicação e progresso individual.
 
 ## 5. Modelo de lote e manifesto
 
@@ -216,7 +216,7 @@ Métricas MVP: itens/bytes por lote, tempo de transferência/encoding/validaçã
 | Direitos ausentes/expirados | bloquear publicação e novas autorizações |
 | Lote parcialmente válido | manter sucessos; integral aguarda conjunto esperado |
 | Publicação agendada atrasada | revalidar, sinalizar e aplicar política de atraso |
-| Restore PostgreSQL | reconciliar estado Bunny e planos, não republicar/recriar cegamente |
+| Restore dos dois bancos | reconciliar IDs/revisões, estado Bunny e planos, não republicar/recriar cegamente |
 
 Temporários com quota, prazo de retenção e cleanup seguro; não apagar master ou evidência necessária sem política. Backup do banco não recupera mídia excluída, ver MEDIA_ARCHITECTURE. Direitos/licenças governam retenção de cópias e exclusão. Reprocessamento não deve enviar notificações ou publicar duas vezes.
 
