@@ -1,14 +1,16 @@
 # HANA Media System — Backend Architecture
 
 **ID:** ARQ-03
-**Versão:** 0.1.0
+**Versão:** 0.2.0
 **Data:** 2026-12-11
 **Status:** baseline de engenharia consolidada; contratos detalhados, regras quantitativas e ferramentas auxiliares a validar por entrega.
 **Referências:** [MVP Scope](../01-product/MVP_SCOPE.md), [System Architecture](SYSTEM_ARCHITECTURE.md), [Frontend Architecture](FRONTEND_ARCHITECTURE.md), [Deployment](../04-infrastructure/DEPLOYMENT.md), [Screen Specifications](../02-design/SCREEN_SPECIFICATIONS.md), [Component Registry](../02-design/COMPONENT_REGISTRY.md).
 
+> **Revisão arquitetural ADR-DATA-001 (2026-12-11):** CS-04 mantém a mesma responsabilidade lógica, mas passa a usar CatalogGraphRepository (autoridade descritiva) e CatalogReferenceRepository (PostgreSQL). O worker sincroniza e reconcilia por origem; projeções indicativas nunca autorizam playback. CS-03/08/09/10, direitos, mídia, publicação e demais transações continuam no PostgreSQL. As transações internas descritas são por SGBD, não globais; operações que atravessam bancos usam workflow com estados intermediários, eventos duráveis e recuperação. A infraestrutura/CI inclui ambos os bancos e drivers próprios. Consultas do catálogo por grafo; gate de visibilidade SQL; progresso e pagamentos não consultam o grafo a cada operação. ARQ-11 prevalece sobre referências anteriores a PostgreSQL como única persistência. [ARQ-11 — Knowledge Graph Architecture](KNOWLEDGE_GRAPH_ARCHITECTURE.md).
+
 ## 1. Objetivo e limites
 
-Backend NestJS/TypeScript em monólito modular, com API e worker como processos executáveis separados, PostgreSQL central por ambiente e implantação inicial em Hostinger. Bunny Stream escolhido para vídeo. Integrações externas por portas e adaptadores, mocks desde DEV, homologação antes de produção. Três núcleos MVP: Frontend, Acervo e Comercial/Financeiro. O backend sustenta esses núcleos; não antecipar dashboards, busca federada, IA de aquisição, multiuniverso completo ou microsserviços. Doramas e Single Pass são a configuração comercial inicial, não constantes dispersas no código.
+Backend NestJS/TypeScript em monólito modular, com API e worker como processos executáveis separados, PostgreSQL transacional e SGBD de grafos para o catálogo por ambiente e implantação inicial em Hostinger. Bunny Stream escolhido para vídeo. Integrações externas por portas e adaptadores, mocks desde DEV, homologação antes de produção. Três núcleos MVP: Frontend, Acervo e Comercial/Financeiro. O backend sustenta esses núcleos; não antecipar dashboards, busca federada, IA de aquisição, multiuniverso completo ou microsserviços. Doramas e Single Pass são a configuração comercial inicial, não constantes dispersas no código.
 
 Princípios: responsabilidade única, composição de casos de uso, contratos explícitos, domínio dono de invariantes, transações para consistência, idempotência, segurança por padrão, observabilidade proporcional, integração substituível. Reutilizar serviço por responsabilidade, não criar classes genéricas ou abstrações sem uso. O repositório é a referência canônica.
 
@@ -33,6 +35,7 @@ flowchart TD
   A --> PORTS[Application ports]
   INF[Infrastructure adapters] -. implements .-> PORTS
   INF --> DB[(PostgreSQL)]
+  INF --> KG[(Graph database)]
   INF --> EXT[Bunny / Meta / Telegram / Payment / TVmaze]
 ```
 
@@ -166,7 +169,7 @@ packages/
   config/
 ```
 
-Paths propostos, não arquivos existentes. Onde necessário, módulo usa presentation/application/domain/infrastructure. API e worker reutilizam os mesmos casos de uso através de pacotes server-only ou módulos compartilhados, sem copiar regra financeira/publicação em job. Preferir compartilhar somente código realmente usado pelos dois executáveis. Common limitado a utilitários transversais, não depósito de regras. Fastify como adaptador HTTP candidato, validar compatibilidade com NestJS e bibliotecas; ORM Drizzle proposto, decidir na engenharia de dados. Versões fixadas na fundação. API e worker sem estado local durável, exceto cache transitório; PostgreSQL é persistência; pasta de mídia somente em ambientes mockados.
+Paths propostos, não arquivos existentes. Onde necessário, módulo usa presentation/application/domain/infrastructure. API e worker reutilizam os mesmos casos de uso através de pacotes server-only ou módulos compartilhados, sem copiar regra financeira/publicação em job. Preferir compartilhar somente código realmente usado pelos dois executáveis. Common limitado a utilitários transversais, não depósito de regras. Fastify como adaptador HTTP candidato, validar compatibilidade com NestJS e bibliotecas; ORM Drizzle proposto, decidir na engenharia de dados. Versões fixadas na fundação. API e worker sem estado local durável, exceto cache transitório; PostgreSQL e grafo são persistências por autoridade definida em ARQ-11; pasta de mídia somente em ambientes mockados.
 
 ## 7. Contratos externos
 
