@@ -1,0 +1,54 @@
+name: Work Packet
+description: Tarefa executável conforme GOV-001
+body:
+  - type: markdown
+    attributes:
+      value: "Leia AGENTS.md. Não inclua segredos, dados reais ou mídia privada."
+  - type: textarea
+    id: field_1
+    attributes:
+      label: "Task ID / WP / EP / status"
+    validations:
+      required: true
+  - type: textarea
+    id: field_2
+    attributes:
+      label: "Base commit e objetivo"
+    validations:
+      required: true
+  - type: textarea
+    id: field_3
+    attributes:
+      label: "Referências: requisitos, decisões, componentes, contratos"
+    validations:
+      required: true
+  - type: textarea
+    id: field_4
+    attributes:
+      label: "Paths permitidos e exclusões"
+    validations:
+      required: true
+  - type: textarea
+    id: field_5
+    attributes:
+      label: "Dependências e ownership"
+    validations:
+      required: true
+  - type: textarea
+    id: field_6
+    attributes:
+      label: "Critérios de aceite verificáveis"
+    validations:
+      required: true
+  - type: textarea
+    id: field_7
+    attributes:
+      label: "Testes obrigatórios e regressões"
+    validations:
+      required: true
+  - type: textarea
+    id: field_8
+    attributes:
+      label: "Risco, papel e handoff"
+    validations:
+      required: true
