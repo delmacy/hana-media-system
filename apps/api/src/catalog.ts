@@ -1,8 +1,8 @@
 import { BadRequestException, Controller, Get, Injectable, NotFoundException, OnModuleDestroy, Param, Query, ServiceUnavailableException } from "@nestjs/common";
-import { parseHanaId } from "@hana/contracts";
+import { isHanaId, parseHanaId } from "@hana/contracts";
 import neo4j, { type Driver } from "neo4j-driver";
 import { Pool } from "pg";
-import { searchVisibleCatalogWorks, visibleCatalogEpisodeIds, type CatalogReadContext } from "@hana/database";
+import { readEditorialCuration, searchVisibleCatalogWorks, visibleCatalogEpisodeIds, type CatalogReadContext } from "@hana/database";
 
 @Injectable()
 export class CatalogReadService implements OnModuleDestroy {
@@ -23,6 +23,11 @@ export class CatalogReadService implements OnModuleDestroy {
   async search(input: CatalogReadContext & { query: string; limit?: number; cursor?: string }) {
     const { pool, graph } = this.stores();
     return searchVisibleCatalogWorks(pool, graph, input);
+  }
+
+  async curation(universeId: string, context: CatalogReadContext) {
+    const { pool, graph } = this.stores();
+    return readEditorialCuration(pool, graph, universeId, context);
   }
 
   async work(id: string, context: CatalogReadContext) {
@@ -74,7 +79,7 @@ function context(query: Record<string, unknown>): CatalogReadContext {
   return { scope: required(query, "scope"), territory: required(query, "territory"), channel: required(query, "channel") };
 }
 
-@Controller()
+@Controller("api/v1")
 export class CatalogController {
   constructor(private readonly catalog: CatalogReadService) {}
 
@@ -91,9 +96,15 @@ export class CatalogController {
 
   @Get("catalog/works/:id")
   async work(@Param("id") id: string, @Query() query: Record<string, unknown>) {
-    if (!/^[0-9a-f-]{36}$/i.test(id)) throw new BadRequestException("Invalid work ID");
+    if (!isHanaId(id)) throw new BadRequestException("Invalid work ID");
     const result = await this.catalog.work(id, context(query));
     if (!result) throw new NotFoundException();
     return result;
+  }
+
+  @Get("catalog/universes/:id/curation")
+  async curation(@Param("id") id: string, @Query() query: Record<string, unknown>) {
+    if (!isHanaId(id)) throw new BadRequestException("Invalid universe ID");
+    return this.catalog.curation(id, context(query));
   }
 }

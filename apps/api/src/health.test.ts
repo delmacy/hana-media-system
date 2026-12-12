@@ -85,11 +85,13 @@ test("catalog search validates its public query and fails closed when catalog st
     await app.listen(0, "127.0.0.1");
     const address = app.getHttpServer().address() as AddressInfo;
     const base = `http://127.0.0.1:${address.port}`;
-    const invalid = await fetch(`${base}/search?q=%20&scope=web-playback&territory=BR&channel=web`);
+    const invalid = await fetch(`${base}/api/v1/search?q=%20&scope=web-playback&territory=BR&channel=web`);
     assert.equal(invalid.status, 400);
-    const unavailable = await fetch(`${base}/search?q=Moon&scope=web-playback&territory=BR&channel=web`);
+    const unavailable = await fetch(`${base}/api/v1/search?q=Moon&scope=web-playback&territory=BR&channel=web`);
     assert.equal(unavailable.status, 503);
     assert.equal((await unavailable.json() as Record<string, unknown>).code, "INTERNAL_ERROR");
+    const curation = await fetch(`${base}/api/v1/catalog/universes/00000000-0000-4000-8000-000000000001/curation?scope=web-playback&territory=BR&channel=web`);
+    assert.equal(curation.status, 503);
   } finally {
     await app.close();
     for (const name of names) {
