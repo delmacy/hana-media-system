@@ -5,6 +5,7 @@ import "@hana/ui/consumer-shell.css";
 import "@hana/ui/admin-shell.css";
 import "@hana/ui/cards.css";
 import "@hana/ui/cards.css";
+import "../features/catalog/catalog.css";
 
 export const metadata: Metadata = { title: "HANA Media System", description: "Foundation workspace" };
 

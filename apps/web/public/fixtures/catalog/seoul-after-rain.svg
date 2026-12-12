@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900" role="img" aria-labelledby="title">
+  <title id="title">Arte sintética: Seul Depois da Chuva</title>
+  <defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#164e63"/><stop offset=".55" stop-color="#334155"/><stop offset="1" stop-color="#d49d83"/></linearGradient></defs>
+  <rect width="600" height="900" fill="url(#g)"/><path d="M70 600V330h95v270m38 0V230h125v370m32 0V375h115v225m35 0V300h58v300" fill="#18212c" opacity=".88"/><path d="M0 630h600v270H0z" fill="#101820"/><g fill="#c3d9e7" opacity=".75"><path d="M90 370h20v42H90zm70 70h20v42h-20zm83-170h26v48h-26zm76 120h20v42h-20zm96 15h20v42h-20zm66-75h18v44h-18z"/></g><text x="36" y="824" fill="#ede9f5" font-family="sans-serif" font-size="38" font-weight="700">SEUL DEPOIS DA CHUVA</text>
+</svg>
