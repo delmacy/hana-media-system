@@ -3,7 +3,7 @@
 **ID:** PLN-001
 **Versão:** 0.1.0
 **Data:** 2026-12-11
-**Status:** baseline aprovada em 2026-12-11; GATE-00 aceito e GATE-01 aceito em 2026-12-12, com evidências em [Foundation Acceptance](FOUNDATION_ACCEPTANCE.md) e [UI Foundation Acceptance](UI_FOUNDATION_ACCEPTANCE.md). Escopo de produto, dois SGBDs e CI obrigatório preservados. Os WPs são agrupadores de capacidade; tarefas concluídas e limitações são rastreadas por PR e evidência, sem alterar requisitos aprovados. Revisão independente não bloqueia merge até o MVP, conforme GOV-MAIN-001.
+**Status:** baseline aprovada em 2026-12-11; GATE-00, GATE-01 e GATE-02A aceitos em 2026-12-12, com evidências em [Foundation Acceptance](FOUNDATION_ACCEPTANCE.md), [UI Foundation Acceptance](UI_FOUNDATION_ACCEPTANCE.md) e [Consumer Experience Acceptance](CONSUMER_EXPERIENCE_ACCEPTANCE.md). Escopo de produto, dois SGBDs e CI obrigatório preservados. Os WPs são agrupadores de capacidade; tarefas concluídas e limitações são rastreadas por PR e evidência, sem alterar requisitos aprovados. Revisão independente não bloqueia merge até o MVP, conforme GOV-MAIN-001.
 **Referências:** [MVP Scope](../01-product/MVP_SCOPE.md), [Product Roadmap](../01-product/PRODUCT_ROADMAP.md), [System Architecture](../03-engineering/SYSTEM_ARCHITECTURE.md), [Knowledge Graph Architecture](../03-engineering/KNOWLEDGE_GRAPH_ARCHITECTURE.md), [Backend Architecture](../03-engineering/BACKEND_ARCHITECTURE.md), [Frontend Architecture](../03-engineering/FRONTEND_ARCHITECTURE.md), [Component Registry](../02-design/COMPONENT_REGISTRY.md), [Deployment](../04-infrastructure/DEPLOYMENT.md), [Security](../04-infrastructure/SECURITY.md), [Disaster Recovery](../04-infrastructure/DISASTER_RECOVERY.md), [Agent Governance](AGENT_GOVERNANCE.md), [Testing Strategy](TESTING_STRATEGY.md).
 
 ## 1. Objetivo, escopo e convenções
@@ -97,7 +97,7 @@ FO-01/02/03/04, PG-001/002 e shells; usar IDs existentes. Testes QA-R01, compone
 | WP-02-06 | Discovery minimum | decisão FO-07, 02-01 | reuso de catálogo e promoções autorizadas; feed avançado não bloqueador, condicional à aprovação |
 | WP-02-07 | Consumer Integration | 02-01..05 e fatias EP-03/04 | trocar adapters fixture por HTTP, preservar contratos, autorização real mock externa, jornada integrada |
 
-FO-02..09; testes QA-R01/02/07/08, rotas, UI states, acessibilidade, player, progress conflict, no public premium fallback. GATE-02A: frontend navegável com fixtures e player local, não afirmar assinatura real. GATE-02B: mesmas jornadas integradas a APIs e regras reais após fatias EP-03/04. Não criar feed/recomendador avançado, GraphRAG, perfis extensos de artistas ou apps nativos.
+FO-02..09; testes QA-R01/02/07/08, rotas, UI states, acessibilidade, player, progress conflict, no public premium fallback. GATE-02A — ACEITO EM 2026-12-12: frontend navegável com fixtures e player local, sem afirmar assinatura real. Evidências em [Consumer Experience Acceptance](CONSUMER_EXPERIENCE_ACCEPTANCE.md). GATE-02B: mesmas jornadas integradas a APIs e regras reais após fatias EP-03/04. Não criar feed/recomendador avançado, GraphRAG, perfis extensos de artistas ou apps nativos.
 
 ## 6. EP-03 — Catalog & Media Operations
 
