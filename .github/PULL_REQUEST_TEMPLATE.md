@@ -21,4 +21,4 @@
 - [ ] Testes de regressão pertinentes incluídos
 - [ ] CI verificada; falhas/bloqueios reportados
 - [ ] Documentação/contratos atualizados
-- [ ] Revisão independente necessária
+- [ ] Revisão independente solicitada, quando disponível (não bloqueante até o MVP)
