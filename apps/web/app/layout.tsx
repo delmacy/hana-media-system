@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import "../../../packages/ui/tokens/tokens.css";
 
 export const metadata: Metadata = { title: "HANA Media System", description: "Foundation workspace" };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="pt-BR"><body>{children}</body></html>;
+  return <html lang="pt-BR" data-universe="doramas"><body>{children}</body></html>;
 }
