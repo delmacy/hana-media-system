@@ -5,18 +5,19 @@ import { Client } from "pg";
 import neo4j from "neo4j-driver";
 import { Pool } from "pg";
 import { applyCatalogEventToSql, enqueueSqlCatalogEvent, projectPendingCatalogEvents, projectPendingSqlCatalogEvents, saveCatalogSnapshot } from "./catalog-projection.js";
+import { authorCatalogSnapshot, authorUniverse, authorWorkEditorialState, authorWorkUniverse } from "./catalog-authoring.js";
 import { parseHanaId, type IntegrationEvent } from "@hana/contracts";
 
 test("PostgreSQL fresh migration and repeat upgrade are idempotent", { skip: !process.env.DATABASE_URL }, async () => {
   assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!, 1), [1]);
-  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4]);
-  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4]);
+  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5]);
+  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5]);
 });
 
 test("Neo4j fresh migration and repeat upgrade are idempotent", { skip: !process.env.GRAPH_URI }, async () => {
   assert.deepEqual(await migrateGraph(process.env.GRAPH_URI!, process.env.GRAPH_USER!, process.env.GRAPH_PASSWORD!, 1), [1]);
-  assert.deepEqual(await migrateGraph(process.env.GRAPH_URI!, process.env.GRAPH_USER!, process.env.GRAPH_PASSWORD!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-  assert.deepEqual(await migrateGraph(process.env.GRAPH_URI!, process.env.GRAPH_USER!, process.env.GRAPH_PASSWORD!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  assert.deepEqual(await migrateGraph(process.env.GRAPH_URI!, process.env.GRAPH_USER!, process.env.GRAPH_PASSWORD!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+  assert.deepEqual(await migrateGraph(process.env.GRAPH_URI!, process.env.GRAPH_USER!, process.env.GRAPH_PASSWORD!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
 });
 
 test("PostgreSQL catalog refs enforce local identity and universe eligibility", { skip: !process.env.DATABASE_URL }, async () => {
@@ -145,6 +146,58 @@ test("SQL universe projection is durable and idempotent in the graph", { skip: !
     await client.query("DELETE FROM catalog_integration_outbox WHERE aggregate_id IN ($1, $2)", [universeId, workId]);
     await client.query("DELETE FROM catalog_universe WHERE id = $1", [universeId]);
     client.release();
+    await pool.end();
+    await driver.close();
+  }
+});
+
+test("catalog authoring revisions and audit stay in their authoritative stores", { skip: !process.env.DATABASE_URL || !process.env.GRAPH_URI }, async () => {
+  const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+  const driver = neo4j.driver(process.env.GRAPH_URI!, neo4j.auth.basic(process.env.GRAPH_USER!, process.env.GRAPH_PASSWORD!));
+  const actorId = "00000000-0000-4000-8000-000000000341";
+  const workId = "00000000-0000-4000-8000-000000000342";
+  const universeId = "00000000-0000-4000-8000-000000000345";
+  const actor = { actorId, reason: "Synthetic catalog regression" };
+  let graphEventIds: string[] = [];
+  try {
+    await authorCatalogSnapshot(driver, actor, { aggregateType: "Work", aggregateId: workId, revision: 1, slug: "author-test-work", canonicalTitle: "Author Test Work" });
+    await projectPendingCatalogEvents(process.env.DATABASE_URL!, driver);
+    await authorUniverse(pool, { ...actor, id: universeId, revision: 1, code: "author-test", name: "Author Test", themeKey: "test", visibility: "private", status: "active" });
+    await assert.rejects(authorUniverse(pool, { ...actor, id: universeId, revision: 1, code: "author-test", name: "Stale", themeKey: "test", visibility: "private", status: "active" }), /revision conflict/);
+    await authorWorkUniverse(pool, { ...actor, workId, universeId, revision: 1, associationStatus: "active" });
+    await authorWorkUniverse(pool, { ...actor, workId, universeId, revision: 2, associationStatus: "inactive" });
+    await authorWorkEditorialState(pool, { ...actor, workId, revision: 1, state: "draft" });
+    await assert.rejects(authorWorkEditorialState(pool, { ...actor, workId, revision: 2, state: "published" }), /rights-checked publication flow/);
+    await projectPendingSqlCatalogEvents(pool, driver);
+    const audit = await pool.query("SELECT action, target_type FROM catalog_admin_audit WHERE actor_id = $1 ORDER BY occurred_at", [actorId]);
+    assert.equal(audit.rowCount, 5);
+    assert.equal(audit.rows.some((row) => row.target_type === "Work"), true);
+    const editorial = await pool.query("SELECT state, revision FROM catalog_work_editorial WHERE work_id = $1", [workId]);
+    assert.deepEqual(editorial.rows[0], { state: "draft", revision: "1" });
+    const graphSession = driver.session();
+    try {
+      const relation = await graphSession.run("MATCH (:Work {id: $workId})-[r:IN_UNIVERSE]->(:Universe {id: $universeId}) RETURN r.status AS status, r.revision AS revision", { workId, universeId });
+      assert.equal(relation.records[0].get("status"), "inactive");
+      assert.equal(relation.records[0].get("revision").toNumber(), 2);
+    } finally {
+      await graphSession.run("MATCH (n) WHERE n.id IN [$workId, $universeId] DETACH DELETE n", { workId, universeId });
+      await graphSession.run("MATCH (n:CatalogOutbox) WHERE n.aggregateId IN [$workId, $universeId] DELETE n", { workId, universeId });
+      await graphSession.run("MATCH (n:CatalogSqlEvent) WHERE n.aggregateId IN [$workId, $universeId] DELETE n", { workId, universeId });
+      await graphSession.close();
+    }
+  } finally {
+    const pendingIds = await pool.query("SELECT event_id FROM catalog_integration_outbox WHERE payload->>'workId' = $1 OR aggregate_id = $2", [workId, universeId]);
+    graphEventIds = pendingIds.rows.map((row) => row.event_id);
+    const cleanupGraph = driver.session();
+    try { await cleanupGraph.run("MATCH (n:CatalogSqlEvent) WHERE n.eventId IN $eventIds DELETE n", { eventIds: graphEventIds }); }
+    finally { await cleanupGraph.close(); }
+    await pool.query("DELETE FROM catalog_admin_audit WHERE actor_id = $1", [actorId]);
+    await pool.query("DELETE FROM catalog_work_editorial WHERE work_id = $1", [workId]);
+    await pool.query("DELETE FROM catalog_work_universe WHERE work_id = $1 AND universe_id = $2", [workId, universeId]);
+    await pool.query("DELETE FROM catalog_integration_outbox WHERE payload->>'workId' = $1 OR aggregate_id IN ($1, $2)", [workId, universeId]);
+    await pool.query("DELETE FROM catalog_integration_inbox WHERE aggregate_id = $1", [workId]);
+    await pool.query("DELETE FROM catalog_work_ref WHERE work_id = $1", [workId]);
+    await pool.query("DELETE FROM catalog_universe WHERE id = $1", [universeId]);
     await pool.end();
     await driver.close();
   }
