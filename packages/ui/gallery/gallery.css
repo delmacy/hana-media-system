@@ -12,6 +12,8 @@
 .hana-gallery__viewport--tablet { max-width: 48rem; }
 .hana-gallery__viewport--desktop { max-width: 80rem; }
 .hana-gallery__hint { color: var(--hana-text-secondary); font-size: var(--hana-text-caption); }
+.hana-gallery__cards { display: grid; gap: var(--hana-space-4); }
+.hana-gallery__card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); align-items: start; gap: var(--hana-space-4); }
 .hana-gallery__button-grid,
 .hana-gallery__field-grid,
 .hana-gallery__choice-grid,

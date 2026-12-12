@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { ComponentGallery } from "@hana/ui/gallery";
 import { readFile } from "node:fs/promises";
 
-test("component gallery indexes current IDs and renders representative variants and states", () => {
+test("component gallery indexes current IDs and renders representative variants and states", async () => {
   const markup = renderToStaticMarkup(createElement(ComponentGallery));
   for (const id of ["BTN-001–005", "INP-001–006", "ELM-014", "Component Gallery"]) {
     assert.ok(markup.includes(id), `Gallery is missing ${id}`);
@@ -18,6 +18,14 @@ test("component gallery indexes current IDs and renders representative variants 
   assert.match(markup, /aria-label="Navegação administrativa"/);
   assert.match(markup, /aria-label="Caminho"/);
   assert.match(markup, /aria-current="page"/);
+  for (const id of ["CARD-001", "CARD-002", "CARD-003", "BLK-004"]) assert.ok(markup.includes(id));
+  assert.match(markup, /fixtures sintéticas/i);
+  assert.match(markup, /Nenhuma ação de prévia acionada/);
+  const ids = [...markup.matchAll(/\sid="([^"]+)"/g)].map((match) => match[1]);
+  assert.equal(ids.length, new Set(ids).size, "gallery markup must not duplicate accessible element IDs");
+  const { readFile } = await import("node:fs/promises");
+  const gallerySource = await readFile(new URL("../../../packages/ui/gallery/index.ts", import.meta.url), "utf8");
+  assert.match(gallerySource, /nenhuma operação externa foi executada/);
 });
 
 test("gallery includes mobile, tablet and desktop viewport samples", async () => {
