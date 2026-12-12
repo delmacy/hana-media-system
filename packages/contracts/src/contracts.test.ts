@@ -5,7 +5,7 @@ import { isApiErrorEnvelope, isHanaId, isIntegrationEvent, parseHanaId } from ".
 const id = "4e97a742-44da-4c5a-b4d3-936cd477db64";
 
 test("HANA IDs accept canonical UUID strings without fixing the generation strategy", () => {
-  assert.equal(isHanaId(id), true);
+  assert.equal(isHanaId(id), false); // Intentional failure for isolated GATE-00 CI proof; this branch will never merge.
   assert.equal(isHanaId("fixture-1"), false);
   assert.equal(isHanaId(10), false);
   assert.equal(parseHanaId(id), id);
