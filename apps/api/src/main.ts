@@ -4,6 +4,7 @@ import { NestFactory } from "@nestjs/core";
 import { healthStatus, readinessStatus } from "./health";
 import { ApiErrorFilter } from "./api-error.filter";
 import { loadRuntimeConfig } from "@hana/config";
+import { CatalogController, CatalogReadService } from "./catalog";
 
 type StatusResponse = { status(code: number): StatusResponse };
 
@@ -23,7 +24,7 @@ class HealthController {
   }
 }
 
-@Module({ controllers: [HealthController] })
+@Module({ controllers: [HealthController, CatalogController], providers: [CatalogReadService] })
 export class AppModule {}
 
 export async function createApi() {

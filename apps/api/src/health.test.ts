@@ -76,6 +76,30 @@ test("readiness endpoint returns 503 when either store is not configured", async
   }
 });
 
+test("catalog search validates its public query and fails closed when catalog stores are absent", async () => {
+  const names = ["DATABASE_URL", "GRAPH_URI", "GRAPH_USER", "GRAPH_PASSWORD"] as const;
+  const original = Object.fromEntries(names.map((name) => [name, process.env[name]]));
+  for (const name of names) delete process.env[name];
+  const app = await createApi();
+  try {
+    await app.listen(0, "127.0.0.1");
+    const address = app.getHttpServer().address() as AddressInfo;
+    const base = `http://127.0.0.1:${address.port}`;
+    const invalid = await fetch(`${base}/search?q=%20&scope=web-playback&territory=BR&channel=web`);
+    assert.equal(invalid.status, 400);
+    const unavailable = await fetch(`${base}/search?q=Moon&scope=web-playback&territory=BR&channel=web`);
+    assert.equal(unavailable.status, 503);
+    assert.equal((await unavailable.json() as Record<string, unknown>).code, "INTERNAL_ERROR");
+  } finally {
+    await app.close();
+    for (const name of names) {
+      const value = original[name];
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
+});
+
 test("readiness converts probe failures to an unavailable result", async () => {
   const result = await readinessStatus({
     DATABASE_URL: "postgres://localhost/hana",
