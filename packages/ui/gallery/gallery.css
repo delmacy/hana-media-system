@@ -14,6 +14,21 @@
 .hana-gallery__hint { color: var(--hana-text-secondary); font-size: var(--hana-text-caption); }
 .hana-gallery__cards { display: grid; gap: var(--hana-space-4); }
 .hana-gallery__card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); align-items: start; gap: var(--hana-space-4); }
+.hana-gallery__interactions { display: grid; gap: var(--hana-space-4); }
+.hana-gallery__pce-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); align-items: start; gap: var(--hana-space-4); }
+.hana-pce-preview,
+.hana-hsp-preview { display: grid; align-content: start; gap: var(--hana-space-3); min-width: 0; padding: var(--hana-space-4); border: 1px solid var(--hana-border); border-radius: var(--hana-radius-panel); background: var(--hana-surface); }
+.hana-pce-preview h3,
+.hana-hsp-preview h3 { margin: 0; font-size: var(--hana-text-body); }
+.hana-pce-preview__stage,
+.hana-pce-preview__item { display: grid; align-content: start; gap: var(--hana-space-3); min-width: 0; padding: var(--hana-space-3); border-radius: var(--hana-radius-control); background: var(--hana-elevated); }
+.hana-pce-preview__shelf { display: grid; grid-auto-columns: minmax(8.5rem, 38vw); grid-auto-flow: column; gap: var(--hana-space-3); overflow-x: auto; }
+.hana-pce-preview__expansion { display: grid; gap: var(--hana-space-3); padding: var(--hana-space-3); border-inline-start: 3px solid var(--hana-accent); }
+.hana-hsp-preview__frame { position: relative; overflow: hidden; width: 7.5rem; height: 11.25rem; border-radius: var(--hana-radius-media); background: var(--hana-elevated); }
+.hana-hsp-preview__art { display: grid; place-items: center; max-width: none; color: var(--hana-text-primary); background: linear-gradient(145deg, #442f70 0%, #a78bfa 45%, #dd9e78 100%); font-size: var(--hana-text-caption); text-align: center; }
+.hana-hsp-preview__control { margin-block-start: var(--hana-space-2); color: var(--hana-text-secondary); font-size: var(--hana-text-caption); }
+.hana-hsp-preview input[type="range"] { width: 100%; min-height: var(--hana-touch-target); accent-color: var(--hana-accent); }
+.hana-hsp-preview input:focus-visible { outline: 3px solid var(--hana-focus); outline-offset: 2px; }
 .hana-gallery__button-grid,
 .hana-gallery__field-grid,
 .hana-gallery__choice-grid,

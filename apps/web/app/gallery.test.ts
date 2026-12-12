@@ -18,7 +18,7 @@ test("component gallery indexes current IDs and renders representative variants 
   assert.match(markup, /aria-label="Navegação administrativa"/);
   assert.match(markup, /aria-label="Caminho"/);
   assert.match(markup, /aria-current="page"/);
-  for (const id of ["CARD-001", "CARD-002", "CARD-003", "BLK-004"]) assert.ok(markup.includes(id));
+  for (const id of ["CARD-001", "CARD-002", "CARD-003", "BLK-004", "promoção ao palco", "expansão localizada", "HSP · geometria sintética"]) assert.ok(markup.includes(id));
   assert.match(markup, /fixtures sintéticas/i);
   assert.match(markup, /Nenhuma ação de prévia acionada/);
   const ids = [...markup.matchAll(/\sid="([^"]+)"/g)].map((match) => match[1]);

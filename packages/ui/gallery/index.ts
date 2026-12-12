@@ -4,6 +4,8 @@ import { createElement as h, useState } from "react";
 import { Button, Checkbox, FeedbackMessage, IconButton, Radio, SearchInput, Select, Switch, TextInput } from "@hana/ui/primitives";
 import { AdminShell } from "@hana/ui/admin-shell";
 import { ContentShelf, EpisodeCard, ResumeCard, WorkCard } from "@hana/ui/cards";
+import { calculateHspTransform } from "@hana/ui/hsp";
+import { initialPceState, reducePceState, type PceSelection } from "@hana/ui/pce";
 
 const previewAdminNavigation = [
   { id: "works", label: "Obras", href: "/admin/obras" },
@@ -96,6 +98,73 @@ function adminShellExample() {
   );
 }
 
+const pceFixture: PceSelection = { workId: "fixture-pce-a", shelfId: "fixture-pce-shelf", anchorId: "fixture-pce-anchor-a", index: 0, scrollX: 0, scrollY: 0, focusId: "fixture-pce-focus-a" };
+
+function PceVariantPreview({ mode, onAction }: { mode: "promotion" | "local"; onAction: (label: string) => void }) {
+  const [state, setState] = useState(initialPceState);
+  const works = [
+    { id: `${mode}-${pceFixture.workId}`, title: "Fixture sintética — seleção PCE" },
+    { id: `${mode}-fixture-pce-b`, title: "Fixture sintética — outra obra" },
+  ];
+  const activeWork = works.find((work) => work.id === state.selection?.workId);
+  const expansion = activeWork ? h("div", { className: `hana-pce-preview__expansion hana-pce-preview__expansion--${mode}` },
+    h("p", null, `Sinopse sintética de ${activeWork.title}. Nenhuma mídia ou reprodução automática é carregada.`),
+    state.destination === "hub"
+      ? h("p", { role: "status" }, "Destino Work Hub aberto na prévia; o contexto da seleção continua preservado.")
+      : h(Button, { variant: "primary", onClick: () => { setState((current) => reducePceState(current, { type: "open-hub" })); onAction("PCE: abrir Hub na prévia"); } }, "Abrir Work Hub (prévia)"),
+    h(Button, { variant: "ghost", onClick: () => { setState((current) => reducePceState(current, { type: "collapse" })); onAction("PCE: contexto recolhido"); } }, "Recolher e restaurar contexto"),
+  ) : null;
+
+  return h("section", { className: `hana-pce-preview hana-pce-preview--${mode}`, "aria-labelledby": `pce-${mode}-heading` },
+    h("h3", { id: `pce-${mode}-heading` }, mode === "promotion" ? "A · promoção ao palco" : "B · expansão localizada"),
+    h("p", null, mode === "promotion" ? "A seleção move a obra ao estágio contextual e a remove temporariamente desta instância da prateleira." : "A seleção expande a obra no local e mantém sua posição na prateleira."),
+    mode === "promotion" && activeWork ? h("div", { className: "hana-pce-preview__stage", "aria-label": "Palco contextual da prévia" },
+      h(WorkCard, { workId: activeWork.id, title: activeWork.title, variant: "carousel", selected: true, onSelect: () => onAction("PCE: item no palco contextual") }),
+      expansion,
+    ) : null,
+    h("div", { className: "hana-pce-preview__shelf", "aria-label": "Prateleira de comparação" },
+      works.filter((work) => mode !== "promotion" || work.id !== state.selection?.workId).map((work) => h("div", { key: `${mode}-${work.id}`, className: "hana-pce-preview__item" },
+        h(WorkCard, {
+          workId: work.id,
+          title: work.title,
+          variant: "carousel",
+          selected: work.id === state.selection?.workId,
+          onSelect: () => setState((current) => reducePceState(current, { type: "select", context: { ...pceFixture, workId: work.id, anchorId: `anchor-${work.id}` } })),
+        }),
+        mode === "local" && work.id === state.selection?.workId ? expansion : null,
+      )),
+    ),
+  );
+}
+
+function HspPreview() {
+  const [progress, setProgress] = useState({ x: 50, y: 50, reduced: false });
+  const transform = calculateHspTransform({ progressX: progress.x / 100, progressY: progress.y / 100, imageWidth: 120, imageHeight: 180, containerWidth: 120, containerHeight: 180, scale: 1.35, reducedMotion: progress.reduced });
+  return h("section", { className: "hana-hsp-preview", "aria-labelledby": "hsp-preview-heading" },
+    h("h3", { id: "hsp-preview-heading" }, "HSP · geometria sintética"),
+    h("p", null, "Demonstração de recorte e clamp; artwork, foco visual e parâmetros finais ainda precisam de validação."),
+    h("div", { className: "hana-hsp-preview__frame", role: "img", "aria-label": "Prévia geométrica com artwork sintético" },
+      h("div", { className: "hana-hsp-preview__art", style: { width: `${transform.renderedWidth}px`, height: `${transform.renderedHeight}px`, transform: `translate3d(${transform.translateX}px, ${transform.translateY}px, 0)` } },
+        h("span", null, "Artwork sintético"),
+      ),
+    ),
+    h("label", { className: "hana-hsp-preview__control", htmlFor: "hsp-progress-x" }, "Posição horizontal"),
+    h("input", { id: "hsp-progress-x", type: "range", min: 0, max: 100, value: progress.x, onChange: (event: { currentTarget: { value: string } }) => setProgress((current) => ({ ...current, x: Number(event.currentTarget.value) })) }),
+    h("label", { className: "hana-hsp-preview__control", htmlFor: "hsp-progress-y" }, "Posição vertical"),
+    h("input", { id: "hsp-progress-y", type: "range", min: 0, max: 100, value: progress.y, onChange: (event: { currentTarget: { value: string } }) => setProgress((current) => ({ ...current, y: Number(event.currentTarget.value) })) }),
+    h(Switch, { id: "hsp-reduced-motion", label: "Movimento reduzido", checked: progress.reduced, onChange: (event: { currentTarget: { checked: boolean } }) => setProgress((current) => ({ ...current, reduced: event.currentTarget.checked })) }),
+  );
+}
+
+function InteractionPreviews({ onAction }: { onAction: (label: string) => void }) {
+  return h("section", { className: "hana-gallery__interactions", "aria-labelledby": "gallery-interactions-heading" },
+    h("h2", { id: "gallery-interactions-heading" }, "ENG-001/002 · experiências em validação"),
+    h("p", null, "As duas composições PCE continuam experimentais; esta comparação não seleciona a alternativa final."),
+    h("div", { className: "hana-gallery__pce-grid" }, h(PceVariantPreview, { mode: "promotion", onAction }), h(PceVariantPreview, { mode: "local", onAction })),
+    h(HspPreview),
+  );
+}
+
 /** Development-only component catalogue; production routes guard access. */
 export function ComponentGallery() {
   const [lastAction, setLastAction] = useState("Nenhuma ação de prévia acionada.");
@@ -117,6 +186,7 @@ export function ComponentGallery() {
       viewportSample("Desktop", 1280, "hana-gallery__viewport--desktop", onExampleAction),
     ),
     cardExamples(onExampleAction),
+    h(InteractionPreviews, { onAction: onExampleAction }),
     adminShellExample(),
   );
 }

@@ -2,6 +2,9 @@
 .hana-content-art--poster { aspect-ratio: 2 / 3; border-radius: var(--hana-radius-media); }
 .hana-content-art--landscape { aspect-ratio: 16 / 9; border-radius: var(--hana-radius-media); }
 .hana-content-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.hana-content-art--parallax { isolation: isolate; }
+.hana-content-art--parallax img { position: absolute; inset: 0 auto auto 0; object-fit: cover; object-position: center; }
+.hana-content-art--parallax img[data-hana-hsp-active="true"] { will-change: transform; }
 .hana-content-art__fallback { display: grid; width: 100%; height: 100%; min-height: 4rem; place-items: center; color: var(--hana-text-muted); font-weight: 700; letter-spacing: 0.12em; }
 .hana-work-card,
 .hana-episode-card,
