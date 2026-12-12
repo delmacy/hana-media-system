@@ -59,6 +59,9 @@ INP-001 TextInput; INP-002 SearchInput; INP-003 Select; INP-004 Checkbox; INP-00
 | ELM-020 | Icon | Conjunto consistente e rótulo quando acionável |
 Primitivos apoiados em shadcn/ui conforme adequação, sem duplicar implementação por variante. Todos sujeitos ao escopo das páginas consumidoras.
 
+### 3.1 Galeria de desenvolvimento
+Rota restrita a `NODE_ENV=development`, renderizada dinamicamente: `apps/web/app/dev/components/page.tsx`. Fonte da galeria: `packages/ui/gallery`; exemplos mostram IDs, variantes e estados dos componentes disponíveis em amostras mobile (360px), tablet (768px) e desktop (1280px). ELM-014 está representado pela base de mensagens e anúncios acessíveis; o ciclo completo de toast não está implementado. A galeria cresce junto com os componentes elaborados implementados nos pacotes subsequentes; não registrar previews de componentes ausentes como se estivessem implementados. Regressão de catálogo/estados: `apps/web/app/gallery.test.ts`.
+
 ## 4. Cards — inventário de componentes elaborados
 | ID | Nome | Dados e responsabilidade | Variantes | Consumidores | Escopo |
 |---|---|---|---|---|---|
