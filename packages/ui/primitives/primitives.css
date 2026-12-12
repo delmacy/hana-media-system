@@ -1,0 +1,94 @@
+.hana-button,
+.hana-input,
+.hana-choice__control {
+  font: inherit;
+}
+
+.hana-button {
+  display: inline-flex;
+  min-height: var(--hana-touch-target);
+  align-items: center;
+  justify-content: center;
+  gap: var(--hana-space-2);
+  padding: 0 var(--hana-space-4);
+  border: 1px solid transparent;
+  border-radius: var(--hana-radius-control);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--hana-motion-feedback) var(--hana-ease-standard),
+    border-color var(--hana-motion-feedback) var(--hana-ease-standard),
+    color var(--hana-motion-feedback) var(--hana-ease-standard);
+}
+
+.hana-button:focus-visible,
+.hana-input:focus-visible,
+.hana-choice__control:focus-visible {
+  outline: 3px solid var(--hana-focus);
+  outline-offset: 2px;
+}
+
+.hana-button:disabled,
+.hana-input:disabled,
+.hana-choice__control:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.hana-button--primary { color: var(--hana-accent-foreground); background: var(--hana-accent); }
+.hana-button--primary:hover:not(:disabled) { filter: brightness(1.08); }
+.hana-button--secondary { color: var(--hana-text-primary); background: var(--hana-interactive); border-color: var(--hana-border); }
+.hana-button--secondary:hover:not(:disabled),
+.hana-button--ghost:hover:not(:disabled) { background: var(--hana-elevated); }
+.hana-button--ghost { color: var(--hana-text-primary); background: transparent; }
+.hana-button--destructive { color: var(--hana-accent-foreground); background: var(--hana-error); }
+.hana-button--icon { width: var(--hana-touch-target); padding: 0; color: var(--hana-text-primary); background: transparent; }
+
+.hana-button__spinner {
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: var(--hana-radius-full);
+  animation: hana-spin 700ms linear infinite;
+}
+
+@keyframes hana-spin { to { transform: rotate(360deg); } }
+
+.hana-field { display: grid; gap: var(--hana-space-2); color: var(--hana-text-primary); }
+.hana-field__label { font-size: var(--hana-text-body); font-weight: 600; }
+.hana-input {
+  width: 100%;
+  min-height: var(--hana-touch-target);
+  padding: 0 var(--hana-space-3);
+  border: 1px solid var(--hana-border);
+  border-radius: var(--hana-radius-control);
+  color: var(--hana-text-primary);
+  background: var(--hana-surface);
+}
+.hana-input[aria-invalid="true"] { border-color: var(--hana-error); }
+.hana-field__hint { color: var(--hana-text-secondary); font-size: var(--hana-text-caption); }
+.hana-field__error { color: var(--hana-error); font-size: var(--hana-text-caption); }
+
+.hana-choice { display: inline-flex; min-height: var(--hana-touch-target); align-items: center; gap: var(--hana-space-2); color: var(--hana-text-primary); cursor: pointer; }
+.hana-choice__control { width: 1.125rem; height: 1.125rem; accent-color: var(--hana-accent); }
+.hana-choice--switch .hana-choice__control { width: 2.75rem; height: 1.5rem; }
+
+.hana-feedback { padding: var(--hana-space-3) var(--hana-space-4); border-radius: var(--hana-radius-control); color: var(--hana-text-primary); background: var(--hana-elevated); }
+.hana-feedback--success { border-inline-start: 3px solid var(--hana-success); }
+.hana-feedback--info { border-inline-start: 3px solid var(--hana-info); }
+.hana-feedback--warning { border-inline-start: 3px solid var(--hana-warning); }
+.hana-feedback--error { border-inline-start: 3px solid var(--hana-error); }
+.hana-feedback__mark { display: inline-block; min-width: 1.5em; font-weight: 700; }
+.hana-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hana-button__spinner { animation: none; }
+}

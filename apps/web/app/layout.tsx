@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import "../../../packages/ui/tokens/tokens.css";
+import "@hana/ui/tokens.css";
+import "@hana/ui/primitives.css";
 
 export const metadata: Metadata = { title: "HANA Media System", description: "Foundation workspace" };
 
