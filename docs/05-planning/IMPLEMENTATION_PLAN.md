@@ -3,7 +3,7 @@
 **ID:** PLN-001
 **Versão:** 0.1.0
 **Data:** 2026-12-11
-**Status:** baseline aprovada em 2026-12-11; GATE-00 aceito em 2026-12-12 com evidências registradas em [Foundation Acceptance](FOUNDATION_ACCEPTANCE.md). Escopo de produto, dois SGBDs e CI obrigatório preservados. Os WPs são agrupadores de capacidade; tarefas concluídas e limitações são rastreadas por PR e evidência, sem alterar requisitos aprovados. Revisão independente não bloqueia merge até o MVP, conforme GOV-MAIN-001.
+**Status:** baseline aprovada em 2026-12-11; GATE-00 aceito e GATE-01 aceito em 2026-12-12, com evidências em [Foundation Acceptance](FOUNDATION_ACCEPTANCE.md) e [UI Foundation Acceptance](UI_FOUNDATION_ACCEPTANCE.md). Escopo de produto, dois SGBDs e CI obrigatório preservados. Os WPs são agrupadores de capacidade; tarefas concluídas e limitações são rastreadas por PR e evidência, sem alterar requisitos aprovados. Revisão independente não bloqueia merge até o MVP, conforme GOV-MAIN-001.
 **Referências:** [MVP Scope](../01-product/MVP_SCOPE.md), [Product Roadmap](../01-product/PRODUCT_ROADMAP.md), [System Architecture](../03-engineering/SYSTEM_ARCHITECTURE.md), [Knowledge Graph Architecture](../03-engineering/KNOWLEDGE_GRAPH_ARCHITECTURE.md), [Backend Architecture](../03-engineering/BACKEND_ARCHITECTURE.md), [Frontend Architecture](../03-engineering/FRONTEND_ARCHITECTURE.md), [Component Registry](../02-design/COMPONENT_REGISTRY.md), [Deployment](../04-infrastructure/DEPLOYMENT.md), [Security](../04-infrastructure/SECURITY.md), [Disaster Recovery](../04-infrastructure/DISASTER_RECOVERY.md), [Agent Governance](AGENT_GOVERNANCE.md), [Testing Strategy](TESTING_STRATEGY.md).
 
 ## 1. Objetivo, escopo e convenções
@@ -83,7 +83,7 @@ GATE-00 — ACEITO EM 2026-12-12: ambiente inicial reproduzível em CI, dois ban
 | WP-01-06 | Content Cards and Shelves | 01-03/04 | CARD-001/002/003, BLK-003/004/005; carrossel/grid/lista, estados e stories |
 | WP-01-07 | Interaction Engines | 01-06 | PCE ENG-001, HSP ENG-002, coordenação e fallback; prova A/B de expansão antes de fixar modo final |
 
-FO-01/02/03/04, PG-001/002 e shells; usar IDs existentes. Testes QA-R01, componentes/visual regression controlada, keyboard, focus, touch, viewport, reduced motion, limpeza de listeners e sem fetch por frame. HSP limitado por orçamento, PCE final é decisão experimental: não cristalizar variante sem evidência/aprovação. GATE-01: biblioteca viva, shell navegável e componentes essenciais demonstrados/testados; sem exigir todos componentes futuros.
+FO-01/02/03/04, PG-001/002 e shells; usar IDs existentes. Testes QA-R01, componentes/visual regression controlada, keyboard, focus, touch, viewport, reduced motion, limpeza de listeners e sem fetch por frame. HSP limitado por orçamento, PCE final é decisão experimental: não cristalizar variante sem evidência/aprovação. GATE-01 — ACEITO EM 2026-12-12: biblioteca viva, shells navegáveis e componentes essenciais demonstrados/testados, sem exigir todos componentes futuros. Evidências em [UI Foundation Acceptance](UI_FOUNDATION_ACCEPTANCE.md).
 
 ## 5. EP-02 — Consumer Experience
 
