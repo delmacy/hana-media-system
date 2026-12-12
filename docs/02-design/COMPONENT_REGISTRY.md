@@ -153,6 +153,7 @@ TPL-001 ConsumerShell; TPL-002 AdminShell; TPL-003 ImmersiveShell; TPL-004 AuthS
 |---|---|---|
 | TPL-001, BLK-001, BLK-002, ENG-007 (contexto de rota) | tested | `packages/ui/templates/consumer-shell.ts` e `packages/ui/engines/navigation-context.ts`; `apps/web/app/shell.test.ts` verifica destinos e rota ativa. Shell do MVP Doramas omite Discover/Feed e seletor de universos indisponíveis; preservação de âncora/foco por rota será integrada aos blocos consumidores quando existirem. |
 | TPL-002, BLK-101, BLK-102 | tested | `packages/ui/templates/admin-shell.ts`; prévia verificada na galeria de desenvolvimento. Template recebe navegação já filtrada pela feature autorizada; nenhuma rota administrativa foi exposta por este pacote. |
+| ENG-001/002 (fundação) | tested | `packages/ui/engines/pce.ts`, `hsp.ts` e `hsp-dom.ts`; testes determinísticos em `apps/web/app/engines.test.ts` e demonstrações sintéticas na galeria. ENG-001 oferece estado/contexto reversível; ambas as variantes visuais PCE permanecem experimentais. ENG-002 é opt-in por card e só atualiza arte visível, sem requisição por frame. |
 
 ## 7. Ficha individual obrigatória
 Ao planejar implementação de componente, completar registro detalhado (arquivo próprio se necessário):

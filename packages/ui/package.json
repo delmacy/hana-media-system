@@ -19,6 +19,9 @@
     "./consumer-shell": "./templates/consumer-shell.ts",
     "./admin-shell.css": "./templates/admin-shell.css",
     "./admin-shell": "./templates/admin-shell.ts",
+    "./pce": "./engines/pce.ts",
+    "./hsp": "./engines/hsp.ts",
+    "./hsp-dom": "./engines/hsp-dom.ts",
     "./navigation-context": "./engines/navigation-context.ts"
   },
   "peerDependencies": {

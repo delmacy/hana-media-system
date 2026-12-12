@@ -1,16 +1,31 @@
 "use client";
 
-import { createElement as h, type ReactNode } from "react";
+import { createElement as h, useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@hana/ui/primitives";
+import { observeHspArtwork } from "@hana/ui/hsp-dom";
 
 export type CardVariant = "poster" | "carousel" | "grid" | "list" | "compact";
 export type ContentRating = { value: number; scaleLabel: string };
-type ArtworkProps = { src?: string; label: string; ratio: "poster" | "landscape"; loading: "eager" | "lazy" };
+type ArtworkProps = { src?: string; label: string; ratio: "poster" | "landscape"; loading: "eager" | "lazy"; parallax?: boolean; scale?: number };
 
-function Artwork({ src, label, ratio, loading }: ArtworkProps) {
-  return h("div", { className: `hana-content-art hana-content-art--${ratio}` },
-    src
-      ? h("img", { src, alt: "", loading, decoding: "async" })
+function Artwork({ src, label, ratio, loading, parallax = false, scale = 1.3 }: ArtworkProps) {
+  const frameRef = useRef<HTMLDivElement>(null);
+  const imageRef = useRef<HTMLImageElement>(null);
+  const [failedSrc, setFailedSrc] = useState<string>();
+  const failed = Boolean(src && failedSrc === src);
+
+  useEffect(() => setFailedSrc(undefined), [src]);
+
+  useEffect(() => {
+    const frame = frameRef.current;
+    const image = imageRef.current;
+    if (!parallax || !src || failed || !frame || !image) return;
+    return observeHspArtwork(frame, image, scale);
+  }, [failed, parallax, scale, src]);
+
+  return h("div", { ref: frameRef, className: `hana-content-art hana-content-art--${ratio}${parallax ? " hana-content-art--parallax" : ""}` },
+    src && !failed
+      ? h("img", { ref: imageRef, src, alt: "", loading, decoding: "async", onError: () => setFailedSrc(src) })
       : h("span", { role: "img", "aria-label": `Arte indisponível para ${label}`, className: "hana-content-art__fallback" }, "HANA"),
   );
 }
@@ -20,6 +35,7 @@ export type WorkCardProps = {
   title: string;
   artworkUrl?: string;
   artworkLoading?: "eager" | "lazy";
+  enableParallax?: boolean;
   variant?: CardVariant;
   metadata?: readonly string[];
   status?: string;
@@ -33,17 +49,18 @@ export type WorkCardProps = {
 };
 
 /** CARD-001. Selection and saving are distinct actions. */
-export function WorkCard({ workId, title, artworkUrl, artworkLoading = "lazy", variant = "poster", metadata = [], status, rating, viewsLabel, selected = false, unavailable = false, saved = false, onSelect, onSave }: WorkCardProps) {
+export function WorkCard({ workId, title, artworkUrl, artworkLoading = "lazy", enableParallax = false, variant = "poster", metadata = [], status, rating, viewsLabel, selected = false, unavailable = false, saved = false, onSelect, onSave }: WorkCardProps) {
   const titleId = `work-${workId}-title`;
   const validRating = rating && Number.isFinite(rating.value) && rating.value > 0 && rating.scaleLabel.trim().length > 0;
   const artworkRatio = variant === "list" || variant === "compact" ? "landscape" : "poster";
+  const parallaxScale = variant === "list" ? 1.5 : variant === "grid" ? 1.25 : 1.3;
   return h("article", { className: `hana-work-card hana-work-card--${variant}`, "data-component-id": "CARD-001", "data-unavailable": unavailable || undefined, "aria-labelledby": titleId },
     h("button", {
       type: "button", className: "hana-work-card__select", "aria-label": `Abrir obra: ${title}`,
       "aria-pressed": selected, disabled: unavailable,
       onClick: () => onSelect(workId, "work-card"),
     },
-      h(Artwork, { src: artworkUrl, label: title, ratio: artworkRatio, loading: artworkLoading }),
+      h(Artwork, { src: artworkUrl, label: title, ratio: artworkRatio, loading: artworkLoading, parallax: enableParallax, scale: parallaxScale }),
       h("span", { className: "hana-work-card__title", id: titleId, title }, title),
       metadata.length ? h("span", { className: "hana-work-card__metadata" }, metadata.join(" · ")) : null,
       status ? h("span", { className: "hana-work-card__status" }, status) : null,
@@ -65,6 +82,7 @@ export type EpisodeCardProps = {
   title: string;
   artworkUrl?: string;
   artworkLoading?: "eager" | "lazy";
+  enableParallax?: boolean;
   durationLabel?: string;
   status: "available" | "upcoming" | "unavailable";
   progressPercent?: number;
@@ -73,7 +91,7 @@ export type EpisodeCardProps = {
 };
 
 /** CARD-002 requests playback by ID; authorization remains in the backend. */
-export function EpisodeCard({ episodeId, number, title, artworkUrl, artworkLoading = "lazy", durationLabel, status, progressPercent, variant = "landscape", onPlay }: EpisodeCardProps) {
+export function EpisodeCard({ episodeId, number, title, artworkUrl, artworkLoading = "lazy", enableParallax = false, durationLabel, status, progressPercent, variant = "landscape", onPlay }: EpisodeCardProps) {
   const playable = status === "available";
   const validProgress = progressPercent !== undefined && Number.isFinite(progressPercent) && progressPercent >= 0 && progressPercent <= 100;
   return h("article", { className: `hana-episode-card hana-episode-card--${variant}`, "data-component-id": "CARD-002" },
@@ -82,7 +100,7 @@ export function EpisodeCard({ episodeId, number, title, artworkUrl, artworkLoadi
       "aria-label": playable ? `Reproduzir episódio ${number}: ${title}` : `Episódio ${number}: ${status === "upcoming" ? "em breve" : "indisponível"}`,
       onClick: () => { if (playable) onPlay(episodeId); },
     },
-      h(Artwork, { src: artworkUrl, label: `episódio ${number}`, ratio: "landscape", loading: artworkLoading }),
+      h(Artwork, { src: artworkUrl, label: `episódio ${number}`, ratio: "landscape", loading: artworkLoading, parallax: enableParallax }),
       h("span", { className: "hana-episode-card__number" }, `Episódio ${number}`),
       h("span", { className: "hana-episode-card__title" }, title),
       durationLabel ? h("span", { className: "hana-episode-card__duration" }, durationLabel) : null,
@@ -99,6 +117,7 @@ export type ResumeCardProps = {
   episodeLabel?: string;
   artworkUrl?: string;
   artworkLoading?: "eager" | "lazy";
+  enableParallax?: boolean;
   positionSeconds: number;
   durationSeconds: number;
   variant?: "landscape" | "compact";
@@ -106,7 +125,7 @@ export type ResumeCardProps = {
 };
 
 /** CARD-003 omits progress unless the position and duration are valid. */
-export function ResumeCard({ workId, episodeId, title, episodeLabel, artworkUrl, artworkLoading = "lazy", positionSeconds, durationSeconds, variant = "landscape", onResume }: ResumeCardProps) {
+export function ResumeCard({ workId, episodeId, title, episodeLabel, artworkUrl, artworkLoading = "lazy", enableParallax = false, positionSeconds, durationSeconds, variant = "landscape", onResume }: ResumeCardProps) {
   const validProgress = Boolean(episodeId) && Number.isFinite(positionSeconds) && Number.isFinite(durationSeconds) && positionSeconds >= 0 && durationSeconds > 0 && positionSeconds <= durationSeconds;
   const progressPercent = validProgress ? Math.round((positionSeconds / durationSeconds) * 100) : undefined;
   const remaining = validProgress ? Math.max(0, durationSeconds - positionSeconds) : undefined;
@@ -114,7 +133,7 @@ export function ResumeCard({ workId, episodeId, title, episodeLabel, artworkUrl,
   const resumePosition = episodeId ? positionSeconds : 0;
   return h("article", { className: `hana-resume-card hana-resume-card--${variant}`, "data-component-id": "CARD-003" },
     h("button", { type: "button", className: "hana-resume-card__resume", "aria-label": episodeId ? `Retomar ${title}${episodeLabel ? `, ${episodeLabel}` : ""}` : `Abrir obra ${title}`, onClick: () => onResume(workId, episodeId, resumePosition) },
-      h(Artwork, { src: artworkUrl, label: title, ratio: "landscape", loading: artworkLoading }),
+      h(Artwork, { src: artworkUrl, label: title, ratio: "landscape", loading: artworkLoading, parallax: enableParallax }),
       h("span", { className: "hana-resume-card__title" }, title),
       episodeLabel ? h("span", { className: "hana-resume-card__episode" }, episodeLabel) : null,
       validProgress ? h("span", { className: "hana-resume-card__progress", role: "progressbar", "aria-label": `Progresso de ${title}`, "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": progressPercent }) : null,
