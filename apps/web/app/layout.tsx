@@ -8,6 +8,7 @@ import "@hana/ui/cards.css";
 import "@hana/ui/cards.css";
 import "../features/catalog/catalog.css";
 import "../features/work-hub/work-hub.css";
+import "../features/playback/playback.css";
 
 export const metadata: Metadata = { title: "HANA Media System", description: "Foundation workspace" };
 

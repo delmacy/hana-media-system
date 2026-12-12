@@ -24,7 +24,8 @@
     "./pce": "./engines/pce.ts",
     "./hsp": "./engines/hsp.ts",
     "./hsp-dom": "./engines/hsp-dom.ts",
-    "./navigation-context": "./engines/navigation-context.ts"
+    "./navigation-context": "./engines/navigation-context.ts",
+    "./playback": "./engines/playback.ts"
   },
   "peerDependencies": {
     "react": "^19.2.4"
