@@ -1,0 +1,104 @@
+/* TKN-001–TKN-007 — DS-001 baseline. Theme values remain revisable per DS-001. */
+:root {
+  color-scheme: dark;
+
+  /* TKN-001: structural neutral theme */
+  --hana-canvas: #101012;
+  --hana-surface: #151518;
+  --hana-elevated: #202024;
+  --hana-interactive: #29292d;
+  --hana-border: #3c3c44;
+  --hana-text-primary: #ede9f5;
+  --hana-text-secondary: #aaa3b5;
+  --hana-text-muted: #8f879c;
+  --hana-player-canvas: #000000;
+  --hana-accent: #a78bfa;
+  --hana-accent-foreground: #0d0b12;
+  --hana-success: #65b891;
+  --hana-warning: #eac66b;
+  --hana-error: #f87171;
+  --hana-info: #60a5fa;
+  --hana-focus: #c4b5fd;
+
+  /* TKN-002: type scale */
+  --hana-font-sans: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --hana-text-caption: 0.75rem;
+  --hana-text-body: 1rem;
+  --hana-text-card: 0.875rem;
+  --hana-text-section: clamp(1.25rem, 1.05rem + 0.8vw, 1.5rem);
+  --hana-text-page-title: clamp(1.75rem, 1.4rem + 1.4vw, 2rem);
+  --hana-text-display: clamp(2.25rem, 1.5rem + 3vw, 3rem);
+  --hana-leading-tight: 1.2;
+  --hana-leading-body: 1.5;
+
+  /* TKN-003: spacing scale */
+  --hana-space-1: 0.25rem;
+  --hana-space-2: 0.5rem;
+  --hana-space-3: 0.75rem;
+  --hana-space-4: 1rem;
+  --hana-space-6: 1.5rem;
+  --hana-space-8: 2rem;
+  --hana-space-12: 3rem;
+  --hana-space-16: 4rem;
+  --hana-page-gutter: 1rem;
+
+  /* TKN-004: geometry */
+  --hana-radius-compact: 0.25rem;
+  --hana-radius-control: 0.5rem;
+  --hana-radius-media: 0.625rem;
+  --hana-radius-panel: 0.75rem;
+  --hana-radius-modal: 1rem;
+  --hana-radius-full: 9999px;
+  --hana-touch-target: 3rem;
+
+  /* TKN-005: motion */
+  --hana-motion-feedback: 125ms;
+  --hana-motion-hover: 160ms;
+  --hana-motion-expand: 220ms;
+  --hana-motion-spatial: 300ms;
+  --hana-motion-pce: 320ms;
+  --hana-ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* TKN-006: reference breakpoints for media queries */
+  --hana-breakpoint-sm: 40rem;
+  --hana-breakpoint-lg: 64rem;
+  --hana-breakpoint-xl: 90rem;
+
+  /* TKN-007: restrained elevation */
+  --hana-shadow-raised: 0 8px 24px rgb(0 0 0 / 24%);
+  --hana-shadow-overlay: 0 16px 48px rgb(0 0 0 / 36%);
+}
+
+:root[data-universe="doramas"] {
+  --hana-canvas: #0d0b12;
+  --hana-surface: #15111d;
+  --hana-elevated: #211b2a;
+  --hana-interactive: #30263e;
+  --hana-border: #3c3449;
+  --hana-accent: #a78bfa;
+}
+
+:root[data-universe="minidoramas"] { --hana-accent: #f472b6; }
+:root[data-universe="animes"] { --hana-accent: #fb923c; }
+:root[data-universe="mangas"] { --hana-accent: #60a5fa; }
+:root[data-universe="webnovels"] { --hana-accent: #eac66b; }
+:root[data-universe="films-series"] { --hana-accent: #f87171; }
+:root[data-universe="culture"] { --hana-accent: #5eead4; }
+
+@media (min-width: 40rem) {
+  :root { --hana-page-gutter: 1.5rem; }
+}
+
+@media (min-width: 64rem) {
+  :root { --hana-page-gutter: 2rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --hana-motion-feedback: 0ms;
+    --hana-motion-hover: 0ms;
+    --hana-motion-expand: 0ms;
+    --hana-motion-spatial: 0ms;
+    --hana-motion-pce: 0ms;
+  }
+}

@@ -23,6 +23,11 @@ IDs estáveis, numeração crescente por família, não reutilizar ID removido. 
 
 ## 3. Primitivos e elementos iniciais
 TKN-001 ColorSystem; TKN-002 Typography; TKN-003 Spacing; TKN-004 Radius; TKN-005 Motion; TKN-006 Responsive; TKN-007 Elevation.
+
+| IDs | Estado | Implementação canônica e evidência |
+|---|---|---|
+| TKN-001–TKN-007 | tested | `packages/ui/tokens/tokens.css`; `apps/web/app/tokens.test.ts` cobre paletas neutra/Doramas e universos reservados, famílias de escala, movimento reduzido e carregamento no shell. |
+
 BTN-001 PrimaryButton; BTN-002 SecondaryButton; BTN-003 GhostButton; BTN-004 IconButton; BTN-005 DestructiveButton.
 INP-001 TextInput; INP-002 SearchInput; INP-003 Select; INP-004 Checkbox; INP-005 Radio; INP-006 Switch; INP-007 OTPInput; INP-008 RangeSlider; INP-009 FileInput; INP-010 DateTimeInput.
 | ID | Nome | Responsabilidade |
