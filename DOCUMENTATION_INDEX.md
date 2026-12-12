@@ -10,7 +10,7 @@ Este índice aponta para as fontes versionadas no repositório; não substitui n
 | 02 — Design | sistema visual, componentes, telas, navegação e interação | [DESIGN_SYSTEM](docs/02-design/DESIGN_SYSTEM.md) |
 | 03 — Engenharia | arquitetura, contratos de API/eventos, frontend/backend, dados, grafo, identidade, mídia, pagamentos, ingestão e canais | [SYSTEM_ARCHITECTURE](docs/03-engineering/SYSTEM_ARCHITECTURE.md) |
 | 04 — Infraestrutura | infraestrutura, deployment, segurança, rede, desempenho e recuperação | [INFRASTRUCTURE](docs/04-infrastructure/INFRASTRUCTURE.md) |
-| 05 — Planejamento | governança, testes, rastreabilidade, plano e roadmap de entrega | [AGENT_GOVERNANCE](docs/05-planning/AGENT_GOVERNANCE.md) |
+| 05 — Planejamento | governança, testes, rastreabilidade, plano, aceites de gate e roadmap de entrega | [AGENT_GOVERNANCE](docs/05-planning/AGENT_GOVERNANCE.md) |
 
 ## Ordem de leitura por tarefa
 
@@ -19,10 +19,10 @@ Este índice aponta para as fontes versionadas no repositório; não substitui n
 - Contratos de API/eventos: [API_CONTRACTS](docs/03-engineering/API_CONTRACTS.md), BACKEND_ARCHITECTURE, KNOWLEDGE_GRAPH_ARCHITECTURE.
 - UI: COMPONENT_REGISTRY, DESIGN_SYSTEM, SCREEN_SPECIFICATIONS, INTERACTION_SPEC.
 - Infra/segurança: DEPLOYMENT, SECURITY, NETWORK_TOPOLOGY, DISASTER_RECOVERY.
-- Entrega: AGENT_GOVERNANCE, TESTING_STRATEGY, REQUIREMENTS_TRACEABILITY.
+- Entrega: AGENT_GOVERNANCE, TESTING_STRATEGY, REQUIREMENTS_TRACEABILITY, [FOUNDATION_ACCEPTANCE](docs/05-planning/FOUNDATION_ACCEPTANCE.md).
 
 ## Inventário e inconsistências observadas
 
-No commit base consultado, existem cinco diretórios numerados: `01-product`, `02-design`, `03-engineering`, `04-infrastructure` e `05-planning`. O repositório não tinha README, índice, log de decisões, guia de contribuição nem templates GitHub. Não havia código, arquivos de Compose, workflows Actions ou testes executáveis; isso é coerente com o estágio de planejamento, mas significa que CI ainda não está operacional.
+Inventário atualizado em 2026-12-12: há 33 documentos sob `docs/`, distribuídos nos cinco volumes listados acima, além dos artefatos de governança na raiz. O repositório contém README, este índice, decision log, contribuição, templates GitHub, workspace, Compose, aplicações Next.js/NestJS, testes e workflows Actions. O [GATE-00](docs/05-planning/FOUNDATION_ACCEPTANCE.md) registra evidência de CI positivo/negativo e de execução isolada do Compose com os dois bancos reais descartáveis.
 
-Os documentos diferenciam decisões aprovadas de candidatos e pendências. Pontos que exigem atenção durante refinamento, sem alterar requisitos: Neo4j é candidato, não tecnologia/versão fixada; escolhas de ORM/test runner são candidatas; algumas políticas comerciais, de recuperação e playback estão pendentes. MVP_SCOPE marca FO-07 como feed de escopo mínimo pendente, e FO-03 mantém experimental o modo final de PCE. IMPLEMENTATION_PLAN enumera WP-00-01..10, mas sua linha WP-00-01 inclui estrutura de monorepo e lockfile antes de convenções/stack e os aceites ainda são amplos. GitHub branch protection depende dos recursos efetivos da conta. Nenhuma dessas lacunas deve ser resolvida silenciosamente por implementação.
+As decisões aprovadas continuam separadas de candidatos e pendências. Neo4j permanece candidato inicial, versões e algumas escolhas de ferramenta seguem sujeitas a validação, e políticas comerciais, de recuperação e playback continuam pendentes onde marcado nas especificações. MVP_SCOPE mantém FO-07 como feed mínimo pendente e FO-03 mantém experimental o modo final de PCE. Esses pontos não impedem o aceite do GATE-00 e não devem ser resolvidos silenciosamente durante implementação. Docker não executa neste host devido à virtualização desabilitada no firmware; a execução local dos bancos permanece uma limitação documentada, com runtime Compose e testes de integração validados no GitHub Actions.
