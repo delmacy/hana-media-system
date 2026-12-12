@@ -143,6 +143,10 @@ OVL-001 ContextSheet (painel contextual), OVL-002 PCEExpansion (sinopse/prévia 
 ENG-001 PCE Engine; ENG-002 HSP Engine; ENG-003 UniverseDock Engine; ENG-004 Playback Interaction Engine; ENG-005 Feed Sequence Engine (escopo mínimo pendente); ENG-006 Theme Engine; ENG-007 Navigation Context Manager. Ver INTERACTION_SPEC. Engines expõem estado/eventos, não dependem de páginas.
 TPL-001 ConsumerShell; TPL-002 AdminShell; TPL-003 ImmersiveShell; TPL-004 AuthShell. Páginas PG em NAVIGATION_MAP e SCREEN_SPECIFICATIONS.
 
+| IDs | Estado | Implementação e limite atual |
+|---|---|---|
+| TPL-001, BLK-001, BLK-002, ENG-007 (contexto de rota) | tested | `packages/ui/templates/consumer-shell.ts` e `packages/ui/engines/navigation-context.ts`; `apps/web/app/shell.test.ts` verifica destinos e rota ativa. Shell do MVP Doramas omite Discover/Feed e seletor de universos indisponíveis; preservação de âncora/foco por rota será integrada aos blocos consumidores quando existirem. |
+
 ## 7. Ficha individual obrigatória
 Ao planejar implementação de componente, completar registro detalhado (arquivo próprio se necessário):
 - ID, nome técnico/visual, finalidade, versão, classificação, estado, responsável/requisito.

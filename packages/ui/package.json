@@ -5,14 +5,17 @@
   "private": true,
   "sideEffects": ["**/*.css"],
   "scripts": {
-    "lint": "eslint primitives gallery --max-warnings=0"
+    "lint": "eslint primitives gallery templates engines --max-warnings=0"
   },
   "exports": {
     "./tokens.css": "./tokens/tokens.css",
     "./primitives.css": "./primitives/primitives.css",
     "./primitives": "./primitives/index.ts",
     "./gallery.css": "./gallery/gallery.css",
-    "./gallery": "./gallery/index.ts"
+    "./gallery": "./gallery/index.ts",
+    "./consumer-shell.css": "./templates/consumer-shell.css",
+    "./consumer-shell": "./templates/consumer-shell.ts",
+    "./navigation-context": "./engines/navigation-context.ts"
   },
   "peerDependencies": {
     "react": "^19.2.4"

@@ -1,0 +1,38 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { ConsumerShell } from "@hana/ui/consumer-shell";
+import { getActiveDestination } from "@hana/ui/navigation-context";
+import { readFile } from "node:fs/promises";
+
+const destinations = [
+  { id: "home", label: "Início", href: "/" },
+  { id: "search", label: "Buscar", href: "/buscar" },
+  { id: "library", label: "Meu HANA", href: "/biblioteca" },
+];
+
+test("ENG-007 resolves active navigation for exact and nested routes", () => {
+  assert.equal(getActiveDestination("/", destinations)?.id, "home");
+  assert.equal(getActiveDestination("/biblioteca/continuar/", destinations)?.id, "library");
+  assert.equal(getActiveDestination("/buscar", destinations)?.id, "search");
+  assert.equal(getActiveDestination("/descobrir", destinations), undefined);
+});
+
+test("TPL-001 renders Doramas-only consumer navigation with an accessible current page", () => {
+  const markup = renderToStaticMarkup(createElement(ConsumerShell, { pathname: "/biblioteca" }, createElement("h1", null, "Biblioteca")));
+  assert.match(markup, /data-universe="doramas"/);
+  assert.match(markup, /aria-label="Navegação principal"/);
+  assert.match(markup, /href="\/biblioteca" aria-current="page"/);
+  assert.match(markup, /Início/);
+  assert.match(markup, /Buscar/);
+  assert.match(markup, /Meu HANA/);
+  assert.doesNotMatch(markup, /Descobrir|Radar|universe-dock/i);
+});
+
+test("Home uses the consumer shell without inventing catalog records", async () => {
+  const page = await readFile(new URL("./page.tsx", import.meta.url), "utf8");
+  assert.match(page, /ConsumerShell pathname="\/"/);
+  assert.match(page, /Obras publicadas aparecerão aqui/);
+  assert.doesNotMatch(page, /poster|rating|episódio/i);
+});
