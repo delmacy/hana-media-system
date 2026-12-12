@@ -1,0 +1,16 @@
+.hana-consumer-shell { min-height: 100svh; color: var(--hana-text-primary); background: var(--hana-canvas); }
+.hana-app-header { position: sticky; z-index: 10; top: 0; display: flex; min-height: 3.5rem; align-items: center; justify-content: space-between; gap: var(--hana-space-4); padding-inline: var(--hana-page-gutter); border-bottom: 1px solid var(--hana-border); background: var(--hana-surface); }
+.hana-app-header a,
+.hana-bottom-navigation a { display: inline-flex; min-height: var(--hana-touch-target); align-items: center; justify-content: center; padding: 0 var(--hana-space-3); border-radius: var(--hana-radius-control); color: var(--hana-text-secondary); text-decoration: none; }
+.hana-app-header a:focus-visible,
+.hana-bottom-navigation a:focus-visible { outline: 3px solid var(--hana-focus); outline-offset: 2px; }
+.hana-app-header__brand { color: var(--hana-text-primary) !important; font-size: 1.25rem; font-weight: 800; letter-spacing: 0.06em; }
+.hana-app-header__actions { display: flex; gap: var(--hana-space-2); }
+.hana-consumer-shell__content { min-height: calc(100svh - 7rem); padding: var(--hana-space-6) var(--hana-page-gutter); }
+.hana-bottom-navigation { position: fixed; z-index: 10; inset-inline: 0; bottom: 0; display: flex; min-height: 4rem; align-items: center; justify-content: center; gap: var(--hana-space-2); padding: 0.25rem max(var(--hana-page-gutter), env(safe-area-inset-left)) calc(0.25rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--hana-border); background: var(--hana-surface); }
+.hana-bottom-navigation a[aria-current="page"] { color: var(--hana-text-primary); background: var(--hana-interactive); }
+
+@media (min-width: 64rem) {
+  .hana-bottom-navigation { position: sticky; inset: auto; bottom: 0; justify-content: flex-start; padding-inline: var(--hana-page-gutter); }
+  .hana-consumer-shell__content { min-height: calc(100svh - 7.5rem); }
+}
