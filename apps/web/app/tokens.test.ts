@@ -33,5 +33,5 @@ test("all reserved universe accents and system token families stay available", (
 
 test("web shell selects Doramas and loads the shared token source", () => {
   assert.match(layout, /data-universe="doramas"/);
-  assert.match(layout, /packages\/ui\/tokens\/tokens\.css/);
+  assert.match(layout, /@hana\/ui\/tokens\.css/);
 });

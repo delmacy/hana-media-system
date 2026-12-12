@@ -30,6 +30,11 @@ TKN-001 ColorSystem; TKN-002 Typography; TKN-003 Spacing; TKN-004 Radius; TKN-00
 
 BTN-001 PrimaryButton; BTN-002 SecondaryButton; BTN-003 GhostButton; BTN-004 IconButton; BTN-005 DestructiveButton.
 INP-001 TextInput; INP-002 SearchInput; INP-003 Select; INP-004 Checkbox; INP-005 Radio; INP-006 Switch; INP-007 OTPInput; INP-008 RangeSlider; INP-009 FileInput; INP-010 DateTimeInput.
+
+| IDs | Estado | Implementação canônica e evidência |
+|---|---|---|
+| BTN-001–BTN-005 | tested | `packages/ui/primitives/index.ts` e `primitives.css`; `apps/web/app/primitives.test.ts` renderiza variantes, nome acessível do botão de ícone e estado pending desabilitado. |
+| INP-001–INP-006 | tested | `packages/ui/primitives/index.ts` e `primitives.css`; testes cobrem associação label/descrição/erro e semântica nativa de search, select, checkbox, radio e switch. |
 | ID | Nome | Responsabilidade |
 |---|---|---|
 | ELM-001 | CountryChip | Filtro de país, selected/disabled |
