@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ComponentGallery } from "@hana/ui/gallery";
+import { ComponentGallery, updateHspPreviewProgress } from "@hana/ui/gallery";
 import { readFile } from "node:fs/promises";
 
 test("component gallery indexes current IDs and renders representative variants and states", async () => {
@@ -35,4 +35,11 @@ test("gallery includes mobile, tablet and desktop viewport samples", async () =>
   assert.match(page, /NODE_ENV !== "development"/);
   assert.match(page, /notFound\(\)/);
   assert.match(page, /force-dynamic/);
+});
+
+test("HSP preview updates one control while preserving the remaining state", () => {
+  const current = { x: 50, y: 50, reduced: false };
+  assert.deepEqual(updateHspPreviewProgress(current, { x: 100 }), { x: 100, y: 50, reduced: false });
+  assert.deepEqual(updateHspPreviewProgress(current, { y: 0 }), { x: 50, y: 0, reduced: false });
+  assert.deepEqual(updateHspPreviewProgress(current, { reduced: true }), { x: 50, y: 50, reduced: true });
 });

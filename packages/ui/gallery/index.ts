@@ -137,8 +137,14 @@ function PceVariantPreview({ mode, onAction }: { mode: "promotion" | "local"; on
   );
 }
 
+type HspPreviewProgress = { x: number; y: number; reduced: boolean };
+
+export function updateHspPreviewProgress(current: HspPreviewProgress, update: Partial<HspPreviewProgress>): HspPreviewProgress {
+  return { ...current, ...update };
+}
+
 function HspPreview() {
-  const [progress, setProgress] = useState({ x: 50, y: 50, reduced: false });
+  const [progress, setProgress] = useState<HspPreviewProgress>({ x: 50, y: 50, reduced: false });
   const transform = calculateHspTransform({ progressX: progress.x / 100, progressY: progress.y / 100, imageWidth: 120, imageHeight: 180, containerWidth: 120, containerHeight: 180, scale: 1.35, reducedMotion: progress.reduced });
   return h("section", { className: "hana-hsp-preview", "aria-labelledby": "hsp-preview-heading" },
     h("h3", { id: "hsp-preview-heading" }, "HSP · geometria sintética"),
@@ -149,10 +155,10 @@ function HspPreview() {
       ),
     ),
     h("label", { className: "hana-hsp-preview__control", htmlFor: "hsp-progress-x" }, "Posição horizontal"),
-    h("input", { id: "hsp-progress-x", type: "range", min: 0, max: 100, value: progress.x, onChange: (event: { currentTarget: { value: string } }) => setProgress((current) => ({ ...current, x: Number(event.currentTarget.value) })) }),
+    h("input", { id: "hsp-progress-x", type: "range", min: 0, max: 100, value: progress.x, onChange: (event: { currentTarget: { value: string } }) => { const x = Number(event.currentTarget.value); setProgress((current) => updateHspPreviewProgress(current, { x })); } }),
     h("label", { className: "hana-hsp-preview__control", htmlFor: "hsp-progress-y" }, "Posição vertical"),
-    h("input", { id: "hsp-progress-y", type: "range", min: 0, max: 100, value: progress.y, onChange: (event: { currentTarget: { value: string } }) => setProgress((current) => ({ ...current, y: Number(event.currentTarget.value) })) }),
-    h(Switch, { id: "hsp-reduced-motion", label: "Movimento reduzido", checked: progress.reduced, onChange: (event: { currentTarget: { checked: boolean } }) => setProgress((current) => ({ ...current, reduced: event.currentTarget.checked })) }),
+    h("input", { id: "hsp-progress-y", type: "range", min: 0, max: 100, value: progress.y, onChange: (event: { currentTarget: { value: string } }) => { const y = Number(event.currentTarget.value); setProgress((current) => updateHspPreviewProgress(current, { y })); } }),
+    h(Switch, { id: "hsp-reduced-motion", label: "Movimento reduzido", checked: progress.reduced, onChange: (event: { currentTarget: { checked: boolean } }) => { const reduced = event.currentTarget.checked; setProgress((current) => updateHspPreviewProgress(current, { reduced })); } }),
   );
 }
 
