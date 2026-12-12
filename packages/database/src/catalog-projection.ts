@@ -96,7 +96,7 @@ async function pendingGraphEvents(driver: Driver, limit: number): Promise<Stored
     return result.records.map((record) => {
       const event = {
         eventId: record.get("eventId"), aggregateId: record.get("aggregateId"), aggregateType: record.get("aggregateType"),
-        revision: record.get("revision").toNumber(), type: record.get("type"), schemaVersion: record.get("schemaVersion"),
+        revision: record.get("revision").toNumber(), type: record.get("type"), schemaVersion: record.get("schemaVersion").toNumber(),
         payload: JSON.parse(record.get("payload")) as JsonObject,
       };
       if (!isIntegrationEvent(event)) throw new Error("Invalid event in catalog graph outbox");
