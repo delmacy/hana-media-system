@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { classifyMediaError, formatPlaybackTime, initialPlaybackState, playbackReducer } from "@hana/ui/playback";
 import { readFile, stat } from "node:fs/promises";
+import { GET as getDevelopmentPlayerFixture } from "./api/dev/player-fixture/route.ts";
 
 test("playback seeks clamp to media bounds and locks prevent seeks", () => {
   const timed = playbackReducer(initialPlaybackState, { type: "time", currentTime: 4, duration: 20 });
@@ -30,7 +31,8 @@ test("media errors stay distinct and time labels are stable", () => {
 test("UniversalPlayer exposes accessible local media controls and reports unsupported capabilities", async () => {
   const source = await readFile(new URL("../features/playback/universal-player.tsx", import.meta.url), "utf8");
   for (const label of ["Reproduzir", "Voltar 10 segundos", "Avançar 10 segundos", "Posição da reprodução", "Alternar tela cheia", "Bloquear controles"]) assert.ok(source.includes(label), `player is missing ${label}`);
-  assert.match(source, /synthetic-sample\.mp4/);
+  assert.match(source, /api\/dev\/player-fixture\?asset=video/);
+  assert.match(source, /api\/dev\/player-fixture\?asset=captions/);
   assert.match(source, /Legendas em português/);
   assert.match(source, /Indisponível: esta prévia tem apenas um episódio sintético/);
   assert.match(source, /onDoubleClick/);
@@ -40,10 +42,29 @@ test("UniversalPlayer exposes accessible local media controls and reports unsupp
 
 test("development route is runtime-gated and media fixtures are repository-owned", async () => {
   const route = await readFile(new URL("./dev/player/page.tsx", import.meta.url), "utf8");
+  const mediaRoute = await readFile(new URL("./api/dev/player-fixture/route.ts", import.meta.url), "utf8");
   assert.match(route, /process\.env\.NODE_ENV !== "development"/);
   assert.match(route, /notFound\(\)/);
   assert.match(route, /force-dynamic/);
-  assert.ok((await stat(new URL("../public/fixtures/player/synthetic-sample.mp4", import.meta.url))).size < 200_000);
-  const captions = await readFile(new URL("../public/fixtures/player/synthetic-sample.pt-BR.vtt", import.meta.url), "utf8");
+  assert.match(mediaRoute, /process\.env\.NODE_ENV === "production"/);
+  assert.match(mediaRoute, /private, no-store/);
+  assert.ok((await stat(new URL("../features/playback/fixtures/synthetic-sample.mp4", import.meta.url))).size < 200_000);
+  const captions = await readFile(new URL("../features/playback/fixtures/synthetic-sample.pt-BR.vtt", import.meta.url), "utf8");
   assert.match(captions, /^WEBVTT/);
+});
+
+test("synthetic player media is unavailable in production and supports authorized development requests only", async () => {
+  const originalEnvironment = process.env.NODE_ENV;
+  try {
+    Reflect.set(process.env, "NODE_ENV", "production");
+    assert.equal((await getDevelopmentPlayerFixture(new Request("http://localhost/api/dev/player-fixture?asset=video"))).status, 404);
+    Reflect.set(process.env, "NODE_ENV", "development");
+    const range = await getDevelopmentPlayerFixture(new Request("http://localhost/api/dev/player-fixture?asset=video", { headers: { Range: "bytes=0-15" } }));
+    assert.equal(range.status, 206);
+    assert.equal(range.headers.get("content-range"), "bytes 0-15/126321");
+    assert.equal((await getDevelopmentPlayerFixture(new Request("http://localhost/api/dev/player-fixture?asset=unknown"))).status, 404);
+  } finally {
+    if (originalEnvironment === undefined) Reflect.deleteProperty(process.env, "NODE_ENV");
+    else Reflect.set(process.env, "NODE_ENV", originalEnvironment);
+  }
 });

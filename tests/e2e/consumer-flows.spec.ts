@@ -34,6 +34,11 @@ test("library resumes only to a rights-blocked Work Hub", async ({ page }) => {
 test("local player exposes working media controls and disables unavailable auto-next", async ({ page }) => {
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
+  expect((await page.request.get("/fixtures/player/synthetic-sample.mp4")).status()).toBe(404);
+  expect((await page.request.get("/api/dev/player-fixture?asset=unknown")).status()).toBe(404);
+  const rangedMedia = await page.request.get("/api/dev/player-fixture?asset=video", { headers: { Range: "bytes=0-15" } });
+  expect(rangedMedia.status()).toBe(206);
+  expect(rangedMedia.headers()["content-range"]).toMatch(/^bytes 0-15\//);
   await page.goto("/dev/player");
   const video = page.getByLabel("Amostra de vídeo sintético de teste");
   await expect.poll(() => video.evaluate((element) => Number.isFinite((element as HTMLVideoElement).duration) && (element as HTMLVideoElement).duration > 0)).toBe(true);

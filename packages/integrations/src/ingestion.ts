@@ -1,9 +1,11 @@
-import { createHash } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { constants } from "node:fs";
-import { lstat, mkdir, open, realpath, copyFile, rm } from "node:fs/promises";
+import { lstat, mkdir, open, realpath, copyFile, rm, stat } from "node:fs/promises";
 import { createReadStream } from "node:fs";
 import { basename, extname, isAbsolute, join, relative, sep } from "node:path";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { isHanaId } from "@hana/contracts";
+import type { ProviderEnvironment } from "./contracts.js";
 
 export type IngestionMediaKind = "episode-video" | "subtitle";
 export type IngestionManifestItem = {
@@ -69,12 +71,18 @@ export type LocalMediaFileInput = {
   readonly expectedChecksumSha256?: string;
 };
 
+function assertLocalMediaAllowed(environment?: ProviderEnvironment): void {
+  if (process.env.NODE_ENV === "production" || environment === "production") throw new Error("Local media provider is forbidden in production");
+}
+
 export type LocalMediaFile = {
   readonly objectRef: string;
   readonly sizeBytes: number;
   readonly checksumSha256: string;
   readonly contentType: "video/mp4" | "text/vtt";
 };
+
+export type LocalPublishedMedia = LocalMediaFile & { readonly assetId: string; readonly kind: IngestionMediaKind };
 
 function isWithin(root: string, candidate: string): boolean {
   const pathFromRoot = relative(root, candidate);
@@ -89,6 +97,7 @@ async function sha256(filePath: string): Promise<string> {
 
 /** Local DEV/CI adapter: validates a single file, stages it under a HANA UUID, and returns only a logical reference. */
 export async function stageLocalMediaFile(input: LocalMediaFileInput): Promise<LocalMediaFile> {
+  assertLocalMediaAllowed();
   if (!isHanaId(input.assetId)) throw new TypeError("Asset ID must be a HANA UUID");
   if (basename(input.fileName) !== input.fileName || input.fileName.includes("/") || input.fileName.includes("\\") || input.fileName === "." || input.fileName === ".." || !filenamePattern.test(input.fileName)) throw new TypeError("Source must be a single filename inside the authorized root");
   const expectedExtension = input.kind === "episode-video" ? ".mp4" : ".vtt";
@@ -142,7 +151,152 @@ export async function stageLocalMediaFile(input: LocalMediaFileInput): Promise<L
 }
 
 export class LocalMediaProvider {
+  constructor(environment: ProviderEnvironment = process.env.NODE_ENV === "production" ? "production" : "development") {
+    assertLocalMediaAllowed(environment);
+  }
+
   stageFile(input: LocalMediaFileInput): Promise<LocalMediaFile> {
     return stageLocalMediaFile(input);
+  }
+
+  publishFile(storageRoot: string, assetId: string, stagedObjectRef: string, kind: IngestionMediaKind): Promise<LocalPublishedMedia> {
+    return publishLocalMediaFile(storageRoot, assetId, stagedObjectRef, kind);
+  }
+}
+
+/** Promote one already staged file after the caller's QC, rights and publication checks. */
+export async function publishLocalMediaFile(storageRootInput: string, assetId: string, stagedObjectRef: string, kind: IngestionMediaKind): Promise<LocalPublishedMedia> {
+  assertLocalMediaAllowed();
+  if (!isHanaId(assetId)) throw new TypeError("Asset ID must be a HANA UUID");
+  const extension = kind === "episode-video" ? ".mp4" : ".vtt";
+  if (stagedObjectRef !== `staging/${assetId}${extension}`) throw new TypeError("Only the asset's staged object can be published");
+  const storageRoot = await mkdir(storageRootInput, { recursive: true }).then(() => realpath(storageRootInput));
+  const stagingPath = join(storageRoot, "staging");
+  const publishedPath = join(storageRoot, "published");
+  await mkdir(publishedPath, { recursive: true });
+  for (const directory of [stagingPath, publishedPath]) {
+    const metadata = await lstat(directory);
+    if (metadata.isSymbolicLink() || !metadata.isDirectory()) throw new TypeError("Local media directories must be real directories");
+    const resolved = await realpath(directory);
+    if (!isWithin(storageRoot, resolved)) throw new TypeError("Local media directory escapes its storage root");
+  }
+  const sourcePath = join(stagingPath, `${assetId}${extension}`);
+  const sourceMetadata = await lstat(sourcePath);
+  if (!sourceMetadata.isFile() || sourceMetadata.isSymbolicLink() || !isWithin(storageRoot, await realpath(sourcePath))) throw new TypeError("Staged media is unavailable");
+  const destination = join(publishedPath, `${assetId}${extension}`);
+  await copyFile(sourcePath, destination, constants.COPYFILE_EXCL);
+  const published = await lstat(destination);
+  return {
+    assetId,
+    kind,
+    objectRef: `published/${assetId}${extension}`,
+    sizeBytes: published.size,
+    checksumSha256: await sha256(destination),
+    contentType: kind === "episode-video" ? "video/mp4" : "text/vtt",
+  };
+}
+
+export type LocalMediaGatewayOptions = {
+  readonly storageRoot: string;
+  readonly signingSecret: string;
+  readonly environment: ProviderEnvironment;
+  readonly maximumTicketLifetimeSeconds?: number;
+};
+
+/** Local DEV/CI gateway; the caller must perform SQL rights, publication and entitlement checks before issuing a ticket. */
+export class LocalMediaGateway {
+  private server?: Server;
+  private readonly storageRoot: string;
+  private readonly secret: Buffer;
+  private readonly maximumTicketLifetimeSeconds: number;
+
+  constructor(options: LocalMediaGatewayOptions) {
+    if (options.environment === "production" || process.env.NODE_ENV === "production") throw new Error("Local media gateway is forbidden in production");
+    if (Buffer.byteLength(options.signingSecret) < 32) throw new TypeError("Local media signing secret must contain at least 32 bytes");
+    const lifetime = options.maximumTicketLifetimeSeconds ?? 300;
+    if (!Number.isSafeInteger(lifetime) || lifetime < 1 || lifetime > 300) throw new RangeError("Local media ticket lifetime must be between 1 and 300 seconds");
+    this.storageRoot = options.storageRoot;
+    this.secret = Buffer.from(options.signingSecret);
+    this.maximumTicketLifetimeSeconds = lifetime;
+  }
+
+  async start(port = 0, host = "127.0.0.1"): Promise<string> {
+    if (this.server) throw new Error("Local media gateway is already running");
+    this.server = createServer((request, response) => { void this.serve(request, response); });
+    await new Promise<void>((resolve, reject) => {
+      this.server!.once("error", reject);
+      this.server!.listen(port, host, () => { this.server!.off("error", reject); resolve(); });
+    });
+    const address = this.server.address();
+    if (!address || typeof address === "string") throw new Error("Local media gateway failed to bind an HTTP port");
+    return `http://${host}:${address.port}`;
+  }
+
+  async close(): Promise<void> {
+    const server = this.server;
+    this.server = undefined;
+    if (server?.listening) await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  }
+
+  issueTicket(media: LocalPublishedMedia, expiresAt: Date, now = new Date()): string {
+    if (!isHanaId(media.assetId) || media.objectRef !== `published/${media.assetId}${media.kind === "episode-video" ? ".mp4" : ".vtt"}`) throw new TypeError("Playback ticket requires a published asset reference");
+    const expiry = Math.floor(expiresAt.getTime() / 1000);
+    const current = Math.floor(now.getTime() / 1000);
+    if (!Number.isSafeInteger(expiry) || expiry <= current || expiry - current > this.maximumTicketLifetimeSeconds) throw new RangeError("Local media ticket expiry is invalid");
+    const extension = media.kind === "episode-video" ? ".mp4" : ".vtt";
+    const signature = this.signature(media.assetId, extension, expiry).toString("base64url");
+    return `/media/${media.assetId}${extension}?expires=${expiry}&signature=${signature}`;
+  }
+
+  private signature(assetId: string, extension: string, expiry: number): Buffer {
+    return createHmac("sha256", this.secret).update(`${assetId}\n${extension}\n${expiry}`).digest();
+  }
+
+  private async serve(request: IncomingMessage, response: ServerResponse): Promise<void> {
+    const fail = (status = 404) => { response.writeHead(status, { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" }).end(); };
+    try {
+      if (request.method !== "GET" && request.method !== "HEAD") return fail(405);
+      const url = new URL(request.url ?? "/", "http://local.invalid");
+      const match = /^\/media\/([0-9a-f-]{36})(\.mp4|\.vtt)$/.exec(url.pathname);
+      const expiresText = url.searchParams.get("expires");
+      const signatureText = url.searchParams.get("signature");
+      if (!match || !expiresText || !signatureText || !/^[0-9]{1,12}$/.test(expiresText) || !/^[A-Za-z0-9_-]{43}$/.test(signatureText)) return fail();
+      const [, assetId, extension] = match;
+      if (!isHanaId(assetId!)) return fail();
+      const expiry = Number(expiresText);
+      const now = Math.floor(Date.now() / 1000);
+      const supplied = Buffer.from(signatureText, "base64url");
+      if (!Number.isSafeInteger(expiry) || expiry <= now || expiry - now > this.maximumTicketLifetimeSeconds || supplied.length !== 32 || supplied.toString("base64url") !== signatureText || !timingSafeEqual(supplied, this.signature(assetId!, extension!, expiry))) return fail();
+      const kind = extension === ".mp4" ? "episode-video" : "subtitle";
+      const root = await realpath(this.storageRoot);
+      const published = join(root, "published");
+      const directoryMetadata = await lstat(published);
+      if (directoryMetadata.isSymbolicLink() || !directoryMetadata.isDirectory()) return fail();
+      const filePath = join(published, `${assetId}${extension}`);
+      const fileMetadata = await lstat(filePath);
+      if (!fileMetadata.isFile() || fileMetadata.isSymbolicLink() || !isWithin(root, await realpath(filePath))) return fail();
+      const metadata = await stat(filePath);
+      let start = 0;
+      let end = Math.max(0, metadata.size - 1);
+      let status = 200;
+      const range = request.headers.range;
+      if (range) {
+        const parsed = /^bytes=(\d*)-(\d*)$/.exec(range);
+        if (!parsed || (!parsed[1] && !parsed[2])) { response.writeHead(416, { "Content-Range": `bytes */${metadata.size}`, "Cache-Control": "private, no-store" }).end(); return; }
+        if (!parsed[1]) { const suffix = Number(parsed[2]); if (!Number.isSafeInteger(suffix) || suffix <= 0) { response.writeHead(416, { "Content-Range": `bytes */${metadata.size}` }).end(); return; } start = Math.max(0, metadata.size - suffix); }
+        else start = Number(parsed[1]);
+        if (parsed[1] && parsed[2]) end = Number(parsed[2]);
+        if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end)) { response.writeHead(416, { "Content-Range": `bytes */${metadata.size}` }).end(); return; }
+        end = Math.min(metadata.size - 1, end);
+        if (start > end || start >= metadata.size) { response.writeHead(416, { "Content-Range": `bytes */${metadata.size}`, "Cache-Control": "private, no-store" }).end(); return; }
+        status = 206;
+      }
+      const contentType = kind === "episode-video" ? "video/mp4" : "text/vtt; charset=utf-8";
+      const headers: Record<string, string | number> = { "Accept-Ranges": "bytes", "Cache-Control": "private, no-store", "Content-Length": end - start + 1, "Content-Type": contentType, "X-Content-Type-Options": "nosniff" };
+      if (status === 206) headers["Content-Range"] = `bytes ${start}-${end}/${metadata.size}`;
+      response.writeHead(status, headers);
+      if (request.method === "HEAD") { response.end(); return; }
+      createReadStream(filePath, { start, end }).on("error", () => { if (!response.headersSent) fail(); else response.destroy(); }).pipe(response);
+    } catch { fail(); }
   }
 }

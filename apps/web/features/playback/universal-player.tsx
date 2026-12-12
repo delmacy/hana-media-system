@@ -81,8 +81,8 @@ export function UniversalPlayer() {
             onCanPlay={() => dispatch({ type: "buffering", buffering: false })}
             onError={(event) => dispatch({ type: "error", error: classifyMediaError(event.currentTarget.error?.code ?? 0) })}
           >
-            <source src="/fixtures/player/synthetic-sample.mp4" type="video/mp4" />
-            <track kind="captions" src="/fixtures/player/synthetic-sample.pt-BR.vtt" srcLang="pt-BR" label="Português" />
+            <source src="/api/dev/player-fixture?asset=video" type="video/mp4" />
+            <track kind="captions" src="/api/dev/player-fixture?asset=captions" srcLang="pt-BR" label="Português" />
             Seu navegador não oferece suporte a vídeo HTML5.
           </video>
           {state.mode !== "pure" && <div className="hana-player__controls" aria-label="Controles de reprodução">
