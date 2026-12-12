@@ -14,6 +14,10 @@ test("component gallery indexes current IDs and renders representative variants 
   assert.match(markup, /aria-live="assertive"/);
   assert.match(markup, /disabled=""/);
   assert.match(markup, /aria-busy="true"/);
+  assert.match(markup, /TPL-002 · Admin Shell/);
+  assert.match(markup, /aria-label="Navegação administrativa"/);
+  assert.match(markup, /aria-label="Caminho"/);
+  assert.match(markup, /aria-current="page"/);
 });
 
 test("gallery includes mobile, tablet and desktop viewport samples", async () => {

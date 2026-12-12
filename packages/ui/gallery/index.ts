@@ -1,5 +1,12 @@
 import { createElement as h } from "react";
 import { Button, Checkbox, FeedbackMessage, IconButton, Radio, SearchInput, Select, Switch, TextInput } from "@hana/ui/primitives";
+import { AdminShell } from "@hana/ui/admin-shell";
+
+const previewAdminNavigation = [
+  { id: "works", label: "Obras", href: "/admin/obras" },
+  { id: "ingestion", label: "Ingestão", href: "/admin/ingestao" },
+  { id: "operations", label: "Operação", href: "/admin/operacao" },
+];
 
 function fieldExamples() {
   return h("div", { className: "hana-gallery__field-grid" },
@@ -51,6 +58,18 @@ function viewportSample(name: string, width: number, className: string) {
   );
 }
 
+function adminShellExample() {
+  return h("section", { "aria-labelledby": "gallery-admin-heading" },
+    h("h2", { id: "gallery-admin-heading" }, "TPL-002 · Admin Shell"),
+    h(AdminShell, {
+      pathname: "/admin/operacao",
+      title: "Operação",
+      navigation: previewAdminNavigation,
+      breadcrumbs: [{ label: "Administração", href: "/admin" }, { label: "Operação" }],
+    }, h("p", null, "Prévia estrutural. Dados, ações e permissões são fornecidos pelas features autenticadas.")),
+  );
+}
+
 /** Development-only component catalogue; production routes guard access. */
 export function ComponentGallery() {
   return h("main", { className: "hana-gallery" },
@@ -68,5 +87,6 @@ export function ComponentGallery() {
       viewportSample("Tablet", 768, "hana-gallery__viewport--tablet"),
       viewportSample("Desktop", 1280, "hana-gallery__viewport--desktop"),
     ),
+    adminShellExample(),
   );
 }

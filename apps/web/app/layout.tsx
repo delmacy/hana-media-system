@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "@hana/ui/tokens.css";
 import "@hana/ui/primitives.css";
 import "@hana/ui/consumer-shell.css";
+import "@hana/ui/admin-shell.css";
 
 export const metadata: Metadata = { title: "HANA Media System", description: "Foundation workspace" };
 
