@@ -55,9 +55,9 @@ export function WorkCard({ workId, instanceId = workId, title, artworkUrl, artwo
   const validRating = rating && Number.isFinite(rating.value) && rating.value > 0 && rating.scaleLabel.trim().length > 0;
   const artworkRatio = variant === "list" || variant === "compact" ? "landscape" : "poster";
   const parallaxScale = variant === "list" ? 1.5 : variant === "grid" ? 1.25 : 1.3;
-  return h("article", { className: `hana-work-card hana-work-card--${variant}`, "data-component-id": "CARD-001", "data-unavailable": unavailable || undefined, "aria-labelledby": titleId },
+  return h("article", { id: `card-${instanceId}`, className: `hana-work-card hana-work-card--${variant}`, "data-component-id": "CARD-001", "data-unavailable": unavailable || undefined, "aria-labelledby": titleId },
     h("button", {
-      type: "button", className: "hana-work-card__select", "aria-label": `Abrir obra: ${title}`,
+      type: "button", id: `work-${instanceId}-select`, className: "hana-work-card__select", "aria-label": `Abrir obra: ${title}`,
       "aria-pressed": selected, disabled: unavailable,
       onClick: () => onSelect(workId, "work-card"),
     },

@@ -29,6 +29,8 @@ test("CARD-001 supports multiple accessible instances for one catalog work", () 
   const first = renderToStaticMarkup(createElement(WorkCard, { workId: "shared-work", instanceId: "home-featured", title: "Fixture compartilhada", onSelect: () => undefined }));
   const second = renderToStaticMarkup(createElement(WorkCard, { workId: "shared-work", instanceId: "home-latest", title: "Fixture compartilhada", onSelect: () => undefined }));
   assert.match(first, /id="work-home-featured-title"/);
+  assert.match(first, /id="card-home-featured"/);
+  assert.match(first, /id="work-home-featured-select"/);
   assert.match(second, /id="work-home-latest-title"/);
 });
 

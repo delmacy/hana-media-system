@@ -19,6 +19,8 @@
     "./consumer-shell": "./templates/consumer-shell.ts",
     "./admin-shell.css": "./templates/admin-shell.css",
     "./admin-shell": "./templates/admin-shell.ts",
+    "./immersive-shell.css": "./templates/immersive-shell.css",
+    "./immersive-shell": "./templates/immersive-shell.ts",
     "./pce": "./engines/pce.ts",
     "./hsp": "./engines/hsp.ts",
     "./hsp-dom": "./engines/hsp-dom.ts",

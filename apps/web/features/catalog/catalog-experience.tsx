@@ -1,14 +1,17 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { ContentShelf, ResumeCard, WorkCard } from "@hana/ui/cards";
 import { initialPceState, reducePceState, type PceSelection } from "@hana/ui/pce";
 import { catalogFixtures, homeShelfFixtures } from "./fixtures";
 import { filterCatalogWorks, parseCatalogFilters, updateCatalogQuery, type CatalogFilters, type CatalogLayout, type CatalogWork } from "./catalog-model";
+import { parsePceReturnState } from "./pce-return";
 
 function filtersFromSearch(search: string): CatalogFilters { return parseCatalogFilters(search); }
 
 export function CatalogExperience({ mode, initialSearch = "" }: { mode: "home" | "catalog"; initialSearch?: string }) {
+  const router = useRouter();
   const [filters, setFilters] = useState<CatalogFilters>(() => filtersFromSearch(initialSearch));
   const [pce, setPce] = useState(initialPceState);
   const [notice, setNotice] = useState("Prévia de desenvolvimento com dados demonstrativos.");
@@ -19,6 +22,31 @@ export function CatalogExperience({ mode, initialSearch = "" }: { mode: "home" |
 
   useEffect(() => {
     setPce((current) => reducePceState(current, { type: "reconcile-catalog", availableAnchorIds: visibleAnchors }));
+  }, [visibleAnchors.join("|")]);
+
+  useEffect(() => {
+    function restorePceContext() {
+      let serialized: string | null;
+      try { serialized = window.sessionStorage.getItem("hana.dev.pce-return"); }
+      catch { return; }
+      if (!serialized) return;
+      try { window.sessionStorage.removeItem("hana.dev.pce-return"); }
+      catch { /* The context is already available in memory for this navigation. */ }
+      const stored = parsePceReturnState(serialized);
+      if (!stored?.selection || !visibleAnchors.includes(stored.selection.anchorId)) return;
+      setPce(reducePceState(stored, { type: "return-home" }));
+      window.requestAnimationFrame(() => {
+        window.scrollTo({ left: stored.selection?.scrollX ?? 0, top: stored.selection?.scrollY ?? 0 });
+        document.getElementById(`pce-hub-${stored.selection?.workId}`)?.focus();
+      });
+    }
+    restorePceContext();
+    window.addEventListener("popstate", restorePceContext);
+    window.addEventListener("pageshow", restorePceContext);
+    return () => {
+      window.removeEventListener("popstate", restorePceContext);
+      window.removeEventListener("pageshow", restorePceContext);
+    };
   }, [visibleAnchors.join("|")]);
 
   function updateFilters(change: Partial<CatalogFilters>) {
@@ -35,9 +63,26 @@ export function CatalogExperience({ mode, initialSearch = "" }: { mode: "home" |
       index,
       scrollX: window.scrollX,
       scrollY: window.scrollY,
-      focusId: `work-${shelfId}-${work.id}-title`,
+      focusId: `work-${shelfId}-${work.id}-select`,
     };
     setPce((current) => reducePceState(current, { type: "select", context }));
+  }
+
+  function openWorkHub(workId: string) {
+    const hubState = reducePceState(pce, { type: "open-hub" });
+    setPce(hubState);
+    if (hubState.selection) {
+      try { window.sessionStorage.setItem("hana.dev.pce-return", JSON.stringify(hubState)); }
+      catch { setNotice("O Work Hub abrirá, mas este navegador não conseguiu guardar o contexto para retorno."); }
+    }
+    const returnTo = `${window.location.pathname}${window.location.search}`;
+    router.push(`/dev/obra/${encodeURIComponent(workId)}?returnTo=${encodeURIComponent(returnTo)}`);
+  }
+
+  function collapseSelection() {
+    const focusId = pce.selection?.focusId;
+    setPce((current) => reducePceState(current, { type: "collapse" }));
+    if (focusId) window.requestAnimationFrame(() => document.getElementById(focusId)?.focus());
   }
 
   const selected = pce.selection ? catalogFixtures.find(({ id }) => id === pce.selection?.workId) : undefined;
@@ -98,8 +143,8 @@ export function CatalogExperience({ mode, initialSearch = "" }: { mode: "home" |
             <p>{(selected ?? featured)?.country} · {(selected ?? featured)?.year} · {(selected ?? featured)?.genres.join(" · ")}</p>
             <div className="hana-catalog__actions">
               {selected ? <>
-                <button type="button" onClick={() => setNotice(`Work Hub de ${selected.title}: navegação será integrada no WP-02-02.`)}>Abrir Work Hub (prévia)</button>
-                <button type="button" onClick={() => setPce((current) => reducePceState(current, { type: "collapse" }))}>Recolher seleção</button>
+                <button type="button" id={`pce-hub-${selected.id}`} onClick={() => openWorkHub(selected.id)}>Abrir Work Hub (prévia)</button>
+                <button type="button" onClick={collapseSelection}>Recolher seleção</button>
               </> : featured ? <button type="button" onClick={() => selectWork(featured, "new", homeShelfFixtures[0].workIds.indexOf(featured.id))}>Explorar esta obra</button> : null}
             </div>
           </div>
@@ -115,8 +160,8 @@ export function CatalogExperience({ mode, initialSearch = "" }: { mode: "home" |
       </> : <>
         <div className="hana-catalog__result-header"><h2>Obras disponíveis</h2><p>{visibleWorks.length} resultados demonstrativos</p></div>
         {selected ? <section className="hana-catalog__inline-expansion" aria-label="Expansão contextual">
-          <h2>{selected.title}</h2><p>{selected.synopsis}</p>
-          <button type="button" onClick={() => setPce((current) => reducePceState(current, { type: "collapse" }))}>Recolher seleção</button>
+          <h2>{selected.title}</h2><p>{selected.synopsis}</p><button type="button" id={`pce-hub-${selected.id}`} onClick={() => openWorkHub(selected.id)}>Abrir Work Hub (prévia)</button>
+          <button type="button" onClick={collapseSelection}>Recolher seleção</button>
         </section> : null}
         {visibleWorks.length ? <ul className={`hana-catalog__results hana-catalog__results--${filters.layout}`}>
           {visibleWorks.filter((work) => work.id !== pce.selection?.workId).map((work, index) => <li key={work.id}>{workCard(work, "catalog", index, filters.layout)}</li>)}
