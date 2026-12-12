@@ -1,0 +1,67 @@
+.hana-content-art { position: relative; overflow: hidden; width: 100%; background: var(--hana-elevated); }
+.hana-content-art--poster { aspect-ratio: 2 / 3; border-radius: var(--hana-radius-media); }
+.hana-content-art--landscape { aspect-ratio: 16 / 9; border-radius: var(--hana-radius-media); }
+.hana-content-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.hana-content-art__fallback { display: grid; width: 100%; height: 100%; min-height: 4rem; place-items: center; color: var(--hana-text-muted); font-weight: 700; letter-spacing: 0.12em; }
+.hana-work-card,
+.hana-episode-card,
+.hana-resume-card { position: relative; min-width: 0; color: var(--hana-text-primary); }
+.hana-work-card__select,
+.hana-episode-card__play,
+.hana-resume-card__resume { display: grid; width: 100%; gap: var(--hana-space-2); padding: 0; border: 0; border-radius: var(--hana-radius-media); color: inherit; text-align: start; background: transparent; cursor: pointer; }
+.hana-work-card__select:focus-visible,
+.hana-episode-card__play:focus-visible,
+.hana-resume-card__resume:focus-visible { outline: 3px solid var(--hana-focus); outline-offset: 3px; }
+.hana-work-card--list .hana-work-card__select,
+.hana-work-card--compact .hana-work-card__select,
+.hana-episode-card--list .hana-episode-card__play,
+.hana-episode-card--playlist .hana-episode-card__play,
+.hana-resume-card--compact .hana-resume-card__resume { grid-template-columns: minmax(5rem, 10rem) minmax(0, 1fr); align-items: start; }
+.hana-work-card--list .hana-content-art,
+.hana-work-card--compact .hana-content-art,
+.hana-episode-card--list .hana-content-art,
+.hana-episode-card--playlist .hana-content-art,
+.hana-resume-card--compact .hana-content-art { grid-row: span 5; }
+.hana-work-card--compact .hana-content-art,
+.hana-resume-card--compact .hana-content-art { max-width: 6rem; }
+.hana-work-card button:disabled,
+.hana-episode-card button:disabled { cursor: not-allowed; opacity: 0.58; }
+.hana-work-card__title,
+.hana-episode-card__title,
+.hana-resume-card__title { display: -webkit-box; overflow: hidden; font-size: var(--hana-text-card); font-weight: 600; line-height: var(--hana-leading-body); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.hana-work-card__metadata,
+.hana-work-card__status,
+.hana-work-card__rating,
+.hana-work-card__views,
+.hana-episode-card__number,
+.hana-episode-card__duration,
+.hana-episode-card__status,
+.hana-resume-card__episode,
+.hana-resume-card__remaining { color: var(--hana-text-secondary); font-size: var(--hana-text-caption); }
+.hana-work-card__save { position: absolute; top: var(--hana-space-2); right: var(--hana-space-2); border: 1px solid var(--hana-border); background: var(--hana-surface); }
+.hana-episode-card__progress,
+.hana-resume-card__progress { display: block; overflow: hidden; height: 0.25rem; border-radius: var(--hana-radius-full); background: var(--hana-interactive); }
+.hana-episode-card__progress::before,
+.hana-resume-card__progress::before { display: block; width: var(--hana-progress, 0%); height: 100%; background: var(--hana-accent); content: ""; }
+.hana-shelf { display: grid; min-width: 0; gap: var(--hana-space-4); color: var(--hana-text-primary); }
+.hana-shelf__header h2 { margin: 0; font-size: var(--hana-text-section); }
+.hana-shelf__items { display: grid; gap: var(--hana-space-4); margin: 0; padding: 0; list-style: none; }
+.hana-shelf__items--carousel { grid-auto-columns: minmax(8.5rem, 38vw); grid-auto-flow: column; overflow-x: auto; overscroll-behavior-inline: contain; scroll-snap-type: inline proximity; }
+.hana-shelf__items--carousel > li { min-width: 0; scroll-snap-align: start; }
+.hana-shelf__items--grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr)); }
+.hana-shelf__items--list { grid-template-columns: minmax(0, 1fr); }
+.hana-shelf__loading { display: grid; grid-auto-columns: minmax(8.5rem, 38vw); grid-auto-flow: column; gap: var(--hana-space-4); overflow: hidden; }
+.hana-shelf__skeleton { aspect-ratio: 2 / 3; border-radius: var(--hana-radius-media); background: var(--hana-elevated); }
+.hana-shelf__empty,
+.hana-shelf__error { margin: 0; padding: var(--hana-space-4); border-radius: var(--hana-radius-control); color: var(--hana-text-secondary); background: var(--hana-surface); }
+.hana-shelf__error { border-inline-start: 3px solid var(--hana-error); color: var(--hana-text-primary); }
+.hana-shelf__load-more { justify-self: start; }
+
+@media (min-width: 40rem) {
+  .hana-shelf__items--carousel,
+  .hana-shelf__loading { grid-auto-columns: minmax(10rem, 18vw); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hana-shelf__items--carousel { scroll-behavior: auto; }
+}

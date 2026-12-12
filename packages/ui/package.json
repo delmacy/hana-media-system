@@ -5,7 +5,7 @@
   "private": true,
   "sideEffects": ["**/*.css"],
   "scripts": {
-    "lint": "eslint primitives gallery templates engines --max-warnings=0"
+    "lint": "eslint primitives gallery templates engines composites --max-warnings=0"
   },
   "exports": {
     "./tokens.css": "./tokens/tokens.css",
@@ -13,6 +13,8 @@
     "./primitives": "./primitives/index.ts",
     "./gallery.css": "./gallery/gallery.css",
     "./gallery": "./gallery/index.ts",
+    "./cards.css": "./composites/cards.css",
+    "./cards": "./composites/cards.ts",
     "./consumer-shell.css": "./templates/consumer-shell.css",
     "./consumer-shell": "./templates/consumer-shell.ts",
     "./admin-shell.css": "./templates/admin-shell.css",

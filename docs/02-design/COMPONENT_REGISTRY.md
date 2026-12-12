@@ -62,6 +62,8 @@ Primitivos apoiados em shadcn/ui conforme adequação, sem duplicar implementaç
 ### 3.1 Galeria de desenvolvimento
 Rota restrita a `NODE_ENV=development`, renderizada dinamicamente: `apps/web/app/dev/components/page.tsx`. Fonte da galeria: `packages/ui/gallery`; exemplos mostram IDs, variantes e estados dos componentes disponíveis em amostras mobile (360px), tablet (768px) e desktop (1280px). ELM-014 está representado pela base de mensagens e anúncios acessíveis; o ciclo completo de toast não está implementado. A galeria cresce junto com os componentes elaborados implementados nos pacotes subsequentes; não registrar previews de componentes ausentes como se estivessem implementados. Regressão de catálogo/estados: `apps/web/app/gallery.test.ts`.
 
+O catálogo já inclui CARD-001/002/003 e BLK-004 em fixtures sintéticas nos três viewports; outros cards e blocos entram quando implementados nos pacotes dependentes.
+
 ## 4. Cards — inventário de componentes elaborados
 | ID | Nome | Dados e responsabilidade | Variantes | Consumidores | Escopo |
 |---|---|---|---|---|---|
@@ -80,6 +82,10 @@ Rota restrita a `NODE_ENV=development`, renderizada dinamicamente: `apps/web/app
 
 ### 4.1 Contratos e critérios específicos
 CARD-001 usa ELM-005, ELM-003, ELM-002, BTN-004 conforme estado, evento onSelect(workId, origem). Integra ENG-001/002 via controlador, sem alterar posição global sozinho; arte 2:3 em poster; lista usa recorte apropriado, título íntegro acessível; loading/fallback/indisponível; nota ausente omitida, não 0; evento salvar separado da seleção. CARD-002 usa 16:9, ELM-004/002, evento onPlay(episodeId); nunca autoriza playback por conta própria. CARD-003 mostra progresso/duração restante somente válidos, fallback se episódio não disponível; onResume. CARD-004 proporção 1:1; sem link para página artista inexistente no MVP. CARD-005 usa ELM-015, condições e CTA elegível; não faz checkout direto nem hardcode preço; preços vêm da oferta. CARD-006 usa token do universo, estado de publicação, seleção controlada; ocultar indisponíveis no consumidor. CARD-007 pausa mídia fora de foco, não exibe controles avançados inativos. CARD-008 distingue progresso de transferência/processamento, retry permitido pelo backend, erro individual. CARD-009 distingue situação de assinatura de entitlement, ações condicionadas à regra. CARD-010 mostra valor financeiro preciso e referência, não permite editar transação confirmada. CARD-011/012 reservados, sem obrigação MVP.
+
+| IDs | Estado | Implementação e evidência |
+|---|---|---|
+| CARD-001–003, BLK-004 | tested | `packages/ui/composites/cards.ts` e `cards.css`; regressões de callbacks/IDs, rating e progresso válidos, fallback, estados, deduplicação e paginação em `apps/web/app/cards.test.ts`; fixtures sintéticas na galeria. |
 
 ## 5. Blocos funcionais
 | ID | Nome | Composição e responsabilidade | Escopo |
