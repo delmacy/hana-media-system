@@ -83,6 +83,31 @@ const relationalMigrations = [{
     processed_at TIMESTAMPTZ
   );
   CREATE INDEX catalog_integration_inbox_pending_idx ON catalog_integration_inbox(aggregate_type, aggregate_id, revision) WHERE state = 'pending';`,
+}, {
+  version: 5,
+  source: "add catalog authoring revisions, editorial state, and audit records",
+  sql: `ALTER TABLE catalog_universe ADD COLUMN source_revision BIGINT NOT NULL DEFAULT 0 CHECK (source_revision >= 0);
+  ALTER TABLE catalog_work_universe ADD COLUMN id UUID NOT NULL DEFAULT gen_random_uuid();
+  ALTER TABLE catalog_work_universe ADD CONSTRAINT catalog_work_universe_id_unique UNIQUE (id);
+  ALTER TABLE catalog_work_universe ADD COLUMN source_revision BIGINT NOT NULL DEFAULT 0 CHECK (source_revision >= 0);
+  CREATE TABLE catalog_work_editorial (
+    work_id UUID PRIMARY KEY REFERENCES catalog_work_ref(work_id) ON DELETE RESTRICT,
+    state TEXT NOT NULL,
+    revision BIGINT NOT NULL CHECK (revision >= 1),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  );
+  CREATE TABLE catalog_admin_audit (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    actor_id UUID NOT NULL,
+    action TEXT NOT NULL,
+    target_type TEXT NOT NULL,
+    target_id UUID NOT NULL,
+    reason TEXT NOT NULL,
+    before_snapshot JSONB,
+    after_snapshot JSONB,
+    occurred_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  );
+  CREATE INDEX catalog_admin_audit_target_idx ON catalog_admin_audit(target_type, target_id, occurred_at);`,
 }];
 
 const graphMigrations = [{
@@ -125,6 +150,10 @@ const graphMigrations = [{
   version: 10,
   source: "add pending catalog outbox index",
   cypher: "CREATE INDEX hana_catalog_outbox_pending IF NOT EXISTS FOR (n:CatalogOutbox) ON (n.state, n.createdAt)",
+}, {
+  version: 11,
+  source: "add graph work slug lookup index",
+  cypher: "CREATE INDEX hana_catalog_work_slug IF NOT EXISTS FOR (n:Work) ON (n.slug)",
 }];
 
 export async function checkPostgres(connectionString: string): Promise<boolean> {

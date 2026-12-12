@@ -18,17 +18,23 @@ export type CatalogSnapshot =
   | { readonly aggregateType: "Season"; readonly aggregateId: string; readonly revision: number; readonly workId: string; readonly number: string; readonly title?: string; readonly tombstonedAt?: string }
   | { readonly aggregateType: "Episode"; readonly aggregateId: string; readonly revision: number; readonly seasonId: string; readonly number: string; readonly title?: string; readonly durationMs?: number; readonly tombstonedAt?: string };
 
+export type CatalogAuditActor = { readonly actorId: string; readonly reason: string };
+
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function validateSnapshot(snapshot: CatalogSnapshot): void {
   if (!uuid.test(snapshot.aggregateId) || !Number.isSafeInteger(snapshot.revision) || snapshot.revision < 1) throw new TypeError("Invalid catalog aggregate identity or revision");
+  if (snapshot.aggregateType === "Work" && (!snapshot.slug.trim() || !snapshot.canonicalTitle.trim())) throw new TypeError("Work slug and canonical title are required");
   if (snapshot.aggregateType === "Season" && !uuid.test(snapshot.workId)) throw new TypeError("Invalid season work reference");
+  if (snapshot.aggregateType === "Season" && !snapshot.number.trim()) throw new TypeError("Season number/order is required");
   if (snapshot.aggregateType === "Episode" && !uuid.test(snapshot.seasonId)) throw new TypeError("Invalid episode season reference");
+  if (snapshot.aggregateType === "Episode" && (!snapshot.number.trim() || (snapshot.durationMs !== undefined && (!Number.isSafeInteger(snapshot.durationMs) || snapshot.durationMs < 0)))) throw new TypeError("Episode order and duration are invalid");
 }
 
 /** Writes a canonical catalog snapshot and its replayable outbox event in one Neo4j transaction. */
-export async function saveCatalogSnapshot(driver: Driver, snapshot: CatalogSnapshot): Promise<IntegrationEvent<CatalogPayload>> {
+export async function saveCatalogSnapshot(driver: Driver, snapshot: CatalogSnapshot, audit?: CatalogAuditActor): Promise<IntegrationEvent<CatalogPayload>> {
   validateSnapshot(snapshot);
+  if (audit && (!uuid.test(audit.actorId) || audit.reason.trim().length < 3 || audit.reason.length > 500)) throw new TypeError("Catalog audit actor and reason are required");
   const event: IntegrationEvent<CatalogPayload> = {
     eventId: parseHanaId(randomUUID()),
     aggregateId: parseHanaId(snapshot.aggregateId),
@@ -41,6 +47,7 @@ export async function saveCatalogSnapshot(driver: Driver, snapshot: CatalogSnaps
       ...(snapshot.aggregateType === "Season" ? { parentId: snapshot.workId, number: snapshot.number, ...(snapshot.title ? { title: snapshot.title } : {}) } : {}),
       ...(snapshot.aggregateType === "Episode" ? { parentId: snapshot.seasonId, number: snapshot.number, ...(snapshot.title ? { title: snapshot.title } : {}), ...(snapshot.durationMs !== undefined ? { durationMs: snapshot.durationMs } : {}) } : {}),
       ...(snapshot.tombstonedAt ? { tombstonedAt: snapshot.tombstonedAt } : {}),
+      ...(audit ? { auditActorId: audit.actorId, auditReason: audit.reason.trim() } : {}),
     },
   };
   const parentType = snapshot.aggregateType === "Season" ? "Work" : "Season";
@@ -157,6 +164,11 @@ async function projectGraphEvent(client: Client, event: StoredGraphEvent): Promi
       VALUES ($1${parentValues}, ${revisionParam}, ${tombstoneParam})
       ON CONFLICT(${idColumn}) DO UPDATE SET source_revision = EXCLUDED.source_revision,
         tombstoned_at = COALESCE(${mapping.table}.tombstoned_at, EXCLUDED.tombstoned_at), updated_at = now()`, values);
+    if (event.payload.auditActorId && event.payload.auditReason) {
+      const { auditActorId, auditReason, ...after } = event.payload;
+      await client.query(`INSERT INTO catalog_admin_audit(actor_id, action, target_type, target_id, reason, before_snapshot, after_snapshot)
+        VALUES ($1, $2, $3, $4, $5, $6, $7)`, [auditActorId, `catalog.${event.aggregateType.toLowerCase()}.snapshot`, event.aggregateType, event.aggregateId, auditReason, { revision: event.revision - 1 }, after]);
+    }
     await client.query("UPDATE catalog_integration_inbox SET state = 'applied', processed_at = now() WHERE event_id = $1", [event.eventId]);
     await client.query("COMMIT");
     return true;
