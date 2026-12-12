@@ -1,0 +1,1 @@
+{"name":"@hana/integrations","private":true,"type":"module","scripts":{"typecheck":"tsc --noEmit","test":"node --test dist/*.test.js","build":"tsc -p tsconfig.json"},"devDependencies":{"@types/node":"24.10.1","typescript":"7.0.2"}}

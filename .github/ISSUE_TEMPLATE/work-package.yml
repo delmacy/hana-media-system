@@ -1,0 +1,52 @@
+name: Work package
+description: Tarefa rastreável de implementação ou documentação
+body:
+  - type: input
+    id: task
+    attributes:
+      label: ID e título da tarefa
+      placeholder: WP-00-01 / tarefa específica
+    validations:
+      required: true
+  - type: input
+    id: base
+    attributes:
+      label: Commit/branch base
+    validations:
+      required: true
+  - type: textarea
+    id: refs
+    attributes:
+      label: Requisitos, decisões e documentos
+      description: Inclua IDs e links relativos no repositório.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Escopo permitido e fora de escopo
+    validations:
+      required: true
+  - type: textarea
+    id: deps
+    attributes:
+      label: Dependências e contratos
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Critérios de aceite verificáveis
+      placeholder: '- [ ] ...'
+    validations:
+      required: true
+  - type: textarea
+    id: tests
+    attributes:
+      label: Testes e evidência esperada
+    validations:
+      required: true
+  - type: textarea
+    id: risks
+    attributes:
+      label: Riscos, migrations e pendências

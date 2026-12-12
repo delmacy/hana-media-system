@@ -3,7 +3,7 @@
 **ID:** PLN-001
 **Versão:** 0.1.0
 **Data:** 2026-12-11
-**Status:** baseline proposta para decomposição e execução. Escopo de produto, dois SGBDs e CI obrigatório preservados. Todos os pacotes de trabalho abaixo são planejados, não issues criadas ou implementações existentes.
+**Status:** baseline aprovada para execução em 2026-12-11. Escopo de produto, dois SGBDs e CI obrigatório preservados. Os WPs são agrupadores de capacidade; não implicam issues criadas nem aceite. A implementação Foundation está na PR #2; revisão independente não bloqueia merge até o MVP, conforme GOV-MAIN-001.
 **Referências:** [MVP Scope](../01-product/MVP_SCOPE.md), [Product Roadmap](../01-product/PRODUCT_ROADMAP.md), [System Architecture](../03-engineering/SYSTEM_ARCHITECTURE.md), [Knowledge Graph Architecture](../03-engineering/KNOWLEDGE_GRAPH_ARCHITECTURE.md), [Backend Architecture](../03-engineering/BACKEND_ARCHITECTURE.md), [Frontend Architecture](../03-engineering/FRONTEND_ARCHITECTURE.md), [Component Registry](../02-design/COMPONENT_REGISTRY.md), [Deployment](../04-infrastructure/DEPLOYMENT.md), [Security](../04-infrastructure/SECURITY.md), [Disaster Recovery](../04-infrastructure/DISASTER_RECOVERY.md), [Agent Governance](AGENT_GOVERNANCE.md), [Testing Strategy](TESTING_STRATEGY.md).
 
 ## 1. Objetivo, escopo e convenções
@@ -14,7 +14,7 @@ EP-nn épico, WP-nn-nn pacote de trabalho, SL-nn fatia de integração, GATE-nn 
 
 ## 2. Estratégia de entrega e dependências
 
-Fatias verticais, não waterfall de todas as telas, depois todo backend e só depois testes. UI pode iniciar com fixtures tipadas, depois backend real com provedores externos simulados, depois sandbox oficial. Fazer contrato mínimo e thin slice ponta a ponta antes de multiplicar componentes. O primeiro pipeline CI executável entra nos primeiros PRs de EP-00, evolui com testes reais; não esperar o WP-00-10 para começar CI. QA-001 obrigatório desde fundação, sem testes vazios ou gates fictícios. PRs pequenos, revisão independente, mudanças de contratos e schemas coordenadas. Não criar todos 49 blocos, 21 módulos ou funcionalidades futuras antes de entregar Home/catálogo. Não construir orquestrador próprio.
+Fatias verticais, não waterfall de todas as telas, depois todo backend e só depois testes. UI pode iniciar com fixtures tipadas, depois backend real com provedores externos simulados, depois sandbox oficial. Fazer contrato mínimo e thin slice ponta a ponta antes de multiplicar componentes. O primeiro pipeline CI executável entra nos primeiros PRs de EP-00, evolui com testes reais; não esperar o WP-00-10 para começar CI. QA-001 obrigatório desde fundação, sem testes vazios ou gates fictícios. PRs pequenos e mudanças de contratos/schemas coordenadas; revisão independente é recomendada, mas não bloqueia merge até o MVP (GOV-MAIN-001). Não criar todos 49 blocos, 21 módulos ou funcionalidades futuras antes de entregar Home/catálogo. Não construir orquestrador próprio.
 
 ```mermaid
 flowchart LR
@@ -47,7 +47,27 @@ Diagrama de dependências de integração, não sequência rígida. EP-02 protó
 | WP-00-09 | Mock Foundation | 00-05/06/07 | ports/adapters mínimos de mídia/canais/financeiro/metadados, fixtures/clock, fail closed prod; cenários completos nas fatias seguintes | AGT-009 |
 | WP-00-10 | Foundation Acceptance | 00-01..09 | clone/setup, CI positivo e negativo proposital em branch descartável autorizada, integração real dos dois bancos e prova de que gate bloqueia falha | AGT-011/012 |
 
-Dependências abreviadas 00-xx = WP-00-xx. WP-00-08 inicia assim que scripts reais existirem, não ao final. Se regras de proteção ou merge checks indisponíveis, documentar limitação e aprovar mecanismo alternativo antes de integrar código crítico. Não criar workflows de deploy que finjam operar com host/registry inexistentes: release-build/staging/promote evoluem quando pré-requisitos existirem. Ferramentas candidatas: pnpm workspace, Drizzle, Neo4j driver oficial, Vitest/Jest por necessidade, Playwright, Testing Library, Storybook, k6; validar versões/licenças, não instalar redundâncias. Resolver paths infra/ e compose.prod.yaml vs compose.production.yaml na fundação, uma convenção canônica, não árvores duplicadas.
+### Decomposição executável proposta para aprovação de execução
+
+Cada subtask produz um PR revisável; IDs WP permanecem como agrupadores. Dependência `Txx` significa aceite integrado da tarefa correspondente. Os gates são bloqueantes: não iniciar consumidor antes da evidência do pré-requisito.
+
+| Tarefa | Pacote / caminhos previstos | Dependências | Aceite verificável e regressão | Gate |
+|---|---|---|---|---|
+| EP00-T01 | Baseline e convenções; README, índice, decisões, contribuição, templates | Nenhuma | Inventário reflete o commit; decisões aprovadas separadas de candidatos; templates exigem refs, escopo, aceite e testes; links relativos válidos | G00-A: governança publicada |
+| EP00-T02 | Workspace e runtime; package manager, Node, scripts e `.gitignore` | T01 | Clone limpo instala por lockfile; scripts comuns falham em erro; nenhuma mídia/segredo/.env local entra no Git | G00-B: clone reproduzível |
+| EP00-T03 | Compose DEV; PostgreSQL e Neo4j candidato em redes privadas/volumes próprios | T02; versões/edição documentadas | `compose config` válido; healthchecks; sem portas públicas por padrão; credenciais sintéticas por env; reset restrito a DEV e testado sem tocar dados fora do projeto | G00-C: bancos locais isolados |
+| EP00-T04 | Persistência SQL; schema/migrations/seed mínimos | T03; escolha ORM aprovada tecnicamente | migration em banco vazio e upgrade; seed idempotente; teste com PostgreSQL real; prova de autoridade SQL conforme ADR-DATA-001 | G00-D: SQL validado |
+| EP00-T05 | Persistência grafo; driver, migração/constraints e fixtures descritivas | T03; versão/edição Neo4j validadas | testes no Neo4j real; IDs estáveis; nenhum direito/entitlement no grafo; scripts de banco vazio e upgrade/reconciliação documentados | G00-E: grafo validado |
+| EP00-T06 | Contratos compartilhados; erros, IDs, eventos e limites server/client | T02; decisão de formato | tipos/validação exercitados; nenhum segredo ou implementação de provedor atravessa contrato; teste unitário e contrato | G00-F: contratos estáveis |
+| EP00-T07 | Skeleton web Next.js, API NestJS e worker NestJS | T02, T06 | lint, typecheck e build executam; readiness verifica dependências sem expor segredo; teste unitário smoke; worker não duplica lógica de API | G00-G: aplicações mínimas |
+| EP00-T08 | Test harness e fixtures sintéticas | T02, T03, T04, T05 conforme suite | comandos unit/integração documentados; isolamento e limpeza confirmados; regressão para conexão indisponível e fixtures proibidas em produção | G00-H: testes confiáveis |
+| EP00-T09 | CI incremental e checks de PR | T02; T07/T08 incrementais | Actions executa lint, tipos, build, testes e Compose conforme prontidão; integração real dos dois bancos; check agregado falha em job falho/cancelado/ausente; Actions pinadas por SHA e permissões mínimas | G00-I: CI bloqueante |
+| EP00-T10 | Adapters mock-first (pagamento, mídia, canal, metadados) | T06, T07, T08 | contrato compartilhado; cenários determinísticos sucesso/timeout/duplicidade; regra de domínio idêntica; configuração prod rejeita mock; testes negativos | G00-J: mocks sem bypass |
+| EP00-T11 | Aceitação de fundação e integração ponta a ponta | T01–T10 | clone/setup documentados reproduzidos; bancos reais descartáveis; CI positivo e falho demonstrados em branches de teste; checks verdes e evidência nos PRs; revisão independente pode ser solicitada, sem bloquear merge até o MVP | GATE-00 |
+
+Ordem crítica: T01 → T02 → T03 → T04/T05; T02 → T06 → T07; T03–T05 → T08; T02 e T07/T08 → T09 incremental; T06–T08 → T10; todos → T11. T04/T05 podem ocorrer em paralelo apenas após T03 e ownership separado. Não fixar candidato técnico pendente sem registrar evidência e decisão. Neste host Docker não está disponível: o Compose tem validação estática e runtime isolado no GitHub Actions; os testes locais de T04/T05 usam binários portáteis PostgreSQL/Neo4j limitados a loopback. A execução Compose local e seu reset permanecem sem comprovação neste host.
+
+Dependências abreviadas 00-xx = WP-00-xx. WP-00-08 inicia assim que scripts reais existirem, não ao final. Por GOV-MAIN-001, a proteção de `main` fica desativada até o MVP; Actions continuam ativas e o responsável autorizado confere todos os checks antes de integrar via PR. Reavaliar proteção após o MVP. Não criar workflows de deploy que finjam operar com host/registry inexistentes: release-build/staging/promote evoluem quando pré-requisitos existirem. Ferramentas candidatas: pnpm workspace, Drizzle, Neo4j driver oficial, Vitest/Jest por necessidade, Playwright, Testing Library, Storybook, k6; validar versões/licenças, não instalar redundâncias. Resolver paths infra/ e compose.prod.yaml vs compose.production.yaml na fundação, uma convenção canônica, não árvores duplicadas.
 
 GATE-00: ambiente inicial reproduzível, dois bancos reais descartáveis, aplicação mínima, contratos, fixtures, CI executado e gate verificado, configuração/segurança mínimas. Evidência: PRs, run IDs, smoke, versões, comandos e riscos. Não requer compra de VPS ou provedor.
 
@@ -167,13 +187,13 @@ Sprints/datas não fixados sem disponibilidade, velocidade e estimativa real. Fa
 
 ## 12. Regras de qualidade e dependências
 
-Mapear FO/BO/CS/INF, PG/BLK/CARD/ENG, ENT/ADR, SEC, QA-R/ST/LT/DRT para cada issue no refinamento; matriz completa em REQUIREMENTS_TRACEABILITY. Definition of Ready/Done de GOV-001 e QA-001. Não criar issues duplicadas; primeiro verificar backlog e repositório. WP é grupo de capacidade, converter em tarefas testáveis com paths e ownership. Código novo só via branch/PR autorizado, testes acompanhando a implementação, integração real PostgreSQL/grafo descartáveis, mocks de fornecedores externos, revisão independente. Check obrigatório falho/cancelado/skip indevido bloqueia merge; não alterar teste para esconder erro; validar commit integrado e promoção do mesmo digest. Evidência de teste com comando/run ID e resultado real, status NOT_IMPLEMENTED/NOT_TESTED quando cabível. Teste de carga/restore estendido e homologação real separados do CI rápido. Não confundir documento, issue ou PR aberto com funcionalidade pronta.
+Mapear FO/BO/CS/INF, PG/BLK/CARD/ENG, ENT/ADR, SEC, QA-R/ST/LT/DRT para cada issue no refinamento; matriz completa em REQUIREMENTS_TRACEABILITY. Definition of Ready/Done de GOV-001 e QA-001. Não criar issues duplicadas; primeiro verificar backlog e repositório. WP é grupo de capacidade, converter em tarefas testáveis com paths e ownership. Código novo só via branch/PR autorizado, testes acompanhando a implementação, integração real PostgreSQL/grafo descartáveis e mocks de fornecedores externos; revisão independente pode ser solicitada, sem bloquear merge até o MVP por GOV-MAIN-001. CI falho/cancelado/skip indevido bloqueia merge no processo do responsável; não alterar teste para esconder erro; validar commit integrado e promoção do mesmo digest. Evidência de teste com comando/run ID e resultado real, status NOT_IMPLEMENTED/NOT_TESTED quando cabível. Teste de carga/restore estendido e homologação real separados do CI rápido. Não confundir documento, issue ou PR aberto com funcionalidade pronta.
 
 ## 13. Decisões antes das respectivas fatias
 
 | Momento | Decisões/gates pendentes |
 |---|---|
-| EP-00 | versões Node/Next/Nest/PostgreSQL/grafo, Neo4j edição/licença/RBAC/backup, paths, ORM/driver, runner/registry, scripts e branch protection |
+| EP-00 | versões Node/Next/Nest/PostgreSQL/grafo, Neo4j edição/licença/RBAC/backup, paths, ORM/driver, runner/registry e scripts. Proteção de `main` regida por GOV-MAIN-001. |
 | EP-01/02 | PCE variante final, HSP orçamento e acessibilidade, feed mínimo FO-07, player/gestos/compatibilidade |
 | EP-03 | modelo físico grafo/refs, constraints/índices, direitos/proveniência, cobertura TVmaze, política de publicação/masters |
 | EP-04 | provedor a selecionar, carência, cancelamento/estorno/chargeback, recorrência, recuperação/MFA, sessões/dispositivos/streams, gratuidade, regras de progresso |

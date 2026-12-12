@@ -1,0 +1,36 @@
+name: hana-dev
+services:
+  postgres:
+    image: postgres:17.7
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-hana}
+      POSTGRES_USER: ${POSTGRES_USER:-hana}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes: [hana-postgres:/var/lib/postgresql/data]
+    networks: [data]
+  graph:
+    image: neo4j:5.26.21-community
+    environment:
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:?Set NEO4J_PASSWORD in .env}
+    healthcheck:
+      test: ["CMD-SHELL", "cypher-shell -u neo4j -p \"$${NEO4J_AUTH#neo4j/}\" 'RETURN 1' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    ports:
+      - "127.0.0.1:7687:7687"
+    volumes: [hana-graph:/data]
+    networks: [data]
+volumes:
+  hana-postgres:
+  hana-graph:
+networks:
+  data:
+    internal: true

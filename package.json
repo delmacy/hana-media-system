@@ -1,0 +1,14 @@
+{
+  "name": "hana-media-system",
+  "private": true,
+  "version": "0.1.0",
+  "engines": { "node": ">=24 <25", "npm": ">=11" },
+  "workspaces": ["packages/*", "apps/*"],
+  "scripts": {
+    "lint": "npm run lint --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present",
+    "check": "npm run lint && npm run typecheck && npm run build && npm test"
+  }
+}

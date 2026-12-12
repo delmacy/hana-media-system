@@ -1,0 +1,8 @@
+{
+  "name": "@hana/web",
+  "type": "module",
+  "private": true,
+  "scripts": { "lint": "eslint app --max-warnings=0", "typecheck": "tsc --noEmit", "test": "node --test", "build": "next build" },
+  "dependencies": { "next": "16.5.1", "react": "19.2.4", "react-dom": "19.2.4" },
+  "devDependencies": { "@types/node": "24.10.1", "@types/react": "19.2.7", "@types/react-dom": "19.2.3", "eslint": "9.39.1", "eslint-config-next": "16.5.1", "typescript": "7.0.2" }
+}

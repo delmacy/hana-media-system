@@ -1,0 +1,105 @@
+name: PR checks
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  application:
+    name: lint-type-test-build
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17.7
+        env:
+          POSTGRES_DB: hana_test
+          POSTGRES_USER: hana_test
+          POSTGRES_PASSWORD: hana_test_local_only
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U hana_test -d hana_test"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      neo4j:
+        image: neo4j:5.26.21-community
+        env:
+          NEO4J_AUTH: neo4j/hana_test_local_only
+        ports: ["7687:7687"]
+        options: >-
+          --health-cmd "cypher-shell -u neo4j -p hana_test_local_only 'RETURN 1'"
+          --health-interval 10s --health-timeout 10s --health-retries 30
+    env:
+      DATABASE_URL: postgres://hana_test:hana_test_local_only@localhost:5432/hana_test
+      GRAPH_URI: bolt://localhost:7687
+      GRAPH_USER: neo4j
+      GRAPH_PASSWORD: hana_test_local_only
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm test
+  compose-config:
+    name: compose-configuration
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - id: checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Validate Compose syntax
+        run: docker compose --env-file .env.example -f compose.yaml config --quiet
+      - name: Start isolated Compose services and wait for healthchecks
+        env:
+          COMPOSE_PROJECT_NAME: hana-ci-${{ github.run_id }}-${{ github.run_attempt }}
+        run: >-
+          docker compose --project-name "$COMPOSE_PROJECT_NAME"
+          --env-file .env.example -f compose.yaml
+          up --detach --wait --wait-timeout 120
+      - name: Verify PostgreSQL binds only to loopback
+        env:
+          COMPOSE_PROJECT_NAME: hana-ci-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          container_id="$(docker compose --project-name "$COMPOSE_PROJECT_NAME" --env-file .env.example -f compose.yaml ps -q postgres)"
+          host_ip="$(docker inspect --format '{{(index (index .HostConfig.PortBindings "5432/tcp") 0).HostIp}}' "$container_id")"
+          echo "PostgreSQL host binding: $host_ip"
+          test "$host_ip" = "127.0.0.1"
+      - name: Verify Neo4j Bolt binds only to loopback
+        env:
+          COMPOSE_PROJECT_NAME: hana-ci-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          container_id="$(docker compose --project-name "$COMPOSE_PROJECT_NAME" --env-file .env.example -f compose.yaml ps -q graph)"
+          host_ip="$(docker inspect --format '{{(index (index .HostConfig.PortBindings "7687/tcp") 0).HostIp}}' "$container_id")"
+          echo "Neo4j host binding: $host_ip"
+          test "$host_ip" = "127.0.0.1"
+      - name: Verify PostgreSQL readiness
+        env:
+          COMPOSE_PROJECT_NAME: hana-ci-${{ github.run_id }}-${{ github.run_attempt }}
+        run: docker compose --project-name "$COMPOSE_PROJECT_NAME" --env-file .env.example -f compose.yaml exec -T postgres pg_isready -U hana -d hana
+      - name: Remove isolated Compose services and volumes
+        if: always() && steps.checkout.outcome == 'success'
+        env:
+          COMPOSE_PROJECT_NAME: hana-ci-${{ github.run_id }}-${{ github.run_attempt }}
+        run: >-
+          docker compose --project-name "$COMPOSE_PROJECT_NAME"
+          --env-file .env.example -f compose.yaml
+          down --volumes --remove-orphans
+  required-checks:
+    name: required-checks
+    if: always()
+    needs: [application, compose-config]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail unless all required jobs succeeded
+        env:
+          APPLICATION_RESULT: ${{ needs.application.result }}
+          COMPOSE_RESULT: ${{ needs.compose-config.result }}
+        run: |
+          test "$APPLICATION_RESULT" = success
+          test "$COMPOSE_RESULT" = success

@@ -1,0 +1,45 @@
+name: Documentation checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  markdown-links:
+    name: Internal Markdown links
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Validate internal Markdown links
+        shell: python
+        run: |
+          from pathlib import Path
+          import re
+          import sys
+
+          roots = [Path("README.md"), Path("CONTRIBUTING.md"), Path("DOCUMENTATION_INDEX.md"), Path("DECISION_LOG.md")]
+          roots += list(Path("docs").rglob("*.md"))
+          roots += list(Path(".github").rglob("*.md"))
+          errors = []
+          link = re.compile(r"(?<!!)\[[^\]]+\]\(([^)]+)\)")
+          for file in roots:
+              text = file.read_text(encoding="utf-8")
+              for number, line in enumerate(text.splitlines(), 1):
+                  for target in link.findall(line):
+                      target = target.split("#", 1)[0]
+                      if not target or "://" in target or target.startswith("mailto:"):
+                          continue
+                      resolved = (file.parent / target).resolve()
+                      if not resolved.exists():
+                          errors.append(f"{file}:{number}: missing link target {target}")
+          if errors:
+              print("\n".join(errors))
+              sys.exit(1)
+          print(f"Validated {len(roots)} Markdown files")
