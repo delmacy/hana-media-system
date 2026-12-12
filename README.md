@@ -4,7 +4,7 @@ Plataforma web-first para catálogo e distribuição audiovisual autorizada, com
 
 ## Estado do repositório
 
-O [GATE-00 Foundation](docs/05-planning/FOUNDATION_ACCEPTANCE.md) e o [GATE-01 Visual Foundation](docs/05-planning/UI_FOUNDATION_ACCEPTANCE.md) foram aceitos em 2026-12-12. A aplicação contém previews de desenvolvimento com fixtures e continua avançando incrementalmente conforme [IMPLEMENTATION_PLAN](docs/05-planning/IMPLEMENTATION_PLAN.md); essas telas não representam catálogo, direitos, contas ou pagamentos integrados. O setup atual exige Node.js 24 e npm 11 ou superior.
+Os [GATE-00 Foundation](docs/05-planning/FOUNDATION_ACCEPTANCE.md), [GATE-01 Visual Foundation](docs/05-planning/UI_FOUNDATION_ACCEPTANCE.md) e [GATE-02A Consumer Experience](docs/05-planning/CONSUMER_EXPERIENCE_ACCEPTANCE.md) foram aceitos em 2026-12-12. A aplicação contém previews de desenvolvimento com fixtures e continua avançando incrementalmente conforme [IMPLEMENTATION_PLAN](docs/05-planning/IMPLEMENTATION_PLAN.md); essas telas não representam catálogo, direitos, contas ou pagamentos integrados. O setup atual exige Node.js 24 e npm 11 ou superior.
 
 ```powershell
 npm ci
