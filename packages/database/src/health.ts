@@ -279,6 +279,25 @@ const relationalMigrations = [{
     submitted_at TIMESTAMPTZ NOT NULL DEFAULT now()
   );
   CREATE INDEX catalog_search_event_submitted_idx ON catalog_search_event(submitted_at);`,
+}, {
+  version: 9,
+  source: "add reviewable administrative catalog metadata candidates",
+  sql: `CREATE TABLE catalog_import_candidate (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    provider_namespace TEXT NOT NULL CHECK (provider_namespace ~ '^[a-z0-9][a-z0-9.-]{0,79}$'),
+    external_id TEXT NOT NULL CHECK (length(external_id) BETWEEN 1 AND 200),
+    title TEXT NOT NULL CHECK (length(title) BETWEEN 1 AND 500),
+    state TEXT NOT NULL DEFAULT 'pending' CHECK (state IN ('pending', 'accepted', 'rejected')),
+    fetched_at TIMESTAMPTZ NOT NULL,
+    imported_by UUID NOT NULL,
+    reviewed_by UUID,
+    review_reason TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (provider_namespace, external_id),
+    CHECK ((state = 'pending' AND reviewed_by IS NULL AND review_reason IS NULL) OR (state <> 'pending' AND reviewed_by IS NOT NULL AND review_reason IS NOT NULL))
+  );
+  CREATE INDEX catalog_import_candidate_state_idx ON catalog_import_candidate(state, fetched_at DESC);`,
 }];
 
 const graphMigrations = [{
