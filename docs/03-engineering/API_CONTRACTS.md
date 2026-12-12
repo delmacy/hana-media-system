@@ -17,6 +17,8 @@ An API error response is a JSON object with required non-empty `code`, safe `mes
 
 The initial TypeScript and runtime contract is `ApiErrorEnvelope` in `@hana/contracts`. HTTP status mapping and the controlled set of codes are owned by each endpoint slice and must be documented with that slice; this contract does not normalize distinct failures into one status.
 
+The foundation API exposes `GET /health/live` for process liveness and `GET /health/ready` for PostgreSQL and graph-store readiness. Readiness returns `200` only when both configured stores pass their bounded probes; otherwise it returns `503` with store booleans and no connection details. The existing `GET /health` remains a liveness-compatible alias. Error responses include a canonical UUID `correlationId` and the same `x-correlation-id` response header. A valid UUID request header is preserved; a missing or invalid value is replaced by a generated UUID. Error messages are generic and never include exception details.
+
 ## 3. Cross-database events
 
 The minimum event envelope is `eventId`, `aggregateId`, `aggregateType`, positive aggregate `revision`, event `type`, positive `schemaVersion`, and object `payload`. IDs are stable HANA UUID strings. Payload fields are domain-owned and versioned with the event schema. The authority-specific outbox and consumer inbox persist these values transactionally in their own database; delivery is at least once, so consumers deduplicate and apply revisions idempotently.
