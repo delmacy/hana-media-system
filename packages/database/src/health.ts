@@ -269,6 +269,16 @@ const relationalMigrations = [{
     occurred_at TIMESTAMPTZ NOT NULL DEFAULT now()
   );
   CREATE INDEX publication_event_plan_idx ON publication_event(plan_id, occurred_at);`,
+}, {
+  version: 8,
+  source: "add minimized catalog search outcome telemetry",
+  sql: `CREATE TABLE catalog_search_event (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    query_fingerprint TEXT NOT NULL CHECK (query_fingerprint ~ '^[0-9a-f]{64}$'),
+    result_count INTEGER NOT NULL CHECK (result_count >= 0),
+    submitted_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  );
+  CREATE INDEX catalog_search_event_submitted_idx ON catalog_search_event(submitted_at);`,
 }];
 
 const graphMigrations = [{

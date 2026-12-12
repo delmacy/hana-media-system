@@ -124,6 +124,16 @@ async function recordPublicationEvent(client: PoolClient, input: { planId: strin
   await client.query("INSERT INTO publication_event(id, plan_id, publication_item_id, actor_id, action, reason, details) VALUES ($1, $2, $3, $4, $5, $6, $7)", [randomUUID(), input.planId, input.itemId ?? null, input.actorId, input.action, input.reason, input.details ?? {}]);
 }
 
+async function markWorkEditorialPublished(client: PoolClient, input: { workId: string; actorId: string; reason: string }): Promise<void> {
+  const current = await client.query("SELECT state, revision FROM catalog_work_editorial WHERE work_id = $1 FOR UPDATE", [input.workId]);
+  if (current.rows[0]?.state === "published") return;
+  const nextRevision = current.rows[0] ? Number(current.rows[0].revision) + 1 : 1;
+  if (current.rows[0]) await client.query("UPDATE catalog_work_editorial SET state = 'published', revision = $2, updated_at = now() WHERE work_id = $1", [input.workId, nextRevision]);
+  else await client.query("INSERT INTO catalog_work_editorial(work_id, state, revision) VALUES ($1, 'published', 1)", [input.workId]);
+  await client.query(`INSERT INTO catalog_admin_audit(actor_id, action, target_type, target_id, reason, before_snapshot, after_snapshot)
+    VALUES ($1, 'catalog.work-editorial.published', 'Work', $2, $3, $4, $5)`, [input.actorId, input.workId, input.reason, current.rows[0] ? { state: current.rows[0].state, revision: current.rows[0].revision } : null, { state: "published", revision: nextRevision }]);
+}
+
 export async function publishPlan(pool: Pool, actor: CatalogOperator & { readonly planId: string; readonly rights: RightsContext }): Promise<number> {
   validateOperator(actor);
   parseHanaId(actor.planId);
@@ -150,6 +160,7 @@ export async function publishPlan(pool: Pool, actor: CatalogOperator & { readonl
       await client.query("UPDATE publication_item SET state = 'published', published_at = $2, revision = revision + 1, updated_at = now() WHERE id = $1", [item.id, at]);
       await recordPublicationEvent(client, { planId: actor.planId, itemId: item.id, actorId: actor.actorId, action: "publication.item.published", reason: actor.reason.trim(), details: { episodeId: item.episode_id } });
     }
+    await markWorkEditorialPublished(client, { workId: plan.work_id, actorId: actor.actorId, reason: actor.reason.trim() });
     await client.query("UPDATE publication_plan SET state = 'published', revision = revision + 1, updated_at = now() WHERE id = $1", [actor.planId]);
     await recordPublicationEvent(client, { planId: actor.planId, actorId: actor.actorId, action: "publication.plan.published", reason: actor.reason.trim(), details: { mode: plan.mode, episodeCount: items.rows.length } });
     await client.query("COMMIT");
@@ -176,6 +187,8 @@ export async function publishProgressiveEpisode(pool: Pool, actor: CatalogOperat
     if (item.state === "suspended") throw new Error("Publication item is suspended");
     await validatePublishableEpisode(client, actor.episodeId, actor.rights, at);
     await client.query("UPDATE publication_item SET state = 'published', published_at = $2, revision = revision + 1, updated_at = now() WHERE id = $1", [item.id, at]);
+    const work = await client.query("SELECT work_id FROM publication_plan WHERE id = $1", [actor.planId]);
+    await markWorkEditorialPublished(client, { workId: work.rows[0].work_id, actorId: actor.actorId, reason: actor.reason.trim() });
     await client.query("UPDATE publication_plan SET state = CASE WHEN NOT EXISTS (SELECT 1 FROM publication_item WHERE plan_id = $1 AND state <> 'published') THEN 'published' ELSE 'partial' END, revision = revision + 1, updated_at = now() WHERE id = $1", [actor.planId]);
     await recordPublicationEvent(client, { planId: actor.planId, itemId: item.id, actorId: actor.actorId, action: "publication.item.published", reason: actor.reason.trim(), details: { episodeId: actor.episodeId, mode: "progressive" } });
     await client.query("COMMIT");

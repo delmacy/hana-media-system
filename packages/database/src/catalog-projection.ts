@@ -9,12 +9,13 @@ type CatalogPayload = JsonObject & {
   readonly slug?: string;
   readonly canonicalTitle?: string;
   readonly title?: string;
+  readonly aliases?: readonly string[];
   readonly durationMs?: number;
   readonly tombstonedAt?: string;
 };
 
 export type CatalogSnapshot =
-  | { readonly aggregateType: "Work"; readonly aggregateId: string; readonly revision: number; readonly slug: string; readonly canonicalTitle: string; readonly tombstonedAt?: string }
+  | { readonly aggregateType: "Work"; readonly aggregateId: string; readonly revision: number; readonly slug: string; readonly canonicalTitle: string; readonly aliases?: readonly string[]; readonly tombstonedAt?: string }
   | { readonly aggregateType: "Season"; readonly aggregateId: string; readonly revision: number; readonly workId: string; readonly number: string; readonly title?: string; readonly tombstonedAt?: string }
   | { readonly aggregateType: "Episode"; readonly aggregateId: string; readonly revision: number; readonly seasonId: string; readonly number: string; readonly title?: string; readonly durationMs?: number; readonly tombstonedAt?: string };
 
@@ -25,6 +26,7 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function validateSnapshot(snapshot: CatalogSnapshot): void {
   if (!uuid.test(snapshot.aggregateId) || !Number.isSafeInteger(snapshot.revision) || snapshot.revision < 1) throw new TypeError("Invalid catalog aggregate identity or revision");
   if (snapshot.aggregateType === "Work" && (!snapshot.slug.trim() || !snapshot.canonicalTitle.trim())) throw new TypeError("Work slug and canonical title are required");
+  if (snapshot.aggregateType === "Work" && snapshot.aliases && (snapshot.aliases.length > 30 || snapshot.aliases.some((alias) => !alias.trim() || alias.length > 200) || new Set(snapshot.aliases.map((alias) => alias.trim().toLocaleLowerCase("und"))).size !== snapshot.aliases.length)) throw new TypeError("Work aliases must be non-empty, unique, and limited to 30 entries");
   if (snapshot.aggregateType === "Season" && !uuid.test(snapshot.workId)) throw new TypeError("Invalid season work reference");
   if (snapshot.aggregateType === "Season" && !snapshot.number.trim()) throw new TypeError("Season number/order is required");
   if (snapshot.aggregateType === "Episode" && !uuid.test(snapshot.seasonId)) throw new TypeError("Invalid episode season reference");
@@ -43,7 +45,7 @@ export async function saveCatalogSnapshot(driver: Driver, snapshot: CatalogSnaps
     type: `catalog.${snapshot.aggregateType.toLowerCase()}.snapshot`,
     schemaVersion: 1,
     payload: {
-      ...(snapshot.aggregateType === "Work" ? { slug: snapshot.slug, canonicalTitle: snapshot.canonicalTitle } : {}),
+      ...(snapshot.aggregateType === "Work" ? { slug: snapshot.slug, canonicalTitle: snapshot.canonicalTitle, aliases: snapshot.aliases ?? [] } : {}),
       ...(snapshot.aggregateType === "Season" ? { parentId: snapshot.workId, number: snapshot.number, ...(snapshot.title ? { title: snapshot.title } : {}) } : {}),
       ...(snapshot.aggregateType === "Episode" ? { parentId: snapshot.seasonId, number: snapshot.number, ...(snapshot.title ? { title: snapshot.title } : {}), ...(snapshot.durationMs !== undefined ? { durationMs: snapshot.durationMs } : {}) } : {}),
       ...(snapshot.tombstonedAt ? { tombstonedAt: snapshot.tombstonedAt } : {}),
@@ -56,7 +58,7 @@ export async function saveCatalogSnapshot(driver: Driver, snapshot: CatalogSnaps
   const cypher = snapshot.aggregateType === "Work"
     ? `MERGE (n:Work {id: $id}) ON CREATE SET n.revision = 0
        WITH n SET n.revision = n.revision + 1 WITH n WHERE n.revision = $revision
-       SET n.slug = $slug, n.canonicalTitle = $canonicalTitle, n.tombstonedAt = coalesce(n.tombstonedAt, $tombstonedAt)
+       SET n.slug = $slug, n.canonicalTitle = $canonicalTitle, n.aliases = $aliases, n.tombstonedAt = coalesce(n.tombstonedAt, $tombstonedAt)
        CREATE (:CatalogOutbox {eventId: $eventId, aggregateId: $id, aggregateType: $aggregateType,
          revision: $revision, type: $type, schemaVersion: 1, payload: $payload, state: 'pending', createdAt: datetime()})
        RETURN n.id AS id`
@@ -78,6 +80,7 @@ export async function saveCatalogSnapshot(driver: Driver, snapshot: CatalogSnaps
     payload: JSON.stringify(event.payload),
     slug: snapshot.aggregateType === "Work" ? snapshot.slug : null,
     canonicalTitle: snapshot.aggregateType === "Work" ? snapshot.canonicalTitle : null,
+    aliases: snapshot.aggregateType === "Work" ? snapshot.aliases ?? [] : [],
     number: snapshot.aggregateType === "Work" ? null : snapshot.number,
     title: snapshot.aggregateType === "Work" ? null : snapshot.aggregateType === "Episode" ? (snapshot.title ?? null) : (snapshot.title ?? null),
     tombstonedAt: snapshot.tombstonedAt ?? null,

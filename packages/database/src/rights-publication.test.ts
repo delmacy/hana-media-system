@@ -38,6 +38,7 @@ test("SQL rights are required for atomic publication and are rechecked for avail
     await assert.rejects(publishProgressiveEpisode(pool, { ...actor, planId: planIds[1], episodeId: episodeIds[0], rights: { ...context, territory: "US" } }), /lacks a ready active asset, technical validation, or explicit current rights/);
     assert.equal(await publishProgressiveEpisode(pool, { ...actor, planId: planIds[1], episodeId: episodeIds[0], rights: context }), true);
     assert.equal(await isEpisodePublishedAndRightsValid(pool, episodeIds[0], context), true);
+    assert.equal((await pool.query("SELECT state FROM catalog_work_editorial WHERE work_id = $1", [workId])).rows[0].state, "published", "publication and editorial state transition must be atomic");
     assert.equal(await revokeEpisodeRights(pool, { ...actor, rightsId: rightIds[0] }), true);
     assert.equal(await revokeEpisodeRights(pool, { ...actor, rightsId: rightIds[0] }), false, "rights revocation is idempotent");
     assert.equal(await isEpisodePublishedAndRightsValid(pool, episodeIds[0], context), false, "availability must recheck SQL rights after publication");
@@ -50,6 +51,8 @@ test("SQL rights are required for atomic publication and are rechecked for avail
     await pool.query("DELETE FROM publication_plan WHERE id = ANY($1::uuid[])", [planIds]);
     await pool.query("DELETE FROM media_validation WHERE asset_id = ANY($1::uuid[])", [assetIds]);
     await pool.query("DELETE FROM catalog_admin_audit WHERE actor_id = $1", [actorId]);
+    await pool.query("DELETE FROM catalog_admin_audit WHERE target_id = $1 AND action = 'catalog.work-editorial.published'", [workId]);
+    await pool.query("DELETE FROM catalog_work_editorial WHERE work_id = $1", [workId]);
     await pool.query("DELETE FROM content_rights_scope WHERE content_rights_id = ANY($1::uuid[])", [rightIds]);
     await pool.query("DELETE FROM content_rights_territory WHERE content_rights_id = ANY($1::uuid[])", [rightIds]);
     await pool.query("DELETE FROM content_rights_channel WHERE content_rights_id = ANY($1::uuid[])", [rightIds]);
