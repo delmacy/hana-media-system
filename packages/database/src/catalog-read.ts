@@ -80,6 +80,26 @@ export async function visibleCatalogEpisodeIds(pool: Pool, ids: readonly string[
   return new Set(result.rows.map((row) => row.episode_id));
 }
 
+/** Resolves visible IDs to canonical graph descriptions in one bounded query. */
+export async function readVisibleCatalogWorksByIds(pool: Pool, graph: Driver, ids: readonly string[], context: CatalogReadContext, at = new Date()): Promise<Map<string, CatalogWorkCard>> {
+  ids.forEach(parseHanaId);
+  const uniqueIds = [...new Set(ids)];
+  if (uniqueIds.length > 500) throw new RangeError("Catalog read batch exceeds 500 IDs");
+  if (!uniqueIds.length) return new Map();
+  const visible = await visibleCatalogWorkIds(pool, uniqueIds, context, at);
+  if (!visible.size) return new Map();
+  const session = graph.session();
+  try {
+    const result = await session.run(`MATCH (w:Work)
+      WHERE w.id IN $ids AND w.tombstonedAt IS NULL
+      RETURN w.id AS id, w.slug AS slug, w.canonicalTitle AS title`, { ids: [...visible] });
+    return new Map(result.records.map((record) => {
+      const item = { id: String(record.get("id")), slug: String(record.get("slug")), title: String(record.get("title")) };
+      return [item.id, item] as const;
+    }));
+  } finally { await session.close(); }
+}
+
 export async function searchVisibleCatalogWorks(pool: Pool, graph: Driver, input: CatalogSearchInput): Promise<{ items: CatalogWorkCard[]; nextCursor: string | null }> {
   validateContext(input);
   const query = input.query.normalize("NFKC").trim().toLocaleLowerCase("und");
