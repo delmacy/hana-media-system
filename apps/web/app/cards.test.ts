@@ -25,6 +25,13 @@ test("CARD-001 keeps selection and save callbacks distinct", () => {
   assert.deepEqual(calls, [["w-1", "work-card"], ["w-1", true]]);
 });
 
+test("CARD-001 supports multiple accessible instances for one catalog work", () => {
+  const first = renderToStaticMarkup(createElement(WorkCard, { workId: "shared-work", instanceId: "home-featured", title: "Fixture compartilhada", onSelect: () => undefined }));
+  const second = renderToStaticMarkup(createElement(WorkCard, { workId: "shared-work", instanceId: "home-latest", title: "Fixture compartilhada", onSelect: () => undefined }));
+  assert.match(first, /id="work-home-featured-title"/);
+  assert.match(second, /id="work-home-latest-title"/);
+});
+
 test("CARD-002 does not enable unavailable playback and bounds progress values", () => {
   const unavailable = renderToStaticMarkup(createElement(EpisodeCard, { episodeId: "ep-2", number: 2, title: "Indisponível", status: "upcoming", onPlay: () => undefined }));
   assert.match(unavailable, /disabled=""/);

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900" role="img" aria-labelledby="title">
+  <title id="title">Arte sintética: Órbita de Verão</title>
+  <defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="#ef9b82"/><stop offset=".58" stop-color="#55508a"/><stop offset="1" stop-color="#122740"/></linearGradient></defs>
+  <rect width="600" height="900" fill="url(#g)"/><circle cx="300" cy="300" r="100" fill="#ffe4aa"/><ellipse cx="300" cy="300" rx="205" ry="62" fill="none" stroke="#ffe4aa" stroke-width="12" transform="rotate(-20 300 300)"/><path d="M0 610 120 500l100 130 100-180 110 165 80-100 90 95v290H0z" fill="#172538"/><text x="72" y="824" fill="#ede9f5" font-family="sans-serif" font-size="40" font-weight="700">ÓRBITA DE VERÃO</text>
+</svg>

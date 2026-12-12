@@ -67,7 +67,7 @@ O catálogo já inclui CARD-001/002/003 e BLK-004 em fixtures sintéticas nos tr
 ## 4. Cards — inventário de componentes elaborados
 | ID | Nome | Dados e responsabilidade | Variantes | Consumidores | Escopo |
 |---|---|---|---|---|---|
-| CARD-001 | WorkCard | workId, título, arte, metadata, status, rating/views se disponíveis, ações selecionar/salvar | poster/carousel/grid/list/compact | Home, Catálogo, Busca, Hub relacionados, Biblioteca | MVP |
+| CARD-001 | WorkCard | workId, instanceId acessível opcional, título, arte, metadata, status, rating/views se disponíveis, ações selecionar/salvar | poster/carousel/grid/list/compact | Home, Catálogo, Busca, Hub relacionados, Biblioteca | MVP |
 | CARD-002 | EpisodeCard | episodeId, número, título, arte, duração, estado e progresso | landscape/list/playlist | Hub, Player | MVP |
 | CARD-003 | ResumeCard | workId, episodeId, posição, duração, arte, ação retomar | landscape/compact | Home, Biblioteca | MVP |
 | CARD-004 | ArtistCard | artistId, nome, papel, foto autorizada | square/compact | Hub elenco | MVP básico |
@@ -154,6 +154,7 @@ TPL-001 ConsumerShell; TPL-002 AdminShell; TPL-003 ImmersiveShell; TPL-004 AuthS
 | TPL-001, BLK-001, BLK-002, ENG-007 (contexto de rota) | tested | `packages/ui/templates/consumer-shell.ts` e `packages/ui/engines/navigation-context.ts`; `apps/web/app/shell.test.ts` verifica destinos e rota ativa. Shell do MVP Doramas omite Discover/Feed e seletor de universos indisponíveis; preservação de âncora/foco por rota será integrada aos blocos consumidores quando existirem. |
 | TPL-002, BLK-101, BLK-102 | tested | `packages/ui/templates/admin-shell.ts`; prévia verificada na galeria de desenvolvimento. Template recebe navegação já filtrada pela feature autorizada; nenhuma rota administrativa foi exposta por este pacote. |
 | ENG-001/002 (fundação) | tested | `packages/ui/engines/pce.ts`, `hsp.ts` e `hsp-dom.ts`; testes determinísticos em `apps/web/app/engines.test.ts` e demonstrações sintéticas na galeria. ENG-001 oferece estado/contexto reversível; ambas as variantes visuais PCE permanecem experimentais. ENG-002 é opt-in por card e só atualiza arte visível, sem requisição por frame. |
+| PG-001/002, BLK-003/004/005/007/008 (prévia) | prototype (dev-only) | `apps/web/features/catalog/`, rotas `/dev/home` e `/dev/catalogo`; fixtures SVG autorais, filtro combinado por país/gênero, visualização carrossel/grade/lista, estado de URL, prateleiras, retomada demonstrativa, PCE e HSP. Testes de modelo/URL/visibilidade em `apps/web/app/catalog.test.ts`, IDs de instância em `cards.test.ts`; inspeção manual no browser. Sem adapter HTTP, grafo, Work Hub ou player integrados; fixture nunca é fonte de rota produtiva. PCE em promoção contextual continua experimental. |
 
 ## 7. Ficha individual obrigatória
 Ao planejar implementação de componente, completar registro detalhado (arquivo próprio se necessário):

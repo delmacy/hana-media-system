@@ -32,6 +32,7 @@ function Artwork({ src, label, ratio, loading, parallax = false, scale = 1.3 }: 
 
 export type WorkCardProps = {
   workId: string;
+  instanceId?: string;
   title: string;
   artworkUrl?: string;
   artworkLoading?: "eager" | "lazy";
@@ -49,8 +50,8 @@ export type WorkCardProps = {
 };
 
 /** CARD-001. Selection and saving are distinct actions. */
-export function WorkCard({ workId, title, artworkUrl, artworkLoading = "lazy", enableParallax = false, variant = "poster", metadata = [], status, rating, viewsLabel, selected = false, unavailable = false, saved = false, onSelect, onSave }: WorkCardProps) {
-  const titleId = `work-${workId}-title`;
+export function WorkCard({ workId, instanceId = workId, title, artworkUrl, artworkLoading = "lazy", enableParallax = false, variant = "poster", metadata = [], status, rating, viewsLabel, selected = false, unavailable = false, saved = false, onSelect, onSave }: WorkCardProps) {
+  const titleId = `work-${instanceId}-title`;
   const validRating = rating && Number.isFinite(rating.value) && rating.value > 0 && rating.scaleLabel.trim().length > 0;
   const artworkRatio = variant === "list" || variant === "compact" ? "landscape" : "poster";
   const parallaxScale = variant === "list" ? 1.5 : variant === "grid" ? 1.25 : 1.3;
