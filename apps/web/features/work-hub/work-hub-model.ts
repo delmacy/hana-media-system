@@ -30,6 +30,18 @@ const details = [
     seasons: [{ number: 1, episodes: [{ id: "fixture-postcard-s1-e1", number: 1, title: "Uma página em branco", durationLabel: "35 min" }] }],
     relatedWorkIds: ["fixture-moonlit-station"], officialSoundtrackLinks: [],
   },
+  {
+    workId: "fixture-seoul-after-rain", alternateTitles: ["Rainy Radio Days (título demonstrativo)"], language: "Coreano (fixture)", productionState: "completed", hanaAvailability: "not-configured", rightsState: "unverified", editorialNote: "Ficha sintética mínima para navegação de busca local.",
+    credits: [], seasons: [], relatedWorkIds: [], officialSoundtrackLinks: [],
+  },
+  {
+    workId: "fixture-summer-orbit", alternateTitles: ["Summer Orbit (título demonstrativo)"], language: "Mandarim (fixture)", productionState: "completed", hanaAvailability: "not-configured", rightsState: "unverified", editorialNote: "Ficha sintética mínima para navegação de busca local.",
+    credits: [], seasons: [], relatedWorkIds: [], officialSoundtrackLinks: [],
+  },
+  {
+    workId: "fixture-paper-garden", alternateTitles: ["Paper Garden (título demonstrativo)"], language: "Coreano (fixture)", productionState: "completed", hanaAvailability: "not-configured", rightsState: "unverified", editorialNote: "Ficha sintética mínima para navegação de busca local.",
+    credits: [], seasons: [], relatedWorkIds: [], officialSoundtrackLinks: [],
+  },
 ] as const;
 
 export const workHubFixtures: readonly WorkHubFixture[] = details.flatMap((detail) => {
@@ -47,7 +59,7 @@ export function canOpenFixturePlayback(work: Pick<WorkHubFixture, "hanaAvailabil
 
 /** Allow only local development destinations when a fixture Hub returns to its origin. */
 export function getSafeWorkHubReturnPath(candidate: string | undefined) {
-  if (candidate === "/dev/home" || candidate?.startsWith("/dev/catalogo?") || candidate === "/dev/catalogo") {
+  if (candidate === "/dev/home" || candidate?.startsWith("/dev/catalogo?") || candidate === "/dev/catalogo" || candidate?.startsWith("/dev/buscar?") || candidate === "/dev/buscar") {
     if (candidate.startsWith("//") || candidate.includes("\\") || candidate.includes("#")) return "/dev/home";
     return candidate;
   }
