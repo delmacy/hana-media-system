@@ -10,8 +10,8 @@ import { parseHanaId, type IntegrationEvent } from "@hana/contracts";
 
 test("PostgreSQL fresh migration and repeat upgrade are idempotent", { skip: !process.env.DATABASE_URL }, async () => {
   assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!, 1), [1]);
-  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5]);
-  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5]);
+  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6]);
 });
 
 test("Neo4j fresh migration and repeat upgrade are idempotent", { skip: !process.env.GRAPH_URI }, async () => {
@@ -207,4 +207,28 @@ test("catalog authoring revisions and audit stay in their authoritative stores",
       await driver.close();
     }
   }
+});
+
+test("PostgreSQL ingestion records reference authorized episode IDs without storing media bytes", { skip: !process.env.DATABASE_URL }, async () => {
+  const client = new Client({ connectionString: process.env.DATABASE_URL });
+  const ids = ["00000000-0000-4000-8000-000000000361", "00000000-0000-4000-8000-000000000362", "00000000-0000-4000-8000-000000000363", "00000000-0000-4000-8000-000000000364", "00000000-0000-4000-8000-000000000365", "00000000-0000-4000-8000-000000000366"];
+  try {
+    await client.connect();
+    await client.query("BEGIN");
+    await client.query("INSERT INTO catalog_work_ref(work_id, source_revision) VALUES ($1, 1)", [ids[0]]);
+    await client.query("INSERT INTO catalog_season_ref(season_id, work_id, source_revision) VALUES ($1, $2, 1)", [ids[1], ids[0]]);
+    await client.query("INSERT INTO catalog_episode_ref(episode_id, season_id, source_revision) VALUES ($1, $2, 1)", [ids[2], ids[1]]);
+    await client.query("INSERT INTO ingestion_batch(id, created_by, source_kind, manifest_version, status, operation_key) VALUES ($1, $2, 'local', 1, 'active', 'synthetic-batch-361')", [ids[3], "00000000-0000-4000-8000-000000000367"]);
+    await client.query("INSERT INTO media_asset(id, episode_id, media_kind, provider, object_ref, status, size_bytes) VALUES ($1, $2, 'episode-video', 'local', 'staging/00000000-0000-4000-8000-000000000364.mp4', 'ready', 126321)", [ids[4], ids[2]]);
+    await client.query("INSERT INTO ingestion_item(id, batch_id, client_item_id, asset_id, original_filename, source_ref, expected_episode, media_kind, state, operation_key) VALUES ($1, $2, 'item-1', $3, 'synthetic.mp4', 'staging/00000000-0000-4000-8000-000000000364.mp4', $4, 'episode-video', 'validated', 'synthetic-item-1')", [ids[5], ids[3], ids[4], ids[2]]);
+    assert.equal((await client.query("SELECT octet_length(object_ref) AS ref_size FROM media_asset WHERE id = $1", [ids[4]])).rows[0].ref_size > 0, true);
+    await client.query("SAVEPOINT duplicate_item");
+    await assert.rejects(client.query("INSERT INTO ingestion_item(id, batch_id, client_item_id, original_filename, expected_episode, media_kind, state, operation_key) VALUES ($1, $2, 'item-1', 'again.mp4', $3, 'episode-video', 'received', 'synthetic-item-2')", ["00000000-0000-4000-8000-000000000368", ids[3], ids[2]]));
+    await client.query("ROLLBACK TO SAVEPOINT duplicate_item");
+    await assert.rejects(client.query("INSERT INTO media_asset(id, episode_id, media_kind, provider, status) VALUES ($1, $2, 'episode-video', 'local', 'registered')", ["00000000-0000-4000-8000-000000000369", "00000000-0000-4000-8000-000000000399"]));
+    await client.query("ROLLBACK");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally { await client.end(); }
 });

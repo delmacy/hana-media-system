@@ -108,6 +108,92 @@ const relationalMigrations = [{
     occurred_at TIMESTAMPTZ NOT NULL DEFAULT now()
   );
   CREATE INDEX catalog_admin_audit_target_idx ON catalog_admin_audit(target_type, target_id, occurred_at);`,
+}, {
+  version: 6,
+  source: "add operational media assets, ingestion batches, items, tracks, and validation",
+  sql: `CREATE TABLE media_asset (
+    id UUID PRIMARY KEY,
+    episode_id UUID NOT NULL REFERENCES catalog_episode_ref(episode_id) ON DELETE RESTRICT,
+    media_kind TEXT NOT NULL,
+    provider TEXT NOT NULL,
+    provider_namespace TEXT,
+    external_id TEXT,
+    object_ref TEXT,
+    status TEXT NOT NULL,
+    size_bytes BIGINT CHECK (size_bytes IS NULL OR size_bytes >= 0),
+    duration_ms BIGINT CHECK (duration_ms IS NULL OR duration_ms >= 0),
+    version INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
+    is_active BOOLEAN NOT NULL DEFAULT false,
+    error_code TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CHECK ((provider_namespace IS NULL) = (external_id IS NULL))
+  );
+  CREATE UNIQUE INDEX media_asset_provider_ref_unique ON media_asset(provider, provider_namespace, external_id) WHERE external_id IS NOT NULL;
+  CREATE INDEX media_asset_episode_status_idx ON media_asset(episode_id, status);
+  CREATE UNIQUE INDEX media_asset_one_active_per_episode_kind ON media_asset(episode_id, media_kind) WHERE is_active;
+  CREATE TABLE ingestion_batch (
+    id UUID PRIMARY KEY,
+    created_by UUID NOT NULL,
+    source_kind TEXT NOT NULL,
+    manifest_version INTEGER NOT NULL CHECK (manifest_version >= 1),
+    manifest_ref TEXT,
+    status TEXT NOT NULL,
+    operation_key TEXT NOT NULL,
+    UNIQUE (created_by, operation_key),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  );
+  CREATE TABLE ingestion_item (
+    id UUID PRIMARY KEY,
+    batch_id UUID NOT NULL REFERENCES ingestion_batch(id) ON DELETE RESTRICT,
+    client_item_id TEXT NOT NULL,
+    asset_id UUID REFERENCES media_asset(id) ON DELETE RESTRICT,
+    original_filename TEXT NOT NULL,
+    source_ref TEXT,
+    expected_episode UUID NOT NULL REFERENCES catalog_episode_ref(episode_id) ON DELETE RESTRICT,
+    media_kind TEXT NOT NULL,
+    locale TEXT,
+    checksum_sha256 TEXT CHECK (checksum_sha256 IS NULL OR checksum_sha256 ~ '^[0-9a-f]{64}$'),
+    state TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+    error_code TEXT,
+    operation_key TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (batch_id, client_item_id),
+    UNIQUE (batch_id, operation_key)
+  );
+  CREATE INDEX ingestion_item_batch_state_idx ON ingestion_item(batch_id, state);
+  CREATE TABLE media_track (
+    id UUID PRIMARY KEY,
+    asset_id UUID NOT NULL REFERENCES media_asset(id) ON DELETE RESTRICT,
+    kind TEXT NOT NULL CHECK (kind IN ('audio', 'subtitle')),
+    locale TEXT,
+    label TEXT,
+    provider_ref TEXT
+  );
+  CREATE UNIQUE INDEX media_track_identity_unique ON media_track(asset_id, kind, COALESCE(locale, ''));
+  CREATE TABLE media_validation (
+    id UUID PRIMARY KEY,
+    asset_id UUID NOT NULL REFERENCES media_asset(id) ON DELETE RESTRICT,
+    technical_status TEXT NOT NULL,
+    rights_review_ref UUID,
+    checked_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    reviewer_id UUID,
+    details JSONB NOT NULL DEFAULT '{}'::jsonb
+  );
+  CREATE INDEX media_validation_asset_checked_idx ON media_validation(asset_id, checked_at DESC);
+  CREATE TABLE media_processing_event (
+    id UUID PRIMARY KEY,
+    asset_id UUID NOT NULL REFERENCES media_asset(id) ON DELETE RESTRICT,
+    provider_event_ref TEXT,
+    event_type TEXT NOT NULL,
+    occurred_at TIMESTAMPTZ,
+    received_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    safe_metadata JSONB NOT NULL DEFAULT '{}'::jsonb
+  );
+  CREATE UNIQUE INDEX media_processing_event_ref_unique ON media_processing_event(asset_id, provider_event_ref) WHERE provider_event_ref IS NOT NULL;`,
 }];
 
 const graphMigrations = [{
