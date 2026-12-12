@@ -194,6 +194,81 @@ const relationalMigrations = [{
     safe_metadata JSONB NOT NULL DEFAULT '{}'::jsonb
   );
   CREATE UNIQUE INDEX media_processing_event_ref_unique ON media_processing_event(asset_id, provider_event_ref) WHERE provider_event_ref IS NOT NULL;`,
+}, {
+  version: 7,
+  source: "add explicit content rights and transactional publication plans",
+  sql: `CREATE TABLE content_rights (
+    id UUID PRIMARY KEY,
+    work_id UUID NOT NULL REFERENCES catalog_work_ref(work_id) ON DELETE RESTRICT,
+    episode_id UUID REFERENCES catalog_episode_ref(episode_id) ON DELETE RESTRICT,
+    status TEXT NOT NULL,
+    valid_from TIMESTAMPTZ NOT NULL,
+    valid_to TIMESTAMPTZ,
+    license_ref TEXT NOT NULL,
+    evidence_ref TEXT NOT NULL,
+    restrictions JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_by UUID NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CHECK (valid_to IS NULL OR valid_to > valid_from)
+  );
+  CREATE INDEX content_rights_work_episode_status_idx ON content_rights(work_id, episode_id, status, valid_from, valid_to);
+  CREATE TABLE content_rights_scope (
+    content_rights_id UUID NOT NULL REFERENCES content_rights(id) ON DELETE RESTRICT,
+    code TEXT NOT NULL,
+    PRIMARY KEY (content_rights_id, code)
+  );
+  CREATE TABLE content_rights_territory (
+    content_rights_id UUID NOT NULL REFERENCES content_rights(id) ON DELETE RESTRICT,
+    code TEXT NOT NULL,
+    PRIMARY KEY (content_rights_id, code)
+  );
+  CREATE TABLE content_rights_channel (
+    content_rights_id UUID NOT NULL REFERENCES content_rights(id) ON DELETE RESTRICT,
+    code TEXT NOT NULL,
+    PRIMARY KEY (content_rights_id, code)
+  );
+  ALTER TABLE media_validation ADD CONSTRAINT media_validation_rights_ref_fk FOREIGN KEY (rights_review_ref) REFERENCES content_rights(id) ON DELETE RESTRICT;
+  CREATE TABLE publication_plan (
+    id UUID PRIMARY KEY,
+    work_id UUID NOT NULL REFERENCES catalog_work_ref(work_id) ON DELETE RESTRICT,
+    mode TEXT NOT NULL CHECK (mode IN ('integral', 'progressive', 'scheduled')),
+    state TEXT NOT NULL,
+    expected_episode_ids JSONB NOT NULL CHECK (jsonb_typeof(expected_episode_ids) = 'array' AND jsonb_array_length(expected_episode_ids) > 0),
+    scheduled_at TIMESTAMPTZ,
+    created_by UUID NOT NULL,
+    reason TEXT NOT NULL,
+    operation_key TEXT NOT NULL UNIQUE,
+    revision BIGINT NOT NULL DEFAULT 1 CHECK (revision >= 1),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  );
+  CREATE INDEX publication_plan_schedule_idx ON publication_plan(state, scheduled_at) WHERE mode = 'scheduled';
+  CREATE TABLE publication_item (
+    id UUID PRIMARY KEY,
+    plan_id UUID NOT NULL REFERENCES publication_plan(id) ON DELETE RESTRICT,
+    episode_id UUID NOT NULL REFERENCES catalog_episode_ref(episode_id) ON DELETE RESTRICT,
+    state TEXT NOT NULL,
+    scheduled_at TIMESTAMPTZ,
+    published_at TIMESTAMPTZ,
+    suspended_at TIMESTAMPTZ,
+    reason TEXT,
+    revision BIGINT NOT NULL DEFAULT 1 CHECK (revision >= 1),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (plan_id, episode_id)
+  );
+  CREATE INDEX publication_item_episode_state_idx ON publication_item(episode_id, state);
+  CREATE TABLE publication_event (
+    id UUID PRIMARY KEY,
+    plan_id UUID NOT NULL REFERENCES publication_plan(id) ON DELETE RESTRICT,
+    publication_item_id UUID REFERENCES publication_item(id) ON DELETE RESTRICT,
+    actor_id UUID NOT NULL,
+    action TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    details JSONB NOT NULL DEFAULT '{}'::jsonb,
+    occurred_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  );
+  CREATE INDEX publication_event_plan_idx ON publication_event(plan_id, occurred_at);`,
 }];
 
 const graphMigrations = [{
