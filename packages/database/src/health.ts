@@ -12,6 +12,49 @@ const relationalMigrations = [{
   version: 2,
   source: "add migration source revision metadata",
   sql: "ALTER TABLE hana_schema_migrations ADD COLUMN IF NOT EXISTS source_revision TEXT NOT NULL DEFAULT 'initial'",
+}, {
+  version: 3,
+  source: "add EP-03 catalog identity references and universe eligibility",
+  sql: `CREATE TABLE catalog_universe (
+    id UUID PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    theme_key TEXT NOT NULL,
+    visibility TEXT NOT NULL,
+    status TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  );
+  CREATE TABLE catalog_work_ref (
+    work_id UUID PRIMARY KEY,
+    source_revision BIGINT NOT NULL CHECK (source_revision >= 0),
+    tombstoned_at TIMESTAMPTZ,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  );
+  CREATE TABLE catalog_season_ref (
+    season_id UUID PRIMARY KEY,
+    work_id UUID NOT NULL REFERENCES catalog_work_ref(work_id) ON DELETE RESTRICT,
+    source_revision BIGINT NOT NULL CHECK (source_revision >= 0),
+    tombstoned_at TIMESTAMPTZ,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  );
+  CREATE INDEX catalog_season_ref_work_id_idx ON catalog_season_ref(work_id);
+  CREATE TABLE catalog_episode_ref (
+    episode_id UUID PRIMARY KEY,
+    season_id UUID NOT NULL REFERENCES catalog_season_ref(season_id) ON DELETE RESTRICT,
+    source_revision BIGINT NOT NULL CHECK (source_revision >= 0),
+    tombstoned_at TIMESTAMPTZ,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  );
+  CREATE INDEX catalog_episode_ref_season_id_idx ON catalog_episode_ref(season_id);
+  CREATE TABLE catalog_work_universe (
+    work_id UUID NOT NULL REFERENCES catalog_work_ref(work_id) ON DELETE RESTRICT,
+    universe_id UUID NOT NULL REFERENCES catalog_universe(id) ON DELETE RESTRICT,
+    association_status TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (work_id, universe_id)
+  );
+  CREATE INDEX catalog_work_universe_universe_idx ON catalog_work_universe(universe_id, association_status);`,
 }];
 
 const graphMigrations = [{
@@ -22,6 +65,26 @@ const graphMigrations = [{
   version: 2,
   source: "add applied timestamp index",
   cypher: "CREATE INDEX hana_schema_migration_applied_at IF NOT EXISTS FOR (m:HanaSchemaMigration) ON (m.appliedAt)",
+}, {
+  version: 3,
+  source: "add stable catalog identity and hierarchy constraints",
+  cypher: "CREATE CONSTRAINT hana_catalog_work_id_unique IF NOT EXISTS FOR (n:Work) REQUIRE n.id IS UNIQUE",
+}, {
+  version: 4,
+  source: "add season identity and work-local ordering constraints",
+  cypher: "CREATE CONSTRAINT hana_catalog_season_id_unique IF NOT EXISTS FOR (n:Season) REQUIRE n.id IS UNIQUE",
+}, {
+  version: 5,
+  source: "add episode identity and season-local ordering constraints",
+  cypher: "CREATE CONSTRAINT hana_catalog_episode_id_unique IF NOT EXISTS FOR (n:Episode) REQUIRE n.id IS UNIQUE",
+}, {
+  version: 6,
+  source: "constrain season identity within work",
+  cypher: "CREATE CONSTRAINT hana_catalog_season_work_number_unique IF NOT EXISTS FOR (n:Season) REQUIRE (n.workId, n.number) IS UNIQUE",
+}, {
+  version: 7,
+  source: "constrain episode identity within season",
+  cypher: "CREATE CONSTRAINT hana_catalog_episode_season_number_unique IF NOT EXISTS FOR (n:Episode) REQUIRE (n.seasonId, n.number) IS UNIQUE",
 }];
 
 export async function checkPostgres(connectionString: string): Promise<boolean> {
