@@ -48,8 +48,8 @@ export async function saveEditorialShelf(pool: Pool, actor: EditorialActor, shel
       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
       ON CONFLICT(id) DO UPDATE SET code = EXCLUDED.code, title = EXCLUDED.title, shelf_kind = EXCLUDED.shelf_kind,
         config = EXCLUDED.config, status = EXCLUDED.status, position = EXCLUDED.position, revision = EXCLUDED.revision, updated_at = now()`,
-    [shelf.id, shelf.universeId, shelf.code, shelf.title.trim(), shelf.kind, config, shelf.status, shelf.position, shelf.revision, actor.actorId]);
-    await client.query("INSERT INTO catalog_admin_audit(actor_id, action, target_type, target_id, reason, before_snapshot, after_snapshot) VALUES ($1, 'editorial.shelf.saved', 'EditorialShelf', $2, $3, $4, $5)", [actor.actorId, shelf.id, actor.reason.trim(), before, { code: shelf.code, title: shelf.title.trim(), kind: shelf.kind, config, status: shelf.status, position: shelf.position, revision: shelf.revision }]);
+    [shelf.id, shelf.universeId, shelf.code, shelf.title.trim(), shelf.kind, JSON.stringify(config), shelf.status, shelf.position, shelf.revision, actor.actorId]);
+    await client.query("INSERT INTO catalog_admin_audit(actor_id, action, target_type, target_id, reason, before_snapshot, after_snapshot) VALUES ($1, 'editorial.shelf.saved', 'EditorialShelf', $2, $3, $4, $5)", [actor.actorId, shelf.id, actor.reason.trim(), JSON.stringify(before), JSON.stringify({ code: shelf.code, title: shelf.title.trim(), kind: shelf.kind, config, status: shelf.status, position: shelf.position, revision: shelf.revision })]);
     await client.query("COMMIT");
   } catch (error) { await client.query("ROLLBACK"); throw error; }
   finally { client.release(); }
@@ -88,7 +88,7 @@ export async function replaceEditorialShelfItems(pool: Pool, actor: EditorialAct
         ON CONFLICT(shelf_id, work_id) DO UPDATE SET position = EXCLUDED.position, state = 'active', starts_at = EXCLUDED.starts_at, ends_at = EXCLUDED.ends_at, updated_at = now()`, [shelfId, item.workId, position, item.startsAt ?? null, item.endsAt ?? null]);
     }
     await client.query("UPDATE editorial_shelf SET revision = $2, updated_at = now() WHERE id = $1", [shelfId, revision]);
-    await client.query("INSERT INTO catalog_admin_audit(actor_id, action, target_type, target_id, reason, before_snapshot, after_snapshot) VALUES ($1, 'editorial.shelf-items.replaced', 'EditorialShelf', $2, $3, $4, $5)", [actor.actorId, shelfId, actor.reason.trim(), before.rows.map((row) => ({ workId: row.work_id, position: row.position, state: row.state })), items.map((item, position) => ({ workId: item.workId, position, state: "active" }))]);
+    await client.query("INSERT INTO catalog_admin_audit(actor_id, action, target_type, target_id, reason, before_snapshot, after_snapshot) VALUES ($1, 'editorial.shelf-items.replaced', 'EditorialShelf', $2, $3, $4, $5)", [actor.actorId, shelfId, actor.reason.trim(), JSON.stringify(before.rows.map((row) => ({ workId: row.work_id, position: row.position, state: row.state }))), JSON.stringify(items.map((item, position) => ({ workId: item.workId, position, state: "active" })))]);
     await client.query("COMMIT");
   } catch (error) { await client.query("ROLLBACK"); throw error; }
   finally { client.release(); }
@@ -113,7 +113,7 @@ export async function saveStagePlacement(pool: Pool, actor: EditorialActor, plac
     await client.query(`INSERT INTO editorial_stage_placement(id, universe_id, work_id, position, state, starts_at, ends_at, revision)
       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
       ON CONFLICT(id) DO UPDATE SET position = EXCLUDED.position, state = EXCLUDED.state, starts_at = EXCLUDED.starts_at, ends_at = EXCLUDED.ends_at, revision = EXCLUDED.revision, updated_at = now()`, [placement.id, placement.universeId, placement.workId, placement.position, placement.state, placement.startsAt ?? null, placement.endsAt ?? null, placement.revision]);
-    await client.query("INSERT INTO catalog_admin_audit(actor_id, action, target_type, target_id, reason, before_snapshot, after_snapshot) VALUES ($1, 'editorial.stage-placement.saved', 'StagePlacement', $2, $3, $4, $5)", [actor.actorId, placement.id, actor.reason.trim(), previous ? { position: previous.position, state: previous.state, revision: Number(previous.revision) } : null, { universeId: placement.universeId, workId: placement.workId, position: placement.position, state: placement.state, revision: placement.revision }]);
+    await client.query("INSERT INTO catalog_admin_audit(actor_id, action, target_type, target_id, reason, before_snapshot, after_snapshot) VALUES ($1, 'editorial.stage-placement.saved', 'StagePlacement', $2, $3, $4, $5)", [actor.actorId, placement.id, actor.reason.trim(), JSON.stringify(previous ? { position: previous.position, state: previous.state, revision: Number(previous.revision) } : null), JSON.stringify({ universeId: placement.universeId, workId: placement.workId, position: placement.position, state: placement.state, revision: placement.revision })]);
     await client.query("COMMIT");
   } catch (error) { await client.query("ROLLBACK"); throw error; }
   finally { client.release(); }
@@ -152,7 +152,7 @@ export async function replaceEditorialStage(pool: Pool, actor: EditorialActor, u
         ON CONFLICT(universe_id, work_id) DO UPDATE SET position = EXCLUDED.position, state = 'active', starts_at = EXCLUDED.starts_at, ends_at = EXCLUDED.ends_at, revision = EXCLUDED.revision, updated_at = now()`,
       [row?.id ?? randomUUID(), universeId, placement.workId, position, placement.startsAt ?? null, placement.endsAt ?? null, row ? Number(row.revision) + 1 : 1]);
     }
-    await client.query("INSERT INTO catalog_admin_audit(actor_id, action, target_type, target_id, reason, before_snapshot, after_snapshot) VALUES ($1, 'editorial.stage.replaced', 'Universe', $2, $3, $4, $5)", [actor.actorId, universeId, actor.reason.trim(), before, placements.map((placement, position) => ({ workId: placement.workId, position, state: "active" }))]);
+    await client.query("INSERT INTO catalog_admin_audit(actor_id, action, target_type, target_id, reason, before_snapshot, after_snapshot) VALUES ($1, 'editorial.stage.replaced', 'Universe', $2, $3, $4, $5)", [actor.actorId, universeId, actor.reason.trim(), JSON.stringify(before), JSON.stringify(placements.map((placement, position) => ({ workId: placement.workId, position, state: "active" })))]);
     await client.query("COMMIT");
   } catch (error) { await client.query("ROLLBACK"); throw error; }
   finally { client.release(); }
