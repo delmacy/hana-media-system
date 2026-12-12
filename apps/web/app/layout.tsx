@@ -10,6 +10,7 @@ import "../features/catalog/catalog.css";
 import "../features/work-hub/work-hub.css";
 import "../features/playback/playback.css";
 import "../features/search/search.css";
+import "../features/library/library.css";
 
 export const metadata: Metadata = { title: "HANA Media System", description: "Foundation workspace" };
 

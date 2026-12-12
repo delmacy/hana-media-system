@@ -14,3 +14,11 @@ export const homeShelfFixtures = [
   { id: "new", title: "Novidades", workIds: ["fixture-moonlit-station", "fixture-summer-orbit", "fixture-seoul-after-rain"] },
   { id: "popular", title: "Para descobrir", workIds: ["fixture-seoul-after-rain", "fixture-blue-postcard", "fixture-paper-garden"] },
 ];
+
+export const resumeFixtures = [{
+  workId: "fixture-blue-postcard",
+  episodeId: "fixture-postcard-s1-e1",
+  episodeLabel: "Episódio 1 · progresso sintético",
+  positionSeconds: 840,
+  durationSeconds: 2100,
+}] as const;
