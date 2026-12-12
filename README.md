@@ -4,7 +4,7 @@ Plataforma web-first para catálogo e distribuição audiovisual autorizada, com
 
 ## Estado do repositório
 
-As aplicações e a fundação de desenvolvimento estão em construção incremental conforme [IMPLEMENTATION_PLAN](docs/05-planning/IMPLEMENTATION_PLAN.md). O setup atual exige Node.js 24 e npm 11 ou superior.
+O [GATE-00 Foundation foi aceito](docs/05-planning/FOUNDATION_ACCEPTANCE.md) em 2026-12-12. A aplicação contém previews de desenvolvimento com fixtures e continua avançando incrementalmente conforme [IMPLEMENTATION_PLAN](docs/05-planning/IMPLEMENTATION_PLAN.md); essas telas não representam catálogo, direitos, contas ou pagamentos integrados. O setup atual exige Node.js 24 e npm 11 ou superior.
 
 ```powershell
 npm ci
