@@ -42,7 +42,7 @@ test("LocalMediaProvider stages synthetic MP4 and VTT with protected logical ref
     assert.match(video.checksumSha256, /^[a-f0-9]{64}$/);
     const caption = await stageLocalMediaFile({ sourceRoot, storageRoot, assetId: "00000000-0000-4000-8000-000000000373", fileName: "sample.vtt", kind: "subtitle" });
     assert.equal(caption.contentType, "text/vtt");
-    assert.equal(caption.sizeBytes, 99);
+    assert.equal(caption.sizeBytes, (await lstat(join(sourceRoot, "sample.vtt"))).size);
     assert.equal((await lstat(join(storageRoot, "staging", `${assetId}.mp4`))).isFile(), true);
     await assert.rejects(stageLocalMediaFile({ sourceRoot, storageRoot, assetId, fileName: "sample.mp4", kind: "episode-video" }), /already exists|EEXIST/);
     assert.equal((await lstat(join(storageRoot, "staging", `${assetId}.mp4`))).size, 126321, "retry collision must not delete a prior staged file");
