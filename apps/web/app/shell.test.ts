@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ConsumerShell } from "@hana/ui/consumer-shell";
+import { ImmersiveShell } from "@hana/ui/immersive-shell";
 import { getActiveDestination } from "@hana/ui/navigation-context";
 import { readFile } from "node:fs/promises";
 
@@ -28,6 +29,13 @@ test("TPL-001 renders Doramas-only consumer navigation with an accessible curren
   assert.match(markup, /Buscar/);
   assert.match(markup, /Meu HANA/);
   assert.doesNotMatch(markup, /Descobrir|Radar|universe-dock/i);
+});
+
+test("TPL-003 keeps an accessible return control and immersive main landmark", () => {
+  const markup = renderToStaticMarkup(createElement(ImmersiveShell, { title: "Fixture", backHref: "/dev/home" }, createElement("p", null, "Ficha")));
+  assert.match(markup, /aria-label="Voltar à origem"/);
+  assert.match(markup, /href="\/dev\/home"/);
+  assert.match(markup, /<main[^>]+aria-label="Fixture"/);
 });
 
 test("Home uses the consumer shell without inventing catalog records", async () => {
