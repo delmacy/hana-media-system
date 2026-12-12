@@ -146,6 +146,7 @@ TPL-001 ConsumerShell; TPL-002 AdminShell; TPL-003 ImmersiveShell; TPL-004 AuthS
 | IDs | Estado | Implementação e limite atual |
 |---|---|---|
 | TPL-001, BLK-001, BLK-002, ENG-007 (contexto de rota) | tested | `packages/ui/templates/consumer-shell.ts` e `packages/ui/engines/navigation-context.ts`; `apps/web/app/shell.test.ts` verifica destinos e rota ativa. Shell do MVP Doramas omite Discover/Feed e seletor de universos indisponíveis; preservação de âncora/foco por rota será integrada aos blocos consumidores quando existirem. |
+| TPL-002, BLK-101, BLK-102 | tested | `packages/ui/templates/admin-shell.ts`; prévia verificada na galeria de desenvolvimento. Template recebe navegação já filtrada pela feature autorizada; nenhuma rota administrativa foi exposta por este pacote. |
 
 ## 7. Ficha individual obrigatória
 Ao planejar implementação de componente, completar registro detalhado (arquivo próprio se necessário):
