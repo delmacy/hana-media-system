@@ -2,12 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
-import { migratePostgres } from "./health.js";
 import { authorEpisodeRights, createPublicationPlan, isEpisodePublishedAndRightsValid, publishPlan, publishProgressiveEpisode, revokeEpisodeRights, suspendPublicationItem } from "./content-publication.js";
 
 test("SQL rights are required for atomic publication and are rechecked for availability", { skip: !process.env.DATABASE_URL, timeout: 20_000 }, async (t) => {
   const pool = new Pool({ connectionString: process.env.DATABASE_URL });
-  await migratePostgres(process.env.DATABASE_URL!);
   const actorId = randomUUID();
   const workId = randomUUID();
   const seasonId = randomUUID();
