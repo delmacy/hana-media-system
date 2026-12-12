@@ -120,6 +120,7 @@ export function CatalogExperience({ mode, initialSearch = "" }: { mode: "home" |
       <p className="hana-catalog__eyebrow">HANA · DORAMAS · AMBIENTE DE DESENVOLVIMENTO</p>
       <h1 id="catalog-page-title">{mode === "home" ? "Uma história para cada momento" : "Catálogo de Doramas"}</h1>
       <a className="hana-catalog__route-link" href={mode === "home" ? "/dev/catalogo" : "/dev/home"}>{mode === "home" ? "Ver catálogo completo" : "Voltar à Home demonstrativa"}</a>
+      <a className="hana-catalog__route-link" href="/dev/buscar">Buscar no catálogo</a>
       <p className="hana-catalog__notice" role="status">{notice} Apenas conteúdo sintético e local.</p>
 
       {choices("País de origem", countries, filters.country, (country) => updateFilters({ country }))}

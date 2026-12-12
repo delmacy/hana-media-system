@@ -18,7 +18,7 @@ test("catalog URL keeps unrelated state and defaults invalid layout safely", () 
 });
 
 test("fixture pages remain restricted to the development environment", async () => {
-  const pages = ["./dev/home/page.tsx", "./dev/catalogo/page.tsx", "./dev/obra/[slug]/page.tsx", "./dev/player/page.tsx"];
+  const pages = ["./dev/home/page.tsx", "./dev/catalogo/page.tsx", "./dev/obra/[slug]/page.tsx", "./dev/player/page.tsx", "./dev/buscar/page.tsx"];
   for (const file of pages) {
     const source = await readFile(new URL(file, import.meta.url), "utf8");
     assert.match(source, /process\.env\.NODE_ENV !== "development"/);

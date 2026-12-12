@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { canOpenFixturePlayback, getSafeWorkHubReturnPath, getWorkHubFixture, workHubFixtures } from "../features/work-hub/work-hub-model.ts";
 import { parsePceReturnState } from "../features/catalog/pce-return.ts";
+import { catalogFixtures } from "../features/catalog/fixtures.ts";
 
 test("work hub fixture keeps production state, HANA availability, rights and rating separate", () => {
   const work = getWorkHubFixture("fixture-moonlit-station");
@@ -26,9 +27,14 @@ test("work hub fixture relations resolve and unknown IDs stay missing", () => {
 
 test("work hub return path rejects external and malformed destinations", () => {
   assert.equal(getSafeWorkHubReturnPath("/dev/catalogo?pais=Jap%C3%A3o&layout=grid"), "/dev/catalogo?pais=Jap%C3%A3o&layout=grid");
+  assert.equal(getSafeWorkHubReturnPath("/dev/buscar?q=Letters%20by%20the%20Sea"), "/dev/buscar?q=Letters%20by%20the%20Sea");
   assert.equal(getSafeWorkHubReturnPath("https://example.com"), "/dev/home");
   assert.equal(getSafeWorkHubReturnPath("//example.com"), "/dev/home");
   assert.equal(getSafeWorkHubReturnPath("/dev/catalogo\\\\evil"), "/dev/home");
+});
+
+test("every visible catalog fixture has a local synthetic Work Hub destination", () => {
+  assert.deepEqual(workHubFixtures.map(({ work }) => work.id).sort(), catalogFixtures.filter(({ status }) => status === "available").map(({ id }) => id).sort());
 });
 
 test("PCE return snapshot accepts only a hub-bound context with finite position", () => {
