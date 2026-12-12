@@ -1,7 +1,7 @@
 # HANA Media System — API and Event Contracts
 
-**ID:** API-001  
-**Status:** Initial additive engineering contract; no domain endpoint is implemented by this document.  
+**ID:** API-001
+**Status:** Initial additive engineering contract; no domain endpoint is implemented by this document.
 **Authority:** Repository specifications; public HTTP contracts are owned by NestJS, not the browser or a database schema.
 
 ## 1. Boundaries
