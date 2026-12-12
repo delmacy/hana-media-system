@@ -59,7 +59,7 @@ export function canOpenFixturePlayback(work: Pick<WorkHubFixture, "hanaAvailabil
 
 /** Allow only local development destinations when a fixture Hub returns to its origin. */
 export function getSafeWorkHubReturnPath(candidate: string | undefined) {
-  if (candidate === "/dev/home" || candidate?.startsWith("/dev/catalogo?") || candidate === "/dev/catalogo" || candidate?.startsWith("/dev/buscar?") || candidate === "/dev/buscar") {
+  if (candidate === "/dev/home" || candidate?.startsWith("/dev/catalogo?") || candidate === "/dev/catalogo" || candidate?.startsWith("/dev/buscar?") || candidate === "/dev/buscar" || candidate === "/dev/biblioteca") {
     if (candidate.startsWith("//") || candidate.includes("\\") || candidate.includes("#")) return "/dev/home";
     return candidate;
   }

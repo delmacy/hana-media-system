@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ContentShelf, ResumeCard, WorkCard } from "@hana/ui/cards";
 import { initialPceState, reducePceState, type PceSelection } from "@hana/ui/pce";
-import { catalogFixtures, homeShelfFixtures } from "./fixtures";
+import { catalogFixtures, homeShelfFixtures, resumeFixtures } from "./fixtures";
 import { filterCatalogWorks, parseCatalogFilters, updateCatalogQuery, type CatalogFilters, type CatalogLayout, type CatalogWork } from "./catalog-model";
 import { parsePceReturnState } from "./pce-return";
 
@@ -87,7 +87,8 @@ export function CatalogExperience({ mode, initialSearch = "" }: { mode: "home" |
 
   const selected = pce.selection ? catalogFixtures.find(({ id }) => id === pce.selection?.workId) : undefined;
   const featured = homeShelfFixtures[0].workIds.map((id) => catalogFixtures.find((work) => work.id === id)).find((work) => work && visibleWorks.some(({ id }) => id === work.id));
-  const resumeWork = catalogFixtures.find(({ id }) => id === "fixture-blue-postcard");
+  const resume = resumeFixtures[0];
+  const resumeWork = catalogFixtures.find(({ id }) => id === resume.workId);
   const countries = [...new Set(catalogFixtures.filter((work) => work.status === "available").map(({ country }) => country))].sort();
   const genres = [...new Set(catalogFixtures.filter((work) => work.status === "available").flatMap(({ genres: values }) => values))].sort();
   const choices = (label: string, values: readonly string[], value: string, onChange: (next: string) => void) => (
@@ -121,6 +122,7 @@ export function CatalogExperience({ mode, initialSearch = "" }: { mode: "home" |
       <h1 id="catalog-page-title">{mode === "home" ? "Uma história para cada momento" : "Catálogo de Doramas"}</h1>
       <a className="hana-catalog__route-link" href={mode === "home" ? "/dev/catalogo" : "/dev/home"}>{mode === "home" ? "Ver catálogo completo" : "Voltar à Home demonstrativa"}</a>
       <a className="hana-catalog__route-link" href="/dev/buscar">Buscar no catálogo</a>
+      <a className="hana-catalog__route-link" href="/dev/biblioteca">Minha biblioteca demonstrativa</a>
       <p className="hana-catalog__notice" role="status">{notice} Apenas conteúdo sintético e local.</p>
 
       {choices("País de origem", countries, filters.country, (country) => updateFilters({ country }))}
@@ -152,7 +154,7 @@ export function CatalogExperience({ mode, initialSearch = "" }: { mode: "home" |
         </section> : null}
         {resumeWork && visibleWorks.some(({ id }) => id === resumeWork.id) ? <section className="hana-catalog__resume" aria-labelledby="catalog-resume-heading">
           <h2 id="catalog-resume-heading">Continuar assistindo</h2>
-          <ResumeCard workId={resumeWork.id} episodeId="fixture-episode-1" title={resumeWork.title} episodeLabel="Episódio 1 · fixture" artworkUrl={resumeWork.artworkUrl} enableParallax positionSeconds={840} durationSeconds={1440} onResume={() => setNotice(`Retomada demonstrativa de ${resumeWork.title}; o player local será integrado no WP-02-03.`)} />
+          <ResumeCard workId={resumeWork.id} episodeId={resume.episodeId} title={resumeWork.title} episodeLabel={resume.episodeLabel} artworkUrl={resumeWork.artworkUrl} enableParallax positionSeconds={resume.positionSeconds} durationSeconds={resume.durationSeconds} onResume={() => router.push("/dev/biblioteca")} />
         </section> : null}
         {homeShelfFixtures.map((shelf) => {
           const items = visibleWorks.filter((work) => shelf.workIds.includes(work.id) && !(pce.selection?.shelfId === shelf.id && pce.selection.workId === work.id));

@@ -69,6 +69,13 @@ test("CARD-003 omits invalid progress and computes remaining time only for valid
   assert.doesNotMatch(fallback, /progressbar|min restantes/);
 });
 
+test("CARD-003 requests only the selected work, episode and valid resume position", () => {
+  const calls: unknown[][] = [];
+  const tree = ResumeCard({ workId: "work-1", episodeId: "episode-2", title: "Retomar", positionSeconds: 450, durationSeconds: 1440, onResume: (...args) => calls.push(args) }) as unknown as ReactElement<{ children: ReactElement<{ onClick: () => void }> }>;
+  tree.props.children.props.onClick();
+  assert.deepEqual(calls, [["work-1", "episode-2", 450]]);
+});
+
 test("BLK-004 has loading, error and empty states, and removes duplicate item keys", () => {
   const renderShelf = (props: Partial<Parameters<typeof ContentShelf<{ id: string; title: string }>>[0]> = {}) => createElement(ContentShelf<{ id: string; title: string }>, {
     shelfId: "test", title: "Novidades", items: [], getKey: (item) => item.id, renderItem: (item) => createElement("span", null, item.title), ...props,

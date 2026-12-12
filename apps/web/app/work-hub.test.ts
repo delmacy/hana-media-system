@@ -28,6 +28,7 @@ test("work hub fixture relations resolve and unknown IDs stay missing", () => {
 test("work hub return path rejects external and malformed destinations", () => {
   assert.equal(getSafeWorkHubReturnPath("/dev/catalogo?pais=Jap%C3%A3o&layout=grid"), "/dev/catalogo?pais=Jap%C3%A3o&layout=grid");
   assert.equal(getSafeWorkHubReturnPath("/dev/buscar?q=Letters%20by%20the%20Sea"), "/dev/buscar?q=Letters%20by%20the%20Sea");
+  assert.equal(getSafeWorkHubReturnPath("/dev/biblioteca"), "/dev/biblioteca");
   assert.equal(getSafeWorkHubReturnPath("https://example.com"), "/dev/home");
   assert.equal(getSafeWorkHubReturnPath("//example.com"), "/dev/home");
   assert.equal(getSafeWorkHubReturnPath("/dev/catalogo\\\\evil"), "/dev/home");
