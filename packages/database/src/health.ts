@@ -55,6 +55,34 @@ const relationalMigrations = [{
     PRIMARY KEY (work_id, universe_id)
   );
   CREATE INDEX catalog_work_universe_universe_idx ON catalog_work_universe(universe_id, association_status);`,
+}, {
+  version: 4,
+  source: "add durable catalog integration outbox and inbox",
+  sql: `CREATE TABLE catalog_integration_outbox (
+    event_id UUID PRIMARY KEY,
+    aggregate_id UUID NOT NULL,
+    aggregate_type TEXT NOT NULL,
+    revision BIGINT NOT NULL CHECK (revision >= 1),
+    event_type TEXT NOT NULL,
+    schema_version INTEGER NOT NULL CHECK (schema_version >= 1),
+    payload JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    delivered_at TIMESTAMPTZ
+  );
+  CREATE INDEX catalog_integration_outbox_pending_idx ON catalog_integration_outbox(created_at, event_id) WHERE delivered_at IS NULL;
+  CREATE TABLE catalog_integration_inbox (
+    event_id UUID PRIMARY KEY,
+    aggregate_id UUID NOT NULL,
+    aggregate_type TEXT NOT NULL,
+    revision BIGINT NOT NULL CHECK (revision >= 1),
+    event_type TEXT NOT NULL,
+    schema_version INTEGER NOT NULL CHECK (schema_version >= 1),
+    payload JSONB NOT NULL,
+    state TEXT NOT NULL CHECK (state IN ('pending', 'applied', 'superseded')),
+    received_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    processed_at TIMESTAMPTZ
+  );
+  CREATE INDEX catalog_integration_inbox_pending_idx ON catalog_integration_inbox(aggregate_type, aggregate_id, revision) WHERE state = 'pending';`,
 }];
 
 const graphMigrations = [{
@@ -85,6 +113,18 @@ const graphMigrations = [{
   version: 7,
   source: "constrain episode identity within season",
   cypher: "CREATE CONSTRAINT hana_catalog_episode_season_number_unique IF NOT EXISTS FOR (n:Episode) REQUIRE (n.seasonId, n.number) IS UNIQUE",
+}, {
+  version: 8,
+  source: "add durable catalog outbox event identity constraint",
+  cypher: "CREATE CONSTRAINT hana_catalog_outbox_event_id_unique IF NOT EXISTS FOR (n:CatalogOutbox) REQUIRE n.eventId IS UNIQUE",
+}, {
+  version: 9,
+  source: "add catalog SQL projection event identity constraint",
+  cypher: "CREATE CONSTRAINT hana_catalog_sql_event_id_unique IF NOT EXISTS FOR (n:CatalogSqlEvent) REQUIRE n.eventId IS UNIQUE",
+}, {
+  version: 10,
+  source: "add pending catalog outbox index",
+  cypher: "CREATE INDEX hana_catalog_outbox_pending IF NOT EXISTS FOR (n:CatalogOutbox) ON (n.state, n.createdAt)",
 }];
 
 export async function checkPostgres(connectionString: string): Promise<boolean> {
