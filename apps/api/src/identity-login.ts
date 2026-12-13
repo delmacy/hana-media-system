@@ -9,11 +9,12 @@ export type LoginChannelIdentity = {
   readonly subject: string;
   /** Resolve from verified server-side channel context or normalized login input; never copy an untrusted username/chat claim. */
   readonly recipient: string;
-  /** An opaque caller context for abuse controls; never persisted by this service. */
+  /** Stable opaque bucket from trusted server context; never a raw/client-controlled IP or unique request ID. */
   readonly requestContext: string;
 };
 
 export type LoginRateLimit = {
+  /** requestContext is a stable opaque bucket from trusted server context, never a raw or client-controlled IP/request ID. */
   allow(input: { readonly flow: "request" | "verify"; readonly targetRef: string; readonly requestContext: string }): Promise<boolean>;
 };
 
