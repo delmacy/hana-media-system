@@ -7,6 +7,7 @@ export type LoginChannelIdentity = {
   readonly provider: string;
   readonly namespace: string;
   readonly subject: string;
+  /** Resolve from verified server-side channel context or normalized login input; never copy an untrusted username/chat claim. */
   readonly recipient: string;
   /** An opaque caller context for abuse controls; never persisted by this service. */
   readonly requestContext: string;
@@ -67,6 +68,7 @@ export class IdentityLoginService {
     private readonly policy: LoginChallengePolicy,
   ) {
     assertProviderAllowed(environment, channelName);
+    if (channelName !== "mock") throw new Error("Only the mock channel adapter is enabled in this implementation slice");
     if (!(policy.serverKey instanceof Uint8Array) || policy.serverKey.byteLength < 32) throw new TypeError("Identity server key must contain at least 32 bytes");
     if (!Number.isSafeInteger(policy.challengeTtlMs) || policy.challengeTtlMs <= 0) throw new TypeError("Challenge lifetime must be configured");
     if (!Number.isSafeInteger(policy.sessionTtlMs) || policy.sessionTtlMs <= 0) throw new TypeError("Session lifetime must be configured");

@@ -34,6 +34,7 @@ test("mock login rejects production mock configuration and requires explicit pol
   const channel = new ChannelMock();
   const emptyPool = {} as Pool;
   assert.throws(() => new IdentityLoginService(emptyPool, channel, "mock", "production", allowedRateLimit, policy), /forbidden in production/);
+  assert.throws(() => new IdentityLoginService(emptyPool, channel, "telegram", "test", allowedRateLimit, policy), /Only the mock channel adapter/);
   assert.throws(() => new IdentityLoginService(emptyPool, channel, "mock", "test", allowedRateLimit, { ...policy, challengeTtlMs: 0 }), /lifetime must be configured/);
 });
 
