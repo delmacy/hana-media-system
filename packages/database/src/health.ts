@@ -375,6 +375,19 @@ const relationalMigrations = [{
     FOREIGN KEY (account_id, device_id)
     REFERENCES identity.devices(account_id, device_id)
     ON DELETE RESTRICT;`,
+}, {
+  version: 13,
+  source: "add digest-only durable identity rate limit buckets",
+  sql: `CREATE TABLE identity.rate_limits (
+    scope TEXT NOT NULL CHECK (length(btrim(scope)) BETWEEN 1 AND 120),
+    key_digest BYTEA NOT NULL CHECK (octet_length(key_digest) BETWEEN 16 AND 128),
+    window_started_at TIMESTAMPTZ NOT NULL,
+    hit_count BIGINT NOT NULL CHECK (hit_count >= 1),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (scope, key_digest)
+  );
+  CREATE INDEX identity_rate_limits_updated_idx ON identity.rate_limits(updated_at);`,
 }];
 
 const graphMigrations = [{
