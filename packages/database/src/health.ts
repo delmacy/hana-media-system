@@ -302,6 +302,67 @@ const relationalMigrations = [{
   version: 10,
   source: "add revisioned editorial shelves and stage placements",
   sql: "CREATE TABLE editorial_shelf (id UUID PRIMARY KEY, universe_id UUID NOT NULL REFERENCES catalog_universe(id) ON DELETE RESTRICT, code TEXT NOT NULL CHECK (code ~ '^[a-z0-9][a-z0-9-]{0,79}$'), title TEXT NOT NULL CHECK (length(title) BETWEEN 1 AND 160), shelf_kind TEXT NOT NULL CHECK (shelf_kind IN ('curated', 'dynamic')), config JSONB NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(config) = 'object'), status TEXT NOT NULL CHECK (status IN ('draft', 'active', 'archived')), position INTEGER NOT NULL CHECK (position >= 0), revision BIGINT NOT NULL CHECK (revision >= 1), created_by UUID NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now(), UNIQUE (universe_id, code), UNIQUE (universe_id, position) DEFERRABLE INITIALLY DEFERRED); CREATE TABLE editorial_shelf_item (shelf_id UUID NOT NULL REFERENCES editorial_shelf(id) ON DELETE RESTRICT, work_id UUID NOT NULL REFERENCES catalog_work_ref(work_id) ON DELETE RESTRICT, position INTEGER NOT NULL CHECK (position >= 0), state TEXT NOT NULL CHECK (state IN ('active', 'hidden')), starts_at TIMESTAMPTZ, ends_at TIMESTAMPTZ, updated_at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (shelf_id, work_id), UNIQUE (shelf_id, position) DEFERRABLE INITIALLY DEFERRED, CHECK (ends_at IS NULL OR starts_at IS NULL OR ends_at > starts_at)); CREATE INDEX editorial_shelf_item_work_idx ON editorial_shelf_item(work_id, state); CREATE TABLE editorial_stage_placement (id UUID PRIMARY KEY, universe_id UUID NOT NULL REFERENCES catalog_universe(id) ON DELETE RESTRICT, work_id UUID NOT NULL REFERENCES catalog_work_ref(work_id) ON DELETE RESTRICT, position INTEGER NOT NULL CHECK (position >= 0), state TEXT NOT NULL CHECK (state IN ('active', 'hidden')), starts_at TIMESTAMPTZ, ends_at TIMESTAMPTZ, revision BIGINT NOT NULL CHECK (revision >= 1), updated_at TIMESTAMPTZ NOT NULL DEFAULT now(), UNIQUE (universe_id, work_id), UNIQUE (universe_id, position) DEFERRABLE INITIALLY DEFERRED, CHECK (ends_at IS NULL OR starts_at IS NULL OR ends_at > starts_at)); CREATE INDEX editorial_stage_public_order_idx ON editorial_stage_placement(universe_id, position) WHERE state = 'active';",
+}, {
+  version: 11,
+  source: "add EP-04 identity and session persistence",
+  sql: `CREATE SCHEMA IF NOT EXISTS identity;
+  CREATE TABLE identity.accounts (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    status TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  );
+  CREATE TABLE identity.external_identities (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    account_id UUID NOT NULL REFERENCES identity.accounts(id) ON DELETE RESTRICT,
+    provider TEXT NOT NULL CHECK (length(btrim(provider)) > 0),
+    provider_namespace TEXT NOT NULL CHECK (length(btrim(provider_namespace)) > 0),
+    subject TEXT NOT NULL CHECK (length(btrim(subject)) > 0),
+    verified_at TIMESTAMPTZ,
+    status TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    unlinked_at TIMESTAMPTZ,
+    CHECK (status <> 'active' OR verified_at IS NOT NULL)
+  );
+  CREATE UNIQUE INDEX identity_external_active_subject_unique
+    ON identity.external_identities(provider, provider_namespace, subject)
+    WHERE status = 'active';
+  CREATE INDEX identity_external_account_idx ON identity.external_identities(account_id, status);
+  CREATE TABLE identity.auth_challenges (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    account_id UUID REFERENCES identity.accounts(id) ON DELETE RESTRICT,
+    purpose TEXT NOT NULL CHECK (length(btrim(purpose)) > 0),
+    target_ref TEXT NOT NULL CHECK (length(btrim(target_ref)) > 0),
+    secret_digest BYTEA NOT NULL CHECK (octet_length(secret_digest) > 0),
+    expires_at TIMESTAMPTZ NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+    consumed_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  );
+  CREATE INDEX identity_auth_challenges_expiry_idx ON identity.auth_challenges(expires_at) WHERE consumed_at IS NULL;
+  CREATE TABLE identity.devices (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    account_id UUID NOT NULL REFERENCES identity.accounts(id) ON DELETE RESTRICT,
+    device_id UUID NOT NULL UNIQUE DEFAULT gen_random_uuid(),
+    label TEXT,
+    platform TEXT,
+    last_seen_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  );
+  CREATE INDEX identity_devices_account_idx ON identity.devices(account_id, last_seen_at DESC);
+  CREATE TABLE identity.sessions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    account_id UUID NOT NULL REFERENCES identity.accounts(id) ON DELETE RESTRICT,
+    device_id UUID REFERENCES identity.devices(device_id) ON DELETE RESTRICT,
+    token_digest BYTEA NOT NULL UNIQUE CHECK (octet_length(token_digest) > 0),
+    expires_at TIMESTAMPTZ NOT NULL,
+    revoked_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    last_seen_at TIMESTAMPTZ,
+    CHECK (expires_at > created_at)
+  );
+  CREATE INDEX identity_sessions_account_idx ON identity.sessions(account_id, expires_at);
+  CREATE INDEX identity_sessions_active_idx ON identity.sessions(account_id, expires_at) WHERE revoked_at IS NULL;`,
 }];
 
 const graphMigrations = [{
