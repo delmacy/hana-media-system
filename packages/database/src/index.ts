@@ -11,3 +11,5 @@ export { consumeAuthChallenge, createAuthChallenge } from "./identity-challenges
 export type { ConsumeAuthChallengeInput, CreateAuthChallengeInput } from "./identity-challenges.js";
 export { createAuthSession, getActiveAuthSession, revokeAllAuthSessions, revokeAuthSession } from "./identity-sessions.js";
 export type { AuthSessionReference, CreateAuthSessionInput } from "./identity-sessions.js";
+export { consumeRateLimits } from "./identity-rate-limits.js";
+export type { RateLimitRule } from "./identity-rate-limits.js";
