@@ -388,6 +388,57 @@ const relationalMigrations = [{
     PRIMARY KEY (scope, key_digest)
   );
   CREATE INDEX identity_rate_limits_updated_idx ON identity.rate_limits(updated_at);`,
+}, {
+  version: 14,
+  source: "add EP-04 commercial pass and offer version persistence",
+  sql: `CREATE SCHEMA IF NOT EXISTS commercial;
+  CREATE TABLE commercial.pass_group (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    code TEXT NOT NULL UNIQUE CHECK (code ~ '^[A-Z][A-Z0-9_]{0,79}$'),
+    name TEXT NOT NULL CHECK (length(btrim(name)) BETWEEN 1 AND 160),
+    quantity_rule TEXT NOT NULL CHECK (length(btrim(quantity_rule)) BETWEEN 1 AND 500),
+    active BOOLEAN NOT NULL DEFAULT false,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  );
+  CREATE TABLE commercial.offer_version (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    pass_group_id UUID NOT NULL REFERENCES commercial.pass_group(id) ON DELETE RESTRICT,
+    revision INTEGER NOT NULL CHECK (revision >= 1),
+    amount_minor BIGINT NOT NULL CHECK (amount_minor >= 0),
+    currency TEXT NOT NULL CHECK (currency ~ '^[A-Z]{3}$'),
+    billing_period TEXT NOT NULL CHECK (length(btrim(billing_period)) BETWEEN 1 AND 80),
+    eligible_count INTEGER CHECK (eligible_count IS NULL OR eligible_count >= 1),
+    eligible_rule TEXT CHECK (eligible_rule IS NULL OR length(btrim(eligible_rule)) BETWEEN 1 AND 500),
+    effective_from TIMESTAMPTZ NOT NULL,
+    effective_to TIMESTAMPTZ,
+    state TEXT NOT NULL CHECK (length(btrim(state)) BETWEEN 1 AND 80),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (pass_group_id, revision),
+    CHECK (eligible_count IS NOT NULL OR eligible_rule IS NOT NULL),
+    CHECK (effective_to IS NULL OR effective_to > effective_from)
+  );
+  CREATE INDEX commercial_offer_version_effective_idx ON commercial.offer_version(pass_group_id, effective_from, effective_to);
+  CREATE TABLE commercial.offer_universe_eligibility (
+    offer_version_id UUID NOT NULL REFERENCES commercial.offer_version(id) ON DELETE RESTRICT,
+    universe_id UUID NOT NULL REFERENCES catalog_universe(id) ON DELETE RESTRICT,
+    available BOOLEAN NOT NULL DEFAULT false,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (offer_version_id, universe_id)
+  );
+  CREATE TABLE commercial.provider_offer_mapping (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    offer_version_id UUID NOT NULL REFERENCES commercial.offer_version(id) ON DELETE RESTRICT,
+    provider TEXT NOT NULL CHECK (length(btrim(provider)) BETWEEN 1 AND 80),
+    provider_namespace TEXT NOT NULL CHECK (length(btrim(provider_namespace)) BETWEEN 1 AND 120),
+    provider_offer_id TEXT NOT NULL CHECK (length(btrim(provider_offer_id)) BETWEEN 1 AND 240),
+    sync_state TEXT NOT NULL CHECK (length(btrim(sync_state)) BETWEEN 1 AND 80),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (offer_version_id, provider, provider_namespace),
+    UNIQUE (provider, provider_namespace, provider_offer_id)
+  );`,
 }];
 
 const graphMigrations = [{
