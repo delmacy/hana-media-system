@@ -10,8 +10,37 @@ import { parseHanaId, type IntegrationEvent } from "@hana/contracts";
 
 test("PostgreSQL fresh migration and repeat upgrade are idempotent", { skip: !process.env.DATABASE_URL }, async () => {
   assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!, 1), [1]);
-  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+});
+
+test("PostgreSQL identity schema enforces verified active links and keeps credentials as digests", { skip: !process.env.DATABASE_URL }, async () => {
+  const client = new Client({ connectionString: process.env.DATABASE_URL });
+  await client.connect();
+  try {
+    await client.query("BEGIN");
+    const accountId = "00000000-0000-4000-8000-000000000401";
+    const otherAccountId = "00000000-0000-4000-8000-000000000402";
+    await client.query("INSERT INTO identity.accounts(id, status) VALUES ($1, 'active'), ($2, 'active')", [accountId, otherAccountId]);
+    await client.query("INSERT INTO identity.external_identities(id, account_id, provider, provider_namespace, subject, verified_at, status) VALUES ('00000000-0000-4000-8000-000000000403', $1, 'telegram', 'bot:test', 'user-123', now(), 'active')", [accountId]);
+    await client.query("SAVEPOINT duplicate_identity");
+    await assert.rejects(client.query("INSERT INTO identity.external_identities(account_id, provider, provider_namespace, subject, verified_at, status) VALUES ($1, 'telegram', 'bot:test', 'user-123', now(), 'active')", [otherAccountId]));
+    await client.query("ROLLBACK TO SAVEPOINT duplicate_identity");
+    await client.query("SAVEPOINT unverified_identity");
+    await assert.rejects(client.query("INSERT INTO identity.external_identities(account_id, provider, provider_namespace, subject, status) VALUES ($1, 'telegram', 'bot:test', 'unverified', 'active')", [otherAccountId]));
+    await client.query("ROLLBACK TO SAVEPOINT unverified_identity");
+    await client.query("INSERT INTO identity.auth_challenges(id, account_id, purpose, target_ref, secret_digest, expires_at) VALUES ('00000000-0000-4000-8000-000000000404', $1, 'login', 'opaque-target-ref', decode(repeat('ab', 32), 'hex'), now() + interval '5 minutes')", [accountId]);
+    await client.query("INSERT INTO identity.devices(id, account_id) VALUES ('00000000-0000-4000-8000-000000000405', $1)", [accountId]);
+    await client.query("INSERT INTO identity.sessions(id, account_id, device_id, token_digest, expires_at) VALUES ('00000000-0000-4000-8000-000000000406', $1, (SELECT device_id FROM identity.devices WHERE id = '00000000-0000-4000-8000-000000000405'), decode(repeat('cd', 32), 'hex'), now() + interval '1 hour')", [accountId]);
+    const challengeColumns = await client.query<{ column_name: string }>("SELECT column_name FROM information_schema.columns WHERE table_schema = 'identity' AND table_name = 'auth_challenges'");
+    assert.equal(challengeColumns.rows.some(({ column_name }) => column_name === "secret" || column_name === "otp" || column_name === "token"), false);
+    await client.query("ROLLBACK");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    await client.end();
+  }
 });
 
 test("Neo4j fresh migration and repeat upgrade are idempotent", { skip: !process.env.GRAPH_URI }, async () => {
