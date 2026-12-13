@@ -59,6 +59,8 @@ Convenção documental proposta SCH-nn, ENT-<domínio>-nnn, REL-<domínio>-nnn, 
 
 ExternalIdentity inclui telefone normalizado E.164 quando aplicável, Telegram user ID e WhatsApp identidade verificada conforme fluxo real. Não equiparar automaticamente número, chat ID e conta. Histórico de desvinculação e verificação conforme privacidade; não fundir contas por números reciclados. Chaves/tokens de sessão e OTP não armazenados em claro; OTP de baixa entropia exige proteção contra ataque offline (ex.: HMAC com segredo servidor), limites e expiração. Segredos externos em configuração segura, não tabelas de domínio. Dados de recuperação, MFA e dispositivos detalhados em IDENTITY_AND_ACCESS. Limites de dispositivos/stream simultâneo, recuperação e prazo de sessão pendentes; não cristalizar política no schema.
 
+Em PostgreSQL, quando uma Session referencia um Device, a relação composta account_id/device_id deve garantir que ambos pertençam à mesma Account; uma sessão não pode referenciar device de outra conta.
+
 ## 5. Catálogo, metadados e direitos — modelo lógico poliglota
 
 A tabela abaixo é um inventário de entidades de domínio, não um DDL relacional. A coluna Autoridade distingue persistência descritiva no grafo de controles operacionais SQL. WorkRef, SeasonRef e EpisodeRef são projeções SQL de identidade/revisão/tombstone com FKs locais; não duplicam a autoridade descritiva. Estado de publicação da ficha, aprovação e vigência de direitos são SQL, ainda que apresentados no WorkView. Duração editorial pertence ao catálogo, duração técnica pertence a MediaAsset SQL.

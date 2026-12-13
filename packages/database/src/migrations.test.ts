@@ -10,8 +10,8 @@ import { parseHanaId, type IntegrationEvent } from "@hana/contracts";
 
 test("PostgreSQL fresh migration and repeat upgrade are idempotent", { skip: !process.env.DATABASE_URL }, async () => {
   assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!, 1), [1]);
-  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
-  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
 });
 
 test("PostgreSQL identity schema enforces verified active links and keeps credentials as digests", { skip: !process.env.DATABASE_URL }, async () => {
@@ -32,6 +32,10 @@ test("PostgreSQL identity schema enforces verified active links and keeps creden
     await client.query("INSERT INTO identity.auth_challenges(id, account_id, purpose, target_ref, secret_digest, expires_at) VALUES ('00000000-0000-4000-8000-000000000404', $1, 'login', 'opaque-target-ref', decode(repeat('ab', 32), 'hex'), now() + interval '5 minutes')", [accountId]);
     await client.query("INSERT INTO identity.devices(id, account_id) VALUES ('00000000-0000-4000-8000-000000000405', $1)", [accountId]);
     await client.query("INSERT INTO identity.sessions(id, account_id, device_id, token_digest, expires_at) VALUES ('00000000-0000-4000-8000-000000000406', $1, (SELECT device_id FROM identity.devices WHERE id = '00000000-0000-4000-8000-000000000405'), decode(repeat('cd', 32), 'hex'), now() + interval '1 hour')", [accountId]);
+    await client.query("INSERT INTO identity.devices(id, account_id) VALUES ('00000000-0000-4000-8000-000000000407', $1)", [otherAccountId]);
+    await client.query("SAVEPOINT cross_account_device");
+    await assert.rejects(client.query("INSERT INTO identity.sessions(account_id, device_id, token_digest, expires_at) SELECT $1, device_id, decode(repeat('ef', 32), 'hex'), now() + interval '1 hour' FROM identity.devices WHERE id = '00000000-0000-4000-8000-000000000407'", [accountId]));
+    await client.query("ROLLBACK TO SAVEPOINT cross_account_device");
     const challengeColumns = await client.query<{ column_name: string }>("SELECT column_name FROM information_schema.columns WHERE table_schema = 'identity' AND table_name = 'auth_challenges'");
     assert.equal(challengeColumns.rows.some(({ column_name }) => column_name === "secret" || column_name === "otp" || column_name === "token"), false);
     await client.query("ROLLBACK");

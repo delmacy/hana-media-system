@@ -363,6 +363,18 @@ const relationalMigrations = [{
   );
   CREATE INDEX identity_sessions_account_idx ON identity.sessions(account_id, expires_at);
   CREATE INDEX identity_sessions_active_idx ON identity.sessions(account_id, expires_at) WHERE revoked_at IS NULL;`,
+}, {
+  version: 12,
+  source: "bind identity sessions to devices owned by the same account",
+  sql: `ALTER TABLE identity.devices
+    ADD CONSTRAINT identity_devices_account_device_unique UNIQUE (account_id, device_id);
+  ALTER TABLE identity.sessions
+    DROP CONSTRAINT sessions_device_id_fkey;
+  ALTER TABLE identity.sessions
+    ADD CONSTRAINT identity_sessions_account_device_fk
+    FOREIGN KEY (account_id, device_id)
+    REFERENCES identity.devices(account_id, device_id)
+    ON DELETE RESTRICT;`,
 }];
 
 const graphMigrations = [{
