@@ -7,3 +7,5 @@ export type { EditorialActor, ShelfInput, ShelfItemInput } from "./editorial-cur
 export { migrateGraph, migratePostgres } from "./health.js";
 export { applyCatalogEventToSql, saveCatalogSnapshot } from "./catalog-projection.js";
 export { authorEpisodeRights, createPublicationPlan, isEpisodePublishedAndRightsValid, publishProgressiveEpisode, revokeEpisodeRights } from "./content-publication.js";
+export { consumeAuthChallenge, createAuthChallenge } from "./identity-challenges.js";
+export type { ConsumeAuthChallengeInput, CreateAuthChallengeInput } from "./identity-challenges.js";
