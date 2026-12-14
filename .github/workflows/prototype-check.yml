@@ -25,3 +25,5 @@ jobs:
         run: node prototypes/hana/soft-cinematic.smoke.mjs
       - name: Glow and color gallery smoke
         run: node prototypes/hana/glow-color-lab.smoke.mjs
+      - name: Timed interaction gallery smoke
+        run: node prototypes/hana/timed-interaction-lab.smoke.mjs
