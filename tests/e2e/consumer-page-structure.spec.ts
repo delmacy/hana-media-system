@@ -82,3 +82,23 @@ for (const surface of consumerPages) {
     expect(pageErrors, `browser errors on ${surface.path}`).toEqual([]);
   });
 }
+
+for (const surface of consumerPages) {
+  for (const viewport of [
+    { name: "mobile", width: 360, height: 800 },
+    { name: "tablet", width: 768, height: 1024 },
+    { name: "desktop", width: 1280, height: 900 },
+  ]) {
+    test(`${surface.path} fits the ${viewport.name} page viewport`, async ({ page }) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await page.goto(surface.path);
+      await expect(page.getByRole("heading", { level: 1, name: surface.heading })).toBeVisible();
+
+      const pageWidth = await page.evaluate(() => ({
+        viewport: document.documentElement.clientWidth,
+        content: document.documentElement.scrollWidth,
+      }));
+      expect(pageWidth.content, `page-level horizontal overflow at ${viewport.width}px`).toBeLessThanOrEqual(pageWidth.viewport);
+    });
+  }
+}
