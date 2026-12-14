@@ -61,6 +61,10 @@
 5. Dock ENG-003 pode aparecer com estados no protótipo, mas a seleção multiuniverso é POST-MVP; a aplicação MVP tem um universo e oculta seleção sem utilidade. Admin sidebar recolhível é diretriz visual a implementar no pacote de navegação administrativa, não parte deste pacote PG-004.
 6. PCE mantém a expansão reversível canônica; estado de palco promocional continua experimental onde indicado. HSP continua sujeito à especificação de UX-001. Não copiar HTML monolítico ou inventar endpoints.
 
+### Composição implementada para PG-004
+
+`UniversalPlayer` coordena mídia, reducer e estado da sessão de interface. A apresentação foi separada em `PlayerControlsOverlay` (controles do vídeo), `PlayerSettingsOverlay` (configurações sobre o vídeo), `EpisodePlaylist` (painel contextual independente) e `PlayerIconButton` (botão de ícone acessível). São partes internas dos contratos existentes BLK-014/015; não criam novos IDs públicos no registry.
+
 ## Pacotes de trabalho e gates
 
 | Pacote | Dependências | Entrega / aceite | Testes e gate |

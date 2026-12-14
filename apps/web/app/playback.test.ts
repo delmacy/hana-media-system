@@ -29,7 +29,13 @@ test("media errors stay distinct and time labels are stable", () => {
 });
 
 test("UniversalPlayer keeps accessible Lucide controls and settings in the video surface", async () => {
-  const source = await readFile(new URL("../features/playback/universal-player.tsx", import.meta.url), "utf8");
+  const source = (await Promise.all([
+    "../features/playback/universal-player.tsx",
+    "../features/playback/components/player-controls-overlay.tsx",
+    "../features/playback/components/player-settings-overlay.tsx",
+    "../features/playback/components/episode-playlist.tsx",
+    "../features/playback/components/player-icon-button.tsx",
+  ].map((path) => readFile(new URL(path, import.meta.url), "utf8")))).join("\n");
   for (const label of ["Reproduzir", "Voltar 10 segundos", "Avançar 10 segundos", "Posição da reprodução", "Alternar tela cheia", "Bloquear controles", "Desbloquear controles", "Configurações de reprodução", "Ocultar lista de episódios", "Volume"]) assert.ok(source.includes(label), `player is missing ${label}`);
   assert.match(source, /from "lucide-react"/);
   assert.match(source, /hana-player__settings/);
