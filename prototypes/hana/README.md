@@ -21,3 +21,9 @@ Abra `prototypes/hana/index.html` em navegador moderno, ou use `python -m http.s
 `node prototypes/hana/smoke.mjs` (com dependências de desenvolvimento do repositório e Chromium do Playwright instalados). Teste isolado da aplicação: rotas, navegação, controles dentro do vídeo, overlay, seek, lock, playlist, layout mobile, PCE e busca. Workflow independente `prototype-check.yml` quando disponível. Nenhum teste de produção.
 
 Status inicial: protótipo de revisão; não homologado. A main e os workflows da aplicação não são modificados por esta branch.
+
+## Variante de revisão Soft Cinematic — v0.3 (PR #87)
+
+Abra [soft-cinematic.html](soft-cinematic.html) para experimentar a proposta, mantendo o index.html v0.2 como referência anterior. As 34 rotas continuam disponíveis. A revisão concentra-se em PG-001, PG-002, PG-005 e BLK-008, mantendo o overlay do player PG-004. Gradiente primário 135deg #C4B5FD → #9770E6, texto escuro #120B1D; seleção e navegação com intensidades distintas; ícones, tipografia moderada, grade mobile 3 colunas, arte sintética e sem chamadas externas. Layouts de 360, 390, 430 e 800 px e desktop; filtro inferior opaco no mobile, lateral no tablet/desktop, com Escape, retorno de foco e seleção imediata. Busca por submissão explícita e sugestões de demonstração. Todas as dimensões e opções estéticas são propostas de revisão, não decisão canônica nem evidência de implementação da PR 87.
+
+Teste: `node prototypes/hana/soft-cinematic.smoke.mjs` com npm ci e Chromium Playwright instalados; execução automática na branch de design. Nenhuma alteração nas branches da aplicação. Não substituir contratos, segurança, fluxos de negócio ou recursos de acessibilidade. 
