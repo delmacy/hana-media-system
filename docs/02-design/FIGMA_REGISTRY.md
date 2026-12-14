@@ -1,8 +1,10 @@
 # HANA Media System — Figma Registry
 
-**ID:** FIG-001 | **Revisão:** 2026-12-14  
-**Arquivo consultado:** [HANA · Wireframes](https://www.figma.com/design/uSjzRrxcmgP7Hf9w12C8pY/)  
-**Página Figma:** `0:1` — HANA · Wireframes  
+**ID:** FIG-001 | **Revisão:** 2026-12-14
+
+**Arquivo consultado:** [HANA · Wireframes](https://www.figma.com/design/uSjzRrxcmgP7Hf9w12C8pY/)
+
+**Página Figma:** `0:1` — HANA · Wireframes
 **Fonte funcional canônica:** este repositório, em especial `NAVIGATION_MAP.md`, `SCREEN_SPECIFICATIONS.md`, `COMPONENT_REGISTRY.md`, `MVP_SCOPE.md` e ADRs aprovados.
 
 ## Como interpretar este registro
