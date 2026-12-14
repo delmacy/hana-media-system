@@ -4,6 +4,7 @@ import { useState, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import { EpisodeCard } from "@hana/ui/cards";
 import { ImmersiveShell } from "@hana/ui/immersive-shell";
+import { EpisodeProgressExperiment } from "./components/episode-progress-experiment";
 import { getWorkHubFixture, type WorkHubFixture } from "./work-hub-model";
 
 const sections = [
@@ -17,6 +18,7 @@ type HubSection = typeof sections[number]["id"];
 export function WorkHubExperience({ work, backHref, canPlay }: { work: WorkHubFixture; backHref: string; canPlay: boolean }) {
   const router = useRouter();
   const [activeSection, setActiveSection] = useState<HubSection>("episodes");
+  const [episodeView, setEpisodeView] = useState<"cards" | "circular-experiment">("cards");
   const [notice, setNotice] = useState("Ficha demonstrativa. Dados e direitos ainda não foram verificados.");
 
   function navigateToRelated(workId: string) {
@@ -54,7 +56,11 @@ export function WorkHubExperience({ work, backHref, canPlay }: { work: WorkHubFi
     <div className="hana-work-hub__seasons">
       {work.seasons.length ? work.seasons.map((season) => <section key={season.number} aria-labelledby={`season-${season.number}-heading`}>
         <h3 id={`season-${season.number}-heading`}>Temporada {season.number}</h3>
-        <ul className="hana-work-hub__episodes">
+        <div className="hana-work-hub__episode-view-toggle" role="group" aria-label="Comparar visualização de episódios">
+          <button type="button" aria-pressed={episodeView === "cards"} onClick={() => setEpisodeView("cards")}>Cartões atuais</button>
+          <button type="button" aria-pressed={episodeView === "circular-experiment"} onClick={() => setEpisodeView("circular-experiment")}>Anéis experimentais</button>
+        </div>
+        {episodeView === "cards" ? <ul className="hana-work-hub__episodes">
           {season.episodes.map((episode) => <li key={episode.id}><EpisodeCard
             episodeId={episode.id}
             number={episode.number}
@@ -63,7 +69,13 @@ export function WorkHubExperience({ work, backHref, canPlay }: { work: WorkHubFi
             status={canPlay ? "available" : "unavailable"}
             onPlay={() => setNotice("Uma API autorizada de reprodução ainda não está conectada.")}
           /></li>)}
-        </ul>
+        </ul> : <EpisodeProgressExperiment
+          workTitle={work.work.title}
+          artworkUrl={work.work.artworkUrl}
+          episodes={season.episodes}
+          canPlay={canPlay}
+          onPlay={() => setNotice("Uma API autorizada de reprodução ainda não está conectada.")}
+        />}
       </section>) : <p>Nenhum episódio cadastrado nesta fixture.</p>}
     </div>
   ) : activeSection === "cast" ? (

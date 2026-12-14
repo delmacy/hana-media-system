@@ -1,7 +1,7 @@
 name: PR checks
 on:
   pull_request:
-    branches: [main, codex/figma-registry]
+    branches: [main, codex/figma-registry, codex/prototype-player-alignment]
   push:
     branches: [main]
   workflow_dispatch:

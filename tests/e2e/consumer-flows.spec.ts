@@ -31,6 +31,33 @@ test("library resumes only to a rights-blocked Work Hub", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1, name: "Meu HANA" })).toBeVisible();
 });
 
+test("Work Hub compares current episode cards with the circular progress experiment", async ({ page }) => {
+  await page.goto("/dev/obra/fixture-moonlit-station");
+  await expect(page.getByRole("heading", { name: "Temporada 1" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Episódio 1: indisponível/ })).toBeVisible();
+
+  await page.getByRole("button", { name: "Anéis experimentais" }).click();
+  const experiment = page.getByRole("region", { name: "Experimento visual: progresso circular dos episódios" });
+  await expect(experiment).toBeVisible();
+  await expect(experiment.getByRole("note")).toContainText("não representam histórico de conta");
+  await expect(experiment.getByRole("button", { name: /Episódio 1.*Não iniciado · 0%/ })).toBeDisabled();
+  await expect(experiment.getByRole("button", { name: /Episódio 2.*54% assistido/ })).toBeDisabled();
+  await expect(experiment.getByRole("button", { name: /Aro completo.*100% da duração/ })).toBeDisabled();
+  await expect(experiment.getByRole("button", { name: /Sem histórico.*Progresso não informado/ })).toBeDisabled();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const items = experiment.locator(".hana-episode-progress-experiment__items");
+  await expect.poll(() => items.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+  const circle = experiment.locator(".hana-episode-progress-experiment__ring").first();
+  const circleBox = await circle.boundingBox();
+  expect(circleBox).not.toBeNull();
+  expect(Math.abs(circleBox!.width - circleBox!.height)).toBeLessThanOrEqual(1);
+
+  await page.getByRole("button", { name: "Cartões atuais" }).click();
+  await expect(experiment).toBeHidden();
+  await expect(page.locator(".hana-work-hub__episodes")).toBeVisible();
+});
+
 test("local player exposes working media controls and disables unavailable auto-next", async ({ page }) => {
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
