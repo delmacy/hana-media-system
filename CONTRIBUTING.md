@@ -23,4 +23,6 @@ Leia [AGENTS.md](AGENTS.md), a especificação da tarefa e seus documentos refer
 
 ## PR pronto
 
+Quando uma entrega alterar o estágio de uma capacidade ou gate, revise o [snapshot de escopo versus implementação](docs/05-planning/SCOPE_TRACKING.md). Mantenha fonte JSON, matriz e painel sincronizados com `node scripts/render-scope.mjs`; o CI verifica a consistência, mas a avaliação de completude e evidência exige revisão.
+
 Use o template em `.github/PULL_REQUEST_TEMPLATE.md`. Declare testes executados e resultados, inclusive falhas/bloqueios; inclua evidência da Actions quando disponível. Uma tarefa só está concluída quando critérios e checks requeridos passam e a integração é autorizada.

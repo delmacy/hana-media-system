@@ -14,6 +14,9 @@ Este índice aponta para as fontes versionadas no repositório; não substitui n
 
 ## Ordem de leitura por tarefa
 
+- Acompanhamento de execução: [comparação de escopo](docs/05-planning/SCOPE_COMPARISON.md), [painel HTML local](docs/05-planning/SCOPE_DASHBOARD.html) e [rotina de atualização](docs/05-planning/SCOPE_TRACKING.md). Snapshot datado e vinculado a commit; não substitui escopo, matriz de relações ou aceite de gate.
+- Acervo/mídia: [aceite GATE-03](docs/05-planning/CATALOG_MEDIA_ACCEPTANCE.md), com testes em bancos reais e limites da mídia sintética.
+
 - Escopo e produto: PRODUCT_VISION, MVP_SCOPE, BUSINESS_MODEL.
 - Implementação e dados: AGENTS.md, SYSTEM_ARCHITECTURE, KNOWLEDGE_GRAPH_ARCHITECTURE, DATA_ARCHITECTURE, IMPLEMENTATION_PLAN.
 - Contratos de API/eventos: [API_CONTRACTS](docs/03-engineering/API_CONTRACTS.md), BACKEND_ARCHITECTURE, KNOWLEDGE_GRAPH_ARCHITECTURE.
