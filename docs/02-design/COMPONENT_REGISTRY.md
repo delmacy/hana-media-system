@@ -1,7 +1,7 @@
 # HANA Component Registry — Biblioteca de Componentes e Blocos
 **ID:** CMP-001 | **Versão:** 0.1.0 | **Data:** 2026-12-11
 **Status:** inventário inicial consolidado; todos os componentes abaixo estão especificados conceitualmente, não implementados.
-**Referências:** DESIGN_SYSTEM.md, INTERACTION_SPEC.md, NAVIGATION_MAP.md, SCREEN_SPECIFICATIONS.md, ../01-product/MVP_SCOPE.md.
+**Referências:** DESIGN_SYSTEM.md, INTERACTION_SPEC.md, NAVIGATION_MAP.md, SCREEN_SPECIFICATIONS.md, [FIGMA_REGISTRY.md](FIGMA_REGISTRY.md), ../01-product/MVP_SCOPE.md.
 
 ## 1. Diretriz aprovada
 Frontend construído pela montagem de componentes elaborados e blocos. A biblioteca inclui primitivos, cards, elementos compostos, overlays, motores, blocos e templates. Páginas organizam e conectam esses elementos. Não replicar componente em páginas ou criar uma biblioteca restrita a botões e inputs. Composição por código e contratos, não editor de páginas genérico. Componentes de domínio podem residir em apps/web/features e serem registrados na biblioteca comum; packages/ui guarda componentes transversais. Um componente possui fonte canônica e variantes tipadas.
