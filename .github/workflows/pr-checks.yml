@@ -1,7 +1,7 @@
 name: PR checks
 on:
   pull_request:
-    branches: [main, codex/figma-registry, codex/prototype-player-alignment, codex/frontend-episode-progress]
+    branches: [main, codex/figma-registry, codex/prototype-player-alignment, codex/frontend-episode-progress, codex/ui-button-interaction-tests]
   push:
     branches: [main]
   workflow_dispatch:

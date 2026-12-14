@@ -2,7 +2,7 @@ name: Documentation checks
 
 on:
   pull_request:
-    branches: [main, codex/figma-registry]
+    branches: [main, codex/figma-registry, codex/ui-button-interaction-tests]
   push:
     branches: [main]
   workflow_dispatch:
