@@ -62,6 +62,8 @@ Configurações a validar: regiões de storage, rede Standard/Volume, resoluçã
 
 ## 6. Ingestão direta e processamento
 
+O `MediaMock` de DEV/CI deve manter as formas reais documentadas do Bunny Stream: autorização TUS com `LibraryId`, `VideoId`, `AuthorizationExpire`, `AuthorizationSignature` e metadados `filetype`/`title`; webhook com `VideoLibraryId`, `VideoGuid`, `Status`, `EventId`, `Timestamp` e `IsLiveStreamWebhook`. Usar apenas IDs, assinaturas e URLs sintéticos; isto valida compatibilidade de payload, não assinatura Bunny nem upload real. Referências oficiais: [TUS resumable uploads](https://docs.bunny.net/docs/stream-tus-resumable-uploads) e [Stream API reference](https://docs.bunny.net/api-reference/stream).
+
 1. Operador autorizado cria ficha e episódio, prepara lote; HANA registra asset e item com ID interno.
 2. API/worker cria vídeo no Bunny, persiste provider reference, emite credenciais TUS temporárias e específicas do vídeo ao operador. Assinatura no servidor conforme documentação atual; não distribuir API key.
 3. Browser envia arquivo diretamente ao endpoint TUS. Exibir progresso individual, pausas/retry, limite de concorrência configurável. Retomada depende de arquivo acessível e validade da autorização; reautorizar sob controle do backend.
