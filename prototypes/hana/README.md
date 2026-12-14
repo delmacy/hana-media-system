@@ -40,3 +40,9 @@ Teste: `node prototypes/hana/soft-cinematic.smoke.mjs` com npm ci e Chromium Pla
 ## Spectator Experience v0.7
 
 Open [spectator-experience.html](spectator-experience.html), dedicated to the 19 spectator routes with progressive left-edge dock. Compare with prior Soft Cinematic v0.3 (conventional nav). Closed → compact 63px → expanded ~82%, explicit controls and gesture handle; player remains immersive. Future pages are available only via lab selector. See [screen and interaction notes](../../docs/02-design/SPECTATOR_EXPERIENCE.md). Test: `node prototypes/hana/spectator-experience.smoke.mjs`. Review-only, no production changes.
+
+## Public visual review (GitHub Pages)
+
+Expected site: https://delmacy.github.io/hana-media-system/ . The Pages source must be GitHub Actions. The design branch workflow `prototype-check.yml` runs all browser smoke checks before staging an allowlist of six static HTML pages (landing, spectator, Soft Cinematic, glow, timed, legacy). No application bundle, repository documents, media, fixtures with personal data, environment variables or credentials are published. The original `index.html` is preserved and published as `legacy.html`; `pages-index.html` becomes the public homepage. Relative links support repository project-site URLs.
+
+Deployment is restricted to the exact design branch via workflow conditions and the `github-pages` environment. If GitHub's environment branch protection blocks deployment, configure that environment to permit this exact branch only (do not disable protection globally). Repository visibility is public: use synthetic content exclusively. GitHub Pages is visual review, not application hosting or production. Spectator browser smoke passed at run 49394963632. First Pages deployment must be verified separately before claiming that URLs are live.
