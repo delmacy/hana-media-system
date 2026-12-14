@@ -51,3 +51,7 @@ Deployment is restricted to the exact design branch via workflow conditions and 
 ## Spatial Navigation Lab v0.8
 
 [spatial-navigation-lab.html](spatial-navigation-lab.html) implements the seven approved navigation decisions. [Specification](../../docs/02-design/SPATIAL_NAVIGATION_LAB.md). Compare with Spectator v0.7; mobile live drag, hybrid canvas shift, compact desktop, optional bottom navigation, no dock in player. Test `node prototypes/hana/spatial-navigation-lab.smoke.mjs`. Deployment gated on all prototype checks; real device review remains necessary.
+
+## Design CI cache
+
+The browser-smoke job installs only the pinned Playwright dependencies from `prototypes/hana/package-lock.json` (same version as application lock at creation), rather than all app workspaces. Local: `cd prototypes/hana && npm ci && npx playwright install chromium --only-shell`, then run the smoke scripts. npm package cache keys use the local lock; Chromium headless shell is cached by Ubuntu 24.04, architecture and local lock hash. Browser launch is probed on every run; if unavailable or missing OS libraries, install with deps and probe again, failing on error. Cold run primes cache; warm runs still validate npm lock and execute all browser smoke checks before Pages deploy. No change to application CI or deployment permissions. When updating Playwright, update the local package and lock intentionally and revalidate all galleries.
