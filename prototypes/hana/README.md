@@ -32,3 +32,7 @@ Teste: `node prototypes/hana/soft-cinematic.smoke.mjs` com npm ci e Chromium Pla
 
 - [Glow & Color Lab v0.4](glow-color-lab.html): semantic palette, glow and badge states. Chromium CI passed: [run 49391063206](https://github.com/delmacy/hana-media-system/actions/runs/49391063206).
 - [Timed Interaction Lab v0.5](timed-interaction-lab.html): integrated progress, skip-intro expiry, optional auto-next, inactivity menu, hold and explicit alternative confirmation. Local simulation only. Run `node prototypes/hana/timed-interaction-lab.smoke.mjs` with Playwright dependencies. Production unchanged.
+
+## Visual interaction protocol v0.6
+
+[VISUAL_INTERACTION_PROTOCOL.md](../../docs/02-design/VISUAL_INTERACTION_PROTOCOL.md) specifies the common color, glow, progress and ownership contract. The [Timed Interaction Lab](timed-interaction-lab.html) adds a perimeter mode plus paired reveal/drain previews. Use the slider for exact progress states or run both animations. This is a design fixture; not a production action.
