@@ -36,3 +36,7 @@ Teste: `node prototypes/hana/soft-cinematic.smoke.mjs` com npm ci e Chromium Pla
 ## Visual interaction protocol v0.6
 
 [VISUAL_INTERACTION_PROTOCOL.md](../../docs/02-design/VISUAL_INTERACTION_PROTOCOL.md) specifies the common color, glow, progress and ownership contract. The [Timed Interaction Lab](timed-interaction-lab.html) adds a perimeter mode plus paired reveal/drain previews. Use the slider for exact progress states or run both animations. This is a design fixture; not a production action.
+
+## Spectator Experience v0.7
+
+Open [spectator-experience.html](spectator-experience.html), dedicated to the 19 spectator routes with progressive left-edge dock. Compare with prior Soft Cinematic v0.3 (conventional nav). Closed → compact 63px → expanded ~82%, explicit controls and gesture handle; player remains immersive. Future pages are available only via lab selector. See [screen and interaction notes](../../docs/02-design/SPECTATOR_EXPERIENCE.md). Test: `node prototypes/hana/spectator-experience.smoke.mjs`. Review-only, no production changes.
