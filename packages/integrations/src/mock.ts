@@ -61,6 +61,56 @@ export class PaymentMock implements PaymentProvider {
   }
 }
 
+export type LivePixWebhook = { userId: string; clientId: string; event: "new"; resource: { id: string; reference: string; type: "payment" } };
+export type LivePixPayment = { id: string; proof: string; reference: string; amount: number; currency: string; createdAt: string };
+
+/** LivePix API v2 contract mock. It simulates HTTP payloads only and performs no network I/O. */
+export class LivePixPaymentMock {
+  private readonly payments = new Map<string, LivePixPayment>();
+  private readonly idempotency = new Map<string, string>();
+  private readonly processedEvents = new Set<string>();
+
+  constructor(private readonly clientId = "61021c7bdabe5e001225b65c", private readonly userId = "61021c7bdabe5e001225b65b") {}
+
+  createPayment(input: { idempotencyKey: string; amount: number; currency: string; redirectUrl: string }) {
+    if (!Number.isSafeInteger(input.amount) || input.amount < 100 || !/^[A-Z]{3}$/.test(input.currency)) throw new TypeError("LivePix requires integer cents >= 100 and an ISO currency code");
+    const redirect = new URL(input.redirectUrl);
+    if (redirect.protocol !== "https:" && redirect.hostname !== "localhost") throw new TypeError("LivePix redirect URL must use HTTPS");
+    const prior = this.idempotency.get(input.idempotencyKey);
+    if (prior) {
+      const existing = this.payments.get(prior)!;
+      if (existing.amount !== input.amount || existing.currency !== input.currency) throw new Error("Idempotency key reused with different LivePix payment terms");
+      return { data: { reference: prior, redirectUrl: `https://checkout.livepix.gg/${prior}` } };
+    }
+    const reference = `61021c7bdabe5e001225b${String(this.payments.size + 1).padStart(3, "0")}`;
+    this.idempotency.set(input.idempotencyKey, reference);
+    this.payments.set(reference, { id: reference, proof: `SYNTHETIC-LIVEPIX-${this.payments.size}`, reference, amount: input.amount, currency: input.currency, createdAt: new Date(0).toISOString() });
+    return { data: { reference, redirectUrl: `https://checkout.livepix.gg/${reference}` } };
+  }
+
+  /** Mirrors the LivePix inbound-payment webhook. Webhook delivery itself does not apply HANA entitlements. */
+  emitPaymentWebhook(reference: string): LivePixWebhook {
+    if (!this.payments.has(reference)) throw new Error("Unknown LivePix mock payment");
+    return { userId: this.userId, clientId: this.clientId, event: "new", resource: { id: reference, reference, type: "payment" } };
+  }
+
+  getPayment(paymentId: string) {
+    const payment = this.payments.get(paymentId);
+    if (!payment) throw new Error("LivePix mock payment not found");
+    return { data: { ...payment } };
+  }
+
+  /** Confirms the event's app/user/resource and the fetched payment amount before returning an idempotent normalized fact. */
+  processPaymentWebhook(event: LivePixWebhook, expected: { clientId: string; userId: string; reference: string; amount: number; currency: string }) {
+    if (event.clientId !== expected.clientId || event.userId !== expected.userId || event.event !== "new" || event.resource.type !== "payment" || event.resource.reference !== expected.reference) return { accepted: false as const, reason: "webhook_mismatch" as const };
+    const payment = this.payments.get(event.resource.id);
+    if (!payment || payment.reference !== expected.reference || payment.amount !== expected.amount || payment.currency !== expected.currency) return { accepted: false as const, reason: "payment_mismatch" as const };
+    if (this.processedEvents.has(event.resource.id)) return { accepted: true as const, duplicate: true as const, payment };
+    this.processedEvents.add(event.resource.id);
+    return { accepted: true as const, duplicate: false as const, payment };
+  }
+}
+
 export class MediaMock implements MediaProvider {
   private readonly assets = new Map<string, { guid: string; title: string; status: number; libraryId: number }>();
 
