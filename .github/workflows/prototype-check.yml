@@ -23,3 +23,5 @@ jobs:
       - run: node prototypes/hana/smoke.mjs
       - name: Soft Cinematic browser smoke
         run: node prototypes/hana/soft-cinematic.smoke.mjs
+      - name: Glow and color gallery smoke
+        run: node prototypes/hana/glow-color-lab.smoke.mjs
