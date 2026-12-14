@@ -4,19 +4,63 @@ test("catalog filter, layout and reset buttons update the results", async ({ pag
   await page.goto("/dev/catalogo");
   await expect(page.getByRole("button", { name: /^Abrir obra:/ })).toHaveCount(5);
 
-  await page.getByRole("group", { name: "País de origem" }).getByRole("button", { name: "Coreia do Sul" }).click();
-  await page.getByRole("group", { name: "Gênero" }).getByRole("button", { name: "Drama" }).click();
+  await page.getByRole("button", { name: "Filtros" }).click();
+  const filters = page.getByRole("dialog", { name: "Filtrar obras" });
+  await filters.getByRole("group", { name: "País de origem" }).getByRole("button", { name: "Coreia do Sul" }).click();
+  await filters.getByRole("group", { name: "Gênero" }).getByRole("button", { name: "Drama" }).click();
   await expect(page.getByRole("button", { name: "Abrir obra: Jardim de Papel" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Abrir obra:/ })).toHaveCount(1);
   await expect(page).toHaveURL(/pais=Coreia/);
 
-  await page.getByRole("group", { name: "Modo de visualização" }).getByRole("button", { name: "Grade" }).click();
+  await filters.getByRole("group", { name: "Modo de visualização" }).getByRole("button", { name: "Grade" }).click();
   await expect(page.locator(".hana-catalog__results")).toHaveClass(/hana-catalog__results--grid/);
-  await page.getByRole("group", { name: "País de origem" }).getByRole("button", { name: "Taiwan" }).click();
+  await filters.getByRole("group", { name: "País de origem" }).getByRole("button", { name: "Taiwan" }).click();
   await expect(page.getByText(/Nenhuma obra demonstrativa corresponde/)).toBeVisible();
-  await page.getByRole("button", { name: "Limpar filtros" }).click();
+  await filters.getByRole("button", { name: "Limpar filtros" }).click();
   await expect(page.getByRole("button", { name: /^Abrir obra:/ })).toHaveCount(5);
   await expect(page).not.toHaveURL(/pais=|genero=/);
+});
+
+test("filter panel adapts to mobile and desktop, exposes active chips, and closes with Escape", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dev/catalogo");
+  const trigger = page.getByRole("button", { name: "Filtros" });
+  await expect(page.getByRole("dialog", { name: "Filtrar obras" })).toHaveCount(0);
+  await trigger.click();
+
+  const dialog = page.getByRole("dialog", { name: "Filtrar obras" });
+  await expect(dialog).toBeVisible();
+  const mobilePanel = await dialog.boundingBox();
+  expect(mobilePanel).not.toBeNull();
+  expect(mobilePanel!.y + mobilePanel!.height).toBeGreaterThanOrEqual(843);
+  expect(mobilePanel!.height).toBeLessThanOrEqual(0.86 * 844);
+
+  await dialog.getByRole("group", { name: "País de origem" }).getByRole("button", { name: "Japão" }).click();
+  await dialog.getByRole("button", { name: /^Ver \d+ resultado/ }).click();
+  await expect(dialog).toBeHidden();
+  const activeCountry = page.getByRole("button", { name: "Remover filtro País de origem: Japão" });
+  await expect(activeCountry).toBeVisible();
+  await activeCountry.click();
+  await expect(trigger).toBeFocused();
+  await expect(page).not.toHaveURL(/pais=/);
+
+  await trigger.click();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await trigger.click();
+  const tabletPanel = await dialog.boundingBox();
+  expect(tabletPanel).not.toBeNull();
+  expect(tabletPanel!.x).toBeGreaterThan(384);
+  await dialog.getByRole("button", { name: "Fechar filtros" }).click();
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await trigger.click();
+  const desktopPanel = await dialog.boundingBox();
+  expect(desktopPanel).not.toBeNull();
+  expect(desktopPanel!.x).toBeGreaterThan(640);
 });
 
 test("Home expansion buttons open the Work Hub, return, and collapse the selection", async ({ page }) => {
@@ -64,10 +108,13 @@ test("search clear and country buttons remain usable after submission", async ({
   await page.getByRole("button", { name: "Buscar" }).click();
   await expect(page.getByText("1 obra encontrada")).toBeVisible();
 
-  await page.getByRole("group", { name: "País de origem" }).getByRole("button", { name: "Coreia do Sul" }).click();
+  await page.getByRole("button", { name: "Filtros" }).click();
+  const filters = page.getByRole("dialog", { name: "Filtrar obras" });
+  await filters.getByRole("group", { name: "País de origem" }).getByRole("button", { name: "Coreia do Sul" }).click();
   await expect(page.getByText("Nenhuma obra encontrada para “Letters by the Sea”.")).toBeVisible();
+  await filters.getByRole("button", { name: "Ver 0 resultados" }).click();
   await page.getByRole("button", { name: "Limpar busca" }).click();
   await expect(search).toHaveValue("");
-  await expect(page.getByRole("button", { name: "Limpar busca" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Limpar busca" })).toHaveCount(0);
   await expect(page.getByText("Digite um título para pesquisar no catálogo local.")).toBeVisible();
 });

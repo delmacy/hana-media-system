@@ -1,16 +1,19 @@
 .hana-consumer-shell { min-height: 100svh; color: var(--hana-text-primary); background: var(--hana-canvas); }
 .hana-app-header { position: sticky; z-index: 10; top: 0; display: flex; min-height: 3.5rem; align-items: center; justify-content: space-between; gap: var(--hana-space-4); padding-inline: var(--hana-page-gutter); border-bottom: 1px solid var(--hana-border); background: var(--hana-surface); }
-.hana-app-header a,
-.hana-bottom-navigation a { display: inline-flex; min-height: var(--hana-touch-target); align-items: center; justify-content: center; padding: 0 var(--hana-space-3); border-radius: var(--hana-radius-control); color: var(--hana-text-secondary); text-decoration: none; }
-.hana-app-header a:focus-visible,
+.hana-app-header__brand { display: inline-flex; min-height: var(--hana-touch-target); align-items: center; padding-inline: var(--hana-space-2); border-radius: var(--hana-radius-control); color: var(--hana-text-primary); font-size: 1.25rem; font-weight: 800; letter-spacing: 0.06em; text-decoration: none; }
+.hana-app-header__brand:focus-visible,
 .hana-bottom-navigation a:focus-visible { outline: 3px solid var(--hana-focus); outline-offset: 2px; }
-.hana-app-header__brand { color: var(--hana-text-primary) !important; font-size: 1.25rem; font-weight: 800; letter-spacing: 0.06em; }
-.hana-app-header__actions { display: flex; gap: var(--hana-space-2); }
-.hana-consumer-shell__content { min-height: calc(100svh - 7rem); padding: var(--hana-space-6) var(--hana-page-gutter); }
-.hana-bottom-navigation { position: fixed; z-index: 10; inset-inline: 0; bottom: 0; display: flex; min-height: 4rem; align-items: center; justify-content: center; gap: var(--hana-space-2); padding: 0.25rem max(var(--hana-page-gutter), env(safe-area-inset-left)) calc(0.25rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--hana-border); background: var(--hana-surface); }
+.hana-bottom-navigation { position: fixed; z-index: 20; inset-inline: 0; bottom: 0; display: flex; min-height: calc(4.25rem + env(safe-area-inset-bottom)); box-sizing: border-box; align-items: stretch; justify-content: space-around; gap: var(--hana-space-1); padding: 0.25rem max(var(--hana-space-2), env(safe-area-inset-left)) calc(0.25rem + env(safe-area-inset-bottom)) max(var(--hana-space-2), env(safe-area-inset-right)); border-top: 1px solid var(--hana-border); background: var(--hana-surface); }
+.hana-bottom-navigation a { display: flex; min-width: 0; min-height: var(--hana-touch-target); flex: 1 1 0; flex-direction: column; align-items: center; justify-content: center; gap: 0.2rem; padding: 0.2rem; border-radius: var(--hana-radius-control); color: var(--hana-text-secondary); text-decoration: none; }
+.hana-bottom-navigation a:hover { color: var(--hana-text-primary); background: var(--hana-elevated); }
 .hana-bottom-navigation a[aria-current="page"] { color: var(--hana-text-primary); background: var(--hana-interactive); }
+.hana-bottom-navigation__label { overflow: hidden; max-width: 100%; font-size: 0.7rem; font-weight: 600; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+.hana-consumer-shell__content { min-height: calc(100svh - 7rem); padding: var(--hana-space-6) var(--hana-page-gutter) calc(var(--hana-space-6) + 4.5rem + env(safe-area-inset-bottom)); }
 
 @media (min-width: 64rem) {
-  .hana-bottom-navigation { position: sticky; inset: auto; bottom: 0; justify-content: flex-start; padding-inline: var(--hana-page-gutter); }
-  .hana-consumer-shell__content { min-height: calc(100svh - 7.5rem); }
+  .hana-app-header { min-height: 4rem; }
+  .hana-bottom-navigation { position: static; min-height: var(--hana-touch-target); align-items: center; justify-content: flex-end; gap: var(--hana-space-2); padding: 0; border: 0; background: transparent; }
+  .hana-bottom-navigation a { min-width: auto; flex: 0 0 auto; flex-direction: row; justify-content: center; gap: var(--hana-space-2); padding: 0 var(--hana-space-3); }
+  .hana-bottom-navigation__label { font-size: var(--hana-text-body); }
+  .hana-consumer-shell__content { min-height: calc(100svh - 4rem); padding-bottom: var(--hana-space-6); }
 }

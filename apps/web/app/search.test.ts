@@ -34,12 +34,14 @@ test("search query is submitted explicitly, bounded, and round-trips through URL
 test("search preview stays development-only and uses the registered search block", async () => {
   const page = await readFile(new URL("./dev/buscar/page.tsx", import.meta.url), "utf8");
   const experience = await readFile(new URL("../features/search/search-experience.tsx", import.meta.url), "utf8");
+  const filters = await readFile(new URL("../features/shared/catalog-filter-drawer.tsx", import.meta.url), "utf8");
   const registry = await readFile(new URL("../../../docs/02-design/COMPONENT_REGISTRY.md", import.meta.url), "utf8");
   assert.match(page, /process\.env\.NODE_ENV !== "development"/);
   assert.match(page, /notFound\(\)/);
   assert.match(experience, /onSubmit=\{submitSearch\}/);
   assert.match(experience, /Nenhuma obra encontrada/);
-  assert.match(experience, /aria-pressed/);
+  assert.match(experience, /CatalogFilterDrawer/);
+  assert.match(filters, /aria-pressed/);
   assert.match(registry, /PG-005.*BLK-019.*prototype \(dev-only\)/);
   assert.equal(catalogFixtures.filter(({ status }) => status === "available").length, entries.length);
 });

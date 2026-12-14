@@ -1,7 +1,7 @@
 # HANA Design System (HDS)
 **ID:** DS-001 | **Versão:** 0.1.0 | **Data:** 2026-12-11
 **Status:** baseline consolidada para evolução; parâmetros visuais propostos revisáveis.
-**Referências:** [Product Vision](../01-product/PRODUCT_VISION.md), [MVP Scope](../01-product/MVP_SCOPE.md), [System Architecture](../03-engineering/SYSTEM_ARCHITECTURE.md), [Component Registry](COMPONENT_REGISTRY.md).
+**Referências:** [Product Vision](../01-product/PRODUCT_VISION.md), [MVP Scope](../01-product/MVP_SCOPE.md), [System Architecture](../03-engineering/SYSTEM_ARCHITECTURE.md), [Component Registry](COMPONENT_REGISTRY.md), [Revisão UX/UI por página](UI_UX_REVIEW.md).
 
 ## 1. Princípios
 Content First, Progressive Disclosure, Spatial Continuity, Familiarity First, Performance by Design e Universal Experience. Front Office cinematográfico, minimalista, contextual e dinâmico; Backoffice orientado a produtividade, tabelas, formulários e fluxos. Fundação visual compartilhada, layouts distintos. MVP Doramas; outros temas reservados, não ofertas disponíveis. Nenhuma imagem de referência, logotipo ou fonte adicional é aprovada como ativo final por este documento.
@@ -58,3 +58,5 @@ Propostas: 60 FPS em dispositivo de referência; INP p75 <=200ms aspirar 100; LC
 
 ## 10. Engenharia e governança
 packages/ui/tokens, primitives, composites/cards, blocks, templates, icons; blocos dependentes de domínio em apps/web/features, exportados e documentados no registro comum. Uma fonte por componente e variantes tipadas; story/preview com fixtures sem backend; exemplos de estados e tamanhos. Storybook ou alternativa local a selecionar. Testes de interação, acessibilidade, visual e responsividade proporcionais ao risco. Alterações de API de componente exigem revisão de consumidores, migração e atualização do registro. UI sem segredo, autorização no servidor. Estrutura e parâmetros revisáveis; não implementar POST-MVP apenas por constar na biblioteca.
+
+Toda implementação ou alteração visual de página passa pela [revisão UX/UI por página](UI_UX_REVIEW.md) após a montagem e antes do merge, com evidência visual nos tamanhos relevantes e testes automatizados de composição e interação.
