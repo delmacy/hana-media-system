@@ -95,4 +95,30 @@ Capture actual viewport 320×640, 360×800, 390×844, 430×932, 768×1024 and 12
 
 ## 7. Known limitations and status
 
-Design v0.3.0 smoke at commit 0528d7de6777cdee15b192747d4217793908e2d4: [run 49384004850](https://github.com/delmacy/hana-media-system/actions/runs/49384004850) failed on focus return after Escape; v0.2 browser smoke passed in same run. Corrected cancel/close handlers in 2afa28a1be4f60c3763f4e27245e5b68b27f98dd and bounded eventual focus assertion in 99f302f845585b8af95441ca78fa3c1133b1f1ca; new run required before declaring PASS. Prototype is not app implementation or final UX/accessibility/device homologation. Remaining: production DOM geometry, cross-browser/mobile tests, PCE focus restoration, HSP, actual licensed artwork and player overlay at small widths, canonical reconciliation. No modifications to main or PR87 in this change. 
+Design v0.3.0 smoke at commit 0528d7de6777cdee15b192747d4217793908e2d4: [run 49384004850](https://github.com/delmacy/hana-media-system/actions/runs/49384004850) failed on focus return after Escape; v0.2 browser smoke passed in same run. Corrected cancel/close handlers in 2afa28a1be4f60c3763f4e27245e5b68b27f98dd and bounded eventual focus assertion in 99f302f845585b8af95441ca78fa3c1133b1f1ca; subsequent Chromium smoke passed in [run 49389757053](https://github.com/delmacy/hana-media-system/actions/runs/49389757053). Prototype is not app implementation or final UX/accessibility/device homologation. Remaining: production DOM geometry, cross-browser/mobile tests, PCE focus restoration, HSP, actual licensed artwork and player overlay at small widths, canonical reconciliation. No modifications to main or PR87 in this change.
+
+## 8. Glow and semantic variants — visual review v0.4
+
+Reference: [Glow & Color Lab](../../prototypes/hana/glow-color-lab.html). Proposed extension, not a change to the canonical production registry. Use independent axes: intent (primary/success/danger/warning/info/neutral), universe accent, treatment (gradient/soft/outline/ghost), interaction state (normal/hover/pressed/focus/selected/loading/disabled) and glow (none/soft/medium/strong). Keep existing BTN IDs; no component proliferation. Pink/orange/teal and universe colors are categorical accents, not interchangeable semantic states. Theme tokens must be reusable and scoped to universe; semantic danger/success/warning/info stay stable across universes.
+
+| Tone | Start | End | Gradient ink | Use |
+|---|---|---|---|---|
+| Primary | #C4B5FD | #9770E6 | #120B1D | Doramas main action, selection |
+| Success | #A7F3D0 | #52C99A | #09251D | Confirm positive action, verified |
+| Danger | #FDA4AF | #F87185 | #290B15 | Destructive or cancellation |
+| Warning | #FDE68A | #EAC66B | #302006 | Review, pending caution |
+| Info | #BFDBFE | #76B9F4 | #0C2037 | Information, processing |
+| Neutral | #D4CCD9 | #A9A0B7 | #201926 | Neutral actions; prefer soft |
+| Pink | #FBCFE8 | #F18DBE | #300D24 | Minidoramas / thematic |
+| Orange | #FED7AA | #FB9D55 | #321708 | Anime / thematic |
+| Teal | #99F6E4 | #54CDBE | #092923 | Culture / thematic |
+
+Gradient 135deg. Dark ink endpoint contrast minimum calculated 5.29:1 for primary; all nine listed pairs exceed 4.5:1 at both endpoints. Still test rendered/composited colors, intermediate stops, outlines, focus, hover/pressed/loading and muted/disabled states; not a WCAG certification. Soft uses 12% tone background, 28% border and start-color foreground; outline transparent with 55% tone border; no permanent glow on these treatments except explicit selection. Keep visible focus ring distinct from decorative glow.
+
+Glow uses two shadows from end-color RGB: none; soft 0 0 14px / 22% + 0 3px 9px / 10%; medium 0 0 19px / 34% + 0 4px 14px / 16%; strong 0 0 28px / 48% + 0 5px 16px / 24%. Default soft for primary and selected controls; medium for a single contextual emphasis; strong experimental only, not default. No perpetual pulse, no glow on disabled, loading or ordinary metadata; avoid clipping and overlapping hit regions. No animated blur on shelves or playback. Preserve reduced motion; no loss of contrast or accessibility if shadow unsupported.
+
+Cancel (dismiss/return) uses soft red or neutral, per context; a red outline is also allowed. Destructive confirmed action (delete/discard/cancel subscription) uses explicit text and danger, distinct from reversible dismiss. Subscription cancellation requires existing business policy, consequences and confirmation, not immediate destructive execution. Never treat all Cancel actions as irreversible. Gallery actions are demonstrative.
+
+Badges: informational status labels, default tinted surface with matching readable foreground, subtle border, optional dot or icon + text. No reliance on color alone. Available green, pending amber, failed rose/red, processing blue, unavailable neutral, premium violet, universe categories mapped to theme. Preserve existing universe assignments (anime orange, manga blue, webnovel yellow, films red, culture teal); use explicit labels so red category cannot be confused with error. Metadata HD/16+/year neutral, editorial NEW optional solid gradient. 11–12px type, 5px vertical / 9px horizontal padding, pill or compact 6px corner. Static badges are not buttons; interactive filter chips still require 48px hit target, aria-pressed and keyboard focus. Do not use glow on every badge or card.
+
+Acceptance: gallery all nine tones, gradient/soft/outline/icon, glow levels and four simulated interaction states; validate button semantics, no side effects, viewport 320/390/768/1280, no page overflow, contrast and keyboard focus. Integrate via VIS-087-02 then shared controls, not page-specific CSS. Prototype review only; production unchanged.
