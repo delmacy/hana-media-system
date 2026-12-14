@@ -1,0 +1,98 @@
+# HANA — Soft Cinematic visual specification
+
+**Revision:** 0.3.1 | **Date:** 2026-12-14 | **Scope:** visual baseline for review and incremental implementation
+**Source:** PR #87 evidence at `92ab9e3f82ab03c2d30883d93fd13cdad6b18f1b`; [prototype](../../prototypes/hana/soft-cinematic.html); [browser checks](../../prototypes/hana/soft-cinematic.smoke.mjs).
+**Governance:** DS-001, UX-001, NAV-001, SCR-001, CMP-001 and QA-001 remain canonical. User approved the visual direction (gradient purple active states, delicate sizing and spacing, content-first mobile); exact measurements below are proposed implementation defaults, to be reconciled with current main by an approved PR. No scope expansion. Do not merge the old design branch wholesale or copy monolithic HTML into Next.js.
+
+## 1. Visual hierarchy and theme
+
+Media artwork is the primary visual element. Controls support discovery and playback; avoid marketing hero copy in authenticated Home, decorative text, excessive borders, multiple competing primary CTAs and gratuitous shadows. Development indicators remain visible but compact, outside the primary content hierarchy. No licensed artwork required for fixtures. Do not create real media, accounts, payment or integration calls in tests.
+
+| Semantic token | Doramas |
+|---|---|
+| canvas | #0D0B12 |
+| surface | #15111D |
+| elevated | #211B2A |
+| interactive | #30263E |
+| border | #3C3449 |
+| text-primary | #EDE9F5 |
+| text-secondary | #AAA3B5 |
+| accent-start | #C4B5FD |
+| accent-end | #9770E6 |
+| accent-foreground | #120B1D |
+| gradient-primary / selected | linear-gradient(135deg, #C4B5FD, #9770E6) |
+| gradient-nav | linear-gradient(135deg, rgb(196 181 253 / 16%), rgb(151 112 230 / 8%)) |
+| focus | #C4B5FD |
+| player-canvas | #000000 |
+
+Add semantic custom properties to existing token namespace, not a parallel design system. Keep universe-specific palette; define neutral fallback and explicit Doramas override. Preserve other universes' accent policy; don't apply purple globally to every universe. Keep existing danger, warning and success semantics. Verify WCAG 2.2 AA contrast for text/control/focus across entire gradient and composited backgrounds; do not rely on color alone. Gradient ink dark, not white by default. Selected controls have aria-pressed / aria-selected / aria-current as appropriate; selected state distinct from hover, press, focus, pending and disabled. Native button/input semantics; visible keyboard focus. No new typeface download needed.
+
+## 2. Geometry and spacing
+
+Scale rem-based 4/8/12/16/20/24/32/48/64 px at 16px root; add missing `--hana-space-5: 1.25rem`. Audit every CSS variable reference for a defined value or deliberate fallback. Preserve minimum 48px interactive hit target from DS-001, including compact icons and chips (visual pill can be 32–36px with larger hit region and no overlapping hit areas). No shrinking touch targets at narrow widths; adapt label, layout or disclosure instead.
+
+| Metric | Mobile 320–639 | Tablet 640–1023 | Desktop >=1024 |
+|---|---|---|---|
+| Page gutter | 12–16px, default 14 | 24px | 32px |
+| Page title | 22–24px / 1.2 / 600–650 | 26px | 28–32px |
+| Hero title | 24–28px / 1.15 | 30–36px | 36–42px |
+| Section title | 17–19px / 1.25 | 20px | 22px |
+| Body / form | 14–16px | 15–16px | 16px |
+| Card title | 13–14px / max 2 lines | 14px | 14–16px |
+| Metadata | 11–12px | 12px | 12–13px |
+| Header | 56px + safe area where applicable | 56–64px | 64px |
+| Mobile bottom nav | 64px + safe area | shell breakpoint per NAV-001 | top nav |
+| Icon primary / util | 20–22 / 16–18px | same | same |
+| Card gap | 8–10px | 12px | 12–16px |
+| Shelf separation | 20–24px | 24px | 24–32px |
+| Control radius | 10–12px | same | same |
+| Media radius | 8–10px | same | same |
+| Panel radius | 16–20px | same | same |
+
+Do not overwrite display typography globally; separate commercial landing title from in-app page title. Truncate visual card title to two lines without truncating accessible name. Reserve layout for metadata; long PT-BR titles, loading/empty/error and 200% text/zoom must remain usable. Avoid page-level horizontal overflow; horizontal shelves intentionally scroll.
+
+## 3. BTN and navigation states
+
+BTN-001 primary: full gradient, dark foreground, 600–650 weight, 48px target, subtle optional shadow. BTN-002 secondary: dark elevated surface, 1px subtle border. BTN-003 ghost: transparent default, light hover/focus. BTN-004 icon: icon in 48px target, no text for utility, accessible label and tooltip for keyboard/pointer; critical action text remains explicit. BTN-005 destructive: semantic danger color, explicit label, preserve confirmation. Pending: retain width, spinner plus existing label and aria-busy; disabled prevents action, neutral surface and readable label, no misleading selected gradient. Pressed transient distinct from persistent selected. Do not change BTN identities without registry reconciliation.
+
+Consumer shell BLK-001/002: four main tabs Início/Catálogo/Buscar/Meu HANA, compact label 10–11px and 20–22px icon, active gradient only around icon capsule and brighter label. Preserve aria-current, focus, scroll restoration, safe-area, bottom content clearance. No entire tab-sized vivid rectangle. Desktop header icon + label, keep current shell breakpoints unless approved change. Dock ENG-003 closed/63px compact/expanded ~82% as UX-001; gestures must not steal shelf or video interactions. Admin rail compact/expanded; preserve all MVP routes. No menu expansion just because icon clicked if action is navigational.
+
+## 4. Page recipes and acceptance
+
+### PG-001 Home
+Header -> editorial stage immediately -> country chips -> Continue assistindo -> Novidades -> other curated shelves. Remove permanent large marketing H1 and explanatory development copy from in-app content; keep discrete DEV indicator. Mobile stage 240–280px at 390 width (art-first, no fixed height causing text crop); title, short metadata, primary explicit action and icon utilities. Continue shelf starts around y=400–460 at 390×844; aim for visible media before y=650. Preserve existing country/genre state scope and empty handling, no silent change to filter semantics. PCE selected card moves to stage once, restores origin and focus/scroll on collapse, no double activation, no trailer autoplay without supported policy; HSP separate implementation per UX-001.
+
+### PG-002 Catalog
+Compact heading (Doramas/Catálogo), filter button with active count, segmented icon layout selector; no duplicate explanatory text. Keep carousel/grid/list. For default no active filter and collapsed PCE at 390×844, first poster top <=200px relative to viewport (header included); if dev banner needed compact and report separate geometry. Three columns in mobile grid: at 390px with 14px gutters, 9px gaps, card width ~115px, art height ~172px at 2:3. At 320, adapt labels and 2/3 columns based on legibility; avoid hardcoding 3 if unusable. Carousel show ~2.7–3.2 posters at 390px and partial next when applicable; full catalog navigable by keyboard, swipe and explicit control where appropriate. Resume 16:9; ~2 cards visible, progress line 3–4px. No new search/provider feature.
+
+### Shared filter drawer
+Native dialog or existing accessible modal primitive; no backdrop opacity on the panel itself. Solid #191421 or semantic elevated equivalent. Mobile bottom sheet, tablet/desktop side drawer at existing 768px boundary. Header 20px horizontal, body 20px, section gap 14–20px, footer 12–20px and safe area. Close icon target 48px. Separate backdrop blur from surface. Header title 22px; no duplicate eyebrow. Body scroll only, sticky footer; small viewport + keyboard + safe area never hides actions. Chips use selected gradient, aria-pressed, and visible labels; layout choices use icon + label. Show result count; clearing and live application preserve current model semantics. Escape/backdrop/close returns focus to original trigger; dialog focus contained; no background clicks/scroll. Handle visual only unless drag behavior implemented. Remove opacity entry animation or capture only after stable; reduced-motion support. Test actual computed padding and opacity, not just classes. Fix missing spacing variable before page patches.
+
+### PG-005 Search
+Heading compact; single row search field with submit icon and optional clear, filter icon separate, accessible label, Enter submits; no duplicate full-width CTA or helper paragraph. Existing query semantics and backend contracts unchanged. Show clear empty, loading, error, no-match and result states. Prototype suggested local fixture items are optional design concept; do not implement recommendations or fabricate results in real app without scope approval. Results grid/list consistent with shared cards; filters reusable. Remove nested redundant padding.
+
+### PG-003 Work Hub / PG-004 Player
+Follow SCR/UX; no feature expansion. Work Hub artwork, title, availability, primary Assistir and icon bookmark/share; tabs compact, no duplicated information. Player ALL playback controls within video surface: top back/title/lock, center -10s/play/pause/+10s, bottom seek/time/volume/captions/settings/playlist/fullscreen, settings overlay inside. Modes pure/contextual/locked retained. Contextual playlist beside desktop and below portrait, not hosting playback controls. Preserve video node on playlist toggles, progress and current play state; no fake production playback. At narrow/landscape sizes use adaptive overflow menu or two overlay rows within surface, preserve 48px targets. Validate actual video bounding boxes, keyboard/gesture/reduced motion/fullscreen supported fallback. No unverified media/DRM claims. Work Hub and player were not in PR87 screenshot evidence; this section is inherited design constraint, not observed defect.
+
+## 5. Work packets for Codex
+
+| ID | Change | Acceptance |
+|---|---|---|
+| VIS-087-01 | Audit current branch, specs, CSS tokens, UI-087 findings; add missing token and test unresolved vars | No undefined used tokens; targeted CSS audit + existing tests |
+| VIS-087-02 | Gradient tokens and BTN state variants | Gallery 320/360/390/430/768/1280; contrast, disabled/pending/focus/pressed/selected and hit regions |
+| VIS-087-03 | Filter modal/shared search/catalog controls | Opaque stable dialog, padded body, Escape/close/backdrop + focus, no overflow |
+| VIS-087-04 | Shell and typography density | Same nav routes, icons, keyboard focus, safe area; no clipping |
+| VIS-087-05 | Home/catalog cards and shelves | First poster <=200px under specified conditions; 2:3 / 16:9; PCE reversible; no data regressions |
+| VIS-087-06 | Search | One compact row, Enter, clear, filter, correct loading/empty/errors/results |
+| VIS-087-07 | Work Hub/player refinement | Existing player controls remain inside surface; retain video/progress; no premature future scope |
+| VIS-087-08 | Evidence and canonical reconciliation | Before/after captures; specs and registry update in PR, test evidence; human review |
+
+VIS IDs track this review only; link each to canonical FO/PG/BLK/BTN/ENG/WP and QA-R families. Coordinate shared changes to avoid duplicate PR edits. Use latest app branch, not historical PR87 base, and identify already implemented fixes. Do not merge design branch wholesale. Preserve local changes, branch protections and all app workflows; no direct deploy.
+
+## 6. Evidence and test matrix
+
+Capture actual viewport 320×640, 360×800, 390×844, 430×932, 768×1024 and 1280×900 plus mobile landscape; 200% zoom/text, reduced motion, keyboard and real touch where available. Browser screenshots after stable fonts, data and transitions; no arbitrary sleep as a substitute for explicit readiness. Compare same dataset, theme, state and viewport against PR87, add focused/selected/pending/disabled/error fixtures; drawer open and closed, selected filters and footer, search no results, PCE and player. Measure geometry from DOM and report safe area and visible region, not estimate from screenshot. Automated: component tests, accessibility checks, E2E Playwright, visual comparison with human approval of intended deltas; no automatic blanket rebaseline. Failures block acceptance; never weaken assertion or skip critical checks to make CI pass. Include commit SHA, run link, environment and evidence path. Tests of isolated HTML are not production validation.
+
+## 7. Known limitations and status
+
+Design v0.3.0 smoke at commit 0528d7de6777cdee15b192747d4217793908e2d4: [run 49384004850](https://github.com/delmacy/hana-media-system/actions/runs/49384004850) failed on focus return after Escape; v0.2 browser smoke passed in same run. Corrected cancel/close handlers in 2afa28a1be4f60c3763f4e27245e5b68b27f98dd and bounded eventual focus assertion in 99f302f845585b8af95441ca78fa3c1133b1f1ca; new run required before declaring PASS. Prototype is not app implementation or final UX/accessibility/device homologation. Remaining: production DOM geometry, cross-browser/mobile tests, PCE focus restoration, HSP, actual licensed artwork and player overlay at small widths, canonical reconciliation. No modifications to main or PR87 in this change. 
