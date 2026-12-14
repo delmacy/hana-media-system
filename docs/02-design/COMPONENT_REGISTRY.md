@@ -1,7 +1,7 @@
 # HANA Component Registry — Biblioteca de Componentes e Blocos
 **ID:** CMP-001 | **Versão:** 0.1.0 | **Data:** 2026-12-11
 **Status:** inventário inicial consolidado; todos os componentes abaixo estão especificados conceitualmente, não implementados.
-**Referências:** DESIGN_SYSTEM.md, INTERACTION_SPEC.md, NAVIGATION_MAP.md, SCREEN_SPECIFICATIONS.md, [FIGMA_REGISTRY.md](FIGMA_REGISTRY.md), ../01-product/MVP_SCOPE.md.
+**Referências:** DESIGN_SYSTEM.md, INTERACTION_SPEC.md, NAVIGATION_MAP.md, SCREEN_SPECIFICATIONS.md, [UI_UX_REVIEW.md](UI_UX_REVIEW.md), [FIGMA_REGISTRY.md](FIGMA_REGISTRY.md), ../01-product/MVP_SCOPE.md.
 
 ## 1. Diretriz aprovada
 Frontend construído pela montagem de componentes elaborados e blocos. A biblioteca inclui primitivos, cards, elementos compostos, overlays, motores, blocos e templates. Páginas organizam e conectam esses elementos. Não replicar componente em páginas ou criar uma biblioteca restrita a botões e inputs. Composição por código e contratos, não editor de páginas genérico. Componentes de domínio podem residir em apps/web/features e serem registrados na biblioteca comum; packages/ui guarda componentes transversais. Um componente possui fonte canônica e variantes tipadas.
@@ -160,6 +160,8 @@ TPL-001 ConsumerShell; TPL-002 AdminShell; TPL-003 ImmersiveShell; TPL-004 AuthS
 | PG-004, BLK-014/015, ENG-004 (prévia local) | prototype (dev-only) | `apps/web/features/playback/`, rota `/dev/player` e `packages/ui/engines/playback.ts`; player de MP4 sintético próprio, modos puro/controles/contextual, seek, velocidade, legenda sintética, fullscreen sob suporte, lock, estados de rede/formato e retry. Playlist contém um único item, portanto auto-next fica indisponível; não há HLS, qualidade ABR, áudio alternativo, autorização backend, progresso persistente ou integração com Work Hub. A rota e a fixture não concedem acesso a catálogo nem premium. Testes em `apps/web/app/playback.test.ts`. |
 | PG-005, BLK-019 (prévia) | prototype (dev-only) | `apps/web/features/search/`, rota `/dev/buscar`; pesquisa explícita por título/alias local, normalização de acentos/caixa, filtros de país/gênero, estado sem resultados, limpar query, estado na URL e abertura da fixture correspondente. Sem busca externa, evento/telemetria persistente ou adapter de catálogo; consulta só é aplicada no submit. Testes de regra em `apps/web/app/search.test.ts`, de clique/feedback em `apps/web/component-tests/search-library-controls.test.tsx` e de navegador em `tests/e2e/button-interactions.spec.ts`. |
 | PG-006, BLK-020, CARD-001/003 (prévia) | prototype (dev-only) | `apps/web/features/library/`, rota `/dev/biblioteca`; coleções sintéticas de salvas, histórico, progresso e concluídas; remover/adicionar da coleção atualiza estado local e feedback. Retomada abre a ficha correspondente, onde direitos não verificados continuam impedindo playback. Nenhuma persistência, sincronização de conta/progresso, nem acesso derivado de listas. Testes em `apps/web/app/library.test.ts`, `apps/web/app/cards.test.ts`, `apps/web/component-tests/search-library-controls.test.tsx` e regressão E2E do fluxo de biblioteca. |
+
+Revisão UX/UI após implementação de página: seguir [UI_UX_REVIEW.md](UI_UX_REVIEW.md), registrar evidências no PR e manter as verificações automatizadas de responsividade e composição em `tests/e2e/`.
 
 ## 7. Ficha individual obrigatória
 Ao planejar implementação de componente, completar registro detalhado (arquivo próprio se necessário):

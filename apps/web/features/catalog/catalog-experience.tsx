@@ -120,13 +120,10 @@ export function CatalogExperience({ mode, initialSearch = "" }: { mode: "home" |
     <main className={`hana-catalog hana-catalog--${mode}`} aria-labelledby="catalog-page-title">
       <p className="hana-catalog__eyebrow">HANA · DORAMAS · AMBIENTE DE DESENVOLVIMENTO</p>
       <h1 id="catalog-page-title">{mode === "home" ? "Uma história para cada momento" : "Catálogo de Doramas"}</h1>
-      <a className="hana-catalog__route-link" href={mode === "home" ? "/dev/catalogo" : "/dev/home"}>{mode === "home" ? "Ver catálogo completo" : "Voltar à Home demonstrativa"}</a>
-      <a className="hana-catalog__route-link" href="/dev/buscar">Buscar no catálogo</a>
-      <a className="hana-catalog__route-link" href="/dev/biblioteca">Minha biblioteca demonstrativa</a>
       <p className="hana-catalog__notice" role="status">{notice} Apenas conteúdo sintético e local.</p>
 
-      {choices("País de origem", countries, filters.country, (country) => updateFilters({ country }))}
       {mode === "catalog" ? <>
+        {choices("País de origem", countries, filters.country, (country) => updateFilters({ country }))}
         {choices("Gênero", genres, filters.genre, (genre) => updateFilters({ genre }))}
         <fieldset className="hana-catalog__filter">
           <legend>Visualização</legend>
@@ -152,6 +149,7 @@ export function CatalogExperience({ mode, initialSearch = "" }: { mode: "home" |
             </div>
           </div>
         </section> : null}
+        {choices("País de origem", countries, filters.country, (country) => updateFilters({ country }))}
         {resumeWork && visibleWorks.some(({ id }) => id === resumeWork.id) ? <section className="hana-catalog__resume" aria-labelledby="catalog-resume-heading">
           <h2 id="catalog-resume-heading">Continuar assistindo</h2>
           <ResumeCard workId={resumeWork.id} episodeId={resume.episodeId} title={resumeWork.title} episodeLabel={resume.episodeLabel} artworkUrl={resumeWork.artworkUrl} enableParallax positionSeconds={resume.positionSeconds} durationSeconds={resume.durationSeconds} onResume={() => router.push("/dev/biblioteca")} />

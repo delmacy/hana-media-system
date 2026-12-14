@@ -2,8 +2,6 @@
 .hana-catalog__eyebrow { margin: 0; color: var(--hana-accent); font-size: var(--hana-text-caption); font-weight: 700; letter-spacing: 0.12em; }
 .hana-catalog h1 { max-width: 18ch; margin: 0; font-size: var(--hana-text-display); line-height: var(--hana-leading-tight); }
 .hana-catalog__notice { margin: -1rem 0 0; color: var(--hana-text-secondary); font-size: var(--hana-text-caption); }
-.hana-catalog__route-link { justify-self: start; color: var(--hana-accent); font-weight: 600; text-underline-offset: 0.2em; }
-.hana-catalog__route-link:focus-visible { outline: 3px solid var(--hana-focus); outline-offset: 3px; }
 .hana-catalog__filter { min-width: 0; margin: 0; padding: 0; border: 0; }
 .hana-catalog__filter legend { margin-bottom: var(--hana-space-2); color: var(--hana-text-secondary); font-size: var(--hana-text-caption); }
 .hana-catalog__choices { display: flex; flex-wrap: wrap; gap: var(--hana-space-2); }
@@ -16,7 +14,7 @@
 .hana-catalog__actions button:focus-visible,
 .hana-catalog__inline-expansion button:focus-visible,
 .hana-catalog__empty button:focus-visible { outline: 3px solid var(--hana-focus); outline-offset: 2px; }
-.hana-catalog__stage { position: relative; display: grid; min-height: clamp(20rem, 44vw, 38rem); align-items: end; overflow: hidden; border: 1px solid var(--hana-border); border-radius: var(--hana-radius-panel); background: var(--hana-surface); isolation: isolate; }
+.hana-catalog__stage { position: relative; display: grid; min-height: clamp(18rem, 32vw, 30rem); align-items: end; overflow: hidden; border: 1px solid var(--hana-border); border-radius: var(--hana-radius-panel); background: var(--hana-surface); isolation: isolate; }
 .hana-catalog__stage-art { position: absolute; z-index: -1; inset: 0; background-position: center 38%; background-size: cover; opacity: 0.45; }
 .hana-catalog__stage-copy { display: grid; max-width: 48rem; gap: var(--hana-space-3); padding: clamp(1.25rem, 4vw, 3rem); background: linear-gradient(0deg, var(--hana-canvas), transparent); }
 .hana-catalog__stage-copy h2,
@@ -47,6 +45,10 @@
 
 @media (min-width: 40rem) {
   .hana-catalog__results--carousel { grid-auto-columns: minmax(10rem, 18vw); }
+}
+
+@media (min-width: 64rem) {
+  .hana-catalog--home h1 { max-width: 32ch; }
 }
 
 @media (prefers-reduced-motion: reduce) {
