@@ -4,7 +4,9 @@ Plataforma web-first para catálogo e distribuição audiovisual autorizada, com
 
 ## Estado do repositório
 
-Os [GATE-00 Foundation](docs/05-planning/FOUNDATION_ACCEPTANCE.md), [GATE-01 Visual Foundation](docs/05-planning/UI_FOUNDATION_ACCEPTANCE.md) e [GATE-02A Consumer Experience](docs/05-planning/CONSUMER_EXPERIENCE_ACCEPTANCE.md) foram aceitos em 2026-12-12. A aplicação contém previews de desenvolvimento com fixtures e continua avançando incrementalmente conforme [IMPLEMENTATION_PLAN](docs/05-planning/IMPLEMENTATION_PLAN.md); essas telas não representam catálogo, direitos, contas ou pagamentos integrados. O setup atual exige Node.js 24 e npm 11 ou superior.
+Os [GATE-00 Foundation](docs/05-planning/FOUNDATION_ACCEPTANCE.md), [GATE-01 Visual Foundation](docs/05-planning/UI_FOUNDATION_ACCEPTANCE.md), [GATE-02A Consumer Experience](docs/05-planning/CONSUMER_EXPERIENCE_ACCEPTANCE.md) e [GATE-03 Catalog & Media](docs/05-planning/CATALOG_MEDIA_ACCEPTANCE.md) foram aceitos em 2026-12-12, nos limites DEV/CI descritos nos respectivos aceites. A EP-04 tem fundações de identidade e schema comercial integrados; GATE-04 e GATE-02B ainda não foram aceitos. Previews do frontend usam fixtures; a fatia de catálogo/mídia exercita os dois bancos reais no CI com mídia sintética, sem comprovar assinatura comercial. O setup atual exige Node.js 24 e npm 11 ou superior.
+
+Compare o previsto, o implementado e o que falta na [matriz de escopo versus implementação](docs/05-planning/SCOPE_COMPARISON.md). Para filtrar requisitos, abra o [painel HTML local](docs/05-planning/SCOPE_DASHBOARD.html) no navegador. A [rotina de atualização](docs/05-planning/SCOPE_TRACKING.md) explica a base, os limites e as evidências de cada snapshot.
 
 ```powershell
 npm ci
