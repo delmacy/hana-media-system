@@ -26,4 +26,9 @@ Status inicial: protótipo de revisão; não homologado. A main e os workflows d
 
 Abra [soft-cinematic.html](soft-cinematic.html) para experimentar a proposta, mantendo o index.html v0.2 como referência anterior. As 34 rotas continuam disponíveis. A revisão concentra-se em PG-001, PG-002, PG-005 e BLK-008, mantendo o overlay do player PG-004. Gradiente primário 135deg #C4B5FD → #9770E6, texto escuro #120B1D; seleção e navegação com intensidades distintas; ícones, tipografia moderada, grade mobile 3 colunas, arte sintética e sem chamadas externas. Layouts de 360, 390, 430 e 800 px e desktop; filtro inferior opaco no mobile, lateral no tablet/desktop, com Escape, retorno de foco e seleção imediata. Busca por submissão explícita e sugestões de demonstração. Todas as dimensões e opções estéticas são propostas de revisão, não decisão canônica nem evidência de implementação da PR 87.
 
-Teste: `node prototypes/hana/soft-cinematic.smoke.mjs` com npm ci e Chromium Playwright instalados; execução automática na branch de design. Nenhuma alteração nas branches da aplicação. Não substituir contratos, segurança, fluxos de negócio ou recursos de acessibilidade. 
+Teste: `node prototypes/hana/soft-cinematic.smoke.mjs` com npm ci e Chromium Playwright instalados; execução automática na branch de design. Nenhuma alteração nas branches da aplicação. Não substituir contratos, segurança, fluxos de negócio ou recursos de acessibilidade.
+
+## Component labs
+
+- [Glow & Color Lab v0.4](glow-color-lab.html): semantic palette, glow and badge states. Chromium CI passed: [run 49391063206](https://github.com/delmacy/hana-media-system/actions/runs/49391063206).
+- [Timed Interaction Lab v0.5](timed-interaction-lab.html): integrated progress, skip-intro expiry, optional auto-next, inactivity menu, hold and explicit alternative confirmation. Local simulation only. Run `node prototypes/hana/timed-interaction-lab.smoke.mjs` with Playwright dependencies. Production unchanged.
