@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   prototype-browser-smoke:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -21,8 +21,32 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
-      - run: npx playwright install chromium --with-deps
+          cache-dependency-path: prototypes/hana/package-lock.json
+      - name: Install only prototype test dependencies
+        working-directory: prototypes/hana
+        run: npm ci --prefer-offline --no-audit --no-fund --workspaces=false
+      - name: Cache Playwright headless Chromium
+        id: browser-cache
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: ~/.cache/ms-playwright
+          key: hana-design-chromium-shell-ubuntu24-${{ runner.arch }}-${{ hashFiles('prototypes/hana/package-lock.json') }}
+      - name: Install headless Chromium on cache miss
+        if: steps.browser-cache.outputs.cache-hit != 'true'
+        working-directory: prototypes/hana
+        run: npx --no-install playwright install chromium --only-shell
+      - name: Verify browser and install OS libraries only if needed
+        working-directory: prototypes/hana
+        shell: bash
+        run: |
+          set -euo pipefail
+          probe() {
+            node --input-type=module -e 'import { chromium } from "@playwright/test"; const browser = await chromium.launch({headless:true}); try { await browser.newPage(); } finally { await browser.close(); }'
+          }
+          if ! probe; then
+            npx --no-install playwright install chromium --only-shell --with-deps
+            probe
+          fi
       - run: node prototypes/hana/smoke.mjs
       - name: Soft Cinematic browser smoke
         run: node prototypes/hana/soft-cinematic.smoke.mjs
