@@ -31,10 +31,13 @@ test("media errors stay distinct and time labels are stable", () => {
 test("UniversalPlayer exposes accessible local media controls and reports unsupported capabilities", async () => {
   const source = await readFile(new URL("../features/playback/universal-player.tsx", import.meta.url), "utf8");
   for (const label of ["Reproduzir", "Voltar 10 segundos", "Avançar 10 segundos", "Posição da reprodução", "Alternar tela cheia", "Bloquear controles"]) assert.ok(source.includes(label), `player is missing ${label}`);
-  assert.match(source, /api\/dev\/player-fixture\?asset=video/);
+  assert.match(source, /api\/dev\/player-fixture\?asset=\$\{sample/);
   assert.match(source, /api\/dev\/player-fixture\?asset=captions/);
   assert.match(source, /Legendas em português/);
-  assert.match(source, /Indisponível: esta prévia tem apenas um episódio sintético/);
+  assert.match(source, /Indisponível: esta prévia de desenvolvimento contém uma única amostra/);
+  assert.match(source, /Amostra de vídeo/);
+  assert.match(source, /Sintel · curta licenciada · 15 minutos/);
+  assert.match(source, /CC BY 3\.0/);
   assert.match(source, /onDoubleClick/);
   assert.match(source, /onClick/);
   assert.doesNotMatch(source, /https?:\/\//);
@@ -48,9 +51,27 @@ test("development route is runtime-gated and media fixtures are repository-owned
   assert.match(route, /force-dynamic/);
   assert.match(mediaRoute, /process\.env\.NODE_ENV === "production"/);
   assert.match(mediaRoute, /private, no-store/);
+  assert.match(mediaRoute, /Object\.hasOwn/);
+  assert.match(mediaRoute, /\.local.*media.*samples.*sintel/);
   assert.ok((await stat(new URL("../features/playback/fixtures/synthetic-sample.mp4", import.meta.url))).size < 200_000);
   const captions = await readFile(new URL("../features/playback/fixtures/synthetic-sample.pt-BR.vtt", import.meta.url), "utf8");
   assert.match(captions, /^WEBVTT/);
+});
+
+test("licensed long sample is optional, local-only, and supports byte-range playback", async () => {
+  const originalEnvironment = process.env.NODE_ENV;
+  try {
+    Reflect.set(process.env, "NODE_ENV", "development");
+    const sample = await getDevelopmentPlayerFixture(new Request("http://localhost/api/dev/player-fixture?asset=sintel", { headers: { Range: "bytes=0-15" } }));
+    if (sample.status === 404) return; // The ignored 129 MB developer sample is intentionally not required in CI.
+    assert.equal(sample.status, 206);
+    assert.equal(sample.headers.get("content-range"), "bytes 0-15/129241752");
+    assert.equal((await sample.arrayBuffer()).byteLength, 16);
+    assert.equal((await getDevelopmentPlayerFixture(new Request("http://localhost/api/dev/player-fixture?asset=constructor"))).status, 404);
+  } finally {
+    if (originalEnvironment === undefined) Reflect.deleteProperty(process.env, "NODE_ENV");
+    else Reflect.set(process.env, "NODE_ENV", originalEnvironment);
+  }
 });
 
 test("synthetic player media is unavailable in production and supports authorized development requests only", async () => {
