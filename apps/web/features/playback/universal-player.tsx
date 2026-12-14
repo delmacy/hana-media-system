@@ -94,7 +94,7 @@ export function UniversalPlayer() {
             className="hana-player__video"
             playsInline
             preload="metadata"
-            aria-label={sampleTitle}
+            aria-label={sample === "sintel" ? sampleTitle : "Amostra de vídeo sintético de teste"}
             onLoadedMetadata={(event) => dispatch({ type: "time", duration: event.currentTarget.duration, currentTime: event.currentTarget.currentTime })}
             onTimeUpdate={(event) => dispatch({ type: "time", currentTime: event.currentTarget.currentTime, duration: event.currentTarget.duration })}
             onPlay={() => dispatch({ type: "playing", paused: false })}
