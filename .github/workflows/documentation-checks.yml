@@ -2,7 +2,7 @@ name: Documentation checks
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, codex/figma-registry]
   push:
     branches: [main]
   workflow_dispatch:
