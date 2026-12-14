@@ -139,6 +139,8 @@ Cancelamento: ação acessível ao assinante; registrar solicitação, idempoten
 
 ## 10. Webhooks, processamento financeiro e integridade
 
+O `PaymentMock` usa em testes o envelope de notificação real documentado pelo Mercado Pago (`id`, `live_mode`, `type`, `date_created`, `user_id`, `api_version`, `action`, `data.id`) e sua forma `x-signature`, com recursos e segredo inteiramente sintéticos para simular verificação, valor/moeda, duplicidade e replay. O exemplo serve como fixture de contrato de um candidato; Mercado Pago não está selecionado, a assinatura local não reproduz a validação oficial e o evento mock não constitui confirmação de pagamento real. Ao selecionar gateway, criar adapter e fixtures específicos conforme seus schemas, assinatura e consulta autenticada. Referência oficial do formato: [notificações de pagamento](https://www.mercadopago.com.br/developers/pt/docs/checkout-pro-preferences/payment-notifications).
+
 Rota proposta /api/webhooks/payment (ou /api/webhooks/payment/:provider quando necessário), HTTPS, autenticação/assinatura conforme fornecedor, raw body se requerido, verificação de configuração distinta de evento. Verificar origem, schema, limites e replay conforme capacidade. Quando evento não fornece comprovação suficiente, tratar como sinal e consultar API autenticada antes de qualquer efeito. Persistir InboxEvent antes de ACK; rejeitar evento inválido sem efeito. Eventos múltiplos, duplicados, fora de ordem e recebidos com atraso. Deduplicação de envelope por provider/merchant/event ID, e de efeito financeiro por referência de transação/ciclo/tipo/identificador conforme semântica; dois eventos diferentes podem representar o mesmo pagamento.
 
 UC-CS07-001 ApplyVerifiedPayment:
