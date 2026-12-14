@@ -1,7 +1,7 @@
 name: PR checks
 on:
   pull_request:
-    branches: [main, codex/figma-registry, codex/prototype-player-alignment]
+    branches: [main, codex/figma-registry, codex/prototype-player-alignment, codex/frontend-episode-progress]
   push:
     branches: [main]
   workflow_dispatch:
@@ -46,6 +46,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
       - run: npm test
+      - run: npm run test:components
   compose-config:
     name: compose-configuration
     runs-on: ubuntu-latest

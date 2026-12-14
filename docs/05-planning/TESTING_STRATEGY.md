@@ -16,7 +16,7 @@ A solicitação do responsável de 2026-12-11 estabelece que o GitHub Actions de
 |---|---|---|---|
 | QA-L01 | Estática | lint, tipos, formato, build, dependências | ESLint, TypeScript |
 | QA-L02 | Unitária | regras de domínio, estados, funções, parsers | Vitest/Jest conforme pacote |
-| QA-L03 | Componentes | cards, blocos, estados, acessibilidade | Testing Library, Storybook |
+| QA-L03 | Componentes | ações reais de botão, cards, estados, acessibilidade | Vitest + Testing Library (`user-event`, `jsdom`); Storybook como catálogo visual |
 | QA-L04 | Integração | PostgreSQL e Neo4j reais, migrations, constraints, transações e projeções | containers efêmeros |
 | QA-L05 | Contrato | APIs, DTOs, eventos, adapters e compatibilidade | testes de schema/OpenAPI |
 | QA-L06 | E2E | jornadas completas com mocks externos | Playwright |
@@ -25,6 +25,8 @@ A solicitação do responsável de 2026-12-11 estabelece que o GitHub Actions de
 | QA-L09 | Recuperação | rollback, restauração, reconciliação | scripts e testes isolados |
 
 Ferramentas e versões escolhidas no EP-00. Evitar duas bibliotecas unitárias redundantes sem justificativa. Fixtures sintéticas/autorais, relógio e aleatoriedade controláveis, seed versionado, reset seguro. Mocks de fornecedores externos não podem substituir persistência e regras reais de negócio. Testar integrações oficiais em staging/sandbox separado e autorizado; não cobrar, enviar mensagens reais ou carregar acervo de terceiros na CI.
+
+O front-end mantém Node `node:test` para unidades de domínio e contratos sem DOM, Vitest + Testing Library para interações de componentes React em DOM simulado, e Playwright para navegação e comportamento no navegador real. Os testes de componente acionam os elementos por papel/nome acessível, com `user-event`; não chamam handlers diretamente quando a expectativa é validar clique, estado desabilitado ou atualização visível.
 
 ## 3. Workflows e gates
 
