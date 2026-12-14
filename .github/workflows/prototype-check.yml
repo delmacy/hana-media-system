@@ -8,6 +8,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: hana-design-pages
+  cancel-in-progress: false
 jobs:
   prototype-browser-smoke:
     runs-on: ubuntu-latest
@@ -29,3 +32,46 @@ jobs:
         run: node prototypes/hana/timed-interaction-lab.smoke.mjs
       - name: Spectator experience browser smoke
         run: node prototypes/hana/spectator-experience.smoke.mjs
+  prototype-pages-artifact:
+    if: github.ref == 'refs/heads/design/hana-interactive-prototypes'
+    needs: prototype-browser-smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Stage only public synthetic prototypes
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p _site
+          cp prototypes/hana/pages-index.html _site/index.html
+          cp prototypes/hana/index.html _site/legacy.html
+          for name in spectator-experience soft-cinematic glow-color-lab timed-interaction-lab; do
+            cp "prototypes/hana/${name}.html" "_site/${name}.html"
+          done
+          touch _site/.nojekyll
+          test "$(find _site -maxdepth 1 -name '*.html' | wc -l)" -eq 6
+      - name: Upload static site
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+  prototype-pages-deploy:
+    if: github.ref == 'refs/heads/design/hana-interactive-prototypes'
+    needs: prototype-pages-artifact
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy public design laboratory
+        id: deployment
+        uses: actions/deploy-pages@v4
