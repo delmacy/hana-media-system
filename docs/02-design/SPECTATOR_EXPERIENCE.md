@@ -1,0 +1,18 @@
+# HANA — Spectator Experience v0.7
+Status: visual review; not production scope expansion. References: SCR-001, NAV-001, UX-001, DS-001, VISUAL_INTERACTION_PROTOCOL.md. Prototype: [spectator-experience.html](../../prototypes/hana/spectator-experience.html).
+
+## Spatial shell
+Left edge Progressive Universe Dock (ENG-003 / BLK-006): closed, 63px compact, expanded up to 82% of device width (max 318px in review fixture). Separate completed horizontal swipes reveal one level per gesture; inverse retracts one level. Visible edge affordance, header trigger and explicit expand/back/close controls; Escape retracts a level. Threshold 45px and horizontal dominance 1.5x are provisional. Only edge/dock owns this gesture in fixture; shelves remain independently scrollable. Content node stays mounted when dock changes. Expanded overlay dims underlying content and marks main content inert; compact has no modal backdrop. Keep focus return on close. Full product must arbitrate native edge gestures and test touch, keyboard, focus management, WebViews, fullscreen, accessibility and context restoration per UX-001. Do not auto-dismiss ordinary navigation.
+Review choice: this variant uses left dock as primary and hides conventional bottom nav; header menu remains an explicit fallback. This is an alternative for user approval, not silent removal of canonical BLK-002. Previous Soft Cinematic variant retains conventional navigation. No multi-universe switch for Doramas-only launch. Right feed is a future concept accessible via lab selector; no right-edge gesture enabled in MVP. Player has no shell or edge gesture.
+
+## Screen coverage (19 spectator routes)
+PG-001 Home, 002 catalog, 003 work hub, 004 player, 005 search, 006 library, 007 login, 009 account, 010 subscription, 011 devices: MVP visual review.
+PG-008 device link and PG-019 checkout return: conditional on homologated channel/provider.
+PG-012 discovery: minimum pending; 013 radar, 014 artist, 015 OST, 016 reader, 017 culture, 018 collections: review-only future concepts, not exposed in launch dock. All reachable via laboratory route picker.
+All assets and identities are fictional; no actual external login, payment, authorization, media streaming or real account operations. Existing mock states, PCE, search, filters, local video and catalog layouts inherited. Future screens are concept-level, not full implementations. HSP and full gesture arbitration remain pending. No production deployment or edits to main.
+
+## Player and interaction protocol
+Overlay controls stay inside actual video surface. In fixture only, intro marker 0–45s shows skip action with perimeter drain; manual click seeks to 45s, expiry hides and never auto-skips. No marker assumed for uploaded local video. Seek/playing controls operate simulated clock or local file as in preceding prototype. The intro example uses lavender stroke; all nine colors/gradient and reveal/drain remain in Timed Interaction Lab. Real playback and marker/authorization behavior requires canonical ENG-004 implementation.
+
+## Validation
+Run node prototypes/hana/spectator-experience.smoke.mjs with repository dependencies and Playwright Chromium. Checks 19 routes, closed/compact/expanded via buttons and two swipes, Escape/focus, no dock on player, search retention, filters, intro marker progress and manual skip, layout widths and no external requests. This is prototype validation only; mobile touch, actual WebViews and actual video integration require separate evidence. Earlier timed interaction protocol run 49393819875 passed. New spectator CI result pending at creation.
