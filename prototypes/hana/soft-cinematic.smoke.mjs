@@ -39,7 +39,8 @@ try{
  assert.equal(await page.locator('.gridworks .work').count(),4);
  await page.keyboard.press('Escape');
  assert.equal(await dialog.isVisible(),false);
- assert.ok(await page.locator('#filter-trigger').evaluate(el=>document.activeElement===el));
+ await page.waitForFunction(()=>document.activeElement===document.querySelector('#filter-trigger'),undefined,{timeout:1500});
+ assert.equal(await page.locator('#filter-trigger').getAttribute('aria-expanded'),'false');
  await page.getByRole('button',{name:'Remover filtro de país'}).click();
  assert.equal(await page.locator('.gridworks .work').count(),9);
  await picker.selectOption('PG-005');
