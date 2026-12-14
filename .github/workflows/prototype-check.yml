@@ -27,3 +27,5 @@ jobs:
         run: node prototypes/hana/glow-color-lab.smoke.mjs
       - name: Timed interaction gallery smoke
         run: node prototypes/hana/timed-interaction-lab.smoke.mjs
+      - name: Spectator experience browser smoke
+        run: node prototypes/hana/spectator-experience.smoke.mjs
