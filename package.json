@@ -20,6 +20,8 @@
     "check": "npm run lint && npm run typecheck && npm run build && npm test"
   },
   "devDependencies": {
-    "@playwright/test": "1.66.0"
+    "@playwright/test": "1.66.0",
+    "@tailwindcss/postcss": "^4.3.5",
+    "tailwindcss": "^4.3.5"
   }
 }

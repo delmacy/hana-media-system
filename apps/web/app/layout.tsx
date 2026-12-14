@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import "./tailwind.css";
 import "@hana/ui/tokens.css";
 import "@hana/ui/primitives.css";
 import "@hana/ui/consumer-shell.css";

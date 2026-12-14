@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { classifyMediaError, formatPlaybackTime, initialPlaybackState, playbackReducer } from "@hana/ui/playback";
+import { EpisodePlaylist } from "./components/episode-playlist";
+import { PlayerControlsOverlay } from "./components/player-controls-overlay";
 
 const errorCopy = {
   access: "A autorização de acesso não foi concedida.",
@@ -15,6 +17,9 @@ export function UniversalPlayer() {
   const [state, dispatch] = useReducer(playbackReducer, initialPlaybackState);
   const [captionsEnabled, setCaptionsEnabled] = useState(false);
   const [announcement, setAnnouncement] = useState("");
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [playlistOpen, setPlaylistOpen] = useState(true);
+  const [volume, setVolume] = useState(1);
 
   const togglePlayback = useCallback(() => {
     const video = videoRef.current;
@@ -32,6 +37,10 @@ export function UniversalPlayer() {
     if (track) track.mode = captionsEnabled ? "showing" : "disabled";
   }, [captionsEnabled]);
 
+  useEffect(() => {
+    if (videoRef.current) videoRef.current.volume = volume;
+  }, [volume]);
+
   function seekBy(offset: number) {
     if (state.locked || !videoRef.current) return;
     const time = Math.min(state.duration, Math.max(0, videoRef.current.currentTime + offset));
@@ -40,8 +49,14 @@ export function UniversalPlayer() {
     setAnnouncement(`${offset < 0 ? "Voltando" : "Avançando"} para ${formatPlaybackTime(time)}`);
   }
 
+  function seekTo(time: number) {
+    if (state.locked) return;
+    if (videoRef.current) videoRef.current.currentTime = time;
+    dispatch({ type: "seek", time });
+  }
+
   async function toggleFullscreen() {
-    const player = videoRef.current?.parentElement;
+    const player = videoRef.current?.closest(".hana-player__viewport");
     if (!player) return;
     if (document.fullscreenElement) await document.exitFullscreen();
     else if (player.requestFullscreen) await player.requestFullscreen();
@@ -52,18 +67,18 @@ export function UniversalPlayer() {
     videoRef.current?.load();
   }
 
-  return <main className="hana-player-page">
+  return <main className="hana-player-page" data-pg4>
     <a className="hana-player-back" href="/dev/home">← Voltar à Home de desenvolvimento</a>
     <p className="hana-player-eyebrow">PG-004 · PRÉVIA LOCAL DE DESENVOLVIMENTO</p>
     <h1>Player Universal</h1>
     <p className="hana-player-disclaimer">Amostra sintética autoral. Esta tela não representa catálogo, direitos ou acesso premium.</p>
-    <div className={`hana-player-layout${state.mode === "pure" ? " is-pure" : ""}`}>
+    <div className={`hana-player-layout${state.mode === "pure" ? " is-pure" : ""}${state.mode === "contextual" && playlistOpen ? " has-playlist" : ""}`}>
       <section className="hana-player" aria-label="Reprodutor de vídeo">
         <div className="hana-player__viewport" onClick={(event) => {
-          if ((event.target as HTMLElement).closest("button,input")) return;
+          if (state.locked || (event.target as HTMLElement).closest("button,input,a,select")) return;
           dispatch({ type: "set-mode", mode: state.mode === "pure" ? "controls" : "pure" });
         }} onDoubleClick={(event) => {
-          if ((event.target as HTMLElement).closest("button,input")) return;
+          if (state.locked || (event.target as HTMLElement).closest("button,input,a,select")) return;
           const rect = event.currentTarget.getBoundingClientRect();
           seekBy(event.clientX < rect.left + rect.width / 2 ? -10 : 10);
         }}>
@@ -85,46 +100,34 @@ export function UniversalPlayer() {
             <track kind="captions" src="/api/dev/player-fixture?asset=captions" srcLang="pt-BR" label="Português" />
             Seu navegador não oferece suporte a vídeo HTML5.
           </video>
-          {state.mode !== "pure" && <div className="hana-player__controls" aria-label="Controles de reprodução">
-            <div className="hana-player__transport">
-              <button type="button" onClick={togglePlayback} disabled={state.locked || Boolean(state.error)} aria-label={state.paused ? "Reproduzir" : "Pausar"}>{state.paused ? "▶" : "Ⅱ"}</button>
-              <button type="button" onClick={() => seekBy(-10)} disabled={state.locked || state.duration <= 0} aria-label="Voltar 10 segundos">−10s</button>
-              <button type="button" onClick={() => seekBy(10)} disabled={state.locked || state.duration <= 0} aria-label="Avançar 10 segundos">+10s</button>
-              <span aria-label="Tempo atual e duração">{formatPlaybackTime(state.currentTime)} / {formatPlaybackTime(state.duration)}</span>
-              <button type="button" onClick={() => void toggleFullscreen()} aria-label="Alternar tela cheia">⛶</button>
-              <button type="button" onClick={() => dispatch({ type: "toggle-lock" })} aria-pressed={state.locked} aria-label={state.locked ? "Desbloquear controles" : "Bloquear controles"}>{state.locked ? "🔒" : "🔓"}</button>
-            </div>
-            <label className="hana-player__seek">Buscar
-              <input aria-label="Posição da reprodução" type="range" min="0" max={Math.max(0, state.duration)} step="0.1" value={Math.min(state.currentTime, state.duration || 0)} disabled={state.locked || state.duration <= 0} onChange={(event) => {
-                const time = Number(event.currentTarget.value);
-                if (videoRef.current) videoRef.current.currentTime = time;
-                dispatch({ type: "seek", time });
-              }} />
-            </label>
-            {state.error && <div className="hana-player__error" role="alert"><p>{errorCopy[state.error]}</p><button type="button" onClick={retry}>Tentar novamente</button></div>}
-            {state.buffering && !state.error && <p className="hana-player__buffering" role="status">Carregando mídia…</p>}
-          </div>}
+          {state.mode !== "pure" && <PlayerControlsOverlay
+            state={state}
+            settingsOpen={settingsOpen}
+            playlistOpen={playlistOpen}
+            captionsEnabled={captionsEnabled}
+            volume={volume}
+            errorMessage={state.error ? errorCopy[state.error] : null}
+            buffering={state.buffering}
+            onPlaybackToggle={togglePlayback}
+            onSeekBy={seekBy}
+            onSeekTo={seekTo}
+            onLockToggle={() => { dispatch({ type: "toggle-lock" }); if (!state.locked) setSettingsOpen(false); }}
+            onFullscreenToggle={() => void toggleFullscreen()}
+            onSettingsToggle={() => setSettingsOpen((open) => !open)}
+            onSettingsClose={() => setSettingsOpen(false)}
+            onPlaylistToggle={() => setPlaylistOpen((open) => !open)}
+            onCaptionsToggle={() => setCaptionsEnabled((enabled) => !enabled)}
+            onVolumeChange={setVolume}
+            onPlaybackRateChange={(rate) => dispatch({ type: "set-rate", rate })}
+            onRetry={retry}
+          />}
           {state.mode === "pure" && <button className="hana-player__pure-toggle" type="button" onClick={() => dispatch({ type: "set-mode", mode: "controls" })}>Mostrar controles</button>}
           {state.mode === "pure" && state.error && <div className="hana-player__error" role="alert"><p>{errorCopy[state.error]}</p><button type="button" onClick={retry}>Tentar novamente</button></div>}
           {state.mode === "pure" && state.buffering && !state.error && <p className="hana-player__pure-status" role="status">Carregando mídia…</p>}
         </div>
         <p className="hana-player__caption">Mídia local sintética · sem acesso a serviços externos</p>
       </section>
-      {state.mode === "contextual" && <aside className="hana-player__panel" aria-label="Configurações e playlist">
-        <h2>Configurações</h2>
-        <label>Velocidade
-          <select value={state.playbackRate} onChange={(event) => dispatch({ type: "set-rate", rate: Number(event.currentTarget.value) })}>
-            {[0.75, 1, 1.25, 1.5, 2].map((rate) => <option key={rate} value={rate}>{rate}×</option>)}
-          </select>
-        </label>
-        <label className="hana-player__check"><input type="checkbox" checked={captionsEnabled} onChange={(event) => setCaptionsEnabled(event.currentTarget.checked)} /> Legendas em português</label>
-        <label>Próximo episódio
-          <input type="checkbox" checked={state.autoNext} disabled onChange={(event) => dispatch({ type: "set-auto-next", enabled: event.currentTarget.checked, hasNext: false })} />
-          <small>Indisponível: esta prévia tem apenas um episódio sintético.</small>
-        </label>
-        <h2>Playlist</h2>
-        <ol className="hana-player__playlist"><li aria-current="true"><span>01</span><span>Amostra sintética de teste</span><span>00:05</span></li></ol>
-      </aside>}
+      {state.mode === "contextual" && playlistOpen && <EpisodePlaylist autoNext={state.autoNext} onAutoNextChange={(enabled) => dispatch({ type: "set-auto-next", enabled, hasNext: false })} />}
     </div>
     <div className="hana-player__footer">
       <button type="button" aria-pressed={state.mode === "pure"} onClick={() => dispatch({ type: "set-mode", mode: state.mode === "pure" ? "controls" : "pure" })}>Modo puro</button>

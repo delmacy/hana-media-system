@@ -28,15 +28,26 @@ test("media errors stay distinct and time labels are stable", () => {
   assert.equal(formatPlaybackTime(Number.NaN), "0:00");
 });
 
-test("UniversalPlayer exposes accessible local media controls and reports unsupported capabilities", async () => {
-  const source = await readFile(new URL("../features/playback/universal-player.tsx", import.meta.url), "utf8");
-  for (const label of ["Reproduzir", "Voltar 10 segundos", "Avançar 10 segundos", "Posição da reprodução", "Alternar tela cheia", "Bloquear controles"]) assert.ok(source.includes(label), `player is missing ${label}`);
+test("UniversalPlayer keeps accessible Lucide controls and settings in the video surface", async () => {
+  const source = (await Promise.all([
+    "../features/playback/universal-player.tsx",
+    "../features/playback/components/player-controls-overlay.tsx",
+    "../features/playback/components/player-settings-overlay.tsx",
+    "../features/playback/components/episode-playlist.tsx",
+    "../features/playback/components/player-icon-button.tsx",
+  ].map((path) => readFile(new URL(path, import.meta.url), "utf8")))).join("\n");
+  for (const label of ["Reproduzir", "Voltar 10 segundos", "Avançar 10 segundos", "Posição da reprodução", "Alternar tela cheia", "Bloquear controles", "Desbloquear controles", "Configurações de reprodução", "Ocultar lista de episódios", "Volume"]) assert.ok(source.includes(label), `player is missing ${label}`);
+  assert.match(source, /from "lucide-react"/);
+  assert.match(source, /hana-player__settings/);
+  assert.match(source, /hana-player__controls/);
+  assert.match(source, /closest\("\.hana-player__viewport"\)/);
   assert.match(source, /api\/dev\/player-fixture\?asset=video/);
   assert.match(source, /api\/dev\/player-fixture\?asset=captions/);
   assert.match(source, /Legendas em português/);
   assert.match(source, /Indisponível: esta prévia tem apenas um episódio sintético/);
   assert.match(source, /onDoubleClick/);
   assert.match(source, /onClick/);
+  assert.match(source, /data-pg4/);
   assert.doesNotMatch(source, /https?:\/\//);
 });
 

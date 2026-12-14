@@ -1,6 +1,8 @@
-# HANA Media System — Figma Registry
+# HANA Media System — Registro histórico do Figma
 
-**ID:** FIG-001 | **Revisão:** 2026-12-14
+**ID:** FIG-001 | **Revisão:** 2026-12-14 | **Status:** histórico; referência visual substituída por PROTO-001
+
+> Os protótipos interativos `design/hana-interactive-prototypes` em [`PROTOTYPE_REGISTRY.md`](./PROTOTYPE_REGISTRY.md) são a referência visual e de interação ativa. Este documento preserva a consulta `get_metadata` e os Node IDs previamente registrados. Não exija nova consulta ao Figma para desenvolver as telas; confira sempre requisitos e comportamento neste repositório.
 
 **Arquivo consultado:** [HANA · Wireframes](https://www.figma.com/design/uSjzRrxcmgP7Hf9w12C8pY/)
 
