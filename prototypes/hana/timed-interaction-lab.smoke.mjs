@@ -29,7 +29,25 @@ try{
  await page.locator('#next-start').click();
  await page.waitForFunction(()=>document.querySelector('#skip').hidden,undefined,{timeout:7000});
  assert.match(await page.locator('#intro-status').innerText(),/Janela encerrada/);
- assert.match(await page.locator('#next-status').innerText(),/aguardando escolha/);
+ await page.waitForFunction(()=>document.querySelector('#next-status').textContent.includes('aguardando escolha'),undefined,{timeout:7000});
+ const reveal=page.locator('#reveal-demo'),drain=page.locator('#drain-demo');
+ const perimeter=el=>el.locator('.perimeter-layer path');
+ assert.equal(await perimeter(reveal).getAttribute('stroke-dasharray'),'0 100');
+ assert.equal(await perimeter(drain).getAttribute('stroke-dasharray'),'100 0');
+ await page.locator('#perimeter-scrub').fill('50');
+ assert.equal(await perimeter(reveal).getAttribute('stroke-dasharray'),'50 50');
+ assert.equal(await perimeter(drain).getAttribute('stroke-dasharray'),'50 50');
+ await page.locator('#perimeter-scrub').fill('100');
+ assert.equal(await perimeter(reveal).getAttribute('stroke-dasharray'),'100 0');
+ assert.equal(await perimeter(drain).getAttribute('stroke-dasharray'),'0 100');
+ assert.equal(await perimeter(drain).evaluate(el=>getComputedStyle(el).visibility),'hidden');
+ await page.selectOption('#finish','perimeter');await page.locator('#intro-start').click();
+ assert.equal(await page.locator('#skip').getAttribute('data-finish'),'perimeter');
+ assert.ok(await page.locator('#skip .perimeter-layer').isVisible());
+ await page.selectOption('#finish','bottom');
+ assert.equal(await page.locator('#skip .perimeter-layer').isVisible(),false);
+ await page.locator('#perimeter-play').click();
+ await page.waitForFunction(()=>Number(document.querySelector('#reveal-demo').dataset.progress)>0&&Number(document.querySelector('#drain-demo').dataset.progress)<100);
  for(const width of [320,390,768,1280]){await page.setViewportSize({width,height:844});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'overflow '+width)}
  assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
  console.log('Timed interaction gallery smoke passed.');
