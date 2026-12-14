@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { Script } from 'node:vm';
+import { chromium } from '@playwright/test';
+const file=fileURLToPath(new URL('./soft-cinematic.html',import.meta.url));
+const html=await readFile(file,'utf8');
+new Script(html.match(/<script>([\s\S]*?)<\/script>/)[1]);
+const ids=[...html.matchAll(/\["(PG-\d{3})","[^"]+","(?:consumer|admin)"/g)].map(m=>m[1]);
+assert.equal(ids.length,34);assert.equal(new Set(ids).size,34);
+assert.equal(/<script[^>]+src=|<link[^>]+stylesheet/.test(html),false);
+const browser=await chromium.launch({headless:true});
+try{
+ const page=await browser.newPage({viewport:{width:1280,height:960},reducedMotion:'reduce'});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const requests=[];page.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url())});
+ await page.goto(pathToFileURL(file).href);
+ const picker=page.locator('#route-picker');
+ for(const id of ids){await picker.selectOption(id);assert.equal(await picker.inputValue(),id);assert.ok((await page.locator('#app').innerText()).trim().length>0,id)}
+ await page.locator('[data-size="mobile"]').click();
+ await picker.selectOption('PG-001');
+ const primary=page.locator('.hero .btn').first();
+ assert.match(await primary.evaluate(el=>getComputedStyle(el).backgroundImage),/linear-gradient/);
+ await page.locator('.work:not(.wide)').first().click();
+ assert.ok(await page.getByRole('button',{name:'Recolher PCE'}).isVisible());
+ await page.getByRole('button',{name:'Recolher PCE'}).click();
+ await picker.selectOption('PG-002');
+ const first=page.locator('.gridworks .work').first();
+ const top=await first.evaluate(el=>el.getBoundingClientRect().top-document.querySelector('#device').getBoundingClientRect().top);
+ assert.ok(top<=200,'first card starts at '+top);
+ await page.locator('#filter-trigger').click();
+ const dialog=page.locator('#soft-filter');
+ assert.ok(await dialog.isVisible());
+ assert.equal(await dialog.evaluate(el=>getComputedStyle(el).opacity),'1');
+ assert.equal(await dialog.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(25, 20, 33)');
+ assert.equal(await dialog.locator('.filter-groups').evaluate(el=>getComputedStyle(el).paddingLeft),'20px');
+ await dialog.locator('[data-action="filter-choice:country:Coreia"]').click();
+ assert.equal(await dialog.locator('[data-action="filter-choice:country:Coreia"]').getAttribute('aria-pressed'),'true');
+ assert.equal(await page.locator('.gridworks .work').count(),4);
+ await page.keyboard.press('Escape');
+ assert.equal(await dialog.isVisible(),false);
+ assert.ok(await page.locator('#filter-trigger').evaluate(el=>document.activeElement===el));
+ await page.getByRole('button',{name:'Remover filtro de país'}).click();
+ assert.equal(await page.locator('.gridworks .work').count(),9);
+ await picker.selectOption('PG-005');
+ await page.locator('#search-input').fill('Depois da Chuva');
+ await page.locator('#search-input').press('Enter');
+ assert.equal(await page.locator('#results .work').count(),1);
+ await page.getByRole('button',{name:'Limpar busca'}).click();
+ assert.equal(await page.locator('#results .suggestion').count(),5);
+ for(const size of ['small','mobile','large','tablet','desktop']){
+  await page.locator('[data-size="'+size+'"]').click();await picker.selectOption('PG-002');
+  assert.ok(await page.locator('#device').evaluate(el=>el.scrollWidth<=el.clientWidth+1),size+' device overflow');
+  await page.locator('#filter-trigger').click();
+  const b=await dialog.boundingBox();
+  assert.ok(b&&b.x>=-1&&b.y>=-1&&b.x+b.width<=1281&&b.y+b.height<=961,size+' dialog out of bounds');
+  assert.equal(await dialog.evaluate(el=>el.classList.contains('side-drawer')),['tablet','desktop'].includes(size));
+  await page.keyboard.press('Escape');
+ }
+ await page.locator('[data-size="mobile"]').click();await picker.selectOption('PG-004');
+ const surface=page.locator('#video-surface'), overlay=surface.locator('#video-overlay');
+ for(const a of ['play-toggle','seek:-10','seek:10','mute','captions','player-settings','playlist-toggle','fullscreen','player-lock'])assert.equal(await overlay.locator('[data-action="'+a+'"]').count(),1,a);
+ await overlay.locator('[data-action="playlist-toggle"]').click();assert.equal(await page.locator('.playlist').count(),0);
+ await overlay.locator('[data-action="playlist-toggle"]').click();assert.equal(await page.locator('.playlist').count(),1);
+ assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
+ console.log('Soft Cinematic smoke passed.');
+}finally{await browser.close()}
