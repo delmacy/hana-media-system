@@ -1,0 +1,1 @@
+function toast(message){root.querySelector(".notice")?.remove();const n=document.createElement("div");n.className="notice";n.setAttribute("role","status");n.textContent=message;root.append(n);setTimeout(()=>n.remove(),2300)}

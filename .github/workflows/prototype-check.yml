@@ -47,6 +47,10 @@ jobs:
             npx --no-install playwright install chromium --only-shell --with-deps
             probe
           fi
+      - name: Verify generated prototypes are synchronized
+        run: node prototypes/hana/build-prototypes.mjs --check
+      - name: Shared component consistency
+        run: node prototypes/hana/shared-components.smoke.mjs
       - run: node prototypes/hana/smoke.mjs
       - name: Soft Cinematic browser smoke
         run: node prototypes/hana/soft-cinematic.smoke.mjs

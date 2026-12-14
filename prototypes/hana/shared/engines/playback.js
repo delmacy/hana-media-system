@@ -1,0 +1,2 @@
+function seek(v){S.position=Math.max(0,Math.min(S.duration,v));const video=document.getElementById("local-video");if(video&&S.localURL&&Number.isFinite(video.duration))video.currentTime=S.position;syncPlayer()}
+function playToggle(){if(S.locked)return;const v=document.getElementById("local-video");if(S.localURL&&v){if(v.paused)v.play().catch(()=>toast("Reprodução local indisponível."));else v.pause()}else{S.playing=!S.playing;syncPlayer()}}

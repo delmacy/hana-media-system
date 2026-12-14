@@ -1,0 +1,44 @@
+/* Left-edge spectator variant */
+.viewer{--edge-top:0px;--edge-height:700px}.viewer .top .nav,.viewer .bottom{display:none}.viewer .body{padding-bottom:24px}.viewer .dock{position:absolute;top:var(--edge-top);height:var(--edge-height);bottom:auto;left:0;z-index:15;width:63px;padding:7px;gap:4px;border-radius:0 16px 16px 0;border:1px solid var(--hana-border);border-left:0;overflow:auto;scrollbar-width:thin;touch-action:pan-y;background:var(--hana-surface);box-shadow:8px 0 26px #0009}.viewer .dock.expanded{width:min(82%,318px);padding:10px}.viewer .dock button{flex-shrink:0;min-height:48px;min-width:48px;gap:11px;padding:8px 12px}.viewer .dock:not(.expanded) button{justify-content:center;padding:0}.viewer .dock .active{background:var(--gradient-nav);color:var(--accent-start);box-shadow:inset 0 0 0 1px #a78bfa29}.viewer .dock-title{font-size:11px;letter-spacing:.13em;color:#b7a9c9;margin:6px 8px 0}.viewer .dock:not(.expanded) .dock-title,.viewer .dock:not(.expanded) .dock-help{display:none}.viewer .dock-divider{height:1px;background:#3c344966;flex-shrink:0;margin:3px 5px}.viewer .veil{position:absolute;inset:0;z-index:14;background:#07050b77;display:none}.viewer[data-dock="2"] .veil{display:block}.viewer .edge-handle{position:absolute;top:calc(var(--edge-top) + min(32vh,200px));left:0;width:48px;height:64px;z-index:13;padding:0;border:0;background:transparent;touch-action:pan-y;display:grid;place-items:center;justify-items:start}.viewer .edge-handle:before{content:"";position:absolute;left:0;width:12px;height:54px;background:linear-gradient(180deg,#c4b5fd80,#9770e650);border-radius:0 7px 7px 0;box-shadow:0 0 9px #9770e633}.viewer .edge-handle svg{z-index:1;width:14px;height:14px;color:#e5d7ff}.viewer[data-dock="1"] .edge-handle,.viewer[data-dock="2"] .edge-handle{display:none}.viewer[data-dock="0"] #dock{display:none}.viewer .dock-foot{display:flex;flex-direction:column;gap:4px;margin-top:auto}.viewer .dock-help{font-size:11px;color:var(--hana-muted);padding:4px 8px}.viewer .btn:not(.secondary):not(.danger){box-shadow:var(--hana-glow-soft)}.viewer .tag.ok{color:#a7f3d0;background:#19352c}.viewer .tag.warn{color:#fde68a;background:#38301c}.viewer .concept{margin:12px 0 18px}.viewer .feed-card{min-height:400px;max-width:420px;margin:12px auto;background:linear-gradient(140deg,#453153,var(--hana-surface));border-radius:16px;padding:16px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden}.viewer .feed-card .hero-illustration{z-index:0;opacity:.55}.viewer .feed-card>*:not(.hero-illustration){position:relative;z-index:1}.viewer .artist-avatar{width:84px;height:84px;border-radius:50%;background:linear-gradient(140deg,#9a7ea9,#362840);display:grid;place-items:center}.viewer .artist-avatar svg{width:40px;height:40px}.viewer .read-page{max-width:540px;margin:auto;padding:24px;background:var(--hana-elevated);min-height:290px;line-height:1.8;border-radius:12px}.viewer .cancel-button{color:#fda4af;background:#39212b;border:1px solid #75414d;min-height:var(--hana-touch);border-radius:var(--hana-button-radius);padding:9px 14px}.viewer .future-list{display:grid;gap:8px}.viewer .future-list button{min-height:48px;text-align:left}.viewer .top .edge-open{background:transparent;box-shadow:none}.viewer .top .edge-open.active{background:var(--gradient-nav)}
+@container(max-width:640px){.viewer .body{padding-bottom:18px}.viewer .feed-card{min-height:440px}}
+.intro-skip{position:relative;flex-shrink:0;min-height:var(--hana-touch);padding:5px 10px;background:#17111ee8;border:1px solid transparent;color:#e9d9ff;border-radius:10px;font-size:12px;cursor:pointer;white-space:nowrap}.intro-skip[hidden]{display:none}.intro-skip svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.intro-skip path{fill:none;stroke:var(--hana-primary-start);stroke-width:2;vector-effect:non-scaling-stroke;filter:drop-shadow(0 0 3px #9770e666)}.video-top:has(.intro-skip:not([hidden])) .title{min-width:0;flex:1}.video-top:has(.intro-skip:not([hidden])) .spacer{display:none}@container(max-width:640px){.intro-skip{font-size:11px;min-height:var(--hana-touch);padding:4px 6px}.video-top .title{font-size:11px}}
+
+/* v0.8 hybrid spatial navigation. A real-width canvas, independent rail and overlay. */
+.viewer.spatial{--dock-width:0px;--canvas-shift:0px;--veil-opacity:0;--snap:var(--hana-dock-ms) var(--hana-dock-ease);--rail-base:0px}
+.spatial .spatial-canvas{position:relative;min-width:0;min-height:inherit;display:flex;flex-direction:column;transform:translateX(var(--canvas-shift));transition:transform var(--snap);margin-left:var(--rail-base)}
+.spatial .dock,.spatial .dock.expanded,.spatial[data-dock="0"] #dock{display:flex;width:var(--dock-width);min-width:0;padding:7px;overflow:hidden;visibility:visible;transition:width var(--snap),visibility 0s;box-shadow:none}
+.spatial[data-dock="0"]:not(.dragging) #dock{visibility:hidden}
+.spatial .dock .rail-inner{width:100%;height:100%;min-width:48px;display:flex;flex-direction:column;gap:4px;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;touch-action:pan-y}
+.spatial .dock,.spatial .dock.expanded{padding:0;border:0;border-right:1px solid var(--hana-border);box-shadow:6px 0 20px #0006}
+.spatial .dock .rail-inner{padding:7px}
+.spatial .dock button{width:100%;flex-shrink:0;min-height:48px;justify-content:flex-start;padding:8px 12px}
+.spatial .dock:not(.expanded) button{justify-content:center;padding:0}
+.spatial .dock .dock-foot{margin-top:auto}
+.spatial .dock .dock-help{white-space:normal}
+.spatial .dock:not(.expanded) .dock-title,.spatial .dock:not(.expanded) .dock-help{display:none}
+.spatial .dock.expanded .rail-inner{padding:10px}
+.spatial .veil,.spatial[data-dock="2"] .veil{display:block;opacity:var(--veil-opacity);background:#07050bc9;pointer-events:none;transition:opacity var(--snap)}
+.spatial[data-dock="2"]:not(.dragging) .veil{pointer-events:auto}
+.spatial.dragging .dock,.spatial.dragging .veil,.spatial.dragging .spatial-canvas{transition:none!important}
+.spatial .edge-handle{z-index:16;touch-action:pan-y}
+.spatial.dragging .edge-handle{display:grid!important;opacity:0}
+.spatial .edge-handle:before{background:linear-gradient(180deg,#c4b5fda8,#9770e66b);box-shadow:0 0 12px #9770e65c}
+.spatial .edge-handle svg{margin-left:1px}
+.spatial .spatial-canvas .top{gap:6px}.spatial .nav-mode{background:none;border:1px solid var(--hana-border);border-radius:10px;min-width:48px;min-height:48px;color:var(--hana-primary-start);display:grid;place-items:center}.spatial .nav-mode[aria-pressed=true]{background:var(--hana-interactive)}
+.spatial .fallback-nav{display:none;grid-template-columns:repeat(4,minmax(0,1fr));position:sticky;bottom:0;margin-top:auto;z-index:9;background:var(--hana-surface);border-top:1px solid var(--hana-border);padding:4px 4px max(4px,env(safe-area-inset-bottom))}
+.spatial .fallback-nav:not([hidden]){display:grid}.spatial .fallback-nav button{min-height:54px;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10px}.spatial .fallback-nav button.active{color:var(--hana-primary-start);background:var(--hana-interactive)}.spatial .fallback-nav svg{width:20px;height:20px}
+.spatial .dock button:focus-visible,.spatial .nav-mode:focus-visible,.spatial .edge-handle:focus-visible{outline:2px solid #e9dbff;outline-offset:-3px}
+.spatial .dock button:disabled{opacity:.45}
+.spatial[data-desktop="true"]{--rail-base:var(--hana-compact-dock)}.spatial[data-desktop="true"] .edge-handle{display:none!important}
+.spatial[data-desktop="true"] .spatial-canvas{transform:none}
+.spatial .spatial-canvas .body{min-width:0}
+.spatial .dock-meter{position:absolute;left:0;top:0;width:100%;height:2px;pointer-events:none;background:linear-gradient(90deg,var(--hana-primary-start),var(--hana-primary-end));opacity:.6}
+@media(prefers-reduced-motion:reduce){.spatial .dock,.spatial .veil,.spatial .spatial-canvas{transition:none!important}}
+
+/* v0.8.1: one closed-state affordance, no floating mid-page arrow or header hamburger. */
+.spatial .edge-handle{top:calc(var(--edge-top) + 3px);height:50px;width:48px}
+.spatial .edge-handle:before{height:36px;width:9px;border-radius:0 6px 6px 0;background:linear-gradient(180deg,#c4b5fdb0,#9770e66b);box-shadow:0 0 10px #9770e650}
+.spatial .edge-handle:focus-visible:before{width:12px;background:var(--hana-primary-start)}
+.spatial[data-desktop="false"][data-dock="0"] .spatial-canvas .top{padding-left:48px}
+.spatial .spatial-canvas .top .logo{white-space:nowrap}
+.spatial .dock button[data-action="dock-forward"] svg{transition:none}

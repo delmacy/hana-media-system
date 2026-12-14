@@ -10,13 +10,13 @@ try{
  for(const id of ids){await picker.selectOption(id);assert.equal(await picker.inputValue(),id);assert.ok((await page.locator('#app').innerText()).trim().length>0,id)}
  await page.locator('[data-size="mobile"]').click();await picker.selectOption('PG-001');
  const dock=page.locator('#dock'),edge=page.locator('#edge-handle'),state=()=>page.locator('#app').getAttribute('data-dock');
- assert.equal(await state(),'0');assert.ok(await edge.isVisible());
- await page.locator('#dock-trigger').click();assert.equal(await state(),'1');assert.ok(await dock.isVisible());
+ await page.waitForFunction(()=>document.querySelector('#app').dataset.dock==='0');assert.ok(await edge.isVisible());
+ await edge.click();assert.equal(await state(),'1');assert.ok(await dock.isVisible());
  assert.ok(Math.abs((await dock.boundingBox()).width-63)<=1);
  await dock.getByRole('button',{name:'Expandir menu',exact:true}).click();assert.equal(await state(),'2');
  assert.ok(await dock.getByRole('button',{name:'Catálogo',exact:true}).isVisible());
  await page.keyboard.press('Escape');assert.equal(await state(),'1');
- await page.keyboard.press('Escape');assert.equal(await state(),'0');assert.ok(await page.locator('#dock-trigger').evaluate(e=>document.activeElement===e));
+ await page.keyboard.press('Escape');assert.equal(await state(),'0');assert.ok(await edge.evaluate(e=>document.activeElement===e));
  const e=await edge.boundingBox();assert.ok(e);await page.mouse.move(e.x+6,e.y+e.height/2);await page.mouse.down();await page.mouse.move(e.x+90,e.y+e.height/2,{steps:8});await page.mouse.up();
  assert.equal(await state(),'1');
  const b=await dock.boundingBox();await page.mouse.move(b.x+25,b.y+20);await page.mouse.down();await page.mouse.move(b.x+110,b.y+20,{steps:8});await page.mouse.up();assert.equal(await state(),'2');
@@ -24,7 +24,7 @@ try{
  await dock.getByRole('button',{name:'Catálogo',exact:true}).click();assert.equal(await picker.inputValue(),'PG-002');assert.equal(await state(),'0');
  await page.locator('#filter-trigger').click();assert.ok(await page.locator('#soft-filter').isVisible());await page.keyboard.press('Escape');
  await picker.selectOption('PG-005');await page.locator('#search-input').fill('Depois da Chuva');
- await page.locator('#dock-trigger').click();await page.keyboard.press('Escape');assert.equal(await page.locator('#search-input').inputValue(),'Depois da Chuva');
+ await edge.click();await page.keyboard.press('Escape');assert.equal(await page.locator('#search-input').inputValue(),'Depois da Chuva');
  await page.locator('#search-input').press('Enter');assert.equal(await page.locator('#results .work').count(),1);
  await picker.selectOption('PG-004');assert.equal(await dock.count(),0);assert.equal(await edge.count(),0);
  const surface=page.locator('#video-surface'),overlay=surface.locator('#video-overlay');assert.ok(await overlay.isVisible());

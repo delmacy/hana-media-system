@@ -55,3 +55,7 @@ Deployment is restricted to the exact design branch via workflow conditions and 
 ## Design CI cache
 
 The browser-smoke job installs only the pinned Playwright dependencies from `prototypes/hana/package-lock.json` (same version as application lock at creation), rather than all app workspaces. Local: `cd prototypes/hana && npm ci && npx playwright install chromium --only-shell`, then run the smoke scripts. npm package cache keys use the local lock; Chromium headless shell is cached by Ubuntu 24.04, architecture and local lock hash. Browser launch is probed on every run; if unavailable or missing OS libraries, install with deps and probe again, failing on error. Cold run primes cache; warm runs still validate npm lock and execute all browser smoke checks before Pages deploy. No change to application CI or deployment permissions. When updating Playwright, update the local package and lock intentionally and revalidate all galleries.
+
+## Shared component architecture v0.9
+
+[Architecture](../../docs/02-design/PROTOTYPE_COMPONENT_ARCHITECTURE.md). Edit `shared/` and `sources/`, then run `node prototypes/hana/build-prototypes.mjs` from repository root. Generated active HTML files must not be edited directly. CI checks deterministic output plus browser tests and publishes the same standalone allowlist. Spectator and Spatial Lab now share the approved hybrid dock. Historical v0.2 is frozen; Soft Cinematic retains conventional comparison navigation. New labs must consume the shared component layers.

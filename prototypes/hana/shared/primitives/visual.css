@@ -1,0 +1,6 @@
+/* Shared primitive defaults; local selectors may change only explicit variants. */
+:where(.btn,.button,.timed,.iconbtn,.cancel-button,.intro-skip){min-height:var(--hana-touch);border-radius:var(--hana-button-radius)}
+:where(.tone,.btn,.iconbtn){--rgb:var(--hana-primary-rgb);--start:var(--hana-primary-start);--end:var(--hana-primary-end);--ink:var(--hana-primary-ink);--gradient:linear-gradient(135deg,var(--start),var(--end))}
+.lab[data-glow=soft] .tone{--glow:var(--hana-glow-soft);--halo:var(--hana-glow-soft)}
+.lab[data-glow=medium] .tone{--glow:var(--hana-glow-medium);--halo:var(--hana-glow-medium)}
+.lab[data-glow=strong] .tone{--glow:var(--hana-glow-strong);--halo:var(--hana-glow-strong)}

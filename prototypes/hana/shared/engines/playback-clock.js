@@ -1,0 +1,1 @@
+setInterval(()=>{if(S.route==="PG-004"&&S.playing&&!S.localURL){S.position=Math.min(S.duration,S.position+S.speed);if(S.position>=S.duration){S.playing=false;if(S.autoNext&&S.episode<8){S.episode++;S.position=0;render()}}syncPlayer()}},1000);

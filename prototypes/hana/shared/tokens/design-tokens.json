@@ -1,0 +1,122 @@
+{
+  "palette": [
+    {
+      "id": "primary",
+      "label": "Primário",
+      "start": "#C4B5FD",
+      "end": "#9770E6",
+      "ink": "#120B1D",
+      "action": "Assistir agora",
+      "icon": "play",
+      "badge": "Seleção ativa"
+    },
+    {
+      "id": "success",
+      "label": "Sucesso",
+      "start": "#A7F3D0",
+      "end": "#52C99A",
+      "ink": "#09251D",
+      "action": "Confirmar",
+      "icon": "check",
+      "badge": "Disponível"
+    },
+    {
+      "id": "danger",
+      "label": "Perigo",
+      "start": "#FDA4AF",
+      "end": "#F87185",
+      "ink": "#290B15",
+      "action": "Excluir",
+      "icon": "trash",
+      "badge": "Falha"
+    },
+    {
+      "id": "warning",
+      "label": "Atenção",
+      "start": "#FDE68A",
+      "end": "#EAC66B",
+      "ink": "#302006",
+      "action": "Revisar",
+      "icon": "warning",
+      "badge": "Pendente"
+    },
+    {
+      "id": "info",
+      "label": "Informação",
+      "start": "#BFDBFE",
+      "end": "#76B9F4",
+      "ink": "#0C2037",
+      "action": "Ver detalhes",
+      "icon": "info",
+      "badge": "Em processamento"
+    },
+    {
+      "id": "neutral",
+      "label": "Neutro",
+      "start": "#D4CCD9",
+      "end": "#A9A0B7",
+      "ink": "#201926",
+      "action": "Voltar",
+      "icon": "back",
+      "badge": "Inativo"
+    },
+    {
+      "id": "pink",
+      "label": "Rosa",
+      "start": "#FBCFE8",
+      "end": "#F18DBE",
+      "ink": "#300D24",
+      "action": "Favoritar",
+      "icon": "heart",
+      "badge": "Minidoramas"
+    },
+    {
+      "id": "orange",
+      "label": "Laranja",
+      "start": "#FED7AA",
+      "end": "#FB9D55",
+      "ink": "#321708",
+      "action": "Explorar",
+      "icon": "sparkles",
+      "badge": "Anime"
+    },
+    {
+      "id": "teal",
+      "label": "Turquesa",
+      "start": "#99F6E4",
+      "end": "#54CDBE",
+      "ink": "#092923",
+      "action": "Descobrir",
+      "icon": "compass",
+      "badge": "Cultura"
+    }
+  ],
+  "surface": {
+    "canvas": "#0D0B12",
+    "surface": "#15111D",
+    "elevated": "#211B2A",
+    "interactive": "#30263E",
+    "border": "#3C3449",
+    "text": "#EDE9F5",
+    "muted": "#AAA3B5"
+  },
+  "geometry": {
+    "touch": 48,
+    "buttonRadius": 12,
+    "badgeRadius": 999,
+    "badgeSquareRadius": 6,
+    "cardRadius": 9,
+    "panelRadius": 16,
+    "compactDock": 63
+  },
+  "motion": {
+    "dockMs": 260,
+    "dockEase": "cubic-bezier(.22,.75,.25,1)"
+  },
+  "glow": {
+    "none": "none",
+    "soft": "0 0 14px rgb(var(--rgb) / .22),0 3px 9px rgb(var(--rgb) / .10)",
+    "medium": "0 0 19px rgb(var(--rgb) / .34),0 4px 14px rgb(var(--rgb) / .16)",
+    "strong": "0 0 28px rgb(var(--rgb) / .48),0 5px 16px rgb(var(--rgb) / .24)"
+  }
+}

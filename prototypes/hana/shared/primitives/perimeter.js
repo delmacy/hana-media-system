@@ -1,0 +1,3 @@
+// VIS-PRO-001: normalized perimeter geometry; the owner supplies visible progress.
+function drawPerimeterGeometry(el,svg,radius=11){if(!svg)return;const w=el.clientWidth,h=el.clientHeight;if(w<4||h<4)return;const x=1,y=1,R=Math.min(radius,(w-2)/2,(h-2)/2),right=w-1,bottom=h-1;svg.setAttribute("viewBox","0 0 "+w+" "+h);svg.querySelector("path").setAttribute("d",["M",w/2,y,"H",right-R,"Q",right,y,right,y+R,"V",bottom-R,"Q",right,bottom,right-R,bottom,"H",x+R,"Q",x,bottom,x,bottom-R,"V",y+R,"Q",x,y,x+R,y,"H",w/2,"Z"].join(" "))}
+function paintPerimeterPath(path,p){if(!path)return;const v=Math.max(0,Math.min(100,Number.isFinite(p)?p:0));path.setAttribute("stroke-dasharray",v>=100?"100 0":v+" "+(100-v));path.style.visibility=v===0?"hidden":"visible"}
