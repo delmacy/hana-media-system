@@ -13,9 +13,7 @@ const consumerPages = [
     path: "/dev/catalogo",
     heading: "Catálogo de Doramas",
     required: [
-      { role: "group", name: "País de origem" },
-      { role: "group", name: "Gênero" },
-      { role: "group", name: "Modo de visualização" },
+      { role: "button", name: "Filtros" },
     ],
   },
   {
@@ -32,7 +30,7 @@ const consumerPages = [
     heading: "Buscar obras",
     required: [
       { role: "searchbox", name: "Título ou título alternativo" },
-      { role: "group", name: "País de origem" },
+      { role: "button", name: "Filtros" },
     ],
   },
   {

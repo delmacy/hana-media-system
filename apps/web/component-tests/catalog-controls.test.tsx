@@ -9,8 +9,10 @@ vi.mock("next/navigation", () => ({ useRouter: () => navigation }));
 test("catalog filter, layout, and clear buttons update visible works and URL state", async () => {
   const user = userEvent.setup();
   render(<CatalogExperience mode="catalog" />);
-  const country = within(screen.getByRole("group", { name: "País de origem" }));
-  const genre = within(screen.getByRole("group", { name: "Gênero" }));
+  await user.click(screen.getByRole("button", { name: "Filtros" }));
+  const drawer = within(screen.getByRole("dialog", { name: "Filtrar obras" }));
+  const country = within(drawer.getByRole("group", { name: "País de origem" }));
+  const genre = within(drawer.getByRole("group", { name: "Gênero" }));
 
   expect(screen.getAllByRole("button", { name: /^Abrir obra:/ })).toHaveLength(5);
   await user.click(country.getByRole("button", { name: "Coreia do Sul" }));
@@ -19,12 +21,12 @@ test("catalog filter, layout, and clear buttons update visible works and URL sta
   expect(screen.getByRole("button", { name: "Abrir obra: Jardim de Papel" })).toBeVisible();
   expect(window.location.search).toContain("pais=Coreia");
 
-  await user.click(within(screen.getByRole("group", { name: "Modo de visualização" })).getByRole("button", { name: "Grade" }));
+  await user.click(within(drawer.getByRole("group", { name: "Modo de visualização" })).getByRole("button", { name: "Grade" }));
   expect(document.querySelector(".hana-catalog__results")).toHaveClass("hana-catalog__results--grid");
 
   await user.click(country.getByRole("button", { name: "Taiwan" }));
   expect(screen.getByText(/Nenhuma obra demonstrativa corresponde/)).toBeVisible();
-  await user.click(screen.getByRole("button", { name: "Limpar filtros" }));
+  await user.click(drawer.getByRole("button", { name: "Limpar filtros" }));
   expect(screen.getAllByRole("button", { name: /^Abrir obra:/ })).toHaveLength(5);
   expect(document.querySelector(".hana-catalog__results")).toHaveClass("hana-catalog__results--grid");
   expect(window.location.search).not.toContain("pais=");

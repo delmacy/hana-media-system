@@ -23,6 +23,7 @@ Toda implementação ou alteração visual de uma página deve receber uma revis
 - [ ] Em mobile, tablet e desktop, não há overflow horizontal de página, texto cortado, controles sobrepostos, áreas inacessíveis ou conteúdo encoberto pela navegação fixa.
 - [ ] Densidade, recortes de imagem e largura de leitura permanecem adequados em todos os tamanhos revisados; o conteúdo adapta-se sem depender de medidas rígidas do wireframe.
 - [ ] Os componentes usados correspondem aos IDs do registro; tokens compartilhados são usados, sem substitutos pontuais sem justificativa.
+- [ ] Painéis/folhas de filtro podem ser abertos e fechados por controles convencionais e teclado; valores ativos são reconhecíveis e podem ser removidos sem reabrir o painel.
 - [ ] Ações têm nome acessível, funcionam por teclado e toque, mostram foco visível e comunicam estado/resultado. Estados vazios, erro, loading e disabled são cobertos quando aplicáveis à mudança.
 - [ ] Contraste, zoom/reflow, safe areas e movimento reduzido foram considerados conforme a superfície alterada.
 - [ ] Testes automatizados protegem composição, ações e regressões dos consumidores afetados. A revisão visual manual complementa os testes; não os substitui.

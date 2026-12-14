@@ -18,13 +18,16 @@ test("search button submits the draft, filters visible results, and clear resets
   expect(screen.getByRole("button", { name: "Abrir obra: Estação ao Luar" })).toBeVisible();
   expect(window.location.search).toContain("q=Letters");
 
-  await user.click(within(screen.getByRole("group", { name: "País de origem" })).getByRole("button", { name: "Coreia do Sul" }));
+  await user.click(screen.getByRole("button", { name: "Filtros" }));
+  const filters = within(screen.getByRole("dialog", { name: "Filtrar obras" }));
+  await user.click(within(filters.getByRole("group", { name: "País de origem" })).getByRole("button", { name: "Coreia do Sul" }));
   expect(screen.getByText("Nenhuma obra encontrada para “Letters by the Sea”.")).toBeVisible();
+  await user.click(filters.getByRole("button", { name: "Ver 0 resultados" }));
   await user.click(screen.getByRole("button", { name: "Limpar busca" }));
   expect(input).toHaveValue("");
   expect(screen.getByText("Digite um título para pesquisar no catálogo local.")).toBeVisible();
   expect(window.location.search).not.toContain("q=");
-  expect(screen.getByRole("button", { name: "Limpar busca" })).toBeDisabled();
+  expect(screen.queryByRole("button", { name: "Limpar busca" })).not.toBeInTheDocument();
 });
 
 test("search result button opens the selected Work Hub with a safe return path", async () => {
