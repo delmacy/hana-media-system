@@ -4,7 +4,7 @@ function hubHeader(){
     '<div class="hero-illustration" aria-hidden="true">'+scene(w,S.work,true,"stage")+'</div>'+
     '<div class="work-heading"><div class="top">'+ib("back","Voltar","return","bare")+
     '<div class="spacer"></div>'+ib("search","Buscar","nav:PG-005","bare")+
-    '<span class="logo hana-wordmark"><span class="hana-brand">hana</span></span></div>'+
+    '<span class="logo hana-wordmark" role="img" aria-label="hana."><span class="hana-brand" aria-hidden="true"><span>h</span><span>a</span><span>n</span><span>a</span><span>.</span></span></span></div>'+
     '<h1>'+esc(w[0])+'</h1></div>'+
     '<div class="hero-copy"><span class="tag ok">Disponível · fixture</span><p>'+esc(w[1]+" · "+w[2])+' · '+seasonLabel(S.work)+' · produção concluída</p><div class="actions">'+btn("Assistir / continuar","nav:PG-004","play")+ib("bookmark","Salvar obra","save:"+S.work,S.saved.has(S.work)?"active":"")+ib("share","Compartilhar","mock:Link ilustrativo")+'</div></div></header>'
 }

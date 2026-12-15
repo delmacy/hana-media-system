@@ -18,7 +18,34 @@ try{
   await picker.selectOption('PG-003');
   const back=head.getByRole('button',{name:'Voltar',exact:true});
   const logo=head.locator('.hana-wordmark'),title=head.locator('h1');
-  assert.equal(await logo.textContent(),'hana');
+  assert.equal(await logo.textContent(),'hana.');
+  assert.equal(await logo.getAttribute('aria-label'),'hana.');
+  assert.equal(await logo.evaluate(el=>el.getAnimations({subtree:true}).length),0);
+  const search=head.getByRole('button',{name:'Buscar',exact:true});
+  const metrics=await search.evaluate(el=>{
+    const css=getComputedStyle(el);
+    return [css.opacity,css.backgroundColor,css.borderRadius,el.getBoundingClientRect().right];
+  });
+  assert.deepEqual(metrics.slice(0,3),['0.68','rgba(0, 0, 0, 0)','0px']);
+  assert.ok((await logo.boundingBox()).x-metrics[3]>=16);
+  await search.hover();
+  assert.equal(await search.evaluate(el=>getComputedStyle(el).opacity),'1');
+  await p.mouse.move(0,0);
+  await p.keyboard.press('Tab');
+  await search.focus();
+  assert.equal(await search.evaluate(el=>getComputedStyle(el).opacity),'1');
+  await p.emulateMedia({reducedMotion:'no-preference'});
+  const frames=await logo.evaluate(el=>{
+    const letters=[...el.querySelectorAll('.hana-brand>span')];
+    const animations=el.getAnimations({subtree:true});
+    return [420,1080,1620,5280,5820,7080].map(ms=>{
+      for(const a of animations){a.pause();a.currentTime=ms}
+      return letters.filter(l=>getComputedStyle(l).opacity==='1').map(l=>l.textContent).join('');
+    });
+  });
+  assert.deepEqual(frames,['ha','hana.','hana','han','','hana.']);
+  assert.equal((await search.boundingBox()).x+(await search.boundingBox()).width,metrics[3]);
+  await p.emulateMedia({reducedMotion:'reduce'});
   assert.equal(await p.locator('[data-action="return"]').count(),1);
   const backBox=await back.boundingBox(),titleBox=await title.boundingBox(),brandBox=await logo.boundingBox();
   assert.ok(titleBox.y>=backBox.y+backBox.height&&Math.abs(titleBox.x-backBox.x)<2,name+' heading position');
@@ -38,6 +65,9 @@ try{
   const top=await pinned();
   assert.ok(Math.abs(top.bottom-top.viewport)<=1,name+' gap at top');
   await p.evaluate(()=>{delete visualViewport.height;visualViewport.dispatchEvent(new Event('resize'))});
+  await search.click();
+  assert.equal(await picker.inputValue(),'PG-005');
+  await picker.selectOption('PG-003');
   await back.click();assert.equal(await picker.inputValue(),'PG-001');
   assert.equal(await head.locator('.hana-wordmark').textContent(),'dorama.hana.');
   await picker.selectOption('PG-004');assert.equal(await nav.count(),0);assert.equal(await head.count(),0);
