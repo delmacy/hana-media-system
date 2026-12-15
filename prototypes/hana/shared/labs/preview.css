@@ -80,3 +80,20 @@ html[data-icon-tone=ghost] #app .iconbtn:enabled:not([data-style-scope-icon-tone
 #app [data-style-scope-intro=perimeter] #intro-skip svg,#app [data-style-scope-intro=perimeter]#intro-skip svg{visibility:visible}
 #app [data-style-scope-intro=perimeter] #intro-skip::after,#app [data-style-scope-intro=perimeter]#intro-skip::after{content:none}
 @media(max-width:680px){#review.contextual #choices{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#review #instructionLabel{margin:0 0 16px;color:#e3d6ff;font-weight:600}
+#review #instruction{resize:vertical;min-height:76px;font-weight:400;line-height:1.45}
+#review #instruction::placeholder{color:#b9aec8}
+#requests{width:min(610px,94vw);max-height:88dvh;padding:20px;background:#1b1822;color:#f6f1ff;border:1px solid #544562;border-radius:18px;font:14px/1.5 "HANA Inter",system-ui;overflow-wrap:anywhere}
+#requests::backdrop{background:#08060c99}
+#requests header,#requests footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#requests header{justify-content:space-between;font-size:18px}
+#requests button{background:#312a3c;color:#eee6ff;border:1px solid #534660;min-height:44px;border-radius:10px;padding:8px 12px}
+#requests #closeRequests{font-size:22px;width:44px;padding:0}
+#requests #copyRequests{background:#cbb6ff;color:#211533;font-weight:700}
+#requests article{background:#282330;border-radius:12px;padding:14px;margin:10px 0}
+#requests small{display:block;color:#ccbaf4;font-size:13px;margin-top:4px}
+#requests summary{cursor:pointer;color:#d6c6ef;padding:16px 0}
+#requests pre,#requests article p{white-space:pre-wrap}
+#requests pre{font-size:12px;background:#100e16;padding:12px}
+#requestStatus{display:block;color:#dac6ff;margin-top:8px}
+@media(max-width:680px){.lab #requestsToggle{font-size:12px;padding-inline:6px}.lab .mode-switch button,.lab #reviewToggle{padding-inline:7px;font-size:13px}}

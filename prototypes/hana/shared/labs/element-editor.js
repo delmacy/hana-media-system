@@ -42,6 +42,7 @@ function inspect(item){
   if(panel.open)return;
   selected=item?.element||null;
   startScope(item);
+  startInstruction(item);
   mark(selected);
   byId("reviewTitle").textContent=item?.title||"Ajustes gerais";
   byId("versions").hidden=!!item;
@@ -55,7 +56,11 @@ function inspect(item){
   panel.querySelector("label:not([hidden]) select")?.focus({preventScroll:true});
 }
 function finish(apply){
-  if(before)finishScope(apply);
+  if(before){
+    if(apply)saveInstruction();
+    finishScope(apply);
+    if(apply)persistRequests();
+  }
   panel.close();
   mark(null);
   before=null;
@@ -86,6 +91,7 @@ window.addEventListener("click",e=>{
   if(item)inspect(item);
 },true);
 window.addEventListener("keydown",e=>{
+  if(requests.open){e.stopImmediatePropagation();return}
   if(panel.open){
     if(e.key==="Escape"){e.preventDefault();finish(false)}
     e.stopImmediatePropagation();

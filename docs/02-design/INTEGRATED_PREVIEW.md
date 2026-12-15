@@ -11,6 +11,14 @@ Abra o [estúdio](../../prototypes/hana/pages-index.html). No GitHub Pages ele �
 3. Volte para Preview para testar a interação na mesma tela. Ver referência compara com a configuração inicial ou com a versão fixada. Ajustes reúne os controles globais, notas, versões e materiais de consulta.
 4. Fixar versão substitui a única referência salva neste navegador e origem. Exporte o JSON antes de substituir uma versão que queira manter. Recuperar versão substitui o rascunho. A exportação usa a versão fixada. A importação abre um rascunho e aceita os arquivos v1 anteriores com padrões para os novos campos. O arquivo não inclui imagens ou sessão.
 
+## Pedidos de correção
+
+No Editor, selecione um elemento, escolha o alcance e escreva em **Instrução para o Codex**. Aplicar registra o pedido, mesmo sem alteração de estilo. A caixa mostra a instrução existente daquele elemento e alcance. Para revisá-la, selecione o alcance marcado com “com pedido”. Editar e aplicar substitui o texto. Cancelar preserva o pedido anterior.
+
+Abra **Pedidos** para revisar, remover uma instrução sem desfazer os estilos, copiar o mapa ou baixar o JSON atual. O mapa contém os pedidos, ajustes globais, exceções e notas. Cada item de instructions identifica rota, componente ou categoria visual, referência da ocorrência, largura simulada, alcance e texto. O mapa é uma entrada de revisão, sem execução automática de texto.
+
+Após aplicar, o rascunho é guardado no navegador e origem atuais. Fixar versão inclui os pedidos. Recuperar versão ou importar um JSON substitui o rascunho. Arquivos antigos sem instructions abrem sem pedidos. O GitHub Pages não recebe o conteúdo. Para solicitar correções, mantenha a aba disponível ao Codex e peça a leitura de Pedidos. Em outro aparelho, envie o mapa pelo chat.
+
 ## Alcance da edição
 
 - **Só este elemento** é a opção inicial. A ocorrência é identificada por rota e posição na estrutura do protótipo, incluindo a ação e seção quando disponíveis. Alterações estruturais futuras podem exigir remapeamento.
