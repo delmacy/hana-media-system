@@ -2,7 +2,7 @@
 const navRoutes=["PG-001","PG-002","PG-005","PG-006"];
 const bottomRoutes=["PG-001","PG-002","PG-006","PG-009"];
 function navButton(id){const r=R(id),label=({"PG-001":"Início","PG-005":"Buscar","PG-006":"Biblioteca","PG-009":"Perfil"})[id]||r[1],icon=id==="PG-006"?"library":r[4];return '<button type="button" class="'+(S.route===id?"active":"")+'" data-action="nav:'+id+'" aria-label="'+esc(label)+'" '+(S.route===id?'aria-current="page"':'')+'>'+ico(icon)+'<span>'+esc(label)+'</span></button>'}
-function header(){return '<header class="top hana-header" data-component="BLK-001"><span class="logo hana-wordmark" aria-label="dorama.hana."><span class="hana-universe">dorama.</span><span class="hana-brand">hana.</span></span><div class="spacer"></div>'+ib("search","Buscar","nav:PG-005","bare")+'</header>'}
+function header(){if(S.route==="PG-003")return hubHeader();return '<header class="top hana-header" data-component="BLK-001"><span class="logo hana-wordmark" aria-label="dorama.hana."><span class="hana-universe">dorama.</span><span class="hana-brand">hana.</span></span><div class="spacer"></div>'+ib("search","Buscar","nav:PG-005","bare")+'</header>'}
 function bottom(){return '<nav id="hana-bottom-nav" class="hana-bottom-nav fallback-nav" data-component="BLK-002" aria-label="Navegação inferior">'+bottomRoutes.map(navButton).join("")+'</nav>'}
 function syncBottomNav(){
   const n=document.getElementById("hana-bottom-nav");
@@ -25,8 +25,8 @@ function syncBottomNav(){
     const left=Math.max(0,r.left+device.clientLeft+rail),right=Math.min(window.innerWidth,r.right-device.clientLeft);
     n.style.left=left+"px";
     n.style.width=Math.max(0,right-left)+"px";
-    const vv=window.visualViewport;
-    n.style.bottom=Math.max(0,vv?window.innerHeight-vv.offsetTop-vv.height:0)+"px";
+    // Native fixed positioning follows browser chrome without a second viewport offset.
+    n.style.bottom="";
     root.style.setProperty("--hana-bottom-reserve",n.offsetHeight+"px");
   }
   n.inert=open&&desktop;

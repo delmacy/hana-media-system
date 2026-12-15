@@ -46,3 +46,9 @@ A navegação vertical, o editor, campos de entrada, diálogos e o player ficam 
 Revisão de design sobre daa14b6. No celular e tablet, o primeiro nível contém apenas a seta para a esquerda e MENU. A ação acessível continua sendo Expandir menu. No segundo nível a barra inferior sobe até o topo do painel. A mesma barra oferece Início, Catálogo, Biblioteca e Perfil, sem duplicação na lista. Ela volta ao rodapé ao recolher. O movimento respeita a preferência de redução de animações. O desktop mantém a navegação permanente e a exceção do Work Hub.
 
 Regressão em spatial-navigation-lab.smoke.mjs com toque emulado, incluindo navegação por Perfil logo após abrir, gesto sobre o atalho sem ativá-lo, retorno ao rodapé e identificação da mesma barra nos dois estados.
+
+## PG-003 · cabeçalho da obra e fixação de BLK-002
+
+Revisão da prévia em 15/12/2026 a partir de b69fced. Os quatro pedidos locais de PG-003 integram a imagem da obra a BLK-001, de uma lateral à outra. Voltar (BTN-004) mantém o contexto de origem, com Início como destino padrão. O título aparece logo abaixo, alinhado à esquerda. Busca e a marca curta hana ficam à direita. Outras páginas preservam a marca completa. [Prévia de Entre Dois Mundos a 385 px](evidence/preview/work-header-385.png).
+
+O pedido de sistema para BLK-002 vale para todas as páginas com barra inferior. O navegador fixa a barra na borda inferior sem somar o deslocamento temporário das barras do navegador. A subida intencional dos quatro atalhos ao expandir o menu continua ativa. consumer-header.smoke.mjs verifica a geometria do cabeçalho e simula a alteração da área visível na volta ao topo. O efeito das barras nativas ainda requer validação em dispositivo físico.

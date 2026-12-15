@@ -14,6 +14,32 @@ try{
   assert.ok(await p.locator('#app .body').evaluate(e=>parseFloat(getComputedStyle(e).paddingBottom)>=document.querySelector('#hana-bottom-nav').offsetHeight));
   await nav.getByRole('button',{name:'Perfil',exact:true}).click();assert.equal(await picker.inputValue(),'PG-009');
   await head.getByRole('button',{name:'Buscar',exact:true}).click();assert.equal(await picker.inputValue(),'PG-005');
+  await p.setViewportSize({width:385,height:844});
+  await picker.selectOption('PG-003');
+  const back=head.getByRole('button',{name:'Voltar',exact:true});
+  const logo=head.locator('.hana-wordmark'),title=head.locator('h1');
+  assert.equal(await logo.textContent(),'hana');
+  assert.equal(await p.locator('[data-action="return"]').count(),1);
+  const backBox=await back.boundingBox(),titleBox=await title.boundingBox(),brandBox=await logo.boundingBox();
+  assert.ok(titleBox.y>=backBox.y+backBox.height&&Math.abs(titleBox.x-backBox.x)<2,name+' heading position');
+  const art=await head.locator('.hero-illustration').boundingBox(),app=await p.locator('#app').boundingBox();
+  assert.ok(Math.abs(art.x-app.x)<1&&Math.abs(art.width-app.width)<1&&Math.abs(art.y-app.y)<1,name+' full bleed');
+  assert.ok(art.x+art.width-brandBox.x-brandBox.width<30);
+  assert.equal(await head.evaluate(el=>getComputedStyle(el).borderRadius),'0px');
+  await p.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));
+  await p.waitForFunction(()=>scrollY>0);
+  // Simulate a transient visual viewport change while the browser toolbar returns.
+  await p.evaluate(()=>{
+    Object.defineProperty(visualViewport,'height',{configurable:true,value:innerHeight-56});
+    scrollTo(0,0);
+    visualViewport.dispatchEvent(new Event('resize'));
+  });
+  await p.waitForFunction(()=>scrollY===0);
+  const top=await pinned();
+  assert.ok(Math.abs(top.bottom-top.viewport)<=1,name+' gap at top');
+  await p.evaluate(()=>{delete visualViewport.height;visualViewport.dispatchEvent(new Event('resize'))});
+  await back.click();assert.equal(await picker.inputValue(),'PG-001');
+  assert.equal(await head.locator('.hana-wordmark').textContent(),'dorama.hana.');
   await picker.selectOption('PG-004');assert.equal(await nav.count(),0);assert.equal(await head.count(),0);
   await p.setViewportSize({width:1280,height:960});await p.locator('[data-size="desktop"]').click();await picker.selectOption('PG-001');assert.ok(await nav.isVisible());assert.ok(Math.abs((await pinned()).bottom-960)<=1);await p.setViewportSize({width:390,height:844});
  }
