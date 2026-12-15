@@ -28,7 +28,7 @@ try{
  const first=page.locator('.gridworks .work').first();
  const top=await first.evaluate(el=>el.getBoundingClientRect().top-document.querySelector('#device').getBoundingClientRect().top);
  assert.ok(top<=200,'first card starts at '+top);
- await page.locator('#filter-trigger').click();
+ await page.locator('.hana-header [data-action="filters-open"]').click();
  const dialog=page.locator('#soft-filter');
  assert.ok(await dialog.isVisible());
  assert.equal(await dialog.evaluate(el=>getComputedStyle(el).opacity),'1');
@@ -39,8 +39,8 @@ try{
  assert.equal(await page.locator('.gridworks .work').count(),4);
  await page.keyboard.press('Escape');
  assert.equal(await dialog.isVisible(),false);
- await page.waitForFunction(()=>document.activeElement===document.querySelector('#filter-trigger'),undefined,{timeout:1500});
- assert.equal(await page.locator('#filter-trigger').getAttribute('aria-expanded'),'false');
+ await page.waitForFunction(()=>document.activeElement===document.querySelector('.hana-header [data-action="filters-open"]'),undefined,{timeout:1500});
+ assert.equal(await page.locator('.hana-header [data-action="filters-open"]').getAttribute('aria-expanded'),'false');
  await page.getByRole('button',{name:'Remover filtro de país'}).click();
  assert.equal(await page.locator('.gridworks .work').count(),9);
  await picker.selectOption('PG-005');
@@ -52,7 +52,7 @@ try{
  for(const size of ['small','mobile','large','tablet','desktop']){
   await page.locator('[data-size="'+size+'"]').click();await picker.selectOption('PG-002');
   assert.ok(await page.locator('#device').evaluate(el=>el.scrollWidth<=el.clientWidth+1),size+' device overflow');
-  await page.locator('#filter-trigger').click();
+  await page.locator('.hana-header [data-action="filters-open"]').click();
   const b=await dialog.boundingBox();
   assert.ok(b&&b.x>=-1&&b.y>=-1&&b.x+b.width<=1281&&b.y+b.height<=961,size+' dialog out of bounds');
   assert.equal(await dialog.evaluate(el=>el.classList.contains('side-drawer')),['tablet','desktop'].includes(size));
