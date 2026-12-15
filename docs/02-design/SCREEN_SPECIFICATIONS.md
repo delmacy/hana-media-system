@@ -48,10 +48,10 @@ TPL-002 AdminShell, BLK-101 AdminHeader, BLK-102 AdminNav, BLK-103 DataTable, BL
 |---|---|---|
 | PG-101 Central | BLK-106 OperationShortcuts | Acesso às áreas e pendências operacionais básicas; sem gráficos BI |
 | PG-102 Universos | BLK-107 UniverseManager, CARD-006 | Configurar e publicar apenas universo elegível; tema por token |
-| PG-103 Obras | BLK-108 WorkTable, BLK-103 | Listar/filtrar/cadastrar/editar; sem duplicar obra |
-| PG-104 Ficha | BLK-109 WorkEditor, BLK-110 RightsPanel | Salvar ficha sem mídia, metadados e procedência; bloquear publicação sem direitos |
-| PG-105 Episódios | BLK-111 EpisodeManager | Temporada, ordem, associação mídia, status e correções |
-| PG-106 Ingestão | BLK-112 BatchUpload, BLK-113 IngestionQueue, CARD-008 | Lote, arquivos, progresso individual, falhas/retry, retomada quando suportada |
+| PG-103 Obras | BLK-108 WorkTable, BLK-103 | Listar, filtrar, cadastrar e editar por título; código de registro autoral é opcional e não identifica a obra |
+| PG-104 Ficha | BLK-109 WorkEditor, BLK-110 RightsPanel | Ficha e procedência; exibir UUID como identificador interno distinto do código opcional de registro autoral; bloquear publicação sem direitos |
+| PG-105 Episódios | BLK-111 EpisodeManager | Navegar obra → temporadas → episódios de catálogo → mídias vinculadas; UUID independente para cada entidade e associação explícita do arquivo |
+| PG-106 Ingestão | BLK-112 BatchUpload, BLK-113 IngestionQueue, CARD-008 | Lote de arquivos vinculados a uma obra ou episódio de catálogo; progresso individual, falhas/retry, retomada quando suportada |
 | PG-107 Curadoria | BLK-114 ShelfEditor, BLK-115 PublicationPlanner | Ordenar shelves, palco, publicação integral/progressiva/programada, suspender sem deploy |
 | PG-108 Comercial | BLK-116 OfferManager, CARD-005 | Versionar preço, elegibilidade e vigência, manter contratos anteriores; auditável |
 | PG-109 Assinaturas | BLK-117 SubscriptionTable, CARD-009 | Consultar estados e operações autorizadas com motivo; não alterar pagamento arbitrariamente |
