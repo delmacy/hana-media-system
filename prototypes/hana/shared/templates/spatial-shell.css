@@ -71,3 +71,6 @@
 .spatial.home-edge #dock .rail-inner{overscroll-behavior:contain}
 
 html:has(.home-edge[data-dock="2"]){overflow:hidden}
+
+/* Let ENG-003 handle horizontal overscroll without browser history navigation. */
+html:has(.viewer.spatial),.spatial-canvas :is(.shelf,.chips){overscroll-behavior-x:contain}

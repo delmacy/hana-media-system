@@ -96,6 +96,41 @@ try{
  await phoneState(0);
  await phone.selectOption('#route-picker','PG-001');
  await phone.waitForFunction(()=>scrollY===0);
+
+ // Start on the cards, not the 16px handle. The shelf consumes its own offset first.
+ const shelf=phone.locator('#spatial-canvas .shelf').nth(1);
+ await shelf.evaluate(el=>el.scrollIntoView({block:'center'}));
+ const row=await shelf.boundingBox(), y=Math.round(row.y+row.height/2);
+ await shelf.evaluate(el=>el.scrollLeft=471);
+ const startLeft=await shelf.evaluate(el=>el.scrollLeft);
+ assert.ok(startLeft>300);
+ await swipe(95,y,80,0);
+ await phone.waitForFunction(left=>document.querySelectorAll('#spatial-canvas .shelf')[1].scrollLeft<left,startLeft,{timeout:3000});
+ await phoneState(0);
+ assert.ok(await shelf.evaluate(el=>el.scrollLeft)<startLeft);
+ // Re-enter Home to stop native fling before the independent boundary case.
+ await phone.selectOption('#route-picker','PG-003');
+ await phone.selectOption('#route-picker','PG-001');
+ await shelf.evaluate(el=>{el.scrollIntoView({block:'center'});el.scrollLeft=157});
+ assert.ok(await shelf.evaluate(el=>el.scrollLeft)>100);
+ await swipe(85,y,267,0);
+ await phoneState(1);
+ assert.equal(await shelf.evaluate(el=>el.scrollLeft),0);
+ await swipe(120,y,160,0);await phoneState(2);
+ await closeInSteps();
+ await phone.mouse.move(150,y);
+ await phone.mouse.wheel(-80,0);await phoneState(1);
+ await phone.mouse.wheel(-90,0);
+ await phone.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+ await phoneState(1);
+ await phone.mouse.down();
+ await phone.mouse.move(290,y,{steps:10});
+ assert.equal(await phone.locator('#app').getAttribute('data-dock'),'1');
+ assert.ok((await phone.locator('#dock').boundingBox()).width>100);
+ await phone.mouse.up();
+ await phoneState(2);
+ await closeInSteps();
+ await phone.evaluate(()=>scrollTo(0,0));
  const strip=phone.locator('#edge-handle');
  const initial=await strip.boundingBox();
  await swipe(12,560,0,-175);
