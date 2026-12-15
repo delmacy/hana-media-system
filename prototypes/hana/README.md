@@ -59,3 +59,7 @@ The browser-smoke job installs only the pinned Playwright dependencies from `pro
 ## Shared component architecture v0.9
 
 [Architecture](../../docs/02-design/PROTOTYPE_COMPONENT_ARCHITECTURE.md). Edit `shared/` and `sources/`, then run `node prototypes/hana/build-prototypes.mjs` from repository root. Generated active HTML files must not be edited directly. CI checks deterministic output plus browser tests and publishes the same standalone allowlist. Spectator and Spatial Lab now share the approved hybrid dock. Historical v0.2 is frozen; Soft Cinematic retains conventional comparison navigation. New labs must consume the shared component layers.
+
+## Card Anatomy Lab v1.0
+
+[Specification](../../docs/02-design/CARD_ANATOMY_LAB.md). Shared `shared/components/card-base.js` and `.css` define all four profiles. Open `card-anatomy-lab.html` to compare glow, context, size and configure decisions per element. Work, resume, episode and cast views share the same source; vertical remains review only. Generate with `node prototypes/hana/build-prototypes.mjs`; tests and Pages allowlist include the new lab.

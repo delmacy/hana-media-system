@@ -62,6 +62,8 @@ jobs:
         run: node prototypes/hana/spectator-experience.smoke.mjs
       - name: Spatial navigation lab browser smoke
         run: node prototypes/hana/spatial-navigation-lab.smoke.mjs
+      - name: Shared card anatomy browser smoke
+        run: node prototypes/hana/card-anatomy-lab.smoke.mjs
   prototype-pages-artifact:
     if: github.ref == 'refs/heads/design/hana-interactive-prototypes'
     needs: prototype-browser-smoke
@@ -81,11 +83,11 @@ jobs:
           mkdir -p _site
           cp prototypes/hana/pages-index.html _site/index.html
           cp prototypes/hana/index.html _site/legacy.html
-          for name in spectator-experience soft-cinematic glow-color-lab timed-interaction-lab spatial-navigation-lab; do
+          for name in spectator-experience soft-cinematic glow-color-lab timed-interaction-lab spatial-navigation-lab card-anatomy-lab; do
             cp "prototypes/hana/${name}.html" "_site/${name}.html"
           done
           touch _site/.nojekyll
-          test "$(find _site -maxdepth 1 -name '*.html' | wc -l)" -eq 7
+          test "$(find _site -maxdepth 1 -name '*.html' | wc -l)" -eq 8
       - name: Upload static site
         uses: actions/upload-pages-artifact@v4
         with:
