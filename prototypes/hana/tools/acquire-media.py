@@ -17,22 +17,38 @@ API = "https://commons.wikimedia.org/w/api.php"
 UA = "HANA-DesignFixture/1.0 (https://github.com/delmacy/hana-media-system; bounded photo fixture acquisition)"
 COUNTRIES = {
  "Coreia": [
-  "incategory:\"Night in Seoul\"", "incategory:\"Cityscapes of Seoul\"",
-  "Seoul street alley", "Busan coastal city", "Korean hanok village",
-  "Jeju island landscape", "Seoul cafe interior", "Korea autumn landscape",
-  "Korea cherry blossoms", "Seoul skyline sunset", "Korean palace architecture"
+  "Night in Seoul",
+  "Quality images of Seoul",
+  "Cityscapes of Seoul",
+  "Streets in Seoul",
+  "Cityscapes of Busan",
+  "Bukchon Hanok Village",
+  "Namsangol Hanok Village",
+  "Jeonju Hanok Village",
+  "Landscapes of South Korea",
+  "Landscapes of Seoraksan"
  ],
  "China": [
-  "incategory:\"Streets in Shanghai at night\"", "Shanghai street rain",
-  "Shanghai skyline night", "Hangzhou west lake landscape", "China ancient town street",
-  "Suzhou garden architecture", "Chongqing city night", "China mountain river landscape",
-  "Beijing hutong alley", "China tea garden landscape", "Shanghai cafe interior"
+  "Streets in Shanghai at night",
+  "Cityscapes in Shanghai",
+  "Streets in Shanghai",
+  "Empty streets in Shanghai",
+  "Views of Shanghai",
+  "West Lake",
+  "Views of Hangzhou",
+  "Aerial photographs of West Lake"
  ],
  "Japão": [
-  "incategory:\"Streets in Tokyo at night\"", "incategory:\"Night cityscapes in Tokyo\"",
-  "Tokyo alley street", "Kyoto street traditional", "Japan cherry blossom scenery",
-  "Japan autumn garden", "Japan coastal town", "Tokyo skyline sunset",
-  "Japan train station landscape", "Japan bamboo forest", "Kyoto garden architecture"
+  "Streets in Tokyo at night",
+  "Night cityscapes in Tokyo",
+  "Cityscapes in Tokyo",
+  "Streets in Kyoto",
+  "Streets in Higashiyama-ku, Kyoto",
+  "Sakura in Japan",
+  "Cherry trees in Japan",
+  "Bamboo forests in Japan",
+  "Sumida Park",
+  "Forests in Tokyo"
  ]
 }
 QUOTAS = {"work":10,"episode":16,"stage":4}
@@ -69,10 +85,20 @@ def read(url, limit, attempts=3):
    if attempt+1==attempts: raise
    time.sleep(3*(attempt+1))
 def query(q):
- params={"action":"query","format":"json","formatversion":"2","generator":"search","gsrnamespace":6,"gsrlimit":50,"gsrsearch":q+" filetype:bitmap","prop":"imageinfo","iiprop":"url|size|mime|sha1|extmetadata","iiurlwidth":1280,"iiextmetadatalanguage":"en","iiextmetadatafilter":"Artist|Attribution|Credit|LicenseShortName|LicenseUrl|Restrictions|Copyrighted","maxlag":5}
- result=json.loads(read(API+"?"+urlencode(params),8_000_000))
- if "error" in result: raise RuntimeError("Commons API: "+str(result["error"])[:300])
- return result.get("query",{}).get("pages",[])
+ params={"action":"query","format":"json","formatversion":"2","generator":"categorymembers","gcmtitle":"Category:"+q,"gcmnamespace":6,"gcmtype":"file","gcmlimit":50,"prop":"imageinfo","iiprop":"url|size|mime|sha1|extmetadata","iiurlwidth":1280,"iiextmetadatalanguage":"en","iiextmetadatafilter":"Artist|Attribution|Credit|LicenseShortName|LicenseUrl|Restrictions|Copyrighted","maxlag":5}
+ pages=[]
+ for batch in range(2):
+  for attempt in range(3):
+   result=json.loads(read(API+"?"+urlencode(params),8_000_000))
+   if "error" not in result: break
+   if result["error"].get("code") not in ("maxlag","ratelimited","readonly","cirrussearch-too-busy-error") or attempt==2:
+    raise RuntimeError("Commons API: "+str(result["error"])[:300])
+   time.sleep(15*(attempt+1))
+  pages.extend(result.get("query",{}).get("pages",[]))
+  continuation=result.get("continue")
+  if not continuation:break
+  params.update(continuation)
+ return pages
 def candidate(page,country,q):
  title=page.get("title","")
  ii=(page.get("imageinfo") or [{}])[0]; m=ii.get("extmetadata",{})
@@ -105,7 +131,7 @@ def acquire(c,role,n):
   im=ImageOps.exif_transpose(src).convert("RGB")
   im.thumbnail(BOX[role],Image.Resampling.LANCZOS)
   w,h=im.size
-  if min(w,h)<400: raise ValueError("decoded image too small")
+  if min(w,h)<400 or not fits({"width":w,"height":h},role): raise ValueError("decoded image too small or wrong aspect ratio")
   buf=io.BytesIO(); im.save(buf,"WEBP",quality=82,method=4); raw=buf.getvalue()
  if len(raw)>1_000_000: raise ValueError("fixture too large")
  name=f"{role}-{n:03d}.webp"; (OUT/name).write_bytes(raw)
