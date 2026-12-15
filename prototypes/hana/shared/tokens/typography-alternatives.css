@@ -1,0 +1,26 @@
+@font-face{font-family:"HANA Leckerli One";src:url("assets/fonts/leckerlione.ttf") format("truetype");font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:"HANA Berkshire Swash";src:url("assets/fonts/berkshireswash.ttf") format("truetype");font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:"HANA Bricolage Grotesque";src:url("assets/fonts/bricolagegrotesque.ttf") format("truetype");font-style:normal;font-weight:200 800;font-display:swap}
+@font-face{font-family:"HANA Syne";src:url("assets/fonts/syne.ttf") format("truetype");font-style:normal;font-weight:400 800;font-display:swap}
+@font-face{font-family:"HANA Dela Gothic One";src:url("assets/fonts/delagothicone.ttf") format("truetype");font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:"HANA Barlow Condensed";src:url("assets/fonts/barlowcondensed.ttf") format("truetype");font-style:normal;font-weight:900;font-display:swap}
+@font-face{font-family:"HANA Space Grotesk";src:url("assets/fonts/spacegrotesk.ttf") format("truetype");font-style:normal;font-weight:300 700;font-display:swap}
+@font-face{font-family:"HANA Manrope";src:url("assets/fonts/manrope.ttf") format("truetype");font-style:normal;font-weight:200 800;font-display:swap}
+/* Review-only alternatives. Active application typography is unchanged. */
+.composition-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:12px}
+.composition{display:block;min-width:0;text-align:left;padding:14px;border-radius:12px;background:var(--hana-elevated);overflow:hidden}
+.composition[aria-pressed=true]{border-color:var(--hana-primary-start);box-shadow:0 0 12px #9770e630}
+.composition .direction{display:block;font:600 11px/1.4 var(--hana-font-text);color:var(--hana-muted);margin-bottom:10px}
+.composition .wordmark{display:block;font-family:var(--cmp-menu);font-weight:var(--cmp-mw);letter-spacing:-.045em;font-size:20px;white-space:nowrap}
+.composition .wordmark b{font-family:var(--cmp-brand);font-weight:var(--cmp-bw);font-size:1.32em;color:var(--hana-primary-start);letter-spacing:0}
+.composition .heading{display:block;font-family:var(--cmp-display);font-weight:var(--cmp-dw);font-size:22px;line-height:1.12;letter-spacing:-.025em;margin:13px 0 8px;overflow-wrap:anywhere}
+.composition .description{display:block;font-family:var(--cmp-text);font-weight:400;font-size:12px;line-height:1.45;color:var(--hana-muted)}
+.composition .family-label{display:block;margin-top:10px;font:500 10px/1.4 var(--hana-font-text);color:var(--hana-primary-start)}
+.controls label{flex:1 1 150px}.controls select{max-width:100%;width:100%}
+.phone .sample-wordmark,.phone .nav span,.specimen .menu-text{font-family:var(--lab-font-menu,var(--hana-font-display));font-weight:var(--hana-weight-menu)}
+.phone .shelf h3,.specimen .card-text{font-family:var(--lab-font-card,var(--hana-font-display));font-weight:var(--hana-weight-card)}
+.phone .hero h1,.phone .shelf-title,.specimen .display{font-family:var(--hana-font-display);font-weight:var(--hana-weight-display);overflow-wrap:anywhere}
+.phone .hero p,.specimen .body-text{font-family:var(--hana-font-text);font-weight:var(--hana-weight-text)}
+.phone .sample-wordmark{font-size:clamp(17px,5vw,25px);min-width:0}
+.phone header svg{flex-shrink:0}
+@media(max-width:360px){.phone .sample-wordmark{font-size:18px}.phone .shelf-title{font-size:16px}}

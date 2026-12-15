@@ -29,6 +29,62 @@
       "source": "ofl/inter/Inter[opsz,wght].ttf",
       "git_blob": "047c92f6e2212473dc436020afed689527076d44",
       "license_file": "inter-OFL.txt"
+    },
+    {
+      "family": "Leckerli One",
+      "file": "leckerlione.ttf",
+      "source": "ofl/leckerlione/LeckerliOne-Regular.ttf",
+      "git_blob": "2295d297a1f67a18872ec7e9810379d764c2df60",
+      "license_file": "leckerlione-OFL.txt"
+    },
+    {
+      "family": "Berkshire Swash",
+      "file": "berkshireswash.ttf",
+      "source": "ofl/berkshireswash/BerkshireSwash-Regular.ttf",
+      "git_blob": "0b673f442bdb6faacc40de90f36808a38acd2b08",
+      "license_file": "berkshireswash-OFL.txt"
+    },
+    {
+      "family": "Bricolage Grotesque",
+      "file": "bricolagegrotesque.ttf",
+      "source": "ofl/bricolagegrotesque/BricolageGrotesque[opsz,wdth,wght].ttf",
+      "git_blob": "9a4ca271ff84357bb8f8830ce71b85ea3571f731",
+      "license_file": "bricolagegrotesque-OFL.txt"
+    },
+    {
+      "family": "Syne",
+      "file": "syne.ttf",
+      "source": "ofl/syne/Syne[wght].ttf",
+      "git_blob": "af1814d0f4d9d4302b57c9b0f5aab4c85847479a",
+      "license_file": "syne-OFL.txt"
+    },
+    {
+      "family": "Dela Gothic One",
+      "file": "delagothicone.ttf",
+      "source": "ofl/delagothicone/DelaGothicOne-Regular.ttf",
+      "git_blob": "258f93526667223b6fd9476258d42ace60c7bfd6",
+      "license_file": "delagothicone-OFL.txt"
+    },
+    {
+      "family": "Barlow Condensed",
+      "file": "barlowcondensed.ttf",
+      "source": "ofl/barlowcondensed/BarlowCondensed-Black.ttf",
+      "git_blob": "9afd142246dc003dd340653580df49a454aeb172",
+      "license_file": "barlowcondensed-OFL.txt"
+    },
+    {
+      "family": "Space Grotesk",
+      "file": "spacegrotesk.ttf",
+      "source": "ofl/spacegrotesk/SpaceGrotesk[wght].ttf",
+      "git_blob": "a1b2e6c26093066510a31147e7aec9abdc8d6c5e",
+      "license_file": "spacegrotesk-OFL.txt"
+    },
+    {
+      "family": "Manrope",
+      "file": "manrope.ttf",
+      "source": "ofl/manrope/Manrope[wght].ttf",
+      "git_blob": "75274da58537d6123b14f2cd0c355ad4681fc2b3",
+      "license_file": "manrope-OFL.txt"
     }
   ]
 }
