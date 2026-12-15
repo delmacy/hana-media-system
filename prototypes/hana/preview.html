@@ -191,9 +191,9 @@ html[data-intro=bottom] #intro-skip::after{content:"";position:absolute;bottom:0
 #review nav a{padding:8px 0}
 html[data-editing] :is(#app,.hana-bottom-nav) *{cursor:crosshair}
 html[data-editing] [data-inspect]{outline:2px solid #cfadff!important;outline-offset:-2px;box-shadow:0 0 0 3px #a886ed55!important}
-html[data-iconsize] #app .iconbtn svg{width:var(--preview-iconSize);height:var(--preview-iconSize)}
-html[data-iconradius] #app .iconbtn{border-radius:var(--preview-iconRadius)}
-html[data-navsize] :is(#hana-bottom-nav,#dock) button svg{width:var(--preview-navSize);height:var(--preview-navSize)}
+html[data-iconsize] #app .iconbtn:not([data-style-scope-icon-size]) svg{width:var(--preview-iconSize);height:var(--preview-iconSize)}
+html[data-iconradius] #app .iconbtn:not([data-style-scope-icon-radius]){border-radius:var(--preview-iconRadius)}
+html[data-navsize] :is(#hana-bottom-nav,#dock) button:not([data-style-scope-nav-size]) svg{width:var(--preview-navSize);height:var(--preview-navSize)}
 html[data-cardradius] #app .hana-card .hc-media{border-radius:var(--preview-cardRadius)}
 @media(max-width:1050px){.lab{gap:6px;padding:8px}.lab .spacer{display:none}.lab button{padding:6px 9px}.lab #route-picker{max-width:none}}
 @media(max-width:680px){
@@ -206,11 +206,36 @@ html[data-cardradius] #app .hana-card .hc-media{border-radius:var(--preview-card
 }
 
 html[data-treatment=soft] #app .btn:not(.secondary,.danger,:disabled),
-html[data-icon-tone=soft] #app .iconbtn:enabled{background:#382d50;color:#f3edff;border:1px solid transparent}
+html[data-icon-tone=soft] #app .iconbtn:enabled:not([data-style-scope-icon-tone]){background:#382d50;color:#f3edff;border:1px solid transparent}
 html[data-treatment=outline] #app .btn:not(.secondary,.danger,:disabled),
-html[data-icon-tone=outline] #app .iconbtn:enabled{background:#110e1acf;color:#f3edff;border:1px solid var(--hana-primary-start)}
+html[data-icon-tone=outline] #app .iconbtn:enabled:not([data-style-scope-icon-tone]){background:#110e1acf;color:#f3edff;border:1px solid var(--hana-primary-start)}
 html[data-treatment=ghost] #app .btn:not(.secondary,.danger,:disabled),
-html[data-icon-tone=ghost] #app .iconbtn:enabled{background:transparent;color:#f3edff;border:1px solid transparent}
+html[data-icon-tone=ghost] #app .iconbtn:enabled:not([data-style-scope-icon-tone]){background:transparent;color:#f3edff;border:1px solid transparent}
+#scopeLabel{margin-top:12px;color:#e3d6ff;font-weight:600}
+#review #applyScope{background:#30283f;border-color:#9276c0}
+#review.contextual #scope{font-size:13px;margin-bottom:12px}
+#review.contextual #editActions{position:sticky;bottom:-1px;background:#1b1822;padding:8px 0}
+#app [data-style-scope-radius]{border-radius:var(--scope-radius)!important}
+#app [data-style-scope-glow]:enabled{box-shadow:var(--scope-shadow)!important}
+#app [data-style-scope-button-weight]{font-weight:var(--scope-weight)!important}
+#app [data-style-scope-card-radius] .hc-media{border-radius:var(--scope-cardRadius,var(--hana-card-radius))!important}
+#app .playerpage[data-style-scope-icon-radius]:not([data-style-scope-icon-radius=auto]) .iconbtn,#app .iconbtn[data-style-scope-icon-radius]:not([data-style-scope-icon-radius=auto]){border-radius:var(--scope-iconRadius,10px)!important}
+#app .playerpage[data-style-scope-icon-size]:not([data-style-scope-icon-size=auto]) .iconbtn svg,#app .iconbtn[data-style-scope-icon-size]:not([data-style-scope-icon-size=auto]) svg{width:var(--scope-iconSize,20px)!important;height:var(--scope-iconSize,20px)!important}
+:is(#hana-bottom-nav,#dock) [data-style-scope-nav-size]:not([data-style-scope-nav-size=auto]) svg{width:var(--scope-navSize,20px)!important;height:var(--scope-navSize,20px)!important}
+#app :is([data-style-scope-treatment=soft],[data-style-scope-icon-tone=soft]):enabled{background:#382d50!important;color:#f3edff!important;border:1px solid transparent!important}
+#app :is([data-style-scope-treatment=outline],[data-style-scope-icon-tone=outline]):enabled{background:#110e1acf!important;color:#f3edff!important;border:1px solid var(--hana-primary-start)!important}
+#app :is([data-style-scope-treatment=ghost],[data-style-scope-icon-tone=ghost]):enabled{background:transparent!important;color:#f3edff!important;border:1px solid transparent!important}
+#app [data-style-scope-treatment=gradient]:enabled{background:var(--gradient-primary)!important;color:var(--hana-primary-ink)!important}
+#app [data-style-scope-card-font] .hc-title{font-family:var(--scope-cards);font-weight:var(--scope-cards-weight)}
+:is(#hana-bottom-nav,#dock) [data-style-scope-menus],:is(#hana-bottom-nav,#dock) [data-style-scope-menus] span{font-family:var(--scope-menus);font-weight:var(--scope-menus-weight)}
+#app :is([data-style-scope-display],[data-style-scope-type]):is(h1,h2,h3),#app :is([data-style-scope-display],[data-style-scope-type]) :is(h1,h2,h3,.hana-universe){font-family:var(--scope-display);font-weight:var(--scope-display-weight)}
+#app :is([data-style-scope-brand],[data-style-scope-type]) .hana-brand{font-family:var(--scope-brand);font-weight:var(--scope-brand-weight)}
+#app :is([data-style-scope-text],[data-style-scope-type]){font-family:var(--scope-text)}
+#app [data-style-scope-intro=bottom]#intro-skip svg,#app [data-style-scope-intro=bottom] #intro-skip svg{visibility:hidden}
+#app [data-style-scope-intro=bottom]#intro-skip::after,#app [data-style-scope-intro=bottom] #intro-skip::after{content:"";position:absolute;bottom:0;height:3px;background:var(--hana-primary-start);left:0;width:var(--remaining)}
+#app [data-style-scope-intro=perimeter] #intro-skip svg,#app [data-style-scope-intro=perimeter]#intro-skip svg{visibility:visible}
+#app [data-style-scope-intro=perimeter] #intro-skip::after,#app [data-style-scope-intro=perimeter]#intro-skip::after{content:none}
+@media(max-width:680px){#review.contextual #choices{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* HANA typography tokens — shared across every active generated prototype.
    Original Google Fonts files, locally hosted; licenses in assets/fonts. */
@@ -243,6 +268,13 @@ main .title{font-family:var(--hana-font-display);font-weight:var(--hana-weight-c
   <div class="review-heading"><strong id="reviewTitle">Ajustes gerais</strong>
     <button id="closeReview" aria-label="Fechar ajustes">×</button>
   </div>
+  <label id="scopeLabel">Aplicar a
+    <select id="applyScope">
+      <option value="element">Só este elemento</option>
+      <option value="family">Todos do mesmo tipo</option>
+      <option value="system">Sistema inteiro</option>
+    </select>
+  </label>
   <p id="scope"></p>
   <div id="choices"></div>
   <div id="editActions">
@@ -471,7 +503,7 @@ const presets=[
     for(const [id,text] of Object.entries(options))select.add(new Option(text,id));
     select.value=value;
     select.id="review-"+key;
-    select.onchange=refresh;
+    select.onchange=()=>changeChoice(key,select.value);
     controls[key]=select;
     label.append(select);
     label.dataset.fieldKey=key;
@@ -489,16 +521,16 @@ const presets=[
     return result;
   }
   function decorate(){
-    for(const card of root.querySelectorAll(".hana-card")){
-      card.dataset.glow=current.cards;
-      card.dataset.countryMotion=current.motion;
-    }
+    renderScopes();
     const skip=byId("intro-skip");
     if(skip)skip.style.setProperty("--remaining",(Number(skip.dataset.progress)||0)+"%");
   }
-  new MutationObserver(decorate).observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:["data-progress"]});
+  new MutationObserver(records=>{
+    if(records.some(r=>r.type==="childList"&&r.target.closest?.("#app")) )decorate();
+    for(const r of records)if(r.target.id==="intro-skip")r.target.style.setProperty("--remaining",(Number(r.target.dataset.progress)||0)+"%");
+  }).observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:["data-progress"]});
   function refresh(){
-    const draft=Object.fromEntries(Object.entries(controls).map(([key,c])=>[key,c.value]));
+    const draft=design.choices;
     current=comparing?(fixed?.choices||defaults):draft;
     const style=html.style;
     for(const [role,{name,weight}] of Object.entries(fonts(current))){
@@ -523,7 +555,7 @@ const presets=[
     byId("download").disabled=!fixed;
     byId("compare").setAttribute("aria-pressed",String(comparing));
     byId("compare").textContent=comparing?"Voltar ao rascunho":fixed?"Ver versão fixada":"Ver referência";
-    const changed=!fixed||notes.value!==fixed.notes||Object.keys(fields).some(k=>draft[k]!==fixed.choices[k]);
+    const changed=!fixed||JSON.stringify(design.overrides)!==JSON.stringify(fixed.overrides??{})||notes.value!==fixed.notes||Object.keys(fields).some(k=>draft[k]!==fixed.choices[k]);
     byId("version").textContent=comparing?(fixed?"Versão fixada":"Referência inicial"):changed?"Rascunho":"Versão fixada";
     byId("feedback").textContent="";
   }
@@ -531,7 +563,9 @@ const presets=[
     if(data?.schema!==schema||typeof data.notes!=="string"||data.notes.length>2000||
        !requiredKeys.every(k=>Object.hasOwn(data.choices??{},k))||
        !Object.entries(data.choices).every(([k,v])=>Object.hasOwn(fields,k)&&typeof v==="string"&&Object.hasOwn(fields[k][1],v)))throw Error();
-    for(const key of Object.keys(fields))controls[key].value=data.choices[key]??defaults[key];
+    validateOverrides(data.overrides??{});
+    design={choices:{...defaults,...data.choices},overrides:structuredClone(data.overrides??{})};
+    syncChoices();
     notes.value=data.notes;
     refresh();
   }
@@ -539,25 +573,25 @@ const presets=[
   notes.oninput=refresh;
   // Included inside the preview closure. The viewer itself keeps its normal event handlers.
 const targets=[
-  ["#intro-skip","Pular abertura",["intro"]],
-  [".hana-wordmark","Marca",["brand","type"]],
-  [".hana-bottom-nav button,.dock button,.edge-handle","Navegação",["menus","navSize"]],
-  [".iconbtn","Botões de ícone",["iconSize","iconRadius","iconTone"]],
-  [".hc-work","Cards de obra",["cards","cardFont","cardRadius","motion"]],
-  [".hana-card","Cards",["cards","cardFont","cardRadius"]],
-  [".btn:not(.secondary,.danger)","Botões primários",["radius","glow","buttonWeight","treatment"]],
-  [".btn,.chip,.filter-trigger","Botões e filtros",["buttonWeight","text"]],
-  ["h1,h2,h3,.hero","Títulos",["display","type"]],
-  [".playerpage,.video-top,.video-bottom","Player",["intro","iconSize","iconRadius"]],
-  ["input,select,textarea,p,span,label,button,.body","Texto geral",["text","type"]]
+  ["#intro-skip","Pular abertura",["intro"],"intro"],
+  [".hana-wordmark","Marca",["brand","type"],"brand"],
+  [".hana-bottom-nav button,.dock button,.edge-handle","Navegação",["menus","navSize"],"navigation"],
+  [".iconbtn","Botões de ícone",["iconSize","iconRadius","iconTone"],"icon"],
+  [".hc-work","Cards de obra",["cards","cardFont","cardRadius","motion"],"work"],
+  [".hana-card","Cards",["cards","cardFont","cardRadius"],"card"],
+  [".btn:not(.secondary,.danger)","Botões primários",["radius","glow","buttonWeight","treatment"],"primary"],
+  [".btn,.chip,.filter-trigger","Botões e filtros",["buttonWeight","text"],"button"],
+  ["h1,h2,h3,.hero","Títulos",["display","type"],"title"],
+  [".playerpage","Player",["intro","iconSize","iconRadius"],"player"],
+  ["input,select,textarea,p,span,label,button,.body","Texto geral",["text","type"],"text"]
 ];
 const edit=byId("editMode"),view=byId("viewMode");
 let editing=false,selected=null,before=null,highlight=null;
 function hit(target){
   if(!target.closest?.("#app,.hana-bottom-nav"))return null;
-  for(const [selector,title,keys] of targets){
+  for(const [selector,title,keys,kind] of targets){
     const element=target.closest(selector);
-    if(element)return {element,title,keys};
+    if(element)return {element,title,keys,kind};
   }
   return null;
 }
@@ -580,10 +614,9 @@ function setMode(value){
 function inspect(item){
   if(panel.open)return;
   selected=item?.element||null;
-  before=selected?{...current}:null;
+  startScope(item);
   mark(selected);
   byId("reviewTitle").textContent=item?.title||"Ajustes gerais";
-  byId("scope").textContent=item?"Estilos compartilhados entre telas. Fontes e cards afetam toda a família.":"As alterações valem para todas as telas. Fixe uma versão para recuperá-la depois.";
   byId("versions").hidden=!!item;
   byId("editActions").hidden=!item;
   for(const [key,c] of Object.entries(controls))c.parentElement.hidden=!!item&&!item.keys.includes(key);
@@ -595,10 +628,7 @@ function inspect(item){
   panel.querySelector("label:not([hidden]) select")?.focus({preventScroll:true});
 }
 function finish(apply){
-  if(before&&!apply){
-    for(const [k,v] of Object.entries(before))controls[k].value=v;
-    refresh();
-  }
+  if(before)finishScope(apply);
   panel.close();
   mark(null);
   before=null;
@@ -643,11 +673,148 @@ window.addEventListener("keydown",e=>{
     if(item){e.preventDefault();inspect(item)}
   }
 },true);
+// Broad changes replace narrower values only for the properties being edited.
+let design={choices:{...defaults},overrides:{}},subject=null,patch={};
+const scopePicker=byId("applyScope");
+function familyOf(element,kind){
+  if(element.dataset.cardType)return "card-"+element.dataset.cardType;
+  if(kind==="button")return element.matches(".chip")?"chip":element.matches(".filter-trigger")?"filter":element.matches(".danger")?"danger":"secondary";
+  if(kind==="title")return element.tagName.toLowerCase();
+  if(kind==="text")return "text-"+element.tagName.toLowerCase();
+  return kind;
+}
+// Identify the instance by route, section and action. Distinguish repeated actions within one group.
+function instance(element,family){
+  const path=[];
+  for(let el=element;el&&el!==document.body;el=el.parentElement){
+    const identity=node=>node.id||node.dataset.action||
+      (node.dataset.cardType&&node.querySelector(".hc-main")?.dataset.action)||
+      (node.matches("section")&&node.querySelector("h2")?.textContent)||
+      node.tagName+"."+Array.from(node.classList).filter(c=>!["active","selected","open","saved","mobile","small","large","tablet","viewer","spatial"].includes(c)).join(".");
+    const id=identity(el);
+    let index=0;
+    for(let prev=el.previousElementSibling;prev;prev=prev.previousElementSibling)if(identity(prev)===id)index++;
+    path.unshift(encodeURIComponent(id)+":"+index);
+    if(el===root||el.id==="hana-bottom-nav")break;
+  }
+  return family+"|"+S.route+"|"+path.join("/");
+}
+function validateOverrides(value){
+  if(!value||typeof value!=="object"||Array.isArray(value))throw Error();
+  for(const [id,props] of Object.entries(value)){
+    if(!/^[a-z][a-z0-9-]*(?:\|PG-\d{3}\|[^|]+)?$/.test(id)||Object.hasOwn(Object.prototype,id)||
+       !props||typeof props!=="object"||Array.isArray(props)||
+       !Object.entries(props).every(([key,v])=>Object.hasOwn(fields,key)&&typeof v==="string"&&Object.hasOwn(fields[key][1],v)))throw Error();
+  }
+}
+function syncChoices(){
+  const v={...design.choices};
+  if(subject&&scopePicker.value!=="system"){
+    Object.assign(v,design.overrides[subject.family]);
+    if(scopePicker.value==="element")Object.assign(v,design.overrides[subject.id]);
+  }
+  for(const [k,c] of Object.entries(controls))c.value=v[k];
+}
+function startScope(item){
+  before=item?structuredClone(design):null;
+  patch={};
+  subject=null;
+  byId("scopeLabel").hidden=!item;
+  if(item){
+    const family=familyOf(item.element,item.kind);
+    subject={family,id:instance(item.element,family)};
+    scopePicker.value="element";
+  }
+  describeScope();
+  syncChoices();
+}
+function describeScope(){
+  byId("scope").textContent=!subject?"Padrões do sistema. Fixe uma versão para recuperá-la depois.":({
+    element:"Apenas esta ocorrência em "+S.route+".",
+    family:"Mesmo tipo em todas as telas. Substitui os ajustes individuais das propriedades alteradas.",
+    system:"Todas as telas e tipos compatíveis. Apenas propriedades alteradas serão substituídas."
+  })[scopePicker.value];
+}
+function applyPatch(){
+  if(before)design=structuredClone(before);
+  const level=subject?scopePicker.value:"system";
+  const map=design.overrides;
+  for(const [key,v] of Object.entries(patch)){
+    if(level!=="element"){
+      for(const [id,props] of Object.entries(map)){
+        if(level==="family"&&id.split("|")[0]!==subject.family)continue;
+        delete props[key];
+        if(!Object.keys(props).length)delete map[id];
+      }
+    }
+    if(level==="system")design.choices[key]=v;
+    else (map[level==="family"?subject.family:subject.id]??={})[key]=v;
+  }
+  syncChoices();
+  refresh();
+}
+function changeChoice(key,value){
+  patch[key]=value;
+  applyPatch();
+}
+scopePicker.onchange=()=>{describeScope();applyPatch()};
+function finishScope(apply){
+  if(!apply)design=before;
+  subject=null;
+  patch={};
+  syncChoices();
+  refresh();
+}
+
+function renderScopes(){
+  const overrides=comparing?(fixed?.overrides??{}):design.overrides;
+  const custom=new Set(Object.keys(overrides).map(id=>id.split("|")[0]));
+  for(const el of document.querySelectorAll("[data-style-scope]")){
+    for(const name of Array.from(el.style))if(name.startsWith("--scope-"))el.style.removeProperty(name);
+    for(const key of Object.keys(el.dataset))if(key.startsWith("styleScope"))delete el.dataset[key];
+  }
+  for(const card of root.querySelectorAll(".hana-card")){
+    card.dataset.glow=current.cards;
+    card.dataset.countryMotion=current.motion;
+  }
+  if(!custom.size)return;
+  const seen=new Set();
+  for(const [selector,,,kind] of targets){
+    for(const el of document.querySelectorAll(selector)){
+      if(!el.closest("#app,.hana-bottom-nav")||seen.has(el))continue;
+      seen.add(el);
+      const family=familyOf(el,kind);
+      if(!custom.has(family))continue;
+      const values={...overrides[family],...overrides[instance(el,family)]};
+      if(!Object.keys(values).length)continue;
+      const v={...current,...values};
+      el.dataset.styleScope=family;
+      if(el.matches(".hana-card")){
+        el.dataset.glow=v.cards;
+        el.dataset.countryMotion=v.motion;
+      }
+      const put=(k,val)=>el.style.setProperty("--scope-"+k,val);
+      for(const key of Object.keys(values)){
+        el.dataset["styleScope"+key[0].toUpperCase()+key.slice(1)]=v[key];
+        if(["iconSize","iconRadius","navSize","cardRadius","radius"].includes(key)&&v[key]!=="auto")put(key,v[key]+"px");
+      }
+      if(values.glow)put("shadow","var(--hana-glow-"+v.glow+")");
+      if(values.buttonWeight)put("weight",v.buttonWeight);
+      const roles={display:"display",brand:"brand",menus:"menus",text:"text",cards:"cardFont"};
+      for(const [role,font] of Object.entries(fonts(v))){
+        if(values.type||values[roles[role]]){
+          put(role,'"HANA '+font.name+'",system-ui');
+          put(role+"-weight",font.weight);
+        }
+      }
+    }
+  }
+}
 setMode(location.hash==="#editor");
   byId("compare").onclick=()=>{comparing=!comparing;setMode(false);refresh()};
   byId("restore").onclick=()=>load(fixed);
   byId("pin").onclick=()=>{
-    fixed={schema,choices:current,notes:notes.value,fonts:fonts(current),savedAt:new Date().toISOString(),
+    fixed={schema,choices:{...current},overrides:structuredClone(design.overrides),notes:notes.value,fonts:fonts(current),savedAt:new Date().toISOString(),
       components:{"BLK-001/002":"Marca e busca no topo, navegação inferior fixa","ENG-003":"Dock híbrido","BTN-001":["glow","radius","buttonWeight","treatment"],"BTN-004":["iconSize","iconRadius","iconTone"],"ENG-004":["intro"]},
       cards:Object.fromEntries(["work","episode","artist"].map(k=>[CARD_PROFILES[k].code,CARD_PROFILES[k].ratio]))};
     refresh();
@@ -664,7 +831,7 @@ setMode(location.hash==="#editor");
     const file=e.target.files[0]; if(!file)return;
     e.target.value="";
     try{
-      if(file.size>65536)throw Error();
+      if(file.size>4194304)throw Error();
       const data=JSON.parse(await file.text());
       load(data);message("Rascunho importado. Fixe para salvar.");
     }catch{message("Arquivo incompatível. Escolha um JSON do preview v1.")}

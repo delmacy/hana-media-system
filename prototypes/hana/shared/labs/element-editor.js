@@ -1,24 +1,24 @@
 // Included inside the preview closure. The viewer itself keeps its normal event handlers.
 const targets=[
-  ["#intro-skip","Pular abertura",["intro"]],
-  [".hana-wordmark","Marca",["brand","type"]],
-  [".hana-bottom-nav button,.dock button,.edge-handle","Navegação",["menus","navSize"]],
-  [".iconbtn","Botões de ícone",["iconSize","iconRadius","iconTone"]],
-  [".hc-work","Cards de obra",["cards","cardFont","cardRadius","motion"]],
-  [".hana-card","Cards",["cards","cardFont","cardRadius"]],
-  [".btn:not(.secondary,.danger)","Botões primários",["radius","glow","buttonWeight","treatment"]],
-  [".btn,.chip,.filter-trigger","Botões e filtros",["buttonWeight","text"]],
-  ["h1,h2,h3,.hero","Títulos",["display","type"]],
-  [".playerpage,.video-top,.video-bottom","Player",["intro","iconSize","iconRadius"]],
-  ["input,select,textarea,p,span,label,button,.body","Texto geral",["text","type"]]
+  ["#intro-skip","Pular abertura",["intro"],"intro"],
+  [".hana-wordmark","Marca",["brand","type"],"brand"],
+  [".hana-bottom-nav button,.dock button,.edge-handle","Navegação",["menus","navSize"],"navigation"],
+  [".iconbtn","Botões de ícone",["iconSize","iconRadius","iconTone"],"icon"],
+  [".hc-work","Cards de obra",["cards","cardFont","cardRadius","motion"],"work"],
+  [".hana-card","Cards",["cards","cardFont","cardRadius"],"card"],
+  [".btn:not(.secondary,.danger)","Botões primários",["radius","glow","buttonWeight","treatment"],"primary"],
+  [".btn,.chip,.filter-trigger","Botões e filtros",["buttonWeight","text"],"button"],
+  ["h1,h2,h3,.hero","Títulos",["display","type"],"title"],
+  [".playerpage","Player",["intro","iconSize","iconRadius"],"player"],
+  ["input,select,textarea,p,span,label,button,.body","Texto geral",["text","type"],"text"]
 ];
 const edit=byId("editMode"),view=byId("viewMode");
 let editing=false,selected=null,before=null,highlight=null;
 function hit(target){
   if(!target.closest?.("#app,.hana-bottom-nav"))return null;
-  for(const [selector,title,keys] of targets){
+  for(const [selector,title,keys,kind] of targets){
     const element=target.closest(selector);
-    if(element)return {element,title,keys};
+    if(element)return {element,title,keys,kind};
   }
   return null;
 }
@@ -41,10 +41,9 @@ function setMode(value){
 function inspect(item){
   if(panel.open)return;
   selected=item?.element||null;
-  before=selected?{...current}:null;
+  startScope(item);
   mark(selected);
   byId("reviewTitle").textContent=item?.title||"Ajustes gerais";
-  byId("scope").textContent=item?"Estilos compartilhados entre telas. Fontes e cards afetam toda a família.":"As alterações valem para todas as telas. Fixe uma versão para recuperá-la depois.";
   byId("versions").hidden=!!item;
   byId("editActions").hidden=!item;
   for(const [key,c] of Object.entries(controls))c.parentElement.hidden=!!item&&!item.keys.includes(key);
@@ -56,10 +55,7 @@ function inspect(item){
   panel.querySelector("label:not([hidden]) select")?.focus({preventScroll:true});
 }
 function finish(apply){
-  if(before&&!apply){
-    for(const [k,v] of Object.entries(before))controls[k].value=v;
-    refresh();
-  }
+  if(before)finishScope(apply);
   panel.close();
   mark(null);
   before=null;
@@ -104,4 +100,5 @@ window.addEventListener("keydown",e=>{
     if(item){e.preventDefault();inspect(item)}
   }
 },true);
+/* @include shared/labs/style-scopes.js */
 setMode(location.hash==="#editor");

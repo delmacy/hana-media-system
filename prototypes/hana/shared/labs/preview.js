@@ -36,7 +36,7 @@
     for(const [id,text] of Object.entries(options))select.add(new Option(text,id));
     select.value=value;
     select.id="review-"+key;
-    select.onchange=refresh;
+    select.onchange=()=>changeChoice(key,select.value);
     controls[key]=select;
     label.append(select);
     label.dataset.fieldKey=key;
@@ -54,16 +54,16 @@
     return result;
   }
   function decorate(){
-    for(const card of root.querySelectorAll(".hana-card")){
-      card.dataset.glow=current.cards;
-      card.dataset.countryMotion=current.motion;
-    }
+    renderScopes();
     const skip=byId("intro-skip");
     if(skip)skip.style.setProperty("--remaining",(Number(skip.dataset.progress)||0)+"%");
   }
-  new MutationObserver(decorate).observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:["data-progress"]});
+  new MutationObserver(records=>{
+    if(records.some(r=>r.type==="childList"&&r.target.closest?.("#app")) )decorate();
+    for(const r of records)if(r.target.id==="intro-skip")r.target.style.setProperty("--remaining",(Number(r.target.dataset.progress)||0)+"%");
+  }).observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:["data-progress"]});
   function refresh(){
-    const draft=Object.fromEntries(Object.entries(controls).map(([key,c])=>[key,c.value]));
+    const draft=design.choices;
     current=comparing?(fixed?.choices||defaults):draft;
     const style=html.style;
     for(const [role,{name,weight}] of Object.entries(fonts(current))){
@@ -88,7 +88,7 @@
     byId("download").disabled=!fixed;
     byId("compare").setAttribute("aria-pressed",String(comparing));
     byId("compare").textContent=comparing?"Voltar ao rascunho":fixed?"Ver versão fixada":"Ver referência";
-    const changed=!fixed||notes.value!==fixed.notes||Object.keys(fields).some(k=>draft[k]!==fixed.choices[k]);
+    const changed=!fixed||JSON.stringify(design.overrides)!==JSON.stringify(fixed.overrides??{})||notes.value!==fixed.notes||Object.keys(fields).some(k=>draft[k]!==fixed.choices[k]);
     byId("version").textContent=comparing?(fixed?"Versão fixada":"Referência inicial"):changed?"Rascunho":"Versão fixada";
     byId("feedback").textContent="";
   }
@@ -96,7 +96,9 @@
     if(data?.schema!==schema||typeof data.notes!=="string"||data.notes.length>2000||
        !requiredKeys.every(k=>Object.hasOwn(data.choices??{},k))||
        !Object.entries(data.choices).every(([k,v])=>Object.hasOwn(fields,k)&&typeof v==="string"&&Object.hasOwn(fields[k][1],v)))throw Error();
-    for(const key of Object.keys(fields))controls[key].value=data.choices[key]??defaults[key];
+    validateOverrides(data.overrides??{});
+    design={choices:{...defaults,...data.choices},overrides:structuredClone(data.overrides??{})};
+    syncChoices();
     notes.value=data.notes;
     refresh();
   }
@@ -106,7 +108,7 @@
   byId("compare").onclick=()=>{comparing=!comparing;setMode(false);refresh()};
   byId("restore").onclick=()=>load(fixed);
   byId("pin").onclick=()=>{
-    fixed={schema,choices:current,notes:notes.value,fonts:fonts(current),savedAt:new Date().toISOString(),
+    fixed={schema,choices:{...current},overrides:structuredClone(design.overrides),notes:notes.value,fonts:fonts(current),savedAt:new Date().toISOString(),
       components:{"BLK-001/002":"Marca e busca no topo, navegação inferior fixa","ENG-003":"Dock híbrido","BTN-001":["glow","radius","buttonWeight","treatment"],"BTN-004":["iconSize","iconRadius","iconTone"],"ENG-004":["intro"]},
       cards:Object.fromEntries(["work","episode","artist"].map(k=>[CARD_PROFILES[k].code,CARD_PROFILES[k].ratio]))};
     refresh();
@@ -123,7 +125,7 @@
     const file=e.target.files[0]; if(!file)return;
     e.target.value="";
     try{
-      if(file.size>65536)throw Error();
+      if(file.size>4194304)throw Error();
       const data=JSON.parse(await file.text());
       load(data);message("Rascunho importado. Fixe para salvar.");
     }catch{message("Arquivo incompatível. Escolha um JSON do preview v1.")}

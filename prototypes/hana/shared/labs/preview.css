@@ -35,9 +35,9 @@ html[data-intro=bottom] #intro-skip::after{content:"";position:absolute;bottom:0
 #review nav a{padding:8px 0}
 html[data-editing] :is(#app,.hana-bottom-nav) *{cursor:crosshair}
 html[data-editing] [data-inspect]{outline:2px solid #cfadff!important;outline-offset:-2px;box-shadow:0 0 0 3px #a886ed55!important}
-html[data-iconsize] #app .iconbtn svg{width:var(--preview-iconSize);height:var(--preview-iconSize)}
-html[data-iconradius] #app .iconbtn{border-radius:var(--preview-iconRadius)}
-html[data-navsize] :is(#hana-bottom-nav,#dock) button svg{width:var(--preview-navSize);height:var(--preview-navSize)}
+html[data-iconsize] #app .iconbtn:not([data-style-scope-icon-size]) svg{width:var(--preview-iconSize);height:var(--preview-iconSize)}
+html[data-iconradius] #app .iconbtn:not([data-style-scope-icon-radius]){border-radius:var(--preview-iconRadius)}
+html[data-navsize] :is(#hana-bottom-nav,#dock) button:not([data-style-scope-nav-size]) svg{width:var(--preview-navSize);height:var(--preview-navSize)}
 html[data-cardradius] #app .hana-card .hc-media{border-radius:var(--preview-cardRadius)}
 @media(max-width:1050px){.lab{gap:6px;padding:8px}.lab .spacer{display:none}.lab button{padding:6px 9px}.lab #route-picker{max-width:none}}
 @media(max-width:680px){
@@ -50,8 +50,33 @@ html[data-cardradius] #app .hana-card .hc-media{border-radius:var(--preview-card
 }
 
 html[data-treatment=soft] #app .btn:not(.secondary,.danger,:disabled),
-html[data-icon-tone=soft] #app .iconbtn:enabled{background:#382d50;color:#f3edff;border:1px solid transparent}
+html[data-icon-tone=soft] #app .iconbtn:enabled:not([data-style-scope-icon-tone]){background:#382d50;color:#f3edff;border:1px solid transparent}
 html[data-treatment=outline] #app .btn:not(.secondary,.danger,:disabled),
-html[data-icon-tone=outline] #app .iconbtn:enabled{background:#110e1acf;color:#f3edff;border:1px solid var(--hana-primary-start)}
+html[data-icon-tone=outline] #app .iconbtn:enabled:not([data-style-scope-icon-tone]){background:#110e1acf;color:#f3edff;border:1px solid var(--hana-primary-start)}
 html[data-treatment=ghost] #app .btn:not(.secondary,.danger,:disabled),
-html[data-icon-tone=ghost] #app .iconbtn:enabled{background:transparent;color:#f3edff;border:1px solid transparent}
+html[data-icon-tone=ghost] #app .iconbtn:enabled:not([data-style-scope-icon-tone]){background:transparent;color:#f3edff;border:1px solid transparent}
+#scopeLabel{margin-top:12px;color:#e3d6ff;font-weight:600}
+#review #applyScope{background:#30283f;border-color:#9276c0}
+#review.contextual #scope{font-size:13px;margin-bottom:12px}
+#review.contextual #editActions{position:sticky;bottom:-1px;background:#1b1822;padding:8px 0}
+#app [data-style-scope-radius]{border-radius:var(--scope-radius)!important}
+#app [data-style-scope-glow]:enabled{box-shadow:var(--scope-shadow)!important}
+#app [data-style-scope-button-weight]{font-weight:var(--scope-weight)!important}
+#app [data-style-scope-card-radius] .hc-media{border-radius:var(--scope-cardRadius,var(--hana-card-radius))!important}
+#app .playerpage[data-style-scope-icon-radius]:not([data-style-scope-icon-radius=auto]) .iconbtn,#app .iconbtn[data-style-scope-icon-radius]:not([data-style-scope-icon-radius=auto]){border-radius:var(--scope-iconRadius,10px)!important}
+#app .playerpage[data-style-scope-icon-size]:not([data-style-scope-icon-size=auto]) .iconbtn svg,#app .iconbtn[data-style-scope-icon-size]:not([data-style-scope-icon-size=auto]) svg{width:var(--scope-iconSize,20px)!important;height:var(--scope-iconSize,20px)!important}
+:is(#hana-bottom-nav,#dock) [data-style-scope-nav-size]:not([data-style-scope-nav-size=auto]) svg{width:var(--scope-navSize,20px)!important;height:var(--scope-navSize,20px)!important}
+#app :is([data-style-scope-treatment=soft],[data-style-scope-icon-tone=soft]):enabled{background:#382d50!important;color:#f3edff!important;border:1px solid transparent!important}
+#app :is([data-style-scope-treatment=outline],[data-style-scope-icon-tone=outline]):enabled{background:#110e1acf!important;color:#f3edff!important;border:1px solid var(--hana-primary-start)!important}
+#app :is([data-style-scope-treatment=ghost],[data-style-scope-icon-tone=ghost]):enabled{background:transparent!important;color:#f3edff!important;border:1px solid transparent!important}
+#app [data-style-scope-treatment=gradient]:enabled{background:var(--gradient-primary)!important;color:var(--hana-primary-ink)!important}
+#app [data-style-scope-card-font] .hc-title{font-family:var(--scope-cards);font-weight:var(--scope-cards-weight)}
+:is(#hana-bottom-nav,#dock) [data-style-scope-menus],:is(#hana-bottom-nav,#dock) [data-style-scope-menus] span{font-family:var(--scope-menus);font-weight:var(--scope-menus-weight)}
+#app :is([data-style-scope-display],[data-style-scope-type]):is(h1,h2,h3),#app :is([data-style-scope-display],[data-style-scope-type]) :is(h1,h2,h3,.hana-universe){font-family:var(--scope-display);font-weight:var(--scope-display-weight)}
+#app :is([data-style-scope-brand],[data-style-scope-type]) .hana-brand{font-family:var(--scope-brand);font-weight:var(--scope-brand-weight)}
+#app :is([data-style-scope-text],[data-style-scope-type]){font-family:var(--scope-text)}
+#app [data-style-scope-intro=bottom]#intro-skip svg,#app [data-style-scope-intro=bottom] #intro-skip svg{visibility:hidden}
+#app [data-style-scope-intro=bottom]#intro-skip::after,#app [data-style-scope-intro=bottom] #intro-skip::after{content:"";position:absolute;bottom:0;height:3px;background:var(--hana-primary-start);left:0;width:var(--remaining)}
+#app [data-style-scope-intro=perimeter] #intro-skip svg,#app [data-style-scope-intro=perimeter]#intro-skip svg{visibility:visible}
+#app [data-style-scope-intro=perimeter] #intro-skip::after,#app [data-style-scope-intro=perimeter]#intro-skip::after{content:none}
+@media(max-width:680px){#review.contextual #choices{grid-template-columns:repeat(2,minmax(0,1fr))}}
