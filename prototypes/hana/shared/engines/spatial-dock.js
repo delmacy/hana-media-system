@@ -107,6 +107,29 @@ function bindCanvasScroll(canvas){
     if(pressure>=36){stepped=true;setDock(dockStep(S.dock,1))}
   },{passive:false});
 }
-function bindDock(){const d=document.getElementById("dock"),edge=document.getElementById("edge-handle");if(!d||!edge)return;bindCanvasScroll(document.getElementById("spatial-canvas"));dockDrag=null;dockDesktop=desktopDockMode();setDock(S.dock);for(const el of [edge,d]){el.addEventListener("pointerdown",e=>{if(e.button!==0||!e.isPrimary||document.querySelector("dialog[open]"))return;dockDrag={el,id:e.pointerId,x:e.clientX,y:e.clientY,level:S.dock,start:performance.now(),locked:false,vertical:false};if(el===edge)el.setPointerCapture(e.pointerId);});el.addEventListener("pointermove",e=>{const g=dockDrag;if(!g||g.el!==el||g.id!==e.pointerId||g.vertical)return;const dx=e.clientX-g.x,dy=e.clientY-g.y;if(!g.locked){if(Math.abs(dy)>12&&Math.abs(dy)>Math.abs(dx)){g.vertical=true;return}if(Math.abs(dx)<10||Math.abs(dx)<1.5*Math.abs(dy))return;g.locked=true;root.classList.add("dragging");el.setPointerCapture(e.pointerId)}const b=bounds(),lo=dockStep(g.level,-1),hi=dockStep(g.level,1),raw=b[g.level]+dx;const w=raw<b[lo]?b[lo]+Math.max(-8,(raw-b[lo])*.15):raw>b[hi]?b[hi]+Math.min(8,(raw-b[hi])*.15):raw;applyDockVisual(w);e.preventDefault()});const finish=(e,cancel)=>{const g=dockDrag;if(!g||g.el!==el||g.id!==e.pointerId)return;dockDrag=null;if(!g.locked){if(g.vertical)suppressClickUntil=performance.now()+350;return}const dx=e.clientX-g.x,b=bounds(),dir=dx>=0?1:-1,target=dockStep(g.level,dir),distance=Math.abs(b[target]-b[g.level]),velocity=Math.abs(dx)/Math.max(1,performance.now()-g.start),threshold=Math.min(64,Math.max(26,distance*.32));const commit=!cancel&&target!==g.level&&(Math.abs(dx)>=threshold||(Math.abs(dx)>=22&&velocity>.55));suppressClickUntil=performance.now()+350;setDock(commit?target:g.level,commit&&target<g.level);if(e.cancelable)e.preventDefault()};el.addEventListener("pointerup",e=>finish(e,false));el.addEventListener("pointercancel",e=>finish(e,true));el.addEventListener("lostpointercapture",e=>{if(e.target===el)finish(e,true)})}}
+// A browser may suppress the synthetic click immediately after a fling.
+// Only handle stationary, single-finger taps on the docked shortcuts.
+function bindDockShortcuts(dock){
+  let tap=null;
+  dock.addEventListener("touchstart",e=>{
+    const button=e.target.closest("#hana-bottom-nav button");
+    tap=button&&e.touches.length===1&&!document.documentElement.hasAttribute("data-editing")
+      ?{button,start:e.touches[0]}:null;
+  },{passive:true});
+  dock.addEventListener("touchmove",e=>{
+    if(!tap)return;
+    const p=e.touches[0];
+    if(Math.hypot(p.clientX-tap.start.clientX,p.clientY-tap.start.clientY)>8)tap=null;
+  },{passive:true});
+  dock.addEventListener("touchcancel",()=>tap=null);
+  dock.addEventListener("touchend",e=>{
+    const hit=tap;
+    tap=null;
+    if(!hit||!e.cancelable||S.dock!==2||!dock.contains(hit.button))return;
+    e.preventDefault();
+    hit.button.click();
+  },{passive:false});
+}
+function bindDock(){const d=document.getElementById("dock"),edge=document.getElementById("edge-handle");if(!d||!edge)return;bindCanvasScroll(document.getElementById("spatial-canvas"));bindDockShortcuts(d);dockDrag=null;dockDesktop=desktopDockMode();setDock(S.dock);for(const el of [edge,d]){el.addEventListener("pointerdown",e=>{if(e.button!==0||!e.isPrimary||document.querySelector("dialog[open]"))return;dockDrag={el,id:e.pointerId,x:e.clientX,y:e.clientY,level:S.dock,start:performance.now(),locked:false,vertical:false};if(el===edge)el.setPointerCapture(e.pointerId);});el.addEventListener("pointermove",e=>{const g=dockDrag;if(!g||g.el!==el||g.id!==e.pointerId||g.vertical)return;const dx=e.clientX-g.x,dy=e.clientY-g.y;if(!g.locked){if(Math.abs(dy)>12&&Math.abs(dy)>Math.abs(dx)){g.vertical=true;return}if(Math.abs(dx)<10||Math.abs(dx)<1.5*Math.abs(dy))return;g.locked=true;root.classList.add("dragging");el.setPointerCapture(e.pointerId)}const b=bounds(),lo=dockStep(g.level,-1),hi=dockStep(g.level,1),raw=b[g.level]+dx;const w=raw<b[lo]?b[lo]+Math.max(-8,(raw-b[lo])*.15):raw>b[hi]?b[hi]+Math.min(8,(raw-b[hi])*.15):raw;applyDockVisual(w);e.preventDefault()});const finish=(e,cancel)=>{const g=dockDrag;if(!g||g.el!==el||g.id!==e.pointerId)return;dockDrag=null;if(!g.locked){if(g.vertical)suppressClickUntil=performance.now()+350;return}const dx=e.clientX-g.x,b=bounds(),dir=dx>=0?1:-1,target=dockStep(g.level,dir),distance=Math.abs(b[target]-b[g.level]),velocity=Math.abs(dx)/Math.max(1,performance.now()-g.start),threshold=Math.min(64,Math.max(26,distance*.32));const commit=!cancel&&target!==g.level&&(Math.abs(dx)>=threshold||(Math.abs(dx)>=22&&velocity>.55));suppressClickUntil=performance.now()+350;setDock(commit?target:g.level,commit&&target<g.level);if(e.cancelable)e.preventDefault()};el.addEventListener("pointerup",e=>finish(e,false));el.addEventListener("pointercancel",e=>finish(e,true));el.addEventListener("lostpointercapture",e=>{if(e.target===el)finish(e,true)})}}
 const dockObserver=new ResizeObserver(()=>{if(!dockDrag)updateDockMode()});dockObserver.observe(device);dockObserver.observe(document.querySelector(".lab"));
 window.addEventListener("scroll",dockGeometry,{passive:true});window.addEventListener("resize",()=>{if(!dockDrag)updateDockMode();dockGeometry();syncIntro()});
