@@ -8,6 +8,14 @@
 .hc-country svg{width:16px;height:11px;flex-shrink:0;border-radius:2px}
 .hc-country-name{display:block;width:max-content;max-width:110px;overflow:hidden;animation:hana-country-cycle var(--hc-country-period) infinite}
 .hc-country-name>span{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* PG-003 · Depois da Chuva, related works. Keep the flag stationary. */
+.gentle-country[data-country-motion=on] .hc-country-name{
+  animation-name:hana-country-gentle;animation-duration:7s;animation-timing-function:ease-in-out
+}
+@keyframes hana-country-gentle{
+  0%,43%,100%{max-width:6ch;opacity:1}
+  50%,93%{max-width:0;opacity:0}
+}
 @keyframes hana-country-cycle{0%,47%{max-width:110px;opacity:1}50%,97%{max-width:0;opacity:0}100%{max-width:110px;opacity:1}}
 .hana-card[data-country-motion=off] .hc-country-name{animation:none;max-width:110px;opacity:1}
 @media(prefers-reduced-motion:reduce){.hc-country-name{animation:none!important;max-width:110px;opacity:1}}

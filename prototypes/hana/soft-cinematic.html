@@ -44,6 +44,14 @@ body{font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",san
 .hc-country svg{width:16px;height:11px;flex-shrink:0;border-radius:2px}
 .hc-country-name{display:block;width:max-content;max-width:110px;overflow:hidden;animation:hana-country-cycle var(--hc-country-period) infinite}
 .hc-country-name>span{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* PG-003 · Depois da Chuva, related works. Keep the flag stationary. */
+.gentle-country[data-country-motion=on] .hc-country-name{
+  animation-name:hana-country-gentle;animation-duration:7s;animation-timing-function:ease-in-out
+}
+@keyframes hana-country-gentle{
+  0%,43%,100%{max-width:6ch;opacity:1}
+  50%,93%{max-width:0;opacity:0}
+}
 @keyframes hana-country-cycle{0%,47%{max-width:110px;opacity:1}50%,97%{max-width:0;opacity:0}100%{max-width:110px;opacity:1}}
 .hana-card[data-country-motion=off] .hc-country-name{animation:none;max-width:110px;opacity:1}
 @media(prefers-reduced-motion:reduce){.hc-country-name{animation:none!important;max-width:110px;opacity:1}}
@@ -184,7 +192,7 @@ function CardBase(type,d,o={}){
 document.addEventListener("click",e=>{const button=e.target.closest("[data-card-context]");if(!button)return;const card=button.closest(".hana-card"),open=card.dataset.context!=="open";card.dataset.context=open?"open":"closed";button.setAttribute("aria-expanded",String(open));card.querySelector(".hc-detail").hidden=!open;});
 function fixtureWork(i){const w=works[i],film=i===4,watched=i===0?36:i===3?62:0;return {title:w[0],country:w[1],genre:w[2],rating:["4,8","4,6","4,7","4,9"][i%4],views:[128,96,42,185][i%4]+" mil",status:i===7?"Em breve":"Disponível",available:i!==7,progress:watched,length:film?"1h 48min":(12+i%3*4)+" eps",synopsis:"Uma história fictícia sobre encontros, escolhas e recomeços.",year:"2026",quality:"HD · 16+",saveAction:"save:"+i,saved:S.saved.has(i),action:"work:"+i,media:scene(w,i)}}
 function art(w,wide=false,progress=0){return '<div class="art" style="--a:'+w[3]+';--b:'+w[4]+'">'+scene(w,works.indexOf(w),wide)+'</div>'}
-function card(i,wide=false){const d=fixtureWork(i);if(wide)return CardBase("episode",{...d,title:d.title+" · EP 03",duration:"45 min",status:"Continuar",media:scene(works[i],i,true),progress:d.progress||36,action:"resume:"+i,label:"Retomar "+d.title},{className:"work wide",glow:"selection"});return CardBase("work",d,{className:"work",placement:S.layout==="lista"&&S.route==="PG-002"?"outside":"inside",glow:"selection"})}
+function card(i,wide=false){const d=fixtureWork(i);if(wide)return CardBase("episode",{...d,title:d.title+" · EP 03",duration:"45 min",status:"Continuar",media:scene(works[i],i,true),progress:d.progress||36,action:"resume:"+i,label:"Retomar "+d.title},{className:"work wide",glow:"selection"});return CardBase("work",d,{className:S.route==="PG-003"&&i===1?"work gentle-country":"work",placement:S.layout==="lista"&&S.route==="PG-002"?"outside":"inside",glow:"selection"})}
 function countryChips(){return '<div class="chips" aria-label="País">'+["Todos","Coreia","China","Japão"].map(c=>'<button class="chip '+(S.country===c?"active":"")+'" data-action="country:'+c+'">'+c+'</button>').join("")+'</div>'}
 function matching(){return works.map((w,i)=>i).filter(i=>(S.country==="Todos"||works[i][1]===S.country)&&(S.genre==="Todos"||works[i][2]===S.genre))}
 function shelf(title,ids,wide=false){return '<section class="section"><div class="section-head"><h2>'+esc(title)+'</h2>'+ib("chevron","Ver catálogo","nav:PG-002","bare")+'</div><div class="shelf">'+ids.map(i=>card(i,wide)).join("")+'</div></section>'}

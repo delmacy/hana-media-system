@@ -11,6 +11,9 @@ try{
  await page.locator('[data-size="mobile"]').click();await picker.selectOption('PG-001');
  const dock=page.locator('#dock'),edge=page.locator('#edge-handle'),state=()=>page.locator('#app').getAttribute('data-dock');
  await page.waitForFunction(()=>document.querySelector('#app').dataset.dock==='0');assert.ok(await edge.isVisible());
+ await edge.click();assert.equal(await state(),'2');assert.ok(await dock.isVisible());
+ await page.keyboard.press('Escape');assert.equal(await state(),'0');
+ await picker.selectOption('PG-002');
  await edge.click();assert.equal(await state(),'1');assert.ok(await dock.isVisible());
  assert.ok(Math.abs((await dock.boundingBox()).width-63)<=1);
  await dock.getByRole('button',{name:'Expandir menu',exact:true}).click();assert.equal(await state(),'2');

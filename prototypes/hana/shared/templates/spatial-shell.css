@@ -57,3 +57,17 @@
 .work-hub-menu[data-desktop="true"] .edge-handle:hover{background:var(--hana-interactive)}
 .work-hub-menu[data-desktop="true"] .edge-handle::before{content:none}
 .work-hub-menu[data-desktop="true"] .edge-handle svg{display:block;width:24px;height:24px;margin:0;color:inherit}
+
+/* PG-001: anchor the gesture strip to the simulated viewport, outside the scrolling canvas. */
+.spatial.home-edge .edge-handle,.spatial.home-edge #dock{
+  position:fixed;left:var(--home-left);top:var(--home-top);
+  height:calc(100dvh - var(--home-top) - var(--hana-bottom-reserve,64px))
+}
+.spatial.home-edge .edge-handle{width:16px;touch-action:pan-y pinch-zoom}
+.spatial.home-edge .edge-handle::before{width:4px;height:64px;border-radius:0 6px 6px 0}
+.spatial.home-edge .edge-handle:focus-visible{width:44px}
+.spatial.home-edge .spatial-canvas .top{padding-left:20px}
+.spatial.home-edge #dock{height:calc(100dvh - var(--home-top))}
+.spatial.home-edge #dock .rail-inner{overscroll-behavior:contain}
+.spatial.home-edge #dock [data-action="dock-forward"]{display:none}
+html:has(.home-edge[data-dock="2"]){overflow:hidden}
