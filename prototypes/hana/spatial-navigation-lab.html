@@ -109,7 +109,31 @@ body>.hana-bottom-nav{position:fixed;bottom:0;left:0;display:grid;grid-template-
   padding:4px var(--hub-inset);background:transparent;border:0;display:flex;align-items:center
 }
 .app .work-mast .top .iconbtn{background:#0c0a1580;border:1px solid #ffffff26;color:white}
-.app .work-mast .hana-wordmark{margin-left:6px;font-size:clamp(26px,4cqw,36px)}
+.app .work-mast .top [data-action="nav:PG-005"]{
+  background:transparent;border:0;border-radius:0;opacity:.68
+}
+.app .work-mast .top [data-action="nav:PG-005"]:is(:hover,:focus-visible,:active){opacity:1}
+.app .work-mast .hana-wordmark{margin-left:clamp(16px,2.5cqw,36px);font-size:clamp(26px,4cqw,36px)}
+/* Reserve the full word so the search target stays put during typing. */
+@media(prefers-reduced-motion:no-preference){
+  .work-mast .top [data-action="nav:PG-005"]{transition:opacity 160ms ease}
+  html:not([data-editing]) .work-mast .hana-brand>span{
+    animation:var(--hub-glyph) 6s steps(1,end) infinite
+  }
+  .work-mast .hana-brand>span:nth-child(1){--hub-glyph:hub-h}
+  .work-mast .hana-brand>span:nth-child(2){--hub-glyph:hub-a}
+  .work-mast .hana-brand>span:nth-child(3){--hub-glyph:hub-n}
+  .work-mast .hana-brand>span:nth-child(4){--hub-glyph:hub-last-a}
+  .work-mast .hana-brand>span:last-child{--hub-glyph:hub-dot}
+}
+@keyframes hub-h{0%,94%,100%{opacity:0}3%{opacity:1}}
+@keyframes hub-a{0%,92%,100%{opacity:0}6%{opacity:1}}
+@keyframes hub-n{0%,90%,100%{opacity:0}9%{opacity:1}}
+@keyframes hub-last-a{0%,88%,100%{opacity:0}12%{opacity:1}}
+@keyframes hub-dot{
+  0%,23%,39%,55%,71%,86%,100%{opacity:0}
+  15%,31%,47%,63%,79%{opacity:1}
+}
 .app .work-mast h1{margin:6px var(--hub-inset) 0;max-width:24ch;text-wrap:balance;overflow-wrap:anywhere;text-shadow:0 2px 10px #0009}
 .app .work-mast .hero-copy{padding:0 var(--hub-inset);max-width:680px}
 .app .work-mast .tag.ok{background:transparent}
@@ -422,7 +446,7 @@ function hubHeader(){
     '<div class="hero-illustration" aria-hidden="true">'+scene(w,S.work,true,"stage")+'</div>'+
     '<div class="work-heading"><div class="top">'+ib("back","Voltar","return","bare")+
     '<div class="spacer"></div>'+ib("search","Buscar","nav:PG-005","bare")+
-    '<span class="logo hana-wordmark"><span class="hana-brand">hana</span></span></div>'+
+    '<span class="logo hana-wordmark" role="img" aria-label="hana."><span class="hana-brand" aria-hidden="true"><span>h</span><span>a</span><span>n</span><span>a</span><span>.</span></span></span></div>'+
     '<h1>'+esc(w[0])+'</h1></div>'+
     '<div class="hero-copy"><span class="tag ok">Disponível · fixture</span><p>'+esc(w[1]+" · "+w[2])+' · '+seasonLabel(S.work)+' · produção concluída</p><div class="actions">'+btn("Assistir / continuar","nav:PG-004","play")+ib("bookmark","Salvar obra","save:"+S.work,S.saved.has(S.work)?"active":"")+ib("share","Compartilhar","mock:Link ilustrativo")+'</div></div></header>'
 }

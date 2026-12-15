@@ -49,7 +49,7 @@ Regressão em spatial-navigation-lab.smoke.mjs com toque emulado, incluindo nave
 
 ## PG-003 · cabeçalho da obra e fixação de BLK-002
 
-Revisão da prévia em 15/12/2026 a partir de b69fced. Os quatro pedidos locais de PG-003 integram a imagem da obra a BLK-001, de uma lateral à outra. Voltar (BTN-004) mantém o contexto de origem, com Início como destino padrão. O título aparece logo abaixo, alinhado à esquerda. Busca e a marca curta hana ficam à direita. Outras páginas preservam a marca completa. [Prévia de Entre Dois Mundos a 385 px](evidence/preview/work-header-385.png).
+Revisão da prévia em 15/12/2026 a partir de b69fced. Os quatro pedidos locais de PG-003 integram a imagem da obra a BLK-001, de uma lateral à outra. Voltar (BTN-004) mantém o contexto de origem, com Início como destino padrão. O título aparece logo abaixo, alinhado à esquerda. Busca e a marca curta “hana.” ficam à direita. Outras páginas preservam a marca completa. [Prévia de Entre Dois Mundos a 385 px](evidence/preview/work-header-385.png).
 
 O pedido de sistema para BLK-002 vale para todas as páginas com barra inferior. O navegador fixa a barra na borda inferior sem somar o deslocamento temporário das barras do navegador. A subida intencional dos quatro atalhos ao expandir o menu continua ativa. consumer-header.smoke.mjs verifica a geometria do cabeçalho e simula a alteração da área visível na volta ao topo. O efeito das barras nativas ainda requer validação em dispositivo físico.
 
@@ -65,3 +65,7 @@ Base 69f139a. Dados sintéticos no preview, sem alterar o catálogo persistido. 
 | [Céu de Inverno](../../prototypes/hana/preview.html?obra=ceu-de-inverno#PG-003) | 8, sem seletor |
 
 [Captura da sexta temporada em 385 px](evidence/preview/seasons-385.png). Regressão em spectator-experience.smoke.mjs.
+
+## PG-003 · assinatura animada e busca
+
+Revisão sobre 1345e13 para BLK-001 e BTN-004. Somente na ficha da obra, a busca usa fundo transparente, cantos retos e opacidade de 68% em repouso. Hover, foco por teclado e ativação elevam a opacidade a 100%. A distância para a marca varia com a largura. A marca “hana.” mantém o espaço ocupado e o nome acessível durante a digitação, o piscar do ponto e o apagamento. O ciclo de seis segundos fica suspenso no Editor e com movimento reduzido. Testes em consumer-header.smoke.mjs.
