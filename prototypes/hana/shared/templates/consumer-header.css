@@ -60,3 +60,23 @@ html:has(body>.hana-bottom-nav){overscroll-behavior-y:none}
 .app .body:has(.catalog-tools) .hero{margin-inline:calc(-1 * var(--gutter));border-radius:0;min-height:calc(100dvh - 160px)}
 .catalog-tools[hidden]{display:none!important}
 #catalog-query{width:100%;min-height:44px;border-radius:10px;padding:10px;background:var(--hana-elevated);color:var(--hana-text);border:1px solid var(--hana-border)}
+
+/* PG-002 · Only the word changes. The punctuation and hana remain visible. */
+.catalog-brand{display:inline-flex!important;align-items:baseline}
+.catalog-words{display:inline-grid;align-items:baseline}
+.catalog-word{grid-area:1/1;opacity:0;white-space:nowrap;line-height:1.16}
+.catalog-word.word-fun{font-family:"HANA Dancing Script",cursive;font-weight:700}
+.catalog-word.word-drama{font-family:"HANA Lobster",cursive;font-weight:400}
+.catalog-word.word-dorama{font-family:var(--hana-font-display);font-weight:var(--hana-weight-menu);opacity:1}
+.catalog-brand .prompt-dot{display:inline-block;font-family:var(--hana-font-display)}
+@media(prefers-reduced-motion:no-preference){
+ html:not([data-editing]) .catalog-word{animation-duration:8s;animation-iteration-count:infinite;animation-timing-function:ease-in-out}
+ html:not([data-editing]) .word-fun{animation-name:catalog-word-fun}
+ html:not([data-editing]) .word-drama{animation-name:catalog-word-drama}
+ html:not([data-editing]) .word-dorama{animation-name:catalog-word-dorama}
+ html:not([data-editing]) .catalog-brand .prompt-dot{animation:catalog-cursor 1s step-end infinite}
+}
+@keyframes catalog-word-fun{0%,25%{opacity:1;transform:translateY(0)}30%,95%{opacity:0;transform:translateY(-2px)}100%{opacity:1;transform:translateY(0)}}
+@keyframes catalog-word-drama{0%,25%{opacity:0;transform:translateY(2px)}30%,50%{opacity:1;transform:translateY(0)}55%,100%{opacity:0;transform:translateY(-2px)}}
+@keyframes catalog-word-dorama{0%,50%{opacity:0;transform:translateY(2px)}55%,95%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-2px)}}
+@keyframes catalog-cursor{0%,55%{opacity:1}56%,100%{opacity:0}}

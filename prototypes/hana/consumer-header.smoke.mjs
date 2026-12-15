@@ -73,5 +73,26 @@ try{
   await picker.selectOption('PG-004');assert.equal(await nav.count(),0);assert.equal(await head.count(),0);
   await p.setViewportSize({width:1280,height:960});await p.locator('[data-size="desktop"]').click();await picker.selectOption('PG-001');assert.ok(await nav.isVisible());assert.ok(Math.abs((await pinned()).bottom-960)<=1);await p.setViewportSize({width:390,height:844});
  }
+ await p.locator('#route-picker').selectOption('PG-002');
+ const catalogLogo=p.locator('.catalog-brand');
+ assert.equal(await catalogLogo.getAttribute('aria-label'),'dorama.hana.');
+ await p.emulateMedia({reducedMotion:'no-preference'});
+ const phases=await catalogLogo.evaluate(el=>{
+   const animations=el.getAnimations({subtree:true});
+   return [1000,3200,6000].map(t=>{
+     for(const a of animations){a.pause();a.currentTime=t}
+     return [...el.querySelectorAll('.catalog-word')].filter(n=>Number(getComputedStyle(n).opacity)>.9).map(n=>n.classList[1]);
+   });
+ });
+ assert.equal(await catalogLogo.locator('.hana-brand').textContent(),'hana.');
+ assert.equal(await catalogLogo.locator('.hana-brand').evaluate(el=>el.getAnimations().length),0);
+ assert.deepEqual(phases,[['word-fun'],['word-drama'],['word-dorama']]);
+ if(await p.locator('#editMode').count()){
+ await p.click('#editMode');
+ assert.equal(await catalogLogo.evaluate(el=>el.getAnimations({subtree:true}).length),0);
+ await p.click('#viewMode');
+ }
+ await p.emulateMedia({reducedMotion:'reduce'});
+ assert.equal(await catalogLogo.evaluate(el=>el.getAnimations({subtree:true}).length),0);
  assert.deepEqual(errors,[]);console.log('Shared brand, search, profile-only bottom menu and viewport pinning passed.');
 }finally{await browser.close()}
