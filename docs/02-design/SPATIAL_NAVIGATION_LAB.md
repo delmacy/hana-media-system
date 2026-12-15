@@ -26,3 +26,7 @@ User flagged competing hamburger and floating arrow. Removed the duplicate heade
 ## Exceção de navegação em PG-003
 
 Pedido de design do Work Hub em 15/12/2026, limitado ao acionador do menu lateral. O painel começa fechado e abre por inteiro sobre o conteúdo. No desktop há um botão hambúrguer à esquerda da marca, inclusive em janela estreita com ponteiro preciso acima de 640 px e sem perfil de celular ou tablet simulado. No celular, arrastar da borda esquerda para a direita ou tocar na aba abre o painel. O gesto inverso, Esc, o fundo e os controles internos permitem fechar. A faixa lateral preserva rolagem vertical. As demais rotas seguem a navegação progressiva. Referências de protótipo em [desktop](evidence/preview/hub-menu.png) e [mobile](evidence/preview/hub-mobile.png). Testes em spatial-navigation-lab.smoke.mjs com Chromium e toque emulado.
+
+## PG-001 · borda esquerda na Home compacta
+
+Pedido do editor em 15/12/2026, limitado à Home na apresentação sem trilho permanente. A [faixa de gesto](evidence/preview/home-edge.png) permanece fixa na borda esquerda da área simulada entre a barra de ferramentas e a navegação inferior. Um arraste à direita abre o menu completo sobre o conteúdo, sem deslocar a página. A direção inversa ou Esc fecha. A rolagem vertical permanece disponível com o painel fechado. O catálogo mantém a navegação progressiva.

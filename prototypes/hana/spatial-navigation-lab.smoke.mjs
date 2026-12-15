@@ -39,6 +39,9 @@ try{
  await picker.selectOption('PG-002');
  await page.locator('[data-size="mobile"]').click();await waitState(0);assert.equal(await app.getAttribute('data-desktop'),'false');
  await picker.selectOption('PG-001');assert.ok(await edge.isVisible());assert.equal(await page.locator('#dock-trigger').count(),0);assert.equal(await edge.locator('svg').count(),0);assert.equal(await edge.getAttribute('aria-label'),'Abrir menu lateral');
+ assert.equal(await edge.evaluate(el=>getComputedStyle(el).position),'fixed');
+ // PG-002 retains progressive navigation.
+ await picker.selectOption('PG-002');
  const e=await edge.boundingBox();await page.mouse.move(e.x+5,e.y+e.height/2);await page.mouse.down();await page.mouse.move(e.x+35,e.y+e.height/2,{steps:6});assert.equal(await state(),'0');assert.ok(await width()>20&&await width()<63);assert.equal(await shift(),await width());await page.mouse.move(e.x+90,e.y+e.height/2,{steps:6});await page.mouse.up();await waitState(1);assert.equal(await width(),63);assert.ok(Math.abs((await dock.boundingBox()).width-63)<=1);assert.equal(await shift(),63);
  const b=await dock.boundingBox();await page.mouse.move(b.x+25,b.y+24);await page.mouse.down();await page.mouse.move(b.x+115,b.y+24,{steps:8});assert.equal(await state(),'1');assert.ok(await width()>100);assert.ok(Math.abs((await dock.boundingBox()).width-await width())<=1);assert.equal(await shift(),63);await page.mouse.move(b.x+240,b.y+24,{steps:8});await page.mouse.up();await waitState(2);assert.equal(await shift(),63);assert.ok(await canvas.evaluate(e=>e.inert));
  await page.keyboard.press('Escape');await waitState(1);await page.keyboard.press('Escape');await waitState(0);assert.equal(await shift(),0);assert.ok(await edge.evaluate(e=>document.activeElement===e));
@@ -71,7 +74,30 @@ try{
  await swipe(12,550,0,-150);
  await phone.waitForFunction(()=>scrollY>0,null,{timeout:3000});
  await phoneState(0);
+ await phone.selectOption('#route-picker','PG-001');
+ await phone.waitForFunction(()=>scrollY===0);
+ const strip=phone.locator('#edge-handle');
+ const initial=await strip.boundingBox();
+ await swipe(12,560,0,-175);
+ await phone.waitForFunction(()=>scrollY>0,null,{timeout:3000});
+ await phoneState(0);
+ assert.deepEqual(await strip.boundingBox(),initial);
+ await swipe(12,480,190,0);await phoneState(2);
+ assert.equal(await phone.locator('#app').evaluate(el=>el.style.getPropertyValue('--canvas-shift')),'0px');
+ assert.equal(await phone.locator('#dock').evaluate(el=>getComputedStyle(el).position),'fixed');
+ await swipe(215,410,-180,0);await phoneState(0);
  await phone.close();
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ await picker.selectOption('PG-003');
+ const country=page.locator('.hc-work:has([data-action="work:1"]) .hc-country-name');
+ const duration=el=>getComputedStyle(el).animationDuration;
+ assert.equal(await country.evaluate(duration),'7s');
+ assert.equal(await page.locator('.hc-work:has([data-action="work:2"]) .hc-country-name').evaluate(duration),'6s');
+ await page.emulateMedia({reducedMotion:'reduce'});
+ assert.equal(await country.evaluate(el=>getComputedStyle(el).animationName),'none');
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ await picker.selectOption('PG-001');
+ assert.equal(await country.first().evaluate(duration),'6s');
  assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
  console.log('Spatial navigation smoke: live drag, hybrid shift, desktop rail, fallback, 19 routes and player isolation passed.');
 }finally{await browser.close()}

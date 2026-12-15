@@ -6,3 +6,7 @@ Vertical 9:16 outside title, duration/progress/status; contextual country/rating
 CARD-004 Artist 1:1 inside name and function; contextual country, number of works, follow, bio. Popularity hidden. Used in Work Hub cast.
 Component contract: CardBase(type,data,options) shared source, profiles separate from fixtures. Media, overlays, metadata, progress, actions. Native main and context buttons are siblings, no nested buttons. Context toggle does not trigger PCE. List mode intentionally places title outside art. No actual new media, ratings, subscriptions or follow systems. No PCE/HSP redesign in this step. Test 4 profiles, country CSS duration and toggle, hover/focus star, glow, details, notes export, responsive and shared integration; real touch/animation performance still needs device validation.
 Lab offers width, glow, context, country motion, visibility, title placement, density and per-field/general notes. Drafts session-local; export to text for review, not automatic commit. All active viewer pages consume the same shared component. Historical original remains frozen.
+
+## PG-003 · Obras relacionadas
+
+Pedido de 15/12/2026 para a ocorrência de CARD-001 “Depois da Chuva” no Work Hub. O nome do país abre e fecha gradualmente em 490 ms por transição, com ciclo de 7 s e bandeira fixa. As demais ocorrências mantêm 6 s. A preferência por movimento reduzido e a opção de manter o país aberto têm prioridade.
