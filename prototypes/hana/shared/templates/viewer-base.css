@@ -22,3 +22,10 @@ body{font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",san
 .catalog-result-head{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0}.app .body:has(.catalog-tools) .gridworks{margin-top:8px}.filter-active:empty{display:none}.art .poster-scene{display:block}.hero-illustration .poster-scene{object-fit:cover}
 /* @include shared/components/card-base.css */
 /* @include shared/templates/consumer-header.css */
+
+.season-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.season-heading h3{margin:0}
+.season-heading .muted{font-size:12px}
+.app .season-select{min-height:44px;max-width:100%;padding:0 12px;border-radius:12px;border:1px solid var(--hana-border);background:var(--hana-interactive);color:var(--hana-text);font:700 14px var(--hana-font-display);cursor:pointer;color-scheme:dark}
+.season-select:focus-visible{outline:2px solid var(--hana-primary-start);outline-offset:2px}
+.playlist .season-select{margin-block:4px 10px}

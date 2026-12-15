@@ -37,6 +37,38 @@ try{
  await page.locator('#seek').fill('20');assert.ok(Number(await skip.getAttribute('data-progress'))<100);await skip.click();assert.equal(await page.locator('#seek').inputValue(),'45');assert.equal(await skip.isVisible(),false);
  await page.locator('#seek').fill('0');await page.locator('#seek').fill('46');assert.equal(await skip.isVisible(),false);assert.equal(await page.locator('#seek').inputValue(),'46');
  for(const size of ['small','mobile','large','tablet','desktop']){await page.locator('[data-size="'+size+'"]').click();await picker.selectOption('PG-002');assert.ok(await page.locator('#device').evaluate(e=>e.scrollWidth<=e.clientWidth+1),size+' overflow')}
+
+ // Multi-season fixtures and a single-season control, in the integrated preview.
+ await page.setViewportSize({width:385,height:844});
+ const select=page.locator('.season-select'),cards=page.locator('.hc-episode-grid .hana-card');
+ for(const [slug,sizes] of [['quando-floresce',[8,4]],['depois-da-chuva',[8,12,6]],['ceu-de-inverno',[8]],['entre-dois-mundos',[8,6,12,4,10,3]]]){
+   await page.goto(new URL('./preview.html?obra='+slug+'#PG-003',import.meta.url).href);
+   assert.equal(await select.locator('option').count(),sizes.length===1?0:sizes.length);
+   for(const [i,count] of sizes.entries()){
+     if(i)await select.selectOption(String(i));
+     assert.equal(await cards.count(),count);
+     assert.ok(await page.locator('.season-heading').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+   }
+ }
+ await page.locator('[data-action="episode:3"]').click();
+ const title=page.locator('.video-top .title');
+ assert.match(await title.innerText(),/Entre Dois Mundos · T6 EP 03/);
+ await page.locator('#seek').fill('135');
+ await select.selectOption('2');
+ assert.equal(await page.locator('.season-rows .row').count(),12);
+ assert.match(await title.innerText(),/T6 EP 03/);
+ assert.equal(await page.locator('#seek').inputValue(),'135');
+ await page.getByRole('button',{name:'Reproduzir episódio 12',exact:true}).click();
+ assert.match(await title.innerText(),/T3 EP 12/);
+ await page.getByRole('button',{name:'Ocultar episódios',exact:true}).click();
+ await page.getByRole('button',{name:'Mostrar ou ocultar episódios'}).click();
+ assert.equal(await select.inputValue(),'2');
+ await page.getByRole('button',{name:'Voltar à ficha'}).click();
+ assert.equal(await cards.count(),12);
+ await select.selectOption('5');
+ await page.getByRole('button',{name:'Assistir / continuar'}).click();
+ assert.match(await title.innerText(),/T6 EP 03/);
+ assert.equal(await page.locator('#seek').inputValue(),'135');
  assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
  console.log('Spectator prototype smoke passed: 19 routes, dock, gestures, search and marker-based skip.');
 }finally{await browser.close()}
