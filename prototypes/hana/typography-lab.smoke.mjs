@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import {chromium} from '@playwright/test';
+const manifest=JSON.parse(await readFile(new URL('./assets/fonts/manifest.json',import.meta.url),'utf8'));
+for(const f of manifest.fonts){const bytes=await readFile(new URL('./assets/fonts/'+f.file,import.meta.url));assert.equal(createHash('sha1').update(Buffer.from('blob '+bytes.length+'\0')).update(bytes).digest('hex'),f.git_blob);assert.match(await readFile(new URL('./assets/fonts/'+f.license_file,import.meta.url),'utf8'),/SIL OPEN FONT LICENSE/i)}
+const browser=await chromium.launch({headless:true});
+try{const p=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'}),errors=[],external=[];p.on('pageerror',e=>errors.push(e.message));p.on('request',r=>{if(/^https?:/.test(r.url()))external.push(r.url())});
+ await p.goto(new URL('./typography-lab.html',import.meta.url).href);await p.evaluate(async()=>{for(const [name,weight] of [['HANA Lobster',400],['HANA Dancing Script',700],['HANA Montserrat',900],['HANA Inter',400]]){const a=await document.fonts.load(weight+' 24px "'+name+'"','dorama.hana.');if(a.length!==1||a[0].status!=='loaded')throw Error('font unavailable '+name)}});
+ await p.locator('[data-logo=dancing]').click();assert.match(await p.locator('.preview-wordmark b').evaluate(e=>getComputedStyle(e).fontFamily),/HANA Dancing Script/);
+ await p.selectOption('#display','800');assert.equal(await p.locator('.phone .shelf-title').evaluate(e=>getComputedStyle(e).fontWeight),'800');await p.locator('#notes').fill('Teste');await p.locator('#export').click();assert.match(await p.locator('#output').inputValue(),/Dancing Script[\s\S]*Teste/);
+ for(const name of ['spatial-navigation-lab','spectator-experience','soft-cinematic']){await p.goto(new URL('./'+name+'.html',import.meta.url).href);await p.evaluate(()=>document.fonts.ready);const logo=p.locator('.hana-brand'),h=p.locator('.hero h1').first(),nav=p.locator('#hana-bottom-nav button').first();assert.match(await logo.evaluate(e=>getComputedStyle(e).fontFamily),/HANA Lobster/);assert.match(await h.evaluate(e=>getComputedStyle(e).fontFamily),/HANA Montserrat/);assert.equal(await h.evaluate(e=>getComputedStyle(e).fontWeight),'900');assert.match(await nav.evaluate(e=>getComputedStyle(e).fontFamily),/HANA Montserrat/);assert.match(await p.locator('body').evaluate(e=>getComputedStyle(e).fontFamily),/HANA Inter/);
+ for(const w of [320,390,768,1280]){await p.setViewportSize({width:w,height:844});await p.evaluate(()=>document.fonts.ready);assert.ok(await p.locator('#device').evaluate(e=>e.scrollWidth<=e.clientWidth+1),name+' overflow '+w);assert.ok(await logo.evaluate(e=>{const r=e.getBoundingClientRect(),h=e.closest('header').getBoundingClientRect();return r.right<=h.right+1}),name+' logo overflow '+w)}}
+ assert.deepEqual(errors,[]);assert.deepEqual(external,[]);console.log('Google Fonts, typography roles, comparison controls and responsive geometry passed.');
+}finally{await browser.close()}

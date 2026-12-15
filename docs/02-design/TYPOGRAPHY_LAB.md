@@ -1,0 +1,7 @@
+# HANA Typography — proposed revision v1.2
+Google Fonts, original locally hosted TTF assets with OFL 1.1 and immutable Git blob provenance in assets/fonts/manifest.json. No runtime external font requests. No new npm dependencies or repeated downloads. First-load font payload is larger than a Latin-subset WOFF2; optimize to WOFF2 after visual approval without changing family/weights. Do not confuse prototype proposal with production adoption.
+- Wordmark: dorama. in Montserrat 800, hana. in Lobster 400, existing universe purple; Dancing Script 700 and Montserrat 900 available for comparison. Logo proposal is not final.
+- Main titles, hero, shelf headings: Montserrat Black 900, slightly tight tracking; cards 750; navigation 800. Heavy hierarchy, not every text black.
+- General reading, forms, metadata, badges, labels: Inter 400; action controls 650.
+- Single source shared/tokens/typography.css; generated builder appends to active HTMLs, legacy remains unchanged. The typography lab uses a static composition for side-by-side font evaluation, actual viewer templates retain shared header/player/card engines.
+- Lab offers logo and weight choices with textual decision export; not automatic commits. CI verifies font blobs/licenses, actual loading in Chromium, computed font roles, lab choices, responsive geometry and absence of external requests; all existing smoke gates retained. Real touch and visual approval remain necessary.

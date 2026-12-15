@@ -1,0 +1,34 @@
+{
+  "source": "https://github.com/google/fonts",
+  "license": "SIL Open Font License 1.1",
+  "fonts": [
+    {
+      "family": "Lobster",
+      "file": "lobster.ttf",
+      "source": "ofl/lobster/Lobster-Regular.ttf",
+      "git_blob": "f30b6f66cea410dac2227c04daf40e64c6a8ae4f",
+      "license_file": "lobster-OFL.txt"
+    },
+    {
+      "family": "Dancing Script",
+      "file": "dancing-script.ttf",
+      "source": "ofl/dancingscript/DancingScript[wght].ttf",
+      "git_blob": "9f521e7fb357ec9ea9820ebd36a9d7b1f72f2935",
+      "license_file": "dancingscript-OFL.txt"
+    },
+    {
+      "family": "Montserrat",
+      "file": "montserrat.ttf",
+      "source": "ofl/montserrat/Montserrat[wght].ttf",
+      "git_blob": "c97aca18592834d8706549c279cb8d5ac5d85f69",
+      "license_file": "montserrat-OFL.txt"
+    },
+    {
+      "family": "Inter",
+      "file": "inter.ttf",
+      "source": "ofl/inter/Inter[opsz,wght].ttf",
+      "git_blob": "047c92f6e2212473dc436020afed689527076d44",
+      "license_file": "inter-OFL.txt"
+    }
+  ]
+}

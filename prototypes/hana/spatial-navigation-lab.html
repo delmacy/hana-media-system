@@ -128,6 +128,26 @@ body>.hana-bottom-nav{position:fixed;bottom:0;left:0;display:grid;grid-template-
 .spatial[data-desktop="false"][data-dock="0"] .spatial-canvas .top{padding-left:48px}
 .spatial .spatial-canvas .top .logo{white-space:nowrap}
 .spatial .dock button[data-action="dock-forward"] svg{transition:none}
+
+/* HANA typography tokens — shared across every active generated prototype.
+   Original Google Fonts files, locally hosted; licenses in assets/fonts. */
+@font-face{font-family:"HANA Lobster";src:url("assets/fonts/lobster.ttf") format("truetype");font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:"HANA Dancing Script";src:url("assets/fonts/dancing-script.ttf") format("truetype");font-style:normal;font-weight:400 700;font-display:swap}
+@font-face{font-family:"HANA Montserrat";src:url("assets/fonts/montserrat.ttf") format("truetype");font-style:normal;font-weight:100 900;font-display:swap}
+@font-face{font-family:"HANA Inter";src:url("assets/fonts/inter.ttf") format("truetype");font-style:normal;font-weight:100 900;font-display:swap}
+:root{--hana-font-brand:"HANA Lobster",Georgia,cursive;--hana-font-display:"HANA Montserrat",system-ui,sans-serif;--hana-font-text:"HANA Inter",system-ui,sans-serif;--hana-weight-brand:400;--hana-weight-display:900;--hana-weight-card:750;--hana-weight-menu:800;--hana-weight-text:400;--hana-weight-action:650}
+body{font-family:var(--hana-font-text);font-weight:var(--hana-weight-text);font-optical-sizing:auto}
+button,input,select,textarea{font-family:var(--hana-font-text)}
+h1,h2,h3,.app h1,.app h2,.app h3,.app .section h2,.app .hero h1,.app .page-heading h1,.section-head h2,.section-head h3{font-family:var(--hana-font-display);font-weight:var(--hana-weight-display);letter-spacing:-.035em}
+.hana-header .hana-wordmark{font-family:var(--hana-font-display);font-size:clamp(21px,3cqw,26px);font-weight:var(--hana-weight-menu);line-height:1.16;letter-spacing:-.045em}
+.hana-header .hana-universe{font-family:var(--hana-font-display);font-weight:var(--hana-weight-menu);letter-spacing:-.055em}
+.hana-header .hana-brand{font-family:var(--hana-font-brand);font-weight:var(--hana-weight-brand);font-size:1.25em;letter-spacing:0;line-height:1;color:var(--hana-primary-start)}
+.hc-title,.art .art-title,.work .name,.work.wide .name,.video-art .film-title,.suggestion strong{font-family:var(--hana-font-display);font-weight:var(--hana-weight-card);letter-spacing:-.025em}
+.hana-bottom-nav button,.hana-bottom-nav button span,.dock button,.nav button,.side button,.bottom button span,.viewer .dock button,.spatial .fallback-nav button{font-family:var(--hana-font-display);font-weight:var(--hana-weight-menu);letter-spacing:-.025em}
+.btn,.filter-trigger,.chip,.chip.active,.filter-group legend,.filter-group .chip[aria-pressed=true],.lab-button{font-family:var(--hana-font-text);font-weight:var(--hana-weight-action)}
+.hc-country,.hc-role,.hc-status,.hc-length,.hc-detail,.tag,.badge,.muted,.meta,.sub,.desc,.credit,.hint,.result-count{font-family:var(--hana-font-text)}
+.brand{font-family:var(--hana-font-brand);font-weight:var(--hana-weight-brand);letter-spacing:0;color:var(--hana-primary-start)}
+main .title{font-family:var(--hana-font-display);font-weight:var(--hana-weight-card);letter-spacing:-.025em}
 </style></head>
 <body><header class="lab"><strong>HANA / LAB</strong><small>v0.9 · Spatial Navigation Lab · dados fictícios</small><select id="route-picker" aria-label="Tela do protótipo"></select><div class="spacer"></div><button data-size="mobile" title="Celular" aria-label="Celular">390 px</button><button data-size="small" aria-label="Celular 360 px">360 px</button><button data-size="large" aria-label="Celular 430 px">430 px</button><button data-size="tablet" title="Tablet" aria-label="Tablet">800 px</button><button data-size="desktop" class="active" title="Desktop" aria-label="Desktop">Desktop</button></header><main class="stage"><div id="device" class="device"><div id="app" class="app"></div></div></main>
 <script>
