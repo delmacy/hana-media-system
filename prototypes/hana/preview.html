@@ -236,6 +236,23 @@ html[data-icon-tone=ghost] #app .iconbtn:enabled:not([data-style-scope-icon-tone
 #app [data-style-scope-intro=perimeter] #intro-skip svg,#app [data-style-scope-intro=perimeter]#intro-skip svg{visibility:visible}
 #app [data-style-scope-intro=perimeter] #intro-skip::after,#app [data-style-scope-intro=perimeter]#intro-skip::after{content:none}
 @media(max-width:680px){#review.contextual #choices{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#review #instructionLabel{margin:0 0 16px;color:#e3d6ff;font-weight:600}
+#review #instruction{resize:vertical;min-height:76px;font-weight:400;line-height:1.45}
+#review #instruction::placeholder{color:#b9aec8}
+#requests{width:min(610px,94vw);max-height:88dvh;padding:20px;background:#1b1822;color:#f6f1ff;border:1px solid #544562;border-radius:18px;font:14px/1.5 "HANA Inter",system-ui;overflow-wrap:anywhere}
+#requests::backdrop{background:#08060c99}
+#requests header,#requests footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#requests header{justify-content:space-between;font-size:18px}
+#requests button{background:#312a3c;color:#eee6ff;border:1px solid #534660;min-height:44px;border-radius:10px;padding:8px 12px}
+#requests #closeRequests{font-size:22px;width:44px;padding:0}
+#requests #copyRequests{background:#cbb6ff;color:#211533;font-weight:700}
+#requests article{background:#282330;border-radius:12px;padding:14px;margin:10px 0}
+#requests small{display:block;color:#ccbaf4;font-size:13px;margin-top:4px}
+#requests summary{cursor:pointer;color:#d6c6ef;padding:16px 0}
+#requests pre,#requests article p{white-space:pre-wrap}
+#requests pre{font-size:12px;background:#100e16;padding:12px}
+#requestStatus{display:block;color:#dac6ff;margin-top:8px}
+@media(max-width:680px){.lab #requestsToggle{font-size:12px;padding-inline:6px}.lab .mode-switch button,.lab #reviewToggle{padding-inline:7px;font-size:13px}}
 
 /* HANA typography tokens — shared across every active generated prototype.
    Original Google Fonts files, locally hosted; licenses in assets/fonts. */
@@ -262,6 +279,7 @@ main .title{font-family:var(--hana-font-display);font-weight:var(--hana-weight-c
   <button id="viewMode" aria-pressed="true">Preview</button>
 </div>
 <button id="reviewToggle" aria-controls="review" aria-haspopup="dialog">Ajustes</button>
+<button id="requestsToggle" aria-haspopup="dialog" aria-controls="requests">Pedidos (0)</button>
 <button id="compare" aria-pressed="false">Ver referência</button>
 <span id="editHint" hidden>Selecione um elemento</span>
 <select id="route-picker" aria-label="Tela do protótipo"></select><div class="spacer"></div><button data-size="mobile" title="Celular" aria-label="Celular">390 px</button><button data-size="small" aria-label="Celular 360 px">360 px</button><button data-size="large" aria-label="Celular 430 px">430 px</button><button data-size="tablet" title="Tablet" aria-label="Tablet">800 px</button><button data-size="desktop" class="active" title="Desktop" aria-label="Desktop">Desktop</button></header><dialog id="review" aria-labelledby="reviewTitle">
@@ -276,6 +294,9 @@ main .title{font-family:var(--hana-font-display);font-weight:var(--hana-weight-c
     </select>
   </label>
   <p id="scope"></p>
+  <label id="instructionLabel" hidden>Instrução para o Codex
+    <textarea id="instruction" rows="3" maxlength="4000" placeholder="Ex. Alinhe este botão ao título e aumente o contraste no celular."></textarea>
+  </label>
   <div id="choices"></div>
   <div id="editActions">
     <button id="cancelEdit">Cancelar</button><button id="applyEdit">Aplicar</button>
@@ -294,6 +315,19 @@ main .title{font-family:var(--hana-font-display);font-weight:var(--hana-weight-c
       <nav aria-label="Referências de design"><a href="typography-lab.html" target="_blank" rel="noopener">Tipografia</a> <a href="card-anatomy-lab.html" target="_blank" rel="noopener">Cards</a> <a href="glow-color-lab.html" target="_blank" rel="noopener">Cores e brilho</a> <a href="timed-interaction-lab.html" target="_blank" rel="noopener">Temporizadores</a> <a href="media-library.html" target="_blank" rel="noopener">Acervo</a></nav>
     </details>
   </div>
+</dialog>
+<dialog id="requests" aria-labelledby="requestsTitle">
+  <header><strong id="requestsTitle">Pedidos para o Codex</strong>
+    <button id="closeRequests" aria-label="Fechar pedidos">×</button>
+  </header>
+  <p>Os pedidos ficam neste navegador. Com a aba aberta, peça ao Codex para ler e corrigir os pedidos. Em outro dispositivo, anexe o JSON ao chat.</p>
+  <div id="requestList"></div>
+  <details><summary>Mapa completo de instruções e ajustes</summary>
+    <pre id="requestMap"></pre>
+  </details>
+  <footer><button id="copyRequests">Copiar mapa</button>
+    <button id="exportRequests">Baixar JSON atual</button></footer>
+  <span id="requestStatus" role="status"></span>
 </dialog>
 <main class="stage"><div id="device" class="device"><div id="app" class="app"></div></div></main>
 <script>
@@ -555,7 +589,7 @@ const presets=[
     byId("download").disabled=!fixed;
     byId("compare").setAttribute("aria-pressed",String(comparing));
     byId("compare").textContent=comparing?"Voltar ao rascunho":fixed?"Ver versão fixada":"Ver referência";
-    const changed=!fixed||JSON.stringify(design.overrides)!==JSON.stringify(fixed.overrides??{})||notes.value!==fixed.notes||Object.keys(fields).some(k=>draft[k]!==fixed.choices[k]);
+    const changed=!fixed||JSON.stringify(instructions)!==JSON.stringify(fixed.instructions??[])||JSON.stringify(design.overrides)!==JSON.stringify(fixed.overrides??{})||notes.value!==fixed.notes||Object.keys(fields).some(k=>draft[k]!==fixed.choices[k]);
     byId("version").textContent=comparing?(fixed?"Versão fixada":"Referência inicial"):changed?"Rascunho":"Versão fixada";
     byId("feedback").textContent="";
   }
@@ -564,13 +598,15 @@ const presets=[
        !requiredKeys.every(k=>Object.hasOwn(data.choices??{},k))||
        !Object.entries(data.choices).every(([k,v])=>Object.hasOwn(fields,k)&&typeof v==="string"&&Object.hasOwn(fields[k][1],v)))throw Error();
     validateOverrides(data.overrides??{});
+    instructions=readInstructions(data.instructions);
+    countRequests();
     design={choices:{...defaults,...data.choices},overrides:structuredClone(data.overrides??{})};
     syncChoices();
     notes.value=data.notes;
     refresh();
   }
   function message(text){byId("feedback").textContent=text}
-  notes.oninput=refresh;
+  notes.oninput=()=>{refresh();if(instructions.length)persistRequests()};
   // Included inside the preview closure. The viewer itself keeps its normal event handlers.
 const targets=[
   ["#intro-skip","Pular abertura",["intro"],"intro"],
@@ -615,6 +651,7 @@ function inspect(item){
   if(panel.open)return;
   selected=item?.element||null;
   startScope(item);
+  startInstruction(item);
   mark(selected);
   byId("reviewTitle").textContent=item?.title||"Ajustes gerais";
   byId("versions").hidden=!!item;
@@ -628,7 +665,11 @@ function inspect(item){
   panel.querySelector("label:not([hidden]) select")?.focus({preventScroll:true});
 }
 function finish(apply){
-  if(before)finishScope(apply);
+  if(before){
+    if(apply)saveInstruction();
+    finishScope(apply);
+    if(apply)persistRequests();
+  }
   panel.close();
   mark(null);
   before=null;
@@ -659,6 +700,7 @@ window.addEventListener("click",e=>{
   if(item)inspect(item);
 },true);
 window.addEventListener("keydown",e=>{
+  if(requests.open){e.stopImmediatePropagation();return}
   if(panel.open){
     if(e.key==="Escape"){e.preventDefault();finish(false)}
     e.stopImmediatePropagation();
@@ -756,6 +798,7 @@ function applyPatch(){
 function changeChoice(key,value){
   patch[key]=value;
   applyPatch();
+  if(!subject&&instructions.length)persistRequests();
 }
 scopePicker.onchange=()=>{describeScope();applyPatch()};
 function finishScope(apply){
@@ -811,21 +854,138 @@ function renderScopes(){
   }
 }
 setMode(location.hash==="#editor");
+  // Review notes stay in the browser. The current map is readable without opening storage.
+const requestKey=schema+".requests";
+const requests=byId("requests"),instruction=byId("instruction");
+const scopeNames={element:"Só este elemento",family:"Todos do mesmo tipo",system:"Sistema inteiro"};
+let instructions=[],targetInfo=null;
+function readInstructions(entries=[]){
+  if(!Array.isArray(entries))throw Error();
+  const seen=new Set();
+  return entries.map(entry=>{
+    if(!entry||!Object.hasOwn(scopeNames,entry.scope)||typeof entry.scope!=="string"||
+       !spectatorRoutes.some(r=>r[0]===entry.route)||
+       !["id","family","label","component","text"].every(k=>typeof entry[k]==="string"&&entry[k].length<=4000)||
+       !entry.text.trim()||!/^[a-z][a-z0-9-]*$/.test(entry.family)||
+       !entry.id.startsWith(entry.family+"|"+entry.route+"|")||
+       !Number.isSafeInteger(entry.width)||entry.width<1||seen.has(entry.id+"|"+entry.scope))throw Error();
+    seen.add(entry.id+"|"+entry.scope);
+    const {id,family,route,label,component,width,scope,text}=entry;
+    return {id,family,route,label,component,width,scope,text};
+  });
+}
+function countRequests(){
+  byId("requestsToggle").textContent="Pedidos ("+instructions.length+")";
+}
+function startInstruction(item){
+  byId("instructionLabel").hidden=!item;
+  if(!item)return;
+  const el=item.element;
+  const component=el.dataset.cardCode||
+    ({primary:"BTN-001",icon:"BTN-004",intro:"ENG-004",player:"BLK-014",brand:"BLK-001"})[item.kind]||el.closest("[data-component]")?.dataset.component||item.title;
+  const label=el.getAttribute("aria-label")||el.querySelector(".hc-title")?.textContent||
+    el.getAttribute("title")||el.innerText||item.title;
+  targetInfo={...subject,route:S.route,label:label.trim().replace(/\s+/g," ").slice(0,120),component,
+    width:Math.max(1,Math.round(device.getBoundingClientRect().width))};
+  const previous=instructions.filter(r=>r.id===subject.id);
+  for(const option of scopePicker.options){
+    option.textContent=scopeNames[option.value]+(previous.some(r=>r.scope===option.value)?" · com pedido":"");
+  }
+  instruction.value=previous.find(r=>r.scope===scopePicker.value)?.text??"";
+  instruction.dataset.scope=scopePicker.value;
+}
+scopePicker.addEventListener("change",()=>{
+  const prior=instructions.find(r=>r.id===subject.id&&r.scope===instruction.dataset.scope);
+  const next=instructions.find(r=>r.id===subject.id&&r.scope===scopePicker.value);
+  if(instruction.value===(prior?.text??""))instruction.value=next?.text??"";
+  instruction.dataset.scope=scopePicker.value;
+});
+function saveInstruction(){
+  const scope=scopePicker.value,text=instruction.value.trim();
+  const index=instructions.findIndex(r=>r.id===targetInfo.id&&r.scope===scope);
+  const record={...targetInfo,scope,text};
+  if(index<0){if(text)instructions.push(record)}
+  else if(text)instructions[index]=record;
+  else instructions.splice(index,1);
+  countRequests();
+}
+function requestSnapshot(){
+  return {schema,choices:{...design.choices},overrides:structuredClone(design.overrides),
+    instructions:structuredClone(instructions),notes:notes.value,fonts:fonts(design.choices),savedAt:new Date().toISOString()};
+}
+function persistRequests(){
+  try{
+    localStorage.setItem(requestKey,JSON.stringify(requestSnapshot()));
+    byId("requestStatus").textContent="";
+  }catch{
+    byId("requestStatus").textContent="Sem espaço local. Baixe o JSON antes de sair.";
+    byId("requestsToggle").textContent="Pedidos · salvar JSON";
+  }
+}
+function restoreRequests(){
+  try{
+    const draft=localStorage.getItem(requestKey);
+    if(draft)load(JSON.parse(draft));
+  }catch{byId("requestStatus").textContent="Não foi possível recuperar os pedidos locais."}
+}
+function downloadMap(data,filename){
+  const link=document.createElement("a");
+  link.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
+  link.download=filename;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+}
+function showRequests(){
+  const list=byId("requestList");
+  list.replaceChildren();
+  if(!instructions.length)list.textContent="Nenhum pedido. No Editor, selecione um elemento, escreva a instrução e clique em Aplicar.";
+  for(const [i,r] of instructions.entries()){
+    const card=document.createElement("article");
+    const heading=document.createElement("strong"),info=document.createElement("small"),body=document.createElement("p");
+    heading.textContent=(i+1)+". "+r.route+" · "+R(r.route)[1]+" · "+r.label;
+    info.textContent=[r.component,scopeNames[r.scope],r.width+" px"].join(" · ");
+    body.textContent=r.text;
+    const remove=document.createElement("button");
+    remove.textContent="Remover pedido";
+    remove.setAttribute("aria-label","Remover pedido "+(i+1));
+    remove.onclick=()=>{
+      instructions.splice(i,1);
+      countRequests();persistRequests();refresh();showRequests();
+    };
+    card.append(heading,info,body);
+    const values=r.scope==="system"?design.choices:design.overrides[r.scope==="family"?r.family:r.id];
+    const settings=Object.entries(values??{}).filter(([key,value])=>r.scope!=="system"||defaults[key]!==value);
+    if(settings.length){
+      const summary=document.createElement("p");
+      summary.textContent=settings.map(([k,v])=>fields[k][0]+" · "+fields[k][1][v]).join("\n");
+      card.append(summary);
+    }
+    card.append(remove);
+    list.append(card);
+  }
+  byId("requestMap").textContent=JSON.stringify(requestSnapshot(),null,2);
+}
+byId("requestsToggle").onclick=()=>{
+  if(comparing){comparing=false;refresh()}
+  showRequests();requests.showModal();
+};
+byId("closeRequests").onclick=()=>requests.close();
+byId("exportRequests").onclick=()=>downloadMap(requestSnapshot(),"hana-pedidos.json");
+byId("copyRequests").onclick=async()=>{
+  try{
+    await navigator.clipboard.writeText(byId("requestMap").textContent);
+    byId("requestStatus").textContent="Mapa copiado. Cole no chat para solicitar as correções.";
+  }catch{byId("requestStatus").textContent="Cópia indisponível. Baixe o JSON atual."}
+};
   byId("compare").onclick=()=>{comparing=!comparing;setMode(false);refresh()};
-  byId("restore").onclick=()=>load(fixed);
+  byId("restore").onclick=()=>{load(fixed);persistRequests()};
   byId("pin").onclick=()=>{
-    fixed={schema,choices:{...current},overrides:structuredClone(design.overrides),notes:notes.value,fonts:fonts(current),savedAt:new Date().toISOString(),
+    fixed={...requestSnapshot(),
       components:{"BLK-001/002":"Marca e busca no topo, navegação inferior fixa","ENG-003":"Dock híbrido","BTN-001":["glow","radius","buttonWeight","treatment"],"BTN-004":["iconSize","iconRadius","iconTone"],"ENG-004":["intro"]},
       cards:Object.fromEntries(["work","episode","artist"].map(k=>[CARD_PROFILES[k].code,CARD_PROFILES[k].ratio]))};
     refresh();
-    try{localStorage.setItem(schema,JSON.stringify(fixed));message("Versão salva neste navegador. Exporte para compartilhar.")}
+    try{localStorage.setItem(schema,JSON.stringify(fixed));localStorage.removeItem(requestKey);message("Versão salva neste navegador. Exporte para compartilhar.")}
     catch{message("Versão em memória. Exporte antes de sair.")}
   };
-  byId("download").onclick=()=>{
-    const link=document.createElement("a");
-    link.href=URL.createObjectURL(new Blob([JSON.stringify(fixed,null,2)],{type:"application/json"}));
-    link.download="hana-preview.json";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
-  };
+  byId("download").onclick=()=>downloadMap(fixed,"hana-preview.json");
   byId("upload").onclick=()=>byId("reviewFile").click();
   byId("reviewFile").onchange=async e=>{
     const file=e.target.files[0]; if(!file)return;
@@ -833,7 +993,7 @@ setMode(location.hash==="#editor");
     try{
       if(file.size>4194304)throw Error();
       const data=JSON.parse(await file.text());
-      load(data);message("Rascunho importado. Fixe para salvar.");
+      load(data);persistRequests();message("Rascunho importado. Fixe para salvar.");
     }catch{message("Arquivo incompatível. Escolha um JSON do preview v1.")}
   };
   refresh();
@@ -841,5 +1001,6 @@ setMode(location.hash==="#editor");
     const saved=localStorage.getItem(schema);
     if(saved){const data=JSON.parse(saved);load(data);fixed={...data,choices:{...defaults,...data.choices}};refresh()}
   }catch{message("Não foi possível recuperar a versão local.")}
+  restoreRequests();
 })();
 </script></body></html>

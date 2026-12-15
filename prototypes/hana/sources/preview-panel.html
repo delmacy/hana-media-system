@@ -10,6 +10,9 @@
     </select>
   </label>
   <p id="scope"></p>
+  <label id="instructionLabel" hidden>Instrução para o Codex
+    <textarea id="instruction" rows="3" maxlength="4000" placeholder="Ex. Alinhe este botão ao título e aumente o contraste no celular."></textarea>
+  </label>
   <div id="choices"></div>
   <div id="editActions">
     <button id="cancelEdit">Cancelar</button><button id="applyEdit">Aplicar</button>
@@ -28,4 +31,17 @@
       <nav aria-label="Referências de design"><!-- references --></nav>
     </details>
   </div>
+</dialog>
+<dialog id="requests" aria-labelledby="requestsTitle">
+  <header><strong id="requestsTitle">Pedidos para o Codex</strong>
+    <button id="closeRequests" aria-label="Fechar pedidos">×</button>
+  </header>
+  <p>Os pedidos ficam neste navegador. Com a aba aberta, peça ao Codex para ler e corrigir os pedidos. Em outro dispositivo, anexe o JSON ao chat.</p>
+  <div id="requestList"></div>
+  <details><summary>Mapa completo de instruções e ajustes</summary>
+    <pre id="requestMap"></pre>
+  </details>
+  <footer><button id="copyRequests">Copiar mapa</button>
+    <button id="exportRequests">Baixar JSON atual</button></footer>
+  <span id="requestStatus" role="status"></span>
 </dialog>

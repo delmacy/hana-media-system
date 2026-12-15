@@ -81,6 +81,7 @@ function applyPatch(){
 function changeChoice(key,value){
   patch[key]=value;
   applyPatch();
+  if(!subject&&instructions.length)persistRequests();
 }
 scopePicker.onchange=()=>{describeScope();applyPatch()};
 function finishScope(apply){
