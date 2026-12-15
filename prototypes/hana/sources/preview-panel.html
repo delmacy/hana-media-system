@@ -1,16 +1,24 @@
-<section id="review" aria-label="Decisões de design">
-  <div class="review-heading"><strong>Preview integrado</strong><span id="version"></span>
-    <button id="compare" aria-pressed="false">Ver referência</button>
+<dialog id="review" aria-labelledby="reviewTitle">
+  <div class="review-heading"><strong id="reviewTitle">Ajustes gerais</strong>
+    <button id="closeReview" aria-label="Fechar ajustes">×</button>
   </div>
+  <p id="scope"></p>
   <div id="choices"></div>
-  <div class="review-actions">
-    <button id="pin">Fixar versão</button><button id="restore">Recuperar versão</button>
-    <button id="download">Exportar JSON</button><button id="upload">Importar JSON</button>
-    <input type="file" id="reviewFile" accept=".json" hidden>
-    <span role="status" id="feedback"></span>
+  <div id="editActions">
+    <button id="cancelEdit">Cancelar</button><button id="applyEdit">Aplicar</button>
   </div>
-  <details><summary>Notas e laboratórios</summary>
-    <label>Orientações para implementação<textarea id="reviewNotes" maxlength="2000" rows="2"></textarea></label>
-    <nav aria-label="Abrir laboratório em nova aba"></nav>
-  </details>
-</section>
+  <div id="versions">
+    <div class="review-heading"><strong>Versões</strong><span id="version"></span></div>
+    <div class="review-actions">
+      <button id="pin">Fixar versão</button><button id="restore">Recuperar versão</button>
+      <button id="download">Exportar JSON</button><button id="upload">Importar JSON</button>
+      <input type="file" id="reviewFile" accept=".json" hidden>
+      <span role="status" id="feedback"></span>
+    </div>
+    <label>Notas para implementação<textarea id="reviewNotes" maxlength="2000" rows="2"></textarea></label>
+    <details><summary>Referências de design</summary>
+      <p>Consulte as amostras em outra aba. Faça os ajustes aqui.</p>
+      <nav aria-label="Referências de design"><!-- references --></nav>
+    </details>
+  </div>
+</dialog>

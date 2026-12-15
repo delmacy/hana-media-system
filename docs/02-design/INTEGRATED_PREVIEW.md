@@ -1,12 +1,24 @@
-# Preview integrado do HANA
+# Estúdio de design HANA
 
-Tarefa de design VIS-087-08 sobre f538192. Referências DS-001, CMP-001, SCR-001, UX-001 e QA-001.
+VIS-087-08 · Base de design f538192 · DS-001, CMP-001, SCR-001, UX-001 e QA-001.
 
-Abra [Preview integrado](../../prototypes/hana/preview.html) pelo índice. Escolha a rota e a largura. O botão Decisões recolhe o painel. Compare as telas do espectador com as mesmas fotos, navegação e controles dos protótipos compartilhados. Os oito laboratórios continuam acessíveis em Notas e laboratórios. Alterações feitas em outras abas não são sincronizadas.
+Abra o [estúdio](../../prototypes/hana/pages-index.html). No GitHub Pages ele é a página inicial. Para uso local abra pages-index.html, pois o index.html original é histórico.
 
-1. Combine tipografia, marca, brilho e cantos do botão primário, destaque dos cards, animação do país e indicador de Pular abertura no player. Registre exceções nas notas.
-2. Use Fixar versão para substituir a única referência salva neste navegador e origem. Exporte o JSON antes de substituir uma versão que queira manter. Ver versão fixada permite comparar sem perder o rascunho. Recuperar versão substitui o rascunho.
-3. Exportar JSON grava a versão fixada. Importar JSON reabre as escolhas como rascunho usando os presets da revisão atual. O arquivo não contém imagens, sessão ou dados de reprodução.
-4. Para aprovação, anexe o JSON, SHA do laboratório, capturas mobile e desktop e desvios à issue de design. A fixação local não concede aprovação. Após aceite, versionar a decisão e atualizar os registros canônicos aplicáveis via PR. Implementar por componente em Next.js com testes e comparação visual.
+## Ajustar e testar
 
-O gerador combina o espectador com o painel de revisão e os presets comuns. Execute `node prototypes/hana/build-prototypes.mjs`, `node prototypes/hana/build-prototypes.mjs --check` e `node prototypes/hana/preview.smoke.mjs`. O workflow verifica PRs para a branch de design e publica somente a partir dela.
+1. Em [Preview](../../prototypes/hana/preview.html), navegue e teste os botões. Use o seletor de telas para ir direto à rota desejada.
+2. Entre no [Editor](../../prototypes/hana/preview.html#editor) e clique em um elemento ou acione um controle com Enter ou Espaço. A seleção substitui a ação normal. A caixa exibe ajustes compartilhados. Aplicar mantém a alteração no rascunho. Cancelar, fechar ou Esc desfazem a edição em curso.
+3. Volte para Preview para testar a interação na mesma tela. Ver referência compara com a configuração inicial ou com a versão fixada. Ajustes reúne os controles globais, notas, versões e materiais de consulta.
+4. Fixar versão substitui a única referência salva neste navegador e origem. Exporte o JSON antes de substituir uma versão que queira manter. Recuperar versão substitui o rascunho. A exportação usa a versão fixada. A importação abre um rascunho e aceita os arquivos v1 anteriores com padrões para os novos campos. O arquivo não inclui imagens ou sessão.
+
+As propriedades são de famílias compartilhadas. A marca, os títulos, textos, menus e cards usam as fontes do catálogo comum. Botões primários permitem estilo, brilho, raio e peso. Ícones de ação têm fundo, tamanho e raio. Cards compartilham fonte, brilho e raio. A etiqueta de país das obras permite movimento. O botão Pular abertura controla a aparência do indicador. Mudanças na composição tipográfica são globais. A edição não altera textos, destinos, regras de negócio ou conteúdo individual.
+
+## Organização das referências
+
+Tipografia, anatomia de cards, cores, temporizadores e acervo são consultas auxiliares. Alterações em outra aba não são sincronizadas. O espectador e o laboratório espacial já compartilham o mesmo runtime usado no estúdio. Soft Cinematic e o original são comparativos históricos. Os links diretos e suas verificações foram preservados fora da navegação principal.
+
+## Entrega ao frontend
+
+Anexe o JSON, SHA do laboratório, [captura desktop](evidence/preview/desktop.png), [captura mobile](evidence/preview/mobile.png) e desvios à issue de design. A fixação local não concede aprovação. Após aceite, versionar a decisão e atualizar os registros canônicos aplicáveis via PR. Implementar por componente em Next.js com testes e comparação visual.
+
+Edite sources e shared. Execute `node prototypes/hana/build-prototypes.mjs`, `node prototypes/hana/build-prototypes.mjs --check` e `node prototypes/hana/preview.smoke.mjs`. O workflow verifica PRs para a branch de design e publica somente a partir dela.

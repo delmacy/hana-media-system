@@ -154,29 +154,63 @@ body>.hana-bottom-nav{position:fixed;bottom:0;left:0;display:grid;grid-template-
 .phone .sample-wordmark{font-size:clamp(17px,5vw,25px);min-width:0}
 .phone header svg{flex-shrink:0}
 @media(max-width:360px){.phone .sample-wordmark{font-size:18px}.phone .shelf-title{font-size:16px}}
-#review{background:#18151e;border-bottom:1px solid #3b3449;padding:16px clamp(12px,3vw,44px);font:14px/1.4 "HANA Inter",system-ui;color:#faf8ff}
-#review .review-heading,#review .review-actions,#review nav{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px}
-#review strong{font-size:19px;letter-spacing:-.04em}
-#review #version,#review #feedback,#review a{color:#d4bcff}
-#review #compare{margin-left:auto}
-#choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr));gap:10px;margin:14px 0}
-#review label{display:grid;gap:5px;color:#cbc4d7;font-size:13px;min-width:0}
-#review :is(button,select,textarea),.lab #reviewToggle{background:#292431;color:white;border:1px solid #494153;min-height:44px;border-radius:10px;padding:8px 12px}
-#review :is(select,textarea){width:100%;min-width:0;font-size:14px}
-#review :is(#pin,[aria-pressed=true]),.lab #reviewToggle[aria-expanded=true]{background:#cebaff;color:#1e1036;font-weight:700}
-#review button:enabled:hover{border-color:#ebddff}
-#review details{margin-top:10px}
-#review summary{cursor:pointer;color:#c9bfd9;padding:6px 0}
-#review nav a{padding:12px 0}
 #app .hc-title{font-family:var(--preview-card)}
 #app .dock button,.hana-bottom-nav button,.hana-bottom-nav button span{font-family:var(--preview-menu)}
 #app .btn:not(.secondary,.danger,:disabled){box-shadow:var(--preview-shadow);border-radius:var(--preview-radius)}
 html[data-intro=bottom] #intro-skip svg{visibility:hidden}
 html[data-intro=bottom] #intro-skip::after{content:"";position:absolute;bottom:0;height:3px;background:var(--hana-primary-start);left:0;width:var(--remaining)}
-@media(max-width:560px){#review #compare{margin-left:0}#choices{grid-template-columns:repeat(2,minmax(0,1fr))}.lab #reviewToggle{display:block}}
+.lab{font:14px/1.3 "HANA Inter",system-ui;z-index:100}
+.lab button,.lab select{min-height:44px}
+.lab .mode-switch{display:flex;padding:3px;border-radius:12px;background:#0d0b10}
+.lab .mode-switch button{border:0;background:none;color:#c6bdd4;min-height:38px}
+.lab button[aria-pressed=true],#review :is(#pin,#applyEdit){background:#cbb6ff;color:#211533;font-weight:700}
+#editHint{order:5;color:#ddccff}
+.lab #route-picker{min-width:0;max-width:260px;flex:1 1 180px}
+#review{box-sizing:border-box;background:#1b1822;border:1px solid #514560;border-radius:20px;padding:22px;color:#faf8ff;width:min(620px,96vw);max-width:96vw;max-height:90dvh;box-shadow:0 18px 90px #0009;font:14px/1.4 "HANA Inter",system-ui;overscroll-behavior:contain}
+#review::backdrop{background:#08060c85}
+#review.contextual{width:min(350px,94vw);margin:auto 3vw auto auto}
+#review.contextual.left{margin:auto auto auto 3vw}
+#review.contextual::backdrop{background:#08060c30}
+#review [hidden],.lab [hidden]{display:none!important}
+#review .review-heading,#review .review-actions,#review nav,#editActions{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}
+#review .review-heading{justify-content:space-between}
+#review strong{font-size:19px;letter-spacing:-.035em}
+#review p{color:#c9c1d5;margin:8px 0 16px}
+#review #version,#review #feedback,#review a{color:#d4bcff}
+#choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:18px}
+#review.contextual #choices{grid-template-columns:1fr}
+#review label{display:grid;gap:5px;color:#cbc4d7;font-size:13px;min-width:0}
+#review :is(button,select,textarea){background:#2a2533;color:white;border:1px solid #514660;min-height:44px;border-radius:10px;padding:8px 12px}
+#review :is(select,textarea){width:100%;min-width:0;font-size:14px}
+#review button:enabled:hover,.lab button:hover{border-color:#ebddff}
+#review #closeReview{font-size:24px;width:44px;padding:0}
+#editActions{justify-content:flex-end}
+#versions{padding-top:14px;border-top:1px solid #453c51}
+#versions .review-actions{margin:12px 0}
+#versions summary{cursor:pointer;color:#d6c6ef;padding:14px 0}
+#review nav a{padding:8px 0}
+html[data-editing] :is(#app,.hana-bottom-nav) *{cursor:crosshair}
+html[data-editing] [data-inspect]{outline:2px solid #cfadff!important;outline-offset:-2px;box-shadow:0 0 0 3px #a886ed55!important}
+html[data-iconsize] #app .iconbtn svg{width:var(--preview-iconSize);height:var(--preview-iconSize)}
+html[data-iconradius] #app .iconbtn{border-radius:var(--preview-iconRadius)}
+html[data-navsize] :is(#hana-bottom-nav,#dock) button svg{width:var(--preview-navSize);height:var(--preview-navSize)}
+html[data-cardradius] #app .hana-card .hc-media{border-radius:var(--preview-cardRadius)}
+@media(max-width:1050px){.lab{gap:6px;padding:8px}.lab .spacer{display:none}.lab button{padding:6px 9px}.lab #route-picker{max-width:none}}
+@media(max-width:680px){
+ .lab #route-picker{flex-basis:55%;order:2}.lab #compare{order:3;max-width:43%;font-size:12px}
+ .lab #reviewToggle{margin-left:auto}.lab [data-size]{display:none}
+ #editHint{width:100%;text-align:center;font-size:12px}
+ #review.contextual,#review.contextual.left{margin:auto auto 8px;max-height:60dvh}
+ #review.contextual.above{margin:8px auto auto}
+ #review{padding:14px}#choices{gap:8px}#review select{padding-inline:6px}
+}
 
-@media(min-width:1060px){#choices{grid-template-columns:1.6fr 1.25fr 1fr 1fr 1fr 1.12fr 1.15fr}#review select{padding-inline:6px}}
-@media(max-width:560px){.lab:has(#reviewToggle[aria-expanded=false]) :is(.spacer,button[data-size]){display:none}.lab:has(#reviewToggle[aria-expanded=false]) #route-picker{flex:1;min-width:0;width:0}}
+html[data-treatment=soft] #app .btn:not(.secondary,.danger,:disabled),
+html[data-icon-tone=soft] #app .iconbtn:enabled{background:#382d50;color:#f3edff;border:1px solid transparent}
+html[data-treatment=outline] #app .btn:not(.secondary,.danger,:disabled),
+html[data-icon-tone=outline] #app .iconbtn:enabled{background:#110e1acf;color:#f3edff;border:1px solid var(--hana-primary-start)}
+html[data-treatment=ghost] #app .btn:not(.secondary,.danger,:disabled),
+html[data-icon-tone=ghost] #app .iconbtn:enabled{background:transparent;color:#f3edff;border:1px solid transparent}
 
 /* HANA typography tokens — shared across every active generated prototype.
    Original Google Fonts files, locally hosted; licenses in assets/fonts. */
@@ -198,22 +232,37 @@ h1,h2,h3,.app h1,.app h2,.app h3,.app .section h2,.app .hero h1,.app .page-headi
 .brand{font-family:var(--hana-font-brand);font-weight:var(--hana-weight-brand);letter-spacing:0;color:var(--hana-primary-start)}
 main .title{font-family:var(--hana-font-display);font-weight:var(--hana-weight-card);letter-spacing:-.025em}
 </style></head>
-<body><header class="lab"><button id="reviewToggle" aria-controls="review" aria-expanded="true">Decisões</button><select id="route-picker" aria-label="Tela do protótipo"></select><div class="spacer"></div><button data-size="mobile" title="Celular" aria-label="Celular">390 px</button><button data-size="small" aria-label="Celular 360 px">360 px</button><button data-size="large" aria-label="Celular 430 px">430 px</button><button data-size="tablet" title="Tablet" aria-label="Tablet">800 px</button><button data-size="desktop" class="active" title="Desktop" aria-label="Desktop">Desktop</button></header><section id="review" aria-label="Decisões de design">
-  <div class="review-heading"><strong>Preview integrado</strong><span id="version"></span>
-    <button id="compare" aria-pressed="false">Ver referência</button>
+<body><header class="lab"><div class="mode-switch" role="group" aria-label="Modo de trabalho">
+  <button id="editMode" aria-pressed="false">Editor</button>
+  <button id="viewMode" aria-pressed="true">Preview</button>
+</div>
+<button id="reviewToggle" aria-controls="review" aria-haspopup="dialog">Ajustes</button>
+<button id="compare" aria-pressed="false">Ver referência</button>
+<span id="editHint" hidden>Selecione um elemento</span>
+<select id="route-picker" aria-label="Tela do protótipo"></select><div class="spacer"></div><button data-size="mobile" title="Celular" aria-label="Celular">390 px</button><button data-size="small" aria-label="Celular 360 px">360 px</button><button data-size="large" aria-label="Celular 430 px">430 px</button><button data-size="tablet" title="Tablet" aria-label="Tablet">800 px</button><button data-size="desktop" class="active" title="Desktop" aria-label="Desktop">Desktop</button></header><dialog id="review" aria-labelledby="reviewTitle">
+  <div class="review-heading"><strong id="reviewTitle">Ajustes gerais</strong>
+    <button id="closeReview" aria-label="Fechar ajustes">×</button>
   </div>
+  <p id="scope"></p>
   <div id="choices"></div>
-  <div class="review-actions">
-    <button id="pin">Fixar versão</button><button id="restore">Recuperar versão</button>
-    <button id="download">Exportar JSON</button><button id="upload">Importar JSON</button>
-    <input type="file" id="reviewFile" accept=".json" hidden>
-    <span role="status" id="feedback"></span>
+  <div id="editActions">
+    <button id="cancelEdit">Cancelar</button><button id="applyEdit">Aplicar</button>
   </div>
-  <details><summary>Notas e laboratórios</summary>
-    <label>Orientações para implementação<textarea id="reviewNotes" maxlength="2000" rows="2"></textarea></label>
-    <nav aria-label="Abrir laboratório em nova aba"></nav>
-  </details>
-</section>
+  <div id="versions">
+    <div class="review-heading"><strong>Versões</strong><span id="version"></span></div>
+    <div class="review-actions">
+      <button id="pin">Fixar versão</button><button id="restore">Recuperar versão</button>
+      <button id="download">Exportar JSON</button><button id="upload">Importar JSON</button>
+      <input type="file" id="reviewFile" accept=".json" hidden>
+      <span role="status" id="feedback"></span>
+    </div>
+    <label>Notas para implementação<textarea id="reviewNotes" maxlength="2000" rows="2"></textarea></label>
+    <details><summary>Referências de design</summary>
+      <p>Consulte as amostras em outra aba. Faça os ajustes aqui.</p>
+      <nav aria-label="Referências de design"><a href="typography-lab.html" target="_blank" rel="noopener">Tipografia</a> <a href="card-anatomy-lab.html" target="_blank" rel="noopener">Cards</a> <a href="glow-color-lab.html" target="_blank" rel="noopener">Cores e brilho</a> <a href="timed-interaction-lab.html" target="_blank" rel="noopener">Temporizadores</a> <a href="media-library.html" target="_blank" rel="noopener">Acervo</a></nav>
+    </details>
+  </div>
+</dialog>
 <main class="stage"><div id="device" class="device"><div id="app" class="app"></div></div></main>
 <script>
 "use strict";
@@ -398,6 +447,21 @@ const presets=[
     motion:["País no card",{on:"Alternar",off:"Sempre aberto"},"on"],
     intro:["Pular abertura",{perimeter:"Contorno",bottom:"Barra inferior"},"perimeter"]
   };
+  const requiredKeys=Object.keys(fields);
+  const fontOptions={auto:"Da composição",...Object.fromEntries(Object.entries(families).map(([id,f])=>[id,f.name]))};
+  Object.assign(fields,{
+    display:["Fonte dos títulos",fontOptions,"auto"],
+    menus:["Fonte de navegação",fontOptions,"auto"],
+    text:["Fonte do texto",fontOptions,"auto"],
+    cardFont:["Fonte dos cards",fontOptions,"auto"],
+    treatment:["Estilo do botão",{gradient:"Gradiente",soft:"Suave",outline:"Contorno",ghost:"Sem fundo"},"gradient"],
+    iconTone:["Fundo dos ícones",{auto:"Original",soft:"Suave",outline:"Contorno",ghost:"Sem fundo"},"auto"],
+    iconSize:["Ícones de ação",{auto:"Original",18:"18 px",22:"22 px",26:"26 px"},"auto"],
+    iconRadius:["Cantos dos ícones",{auto:"Original",6:"6 px",14:"14 px",24:"24 px"},"auto"],
+    navSize:["Ícones do menu",{auto:"Original",18:"18 px",22:"22 px",24:"24 px"},"auto"],
+    cardRadius:["Cantos dos cards",{auto:"Original",4:"4 px",12:"12 px",20:"20 px"},"auto"],
+    buttonWeight:["Peso dos botões",{500:"Médio",650:"Seminegrito",800:"Negrito"},"650"]
+  });
   const defaults=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v[2]]));
   let fixed=null, comparing=false, current=defaults;
   const controls={};
@@ -410,19 +474,17 @@ const presets=[
     select.onchange=refresh;
     controls[key]=select;
     label.append(select);
+    label.dataset.fieldKey=key;
     byId("choices").append(label);
-  }
-  for(const [id,name] of Object.entries({"typography-lab":"Tipografia","card-anatomy-lab":"Cards","glow-color-lab":"Cores e brilho","timed-interaction-lab":"Temporizadores","spatial-navigation-lab":"Navegação","media-library":"Acervo","soft-cinematic":"Soft Cinematic","spectator-experience":"Espectador"})){
-    const link=document.createElement("a");
-    link.href=id+".html";link.target="_blank";link.rel="noopener";link.textContent=name;
-    panel.querySelector("nav").append(link);
   }
   function fonts(v){
     const preset=presets.find(p=>p.id===v.type);
     const result={brand:logos[v.brand==="auto"?preset.logo:v.brand]};
     for(const role of ["display","cards","menus","text"]){
       const [family,weight]=preset[role];
-      result[role]={name:families[family].name,weight};
+      const choice=v[role==="cards"?"cardFont":role];
+      const font=families[choice==="auto"?family:choice];
+      result[role]={name:font.name,weight:choice==="auto"?weight:font.weights.reduce((a,b)=>Math.abs(b-weight)<Math.abs(a-weight)?b:a)};
     }
     return result;
   }
@@ -446,9 +508,17 @@ const presets=[
     }
     style.setProperty("--preview-radius",current.radius+"px");
     style.setProperty("--preview-shadow","var(--hana-glow-"+current.glow+")");
+    for(const key of ["iconSize","iconRadius","navSize","cardRadius"]){
+      html.toggleAttribute("data-"+key.toLowerCase(),current[key]!=="auto");
+      style.setProperty("--preview-"+key,current[key]==="auto"?"":current[key]+"px");
+    }
+    style.setProperty("--hana-weight-action",current.buttonWeight);
+    html.dataset.treatment=current.treatment;
+    html.dataset.iconTone=current.iconTone;
     html.dataset.intro=current.intro;
     decorate();
     for(const c of [...Object.values(controls),notes,byId("pin"),byId("upload")])c.disabled=comparing;
+    byId("reviewToggle").disabled=comparing;
     byId("restore").disabled=!fixed||comparing;
     byId("download").disabled=!fixed;
     byId("compare").setAttribute("aria-pressed",String(comparing));
@@ -459,24 +529,126 @@ const presets=[
   }
   function load(data){
     if(data?.schema!==schema||typeof data.notes!=="string"||data.notes.length>2000||
-       !Object.keys(fields).every(k=>typeof data.choices?.[k]==="string"&&Object.hasOwn(fields[k][1],data.choices[k])))throw Error();
-    for(const key of Object.keys(fields))controls[key].value=data.choices[key];
+       !requiredKeys.every(k=>Object.hasOwn(data.choices??{},k))||
+       !Object.entries(data.choices).every(([k,v])=>Object.hasOwn(fields,k)&&typeof v==="string"&&Object.hasOwn(fields[k][1],v)))throw Error();
+    for(const key of Object.keys(fields))controls[key].value=data.choices[key]??defaults[key];
     notes.value=data.notes;
     refresh();
   }
   function message(text){byId("feedback").textContent=text}
   notes.oninput=refresh;
-  byId("reviewToggle").onclick=e=>{
-    panel.hidden=!panel.hidden;
-    e.currentTarget.setAttribute("aria-expanded",String(!panel.hidden));
-    if(!panel.hidden)window.scrollTo(0,0);
-  };
-  if(matchMedia("(max-width:560px)").matches)byId("reviewToggle").click();
-  byId("compare").onclick=()=>{comparing=!comparing;refresh()};
+  // Included inside the preview closure. The viewer itself keeps its normal event handlers.
+const targets=[
+  ["#intro-skip","Pular abertura",["intro"]],
+  [".hana-wordmark","Marca",["brand","type"]],
+  [".hana-bottom-nav button,.dock button,.edge-handle","Navegação",["menus","navSize"]],
+  [".iconbtn","Botões de ícone",["iconSize","iconRadius","iconTone"]],
+  [".hc-work","Cards de obra",["cards","cardFont","cardRadius","motion"]],
+  [".hana-card","Cards",["cards","cardFont","cardRadius"]],
+  [".btn:not(.secondary,.danger)","Botões primários",["radius","glow","buttonWeight","treatment"]],
+  [".btn,.chip,.filter-trigger","Botões e filtros",["buttonWeight","text"]],
+  ["h1,h2,h3,.hero","Títulos",["display","type"]],
+  [".playerpage,.video-top,.video-bottom","Player",["intro","iconSize","iconRadius"]],
+  ["input,select,textarea,p,span,label,button,.body","Texto geral",["text","type"]]
+];
+const edit=byId("editMode"),view=byId("viewMode");
+let editing=false,selected=null,before=null,highlight=null;
+function hit(target){
+  if(!target.closest?.("#app,.hana-bottom-nav"))return null;
+  for(const [selector,title,keys] of targets){
+    const element=target.closest(selector);
+    if(element)return {element,title,keys};
+  }
+  return null;
+}
+function mark(element){
+  if(highlight===element)return;
+  highlight?.removeAttribute("data-inspect");
+  highlight=element;
+  highlight?.setAttribute("data-inspect","");
+}
+function setMode(value){
+  editing=value;
+  mark(null);
+  html.toggleAttribute("data-editing",editing);
+  if(!editing&&location.hash==="#editor")history.replaceState(null,"","#"+S.route);
+  edit.setAttribute("aria-pressed",String(editing));
+  view.setAttribute("aria-pressed",String(!editing));
+  byId("editHint").hidden=!editing;
+  requestAnimationFrame(syncBottomNav);
+}
+function inspect(item){
+  if(panel.open)return;
+  selected=item?.element||null;
+  before=selected?{...current}:null;
+  mark(selected);
+  byId("reviewTitle").textContent=item?.title||"Ajustes gerais";
+  byId("scope").textContent=item?"Estilos compartilhados entre telas. Fontes e cards afetam toda a família.":"As alterações valem para todas as telas. Fixe uma versão para recuperá-la depois.";
+  byId("versions").hidden=!!item;
+  byId("editActions").hidden=!item;
+  for(const [key,c] of Object.entries(controls))c.parentElement.hidden=!!item&&!item.keys.includes(key);
+  panel.classList.toggle("contextual",!!item);
+  panel.classList.toggle("left",!!item&&selected.getBoundingClientRect().left>innerWidth/2);
+  panel.classList.toggle("above",!!item&&selected.getBoundingClientRect().top>innerHeight/2);
+  panel.showModal();
+  panel.scrollTop=0;
+  panel.querySelector("label:not([hidden]) select")?.focus({preventScroll:true});
+}
+function finish(apply){
+  if(before&&!apply){
+    for(const [k,v] of Object.entries(before))controls[k].value=v;
+    refresh();
+  }
+  panel.close();
+  mark(null);
+  before=null;
+  selected=null;
+}
+edit.onclick=()=>{comparing=false;refresh();setMode(true)};
+view.onclick=()=>{comparing=false;refresh();setMode(false)};
+byId("reviewToggle").onclick=()=>inspect(null);
+byId("cancelEdit").onclick=byId("closeReview").onclick=()=>finish(false);
+byId("applyEdit").onclick=()=>finish(true);
+panel.oncancel=e=>{e.preventDefault();finish(false)};
+panel.addEventListener("click",e=>{
+  if(e.target!==panel)return;
+  const r=panel.getBoundingClientRect();
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)finish(false);
+});
+window.addEventListener("pointerover",e=>{
+  if(editing&&!panel.open)mark(hit(e.target)?.element);
+},true);
+window.addEventListener("pointerdown",e=>{
+  if(editing&&!panel.open&&e.target.closest?.("#app,.hana-bottom-nav"))e.stopImmediatePropagation();
+},true);
+window.addEventListener("click",e=>{
+  if(!editing||panel.open||!e.target.closest?.("#app,.hana-bottom-nav"))return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  const item=hit(e.target);
+  if(item)inspect(item);
+},true);
+window.addEventListener("keydown",e=>{
+  if(panel.open){
+    if(e.key==="Escape"){e.preventDefault();finish(false)}
+    e.stopImmediatePropagation();
+    return;
+  }
+  if(!editing)return;
+  if(e.key==="Escape"){setMode(false);return}
+  if(e.target.closest?.(".lab"))return;
+  e.stopImmediatePropagation();
+  if(e.key==="Enter"||e.key===" "){
+    const item=hit(e.target);
+    if(item){e.preventDefault();inspect(item)}
+  }
+},true);
+setMode(location.hash==="#editor");
+  byId("compare").onclick=()=>{comparing=!comparing;setMode(false);refresh()};
   byId("restore").onclick=()=>load(fixed);
   byId("pin").onclick=()=>{
     fixed={schema,choices:current,notes:notes.value,fonts:fonts(current),savedAt:new Date().toISOString(),
-      components:{"BLK-001/002":"Marca e busca no topo, navegação inferior fixa","ENG-003":"Dock híbrido","BTN-001":["glow","radius"],"ENG-004":["intro"]},
+      components:{"BLK-001/002":"Marca e busca no topo, navegação inferior fixa","ENG-003":"Dock híbrido","BTN-001":["glow","radius","buttonWeight","treatment"],"BTN-004":["iconSize","iconRadius","iconTone"],"ENG-004":["intro"]},
       cards:Object.fromEntries(["work","episode","artist"].map(k=>[CARD_PROFILES[k].code,CARD_PROFILES[k].ratio]))};
     refresh();
     try{localStorage.setItem(schema,JSON.stringify(fixed));message("Versão salva neste navegador. Exporte para compartilhar.")}
@@ -500,7 +672,7 @@ const presets=[
   refresh();
   try{
     const saved=localStorage.getItem(schema);
-    if(saved){const data=JSON.parse(saved);load(data);fixed=data;refresh()}
+    if(saved){const data=JSON.parse(saved);load(data);fixed={...data,choices:{...defaults,...data.choices}};refresh()}
   }catch{message("Não foi possível recuperar a versão local.")}
 })();
 </script></body></html>

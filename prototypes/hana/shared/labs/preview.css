@@ -1,23 +1,57 @@
-#review{background:#18151e;border-bottom:1px solid #3b3449;padding:16px clamp(12px,3vw,44px);font:14px/1.4 "HANA Inter",system-ui;color:#faf8ff}
-#review .review-heading,#review .review-actions,#review nav{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px}
-#review strong{font-size:19px;letter-spacing:-.04em}
-#review #version,#review #feedback,#review a{color:#d4bcff}
-#review #compare{margin-left:auto}
-#choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr));gap:10px;margin:14px 0}
-#review label{display:grid;gap:5px;color:#cbc4d7;font-size:13px;min-width:0}
-#review :is(button,select,textarea),.lab #reviewToggle{background:#292431;color:white;border:1px solid #494153;min-height:44px;border-radius:10px;padding:8px 12px}
-#review :is(select,textarea){width:100%;min-width:0;font-size:14px}
-#review :is(#pin,[aria-pressed=true]),.lab #reviewToggle[aria-expanded=true]{background:#cebaff;color:#1e1036;font-weight:700}
-#review button:enabled:hover{border-color:#ebddff}
-#review details{margin-top:10px}
-#review summary{cursor:pointer;color:#c9bfd9;padding:6px 0}
-#review nav a{padding:12px 0}
 #app .hc-title{font-family:var(--preview-card)}
 #app .dock button,.hana-bottom-nav button,.hana-bottom-nav button span{font-family:var(--preview-menu)}
 #app .btn:not(.secondary,.danger,:disabled){box-shadow:var(--preview-shadow);border-radius:var(--preview-radius)}
 html[data-intro=bottom] #intro-skip svg{visibility:hidden}
 html[data-intro=bottom] #intro-skip::after{content:"";position:absolute;bottom:0;height:3px;background:var(--hana-primary-start);left:0;width:var(--remaining)}
-@media(max-width:560px){#review #compare{margin-left:0}#choices{grid-template-columns:repeat(2,minmax(0,1fr))}.lab #reviewToggle{display:block}}
+.lab{font:14px/1.3 "HANA Inter",system-ui;z-index:100}
+.lab button,.lab select{min-height:44px}
+.lab .mode-switch{display:flex;padding:3px;border-radius:12px;background:#0d0b10}
+.lab .mode-switch button{border:0;background:none;color:#c6bdd4;min-height:38px}
+.lab button[aria-pressed=true],#review :is(#pin,#applyEdit){background:#cbb6ff;color:#211533;font-weight:700}
+#editHint{order:5;color:#ddccff}
+.lab #route-picker{min-width:0;max-width:260px;flex:1 1 180px}
+#review{box-sizing:border-box;background:#1b1822;border:1px solid #514560;border-radius:20px;padding:22px;color:#faf8ff;width:min(620px,96vw);max-width:96vw;max-height:90dvh;box-shadow:0 18px 90px #0009;font:14px/1.4 "HANA Inter",system-ui;overscroll-behavior:contain}
+#review::backdrop{background:#08060c85}
+#review.contextual{width:min(350px,94vw);margin:auto 3vw auto auto}
+#review.contextual.left{margin:auto auto auto 3vw}
+#review.contextual::backdrop{background:#08060c30}
+#review [hidden],.lab [hidden]{display:none!important}
+#review .review-heading,#review .review-actions,#review nav,#editActions{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}
+#review .review-heading{justify-content:space-between}
+#review strong{font-size:19px;letter-spacing:-.035em}
+#review p{color:#c9c1d5;margin:8px 0 16px}
+#review #version,#review #feedback,#review a{color:#d4bcff}
+#choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:18px}
+#review.contextual #choices{grid-template-columns:1fr}
+#review label{display:grid;gap:5px;color:#cbc4d7;font-size:13px;min-width:0}
+#review :is(button,select,textarea){background:#2a2533;color:white;border:1px solid #514660;min-height:44px;border-radius:10px;padding:8px 12px}
+#review :is(select,textarea){width:100%;min-width:0;font-size:14px}
+#review button:enabled:hover,.lab button:hover{border-color:#ebddff}
+#review #closeReview{font-size:24px;width:44px;padding:0}
+#editActions{justify-content:flex-end}
+#versions{padding-top:14px;border-top:1px solid #453c51}
+#versions .review-actions{margin:12px 0}
+#versions summary{cursor:pointer;color:#d6c6ef;padding:14px 0}
+#review nav a{padding:8px 0}
+html[data-editing] :is(#app,.hana-bottom-nav) *{cursor:crosshair}
+html[data-editing] [data-inspect]{outline:2px solid #cfadff!important;outline-offset:-2px;box-shadow:0 0 0 3px #a886ed55!important}
+html[data-iconsize] #app .iconbtn svg{width:var(--preview-iconSize);height:var(--preview-iconSize)}
+html[data-iconradius] #app .iconbtn{border-radius:var(--preview-iconRadius)}
+html[data-navsize] :is(#hana-bottom-nav,#dock) button svg{width:var(--preview-navSize);height:var(--preview-navSize)}
+html[data-cardradius] #app .hana-card .hc-media{border-radius:var(--preview-cardRadius)}
+@media(max-width:1050px){.lab{gap:6px;padding:8px}.lab .spacer{display:none}.lab button{padding:6px 9px}.lab #route-picker{max-width:none}}
+@media(max-width:680px){
+ .lab #route-picker{flex-basis:55%;order:2}.lab #compare{order:3;max-width:43%;font-size:12px}
+ .lab #reviewToggle{margin-left:auto}.lab [data-size]{display:none}
+ #editHint{width:100%;text-align:center;font-size:12px}
+ #review.contextual,#review.contextual.left{margin:auto auto 8px;max-height:60dvh}
+ #review.contextual.above{margin:8px auto auto}
+ #review{padding:14px}#choices{gap:8px}#review select{padding-inline:6px}
+}
 
-@media(min-width:1060px){#choices{grid-template-columns:1.6fr 1.25fr 1fr 1fr 1fr 1.12fr 1.15fr}#review select{padding-inline:6px}}
-@media(max-width:560px){.lab:has(#reviewToggle[aria-expanded=false]) :is(.spacer,button[data-size]){display:none}.lab:has(#reviewToggle[aria-expanded=false]) #route-picker{flex:1;min-width:0;width:0}}
+html[data-treatment=soft] #app .btn:not(.secondary,.danger,:disabled),
+html[data-icon-tone=soft] #app .iconbtn:enabled{background:#382d50;color:#f3edff;border:1px solid transparent}
+html[data-treatment=outline] #app .btn:not(.secondary,.danger,:disabled),
+html[data-icon-tone=outline] #app .iconbtn:enabled{background:#110e1acf;color:#f3edff;border:1px solid var(--hana-primary-start)}
+html[data-treatment=ghost] #app .btn:not(.secondary,.danger,:disabled),
+html[data-icon-tone=ghost] #app .iconbtn:enabled{background:transparent;color:#f3edff;border:1px solid transparent}
