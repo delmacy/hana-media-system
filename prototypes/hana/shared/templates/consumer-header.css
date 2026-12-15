@@ -56,3 +56,7 @@ body>.hana-bottom-nav{position:fixed;bottom:0;left:0;display:grid;grid-template-
 .spatial.work-hub-menu[data-desktop="false"] .spatial-canvas .work-mast .top{padding-left:20px}
 .spatial.work-hub-menu[data-desktop="false"] .work-mast h1{margin-left:20px}
 html:has(body>.hana-bottom-nav){overscroll-behavior-y:none}
+
+.app .body:has(.catalog-tools) .hero{margin-inline:calc(-1 * var(--gutter));border-radius:0;min-height:calc(100dvh - 160px)}
+.catalog-tools[hidden]{display:none!important}
+#catalog-query{width:100%;min-height:44px;border-radius:10px;padding:10px;background:var(--hana-elevated);color:var(--hana-text);border:1px solid var(--hana-border)}

@@ -27,7 +27,7 @@ try{
  const b=await dock.boundingBox();await page.mouse.move(b.x+25,b.y+20);await page.mouse.down();await page.mouse.move(b.x+110,b.y+20,{steps:8});await page.mouse.up();assert.equal(await state(),'2');
  await page.waitForFunction(()=>performance.now()>=suppressClickUntil);
  await dock.getByRole('button',{name:'Catálogo',exact:true}).click();assert.equal(await picker.inputValue(),'PG-002');assert.equal(await state(),'0');
- await page.locator('#filter-trigger').click();assert.ok(await page.locator('#soft-filter').isVisible());await page.keyboard.press('Escape');
+ await page.locator('.top [data-action="filters-open"]').click();assert.ok(await page.locator('#soft-filter').isVisible());await page.keyboard.press('Escape');
  await picker.selectOption('PG-005');await page.locator('#search-input').fill('Depois da Chuva');
  await edge.click();await page.keyboard.press('Escape');assert.equal(await page.locator('#search-input').inputValue(),'Depois da Chuva');
  await page.locator('#search-input').press('Enter');assert.equal(await page.locator('#results .work').count(),1);

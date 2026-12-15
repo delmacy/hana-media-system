@@ -51,11 +51,12 @@ try{
  await page.keyboard.press('Escape');await waitState(1);await page.keyboard.press('Escape');await waitState(0);assert.equal(await shift(),0);assert.ok(await edge.evaluate(e=>document.activeElement===e));
  await page.waitForFunction(()=>performance.now()>=suppressClickUntil);
  assert.ok(await page.locator('.fallback-nav').isVisible());assert.equal(await page.locator('#nav-mode').count(),0);
- await page.locator('.top').getByRole('button',{name:'Buscar',exact:true}).click();assert.equal(await picker.inputValue(),'PG-005');assert.ok(await page.locator('.fallback-nav').isVisible());
+ await page.locator('.top').getByRole('button',{name:'Buscar no catálogo',exact:true}).click();assert.ok(await page.locator('#soft-filter').isVisible());await page.keyboard.press('Escape');assert.ok(await page.locator('.fallback-nav').isVisible());
+ await picker.selectOption('PG-005');
  await page.locator('#search-input').fill('Depois da Chuva');await edge.click();await waitState(1);await page.keyboard.press('Escape');await waitState(0);assert.equal(await page.locator('#search-input').inputValue(),'Depois da Chuva');
  assert.ok(await page.locator('.fallback-nav').isVisible());
  await edge.click();await waitState(1);await dock.getByRole('button',{name:'Expandir menu',exact:true}).click();await waitState(2);await dock.getByRole('button',{name:'Catálogo',exact:true}).click();await waitState(0);assert.equal(await picker.inputValue(),'PG-002');
- await page.locator('#filter-trigger').click();assert.ok(await page.locator('#soft-filter').isVisible());await page.keyboard.press('Escape');
+ await page.locator('.top [data-action="filters-open"]').click();assert.ok(await page.locator('#soft-filter').isVisible());await page.keyboard.press('Escape');
  await picker.selectOption('PG-004');assert.equal(await dock.count(),0);assert.equal(await page.locator('.fallback-nav').count(),0);
  const ids=await picker.locator('option').evaluateAll(es=>es.map(e=>e.value));assert.equal(ids.length,19);
  for(const id of ids){await picker.selectOption(id);assert.ok((await app.innerText()).trim().length>0,id)}
