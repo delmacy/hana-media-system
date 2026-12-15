@@ -52,3 +52,16 @@ Regressão em spatial-navigation-lab.smoke.mjs com toque emulado, incluindo nave
 Revisão da prévia em 15/12/2026 a partir de b69fced. Os quatro pedidos locais de PG-003 integram a imagem da obra a BLK-001, de uma lateral à outra. Voltar (BTN-004) mantém o contexto de origem, com Início como destino padrão. O título aparece logo abaixo, alinhado à esquerda. Busca e a marca curta hana ficam à direita. Outras páginas preservam a marca completa. [Prévia de Entre Dois Mundos a 385 px](evidence/preview/work-header-385.png).
 
 O pedido de sistema para BLK-002 vale para todas as páginas com barra inferior. O navegador fixa a barra na borda inferior sem somar o deslocamento temporário das barras do navegador. A subida intencional dos quatro atalhos ao expandir o menu continua ativa. consumer-header.smoke.mjs verifica a geometria do cabeçalho e simula a alteração da área visível na volta ao topo. O efeito das barras nativas ainda requer validação em dispositivo físico.
+
+## Temporadas de amostra · PG-003 e PG-004
+
+Base 69f139a. Dados sintéticos no preview, sem alterar o catálogo persistido. Na aba Episódios (BLK-012), selecionar a temporada troca a grade e a contagem. No player (BLK-015), consultar outra temporada mantém a reprodução atual até selecionar um episódio. O avanço automático respeita o último episódio da temporada. A retomada guarda o episódio e a posição por obra e temporada na memória da página, até recarregar.
+
+| Ficha | Episódios por temporada |
+| --- | --- |
+| [Quando Floresce](../../prototypes/hana/preview.html?obra=quando-floresce#PG-003) | 8, 4 |
+| [Depois da Chuva](../../prototypes/hana/preview.html?obra=depois-da-chuva#PG-003) | 8, 12, 6 |
+| [Entre Dois Mundos](../../prototypes/hana/preview.html?obra=entre-dois-mundos#PG-003) | 8, 6, 12, 4, 10, 3 |
+| [Céu de Inverno](../../prototypes/hana/preview.html?obra=ceu-de-inverno#PG-003) | 8, sem seletor |
+
+[Captura da sexta temporada em 385 px](evidence/preview/seasons-385.png). Regressão em spectator-experience.smoke.mjs.
