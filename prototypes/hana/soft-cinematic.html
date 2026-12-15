@@ -40,13 +40,13 @@ body{font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",san
 .hc-media{display:block;position:relative;aspect-ratio:var(--hc-ratio);overflow:hidden;border-radius:var(--hana-card-radius);background:var(--hana-elevated);isolation:isolate;outline:1px solid #ffffff20;outline-offset:-1px}
 .hc-media>.poster-scene{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;z-index:-2}
 .hc-shade{position:absolute;inset:0;background:linear-gradient(180deg,#100b1866 0,transparent 26%,transparent 37%,#100b18e6 85%,#100b18fa 100%);z-index:-1;pointer-events:none}
-.hc-country{position:absolute;top:6px;left:6px;display:inline-flex;align-items:center;gap:4px;max-width:calc(100% - 50px);padding:3px 4px;background:#16111de8;border:1px solid #ffffff29;border-radius:6px;font-size:9px;color:#fff;line-height:1.2;white-space:nowrap;overflow:hidden}
+.hc-country{position:absolute;top:6px;left:6px;display:inline-flex;align-items:center;gap:4px;max-width:calc(100% - 12px);padding:3px 4px;background:#16111de8;border:1px solid #ffffff29;border-radius:6px;font-size:9px;color:#fff;line-height:1.2;white-space:nowrap;overflow:hidden}
 .hc-country svg{width:16px;height:11px;flex-shrink:0;border-radius:2px}
-.hc-country-name{display:grid;grid-template-columns:1fr;overflow:hidden;animation:hana-country-cycle var(--hc-country-period) infinite}
-.hc-country-name>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
-@keyframes hana-country-cycle{0%,47%{grid-template-columns:1fr;opacity:1}50%,97%{grid-template-columns:0fr;opacity:0}100%{grid-template-columns:1fr;opacity:1}}
-.hana-card[data-country-motion=off] .hc-country-name{animation:none;grid-template-columns:1fr;opacity:1}
-@media(prefers-reduced-motion:reduce){.hc-country-name{animation:none!important;grid-template-columns:1fr;opacity:1}}
+.hc-country-name{display:block;width:max-content;max-width:110px;overflow:hidden;animation:hana-country-cycle var(--hc-country-period) infinite}
+.hc-country-name>span{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@keyframes hana-country-cycle{0%,47%{max-width:110px;opacity:1}50%,97%{max-width:0;opacity:0}100%{max-width:110px;opacity:1}}
+.hana-card[data-country-motion=off] .hc-country-name{animation:none;max-width:110px;opacity:1}
+@media(prefers-reduced-motion:reduce){.hc-country-name{animation:none!important;max-width:110px;opacity:1}}
 .hc-bottom{position:absolute;inset:auto 6px 8px;display:flex;flex-direction:column;gap:3px;min-width:0}
 .hc-title{font-size:clamp(11px,1.15em,16px);font-weight:680;line-height:1.14;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-shadow:0 1px 5px #000}
 .hc-role{font-size:10px;color:#e5d9ef;line-height:1.2}
@@ -57,7 +57,7 @@ body{font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",san
 .hc-progress>span{display:block;height:100%;background:linear-gradient(135deg,var(--hana-primary-start),var(--hana-primary-end))}
 .hc-outside,.hc-always{display:grid;gap:3px;padding:5px 2px 0}.hc-outside .hc-title{text-shadow:none}.hc-extra,.hc-always{font-size:11px;color:var(--hana-muted)}
 .hc-context-toggle{position:absolute;top:3px;right:3px;width:44px;height:44px;display:grid;place-items:center;border:0;background:none;padding:0;color:var(--hana-text);cursor:pointer;z-index:3}
-.hc-context-icon{display:grid;place-items:center;width:23px;height:23px;border-radius:7px;background:#17111ddd;font-size:18px;font-weight:700;line-height:1}
+.hc-work .hc-context-toggle{top:30px}.hc-context-icon{display:grid;place-items:center;width:23px;height:23px;border-radius:7px;background:#17111ddd;font-size:18px;font-weight:700;line-height:1}
 .hc-rating-wrap{display:none}.hc-rating{display:block;width:38px;height:38px}.hc-rating svg{display:block;width:100%;height:100%;filter:drop-shadow(0 1px 4px #0008)}
 .hana-card:hover .hc-rating-wrap,.hana-card:focus-within .hc-rating-wrap,.hana-card[data-context=open] .hc-rating-wrap,.hc-rating-wrap[data-rating-mode=always]{display:block}
 .hana-card:hover .hc-context-toggle:has(.hc-rating-wrap) .hc-context-icon,.hana-card:focus-within .hc-context-toggle:has(.hc-rating-wrap) .hc-context-icon,.hana-card[data-context=open] .hc-context-toggle:has(.hc-rating-wrap) .hc-context-icon,.hc-context-toggle:has(.hc-rating-wrap[data-rating-mode=always]) .hc-context-icon{display:none}
@@ -72,7 +72,7 @@ body{font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",san
 .listworks .hana-card.work{display:block;background:var(--hana-surface);padding:8px;border-radius:10px}.listworks .hana-card .hc-main{display:grid;grid-template-columns:96px 1fr;gap:10px;align-items:center}.listworks .hana-card .hc-media{aspect-ratio:2/3}.listworks .hana-card .hc-outside{padding-right:36px}.listworks .hana-card .hc-context-toggle{right:8px;top:8px}
 .hc-episode-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,175px),1fr));gap:10px;align-items:start;margin-top:10px}
 .hc-artist-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,110px),1fr));gap:10px;align-items:start}
-@container(max-width:640px){.hc-episode-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hc-artist-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.hc-title{font-size:12px}.hc-status,.hc-length{font-size:9px}.hc-country{max-width:calc(100% - 44px)}}
+@container(max-width:640px){.hc-episode-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hc-artist-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.hc-title{font-size:12px}.hc-status,.hc-length{font-size:9px}.hc-country{max-width:calc(100% - 12px)}}
 .intro-skip{position:relative;flex-shrink:0;min-height:var(--hana-touch);padding:5px 10px;background:#17111ee8;border:1px solid transparent;color:#e9d9ff;border-radius:10px;font-size:12px;cursor:pointer;white-space:nowrap}.intro-skip[hidden]{display:none}.intro-skip svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.intro-skip path{fill:none;stroke:var(--hana-primary-start);stroke-width:2;vector-effect:non-scaling-stroke;filter:drop-shadow(0 0 3px #9770e666)}.video-top:has(.intro-skip:not([hidden])) .title{min-width:0;flex:1}.video-top:has(.intro-skip:not([hidden])) .spacer{display:none}@container(max-width:640px){.intro-skip{font-size:11px;min-height:var(--hana-touch);padding:4px 6px}.video-top .title{font-size:11px}}
 </style></head>
 <body><header class="lab"><strong>HANA / LAB</strong><small>v0.3 · Soft Cinematic · dados fictícios</small><select id="route-picker" aria-label="Tela do protótipo"></select><div class="spacer"></div><button data-size="mobile" title="Celular" aria-label="Celular">390 px</button><button data-size="small" aria-label="Celular 360 px">360 px</button><button data-size="large" aria-label="Celular 430 px">430 px</button><button data-size="tablet" title="Tablet" aria-label="Tablet">800 px</button><button data-size="desktop" class="active" title="Desktop" aria-label="Desktop">Desktop</button></header><main class="stage"><div id="device" class="device"><div id="app" class="app"></div></div></main>
@@ -114,10 +114,10 @@ const CARD_PROFILES={
 };
 function countryFlag(country){const name=({"Coreia":"Coreia do Sul","China":"China","Japão":"Japão"})[country]||country;
  const body=country==="Coreia"?'<rect width="24" height="16" fill="#fff"/><circle cx="12" cy="8" r="4" fill="#cd2e3a"/><path d="M8 8a4 4 0 0 0 8 0a2 2 0 0 1-4 0a2 2 0 0 0-4 0" fill="#0047a0"/><path d="m3 3 3 2m-4 0 3 2m13 4 3 2m-4 0 3 2m-1-12-3 2m4 0-3 2M5 10l-3 2m4 0-3 2" stroke="#111" stroke-width=".8"/>':country==="China"?'<rect width="24" height="16" fill="#de2910"/><path d="m5 2 1 3 3 0-2.5 1.8 1 3L5 8 2.5 10l1-3L1 5h3z" fill="#ffde00"/><circle cx="10" cy="3" r=".7" fill="#ffde00"/><circle cx="12" cy="6" r=".7" fill="#ffde00"/>':country==="Japão"?'<rect width="24" height="16" fill="#fff"/><circle cx="12" cy="8" r="4.2" fill="#bc002d"/>':'<rect width="24" height="16" fill="#625474"/><circle cx="12" cy="8" r="5" stroke="#fff" fill="none"/>';
- return '<span class="hc-country" aria-label="'+esc(name)+'" title="'+esc(name)+'"><svg viewBox="0 0 24 16" aria-hidden="true">'+body+'</svg><span class="hc-country-name"><span>'+esc(name)+'</span></span></span>';
+ return '<span class="hc-country" role="img" aria-label="'+esc(name)+'" title="'+esc(name)+'"><svg viewBox="0 0 24 16" aria-hidden="true">'+body+'</svg><span class="hc-country-name"><span>'+esc(name)+'</span></span></span>';
 }
 function cardRating(value){return '<span class="hc-rating" role="img" aria-label="Reputação '+esc(value)+' de 5"><svg viewBox="0 0 44 44" aria-hidden="true"><path d="M22 1 28.5 14.6 43 17 32.4 27.4 35 42 22 35.1 9 42 11.6 27.4 1 17 15.5 14.6Z" fill="#fde68a" stroke="#d7b95d" stroke-width="1"/><text x="22" y="24.5" text-anchor="middle" dominant-baseline="middle" font-size="12" font-weight="800" fill="#302006">'+esc(value)+'</text></svg></span>'}
-function cardProgress(value){if(!Number.isFinite(value)||value<=0)return "";const p=Math.max(0,Math.min(100,value));return '<span class="hc-progress" role="progressbar" aria-label="Assistido" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+p+'"><span style="width:'+p+'%"></span></span>'}
+function cardProgress(value){if(!Number.isFinite(value))return "";const p=Math.max(0,Math.min(100,value));return '<span class="hc-progress" role="progressbar" aria-label="Assistido" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+p+'"><span style="width:'+p+'%"></span></span>'}
 function CardBase(type,d,o={}){
  const profile=CARD_PROFILES[type],modes=o.modes||{},placement=o.placement||profile.title;
  const mode=k=>modes[k]||(profile.always.includes(k)?"always":profile.context.includes(k)?"context":"hidden"),always=k=>mode(k)==="always",context=k=>mode(k)==="context";
