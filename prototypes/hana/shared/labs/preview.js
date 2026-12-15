@@ -1,0 +1,119 @@
+;(function(){
+  /* @include shared/tokens/font-presets.js */
+  const byId=id=>document.getElementById(id);
+  const panel=byId("review"), notes=byId("reviewNotes"), html=document.documentElement;
+  const schema="hana.preview.v1";
+  const fields={
+    type:["Tipografia",Object.fromEntries(presets.map(p=>[p.id,p.name.split(" · ").pop().split(" / ")[0]])),"reference"],
+    brand:["Marca",Object.fromEntries(Object.entries(logos).map(([id,v])=>[id,v.name]).concat([["auto","Da composição"]])),"auto"],
+    glow:["Brilho do botão",{none:"Sem brilho",soft:"Suave",medium:"Médio",strong:"Forte"},"soft"],
+    radius:["Cantos do botão",{6:"6 px",12:"12 px",24:"24 px"},"12"],
+    cards:["Brilho dos cards",{selection:"Na seleção",none:"Sem brilho",soft:"Suave",strong:"Forte"},"selection"],
+    motion:["País no card",{on:"Alternar",off:"Sempre aberto"},"on"],
+    intro:["Pular abertura",{perimeter:"Contorno",bottom:"Barra inferior"},"perimeter"]
+  };
+  const defaults=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v[2]]));
+  let fixed=null, comparing=false, current=defaults;
+  const controls={};
+  for(const [key,[title,options,value]] of Object.entries(fields)){
+    const label=document.createElement("label"),select=document.createElement("select");
+    label.textContent=title;
+    for(const [id,text] of Object.entries(options))select.add(new Option(text,id));
+    select.value=value;
+    select.id="review-"+key;
+    select.onchange=refresh;
+    controls[key]=select;
+    label.append(select);
+    byId("choices").append(label);
+  }
+  for(const [id,name] of Object.entries({"typography-lab":"Tipografia","card-anatomy-lab":"Cards","glow-color-lab":"Cores e brilho","timed-interaction-lab":"Temporizadores","spatial-navigation-lab":"Navegação","media-library":"Acervo","soft-cinematic":"Soft Cinematic","spectator-experience":"Espectador"})){
+    const link=document.createElement("a");
+    link.href=id+".html";link.target="_blank";link.rel="noopener";link.textContent=name;
+    panel.querySelector("nav").append(link);
+  }
+  function fonts(v){
+    const preset=presets.find(p=>p.id===v.type);
+    const result={brand:logos[v.brand==="auto"?preset.logo:v.brand]};
+    for(const role of ["display","cards","menus","text"]){
+      const [family,weight]=preset[role];
+      result[role]={name:families[family].name,weight};
+    }
+    return result;
+  }
+  function decorate(){
+    for(const card of root.querySelectorAll(".hana-card")){
+      card.dataset.glow=current.cards;
+      card.dataset.countryMotion=current.motion;
+    }
+    const skip=byId("intro-skip");
+    if(skip)skip.style.setProperty("--remaining",(Number(skip.dataset.progress)||0)+"%");
+  }
+  new MutationObserver(decorate).observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:["data-progress"]});
+  function refresh(){
+    const draft=Object.fromEntries(Object.entries(controls).map(([key,c])=>[key,c.value]));
+    current=comparing?(fixed?.choices||defaults):draft;
+    const style=html.style;
+    for(const [role,{name,weight}] of Object.entries(fonts(current))){
+      const key=role==="cards"?"card":role==="menus"?"menu":role;
+      style.setProperty(["card","menu"].includes(key)?"--preview-"+key:"--hana-font-"+key,'"HANA '+name+'",system-ui');
+      style.setProperty("--hana-weight-"+key,weight);
+    }
+    style.setProperty("--preview-radius",current.radius+"px");
+    style.setProperty("--preview-shadow","var(--hana-glow-"+current.glow+")");
+    html.dataset.intro=current.intro;
+    decorate();
+    for(const c of [...Object.values(controls),notes,byId("pin"),byId("upload")])c.disabled=comparing;
+    byId("restore").disabled=!fixed||comparing;
+    byId("download").disabled=!fixed;
+    byId("compare").setAttribute("aria-pressed",String(comparing));
+    byId("compare").textContent=comparing?"Voltar ao rascunho":fixed?"Ver versão fixada":"Ver referência";
+    const changed=!fixed||notes.value!==fixed.notes||Object.keys(fields).some(k=>draft[k]!==fixed.choices[k]);
+    byId("version").textContent=comparing?(fixed?"Versão fixada":"Referência inicial"):changed?"Rascunho":"Versão fixada";
+    byId("feedback").textContent="";
+  }
+  function load(data){
+    if(data?.schema!==schema||typeof data.notes!=="string"||data.notes.length>2000||
+       !Object.keys(fields).every(k=>typeof data.choices?.[k]==="string"&&Object.hasOwn(fields[k][1],data.choices[k])))throw Error();
+    for(const key of Object.keys(fields))controls[key].value=data.choices[key];
+    notes.value=data.notes;
+    refresh();
+  }
+  function message(text){byId("feedback").textContent=text}
+  notes.oninput=refresh;
+  byId("reviewToggle").onclick=e=>{
+    panel.hidden=!panel.hidden;
+    e.currentTarget.setAttribute("aria-expanded",String(!panel.hidden));
+    if(!panel.hidden)window.scrollTo(0,0);
+  };
+  if(matchMedia("(max-width:560px)").matches)byId("reviewToggle").click();
+  byId("compare").onclick=()=>{comparing=!comparing;refresh()};
+  byId("restore").onclick=()=>load(fixed);
+  byId("pin").onclick=()=>{
+    fixed={schema,choices:current,notes:notes.value,fonts:fonts(current),savedAt:new Date().toISOString(),
+      components:{"BLK-001/002":"Marca e busca no topo, navegação inferior fixa","ENG-003":"Dock híbrido","BTN-001":["glow","radius"],"ENG-004":["intro"]},
+      cards:Object.fromEntries(["work","episode","artist"].map(k=>[CARD_PROFILES[k].code,CARD_PROFILES[k].ratio]))};
+    refresh();
+    try{localStorage.setItem(schema,JSON.stringify(fixed));message("Versão salva neste navegador. Exporte para compartilhar.")}
+    catch{message("Versão em memória. Exporte antes de sair.")}
+  };
+  byId("download").onclick=()=>{
+    const link=document.createElement("a");
+    link.href=URL.createObjectURL(new Blob([JSON.stringify(fixed,null,2)],{type:"application/json"}));
+    link.download="hana-preview.json";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+  };
+  byId("upload").onclick=()=>byId("reviewFile").click();
+  byId("reviewFile").onchange=async e=>{
+    const file=e.target.files[0]; if(!file)return;
+    e.target.value="";
+    try{
+      if(file.size>65536)throw Error();
+      const data=JSON.parse(await file.text());
+      load(data);message("Rascunho importado. Fixe para salvar.");
+    }catch{message("Arquivo incompatível. Escolha um JSON do preview v1.")}
+  };
+  refresh();
+  try{
+    const saved=localStorage.getItem(schema);
+    if(saved){const data=JSON.parse(saved);load(data);fixed=data;refresh()}
+  }catch{message("Não foi possível recuperar a versão local.")}
+})();

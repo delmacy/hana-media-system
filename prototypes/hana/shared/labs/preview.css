@@ -1,0 +1,23 @@
+#review{background:#18151e;border-bottom:1px solid #3b3449;padding:16px clamp(12px,3vw,44px);font:14px/1.4 "HANA Inter",system-ui;color:#faf8ff}
+#review .review-heading,#review .review-actions,#review nav{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px}
+#review strong{font-size:19px;letter-spacing:-.04em}
+#review #version,#review #feedback,#review a{color:#d4bcff}
+#review #compare{margin-left:auto}
+#choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr));gap:10px;margin:14px 0}
+#review label{display:grid;gap:5px;color:#cbc4d7;font-size:13px;min-width:0}
+#review :is(button,select,textarea),.lab #reviewToggle{background:#292431;color:white;border:1px solid #494153;min-height:44px;border-radius:10px;padding:8px 12px}
+#review :is(select,textarea){width:100%;min-width:0;font-size:14px}
+#review :is(#pin,[aria-pressed=true]),.lab #reviewToggle[aria-expanded=true]{background:#cebaff;color:#1e1036;font-weight:700}
+#review button:enabled:hover{border-color:#ebddff}
+#review details{margin-top:10px}
+#review summary{cursor:pointer;color:#c9bfd9;padding:6px 0}
+#review nav a{padding:12px 0}
+#app .hc-title{font-family:var(--preview-card)}
+#app .dock button,.hana-bottom-nav button,.hana-bottom-nav button span{font-family:var(--preview-menu)}
+#app .btn:not(.secondary,.danger,:disabled){box-shadow:var(--preview-shadow);border-radius:var(--preview-radius)}
+html[data-intro=bottom] #intro-skip svg{visibility:hidden}
+html[data-intro=bottom] #intro-skip::after{content:"";position:absolute;bottom:0;height:3px;background:var(--hana-primary-start);left:0;width:var(--remaining)}
+@media(max-width:560px){#review #compare{margin-left:0}#choices{grid-template-columns:repeat(2,minmax(0,1fr))}.lab #reviewToggle{display:block}}
+
+@media(min-width:1060px){#choices{grid-template-columns:1.6fr 1.25fr 1fr 1fr 1fr 1.12fr 1.15fr}#review select{padding-inline:6px}}
+@media(max-width:560px){.lab:has(#reviewToggle[aria-expanded=false]) :is(.spacer,button[data-size]){display:none}.lab:has(#reviewToggle[aria-expanded=false]) #route-picker{flex:1;min-width:0;width:0}}
