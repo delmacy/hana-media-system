@@ -22,3 +22,7 @@ Codex handoff: reconcile approved decisions into canonical UX/NAV/DS/CMP in scop
 
 ## v0.8.1 affordance refinement
 User flagged competing hamburger and floating arrow. Removed the duplicate header trigger and floating arrow icon; the luminous tab is now the sole closed-state menu entry, visually aligned to the header region. The dock's expansion icon is a chevron, not another hamburger. Focus returns to the tab after close; accessible labels for nav entries align with visible Início/Buscar/Minha conta. Prior run 49410904063 failed on fallback nav label mismatch (Busca vs Buscar); browser smoke updated to exercise the same functional fallback and the single affordance. New deployment requires passing checks.
+
+## Exceção de navegação em PG-003
+
+Pedido de design do Work Hub em 15/12/2026, limitado ao acionador do menu lateral. O painel começa fechado e abre por inteiro sobre o conteúdo. No desktop há um botão hambúrguer à esquerda da marca, inclusive em janela estreita com ponteiro preciso acima de 640 px e sem perfil de celular ou tablet simulado. No celular, arrastar da borda esquerda para a direita ou tocar na aba abre o painel. O gesto inverso, Esc, o fundo e os controles internos permitem fechar. A faixa lateral preserva rolagem vertical. As demais rotas seguem a navegação progressiva. Referências de protótipo em [desktop](evidence/preview/hub-menu.png) e [mobile](evidence/preview/hub-mobile.png). Testes em spatial-navigation-lab.smoke.mjs com Chromium e toque emulado.
