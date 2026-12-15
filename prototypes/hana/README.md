@@ -63,3 +63,7 @@ The browser-smoke job installs only the pinned Playwright dependencies from `pro
 ## Card Anatomy Lab v1.0
 
 [Specification](../../docs/02-design/CARD_ANATOMY_LAB.md). Shared `shared/components/card-base.js` and `.css` define all four profiles. Open `card-anatomy-lab.html` to compare glow, context, size and configure decisions per element. Work, resume, episode and cast views share the same source; vertical remains review only. Generate with `node prototypes/hana/build-prototypes.mjs`; tests and Pages allowlist include the new lab.
+
+## Photographic fixture library
+
+[Media acquisition and attribution](../../docs/02-design/PROTOTYPE_MEDIA_FIXTURES.md). Target 90 local licensed photographs; inspect actual count in `assets/media/manifest.json` and `media-library.html`. Use the shared `scene()` media surface, no external hotlinks. Acquisition workflow commits verified local WebP images and calls existing browser/publication workflow. Existing gallery and viewer reuse the same asset mapping. Routine CI validates hashes and metadata without downloading again.

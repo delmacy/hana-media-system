@@ -9,7 +9,7 @@ const fixture={
 work:{title:"Depois da Chuva",country:"China",genre:"Romance · Drama",rating:"4,8",views:"128 mil",status:"Disponível",progress:38,length:"16 eps",synopsis:"Uma história de encontros e recomeços.",year:"2026",quality:"HD · 16+",media:scene(demoArt,0),saveAction:"lab-save:work",action:"lab-open:work"},
 episode:{title:"EP 03 · O reencontro",duration:"48 min",progress:38,status:"Assistindo",quality:"HD",synopsis:"Os protagonistas voltam a se encontrar.",media:scene(art2,1,true),saveAction:"lab-save:episode",action:"lab-open:episode"},
 vertical:{title:"Encontro inesperado",country:"Coreia",duration:"02:45",rating:"4,6",views:"32 mil",status:"Disponível",progress:62,media:scene(art2,2),saveAction:"lab-save:vertical",action:"lab-open:vertical"},
-artist:{title:"Han Seo-yun",role:"Atriz · Protagonista",country:"Coreia",works:"12 obras",synopsis:"Perfil artístico inteiramente fictício.",media:scene(demoArt,3),saveAction:"lab-save:artist",action:"lab-open:artist"}
+artist:{title:"Han Seo-yun",role:"Atriz · Protagonista",country:"Coreia",works:"12 obras",synopsis:"Perfil artístico inteiramente fictício.",media:syntheticScene(demoArt,3),saveAction:"lab-save:artist",action:"lab-open:artist"}
 };
 const names={work:"Obra",episode:"Episódio",vertical:"Vertical",artist:"Artista"};
 const label={title:"Título / nome",country:"País",genre:"Gênero",rating:"Reputação",views:"Visualizações",status:"Disponibilidade / estado",progress:"Progresso",length:"Duração ou episódios",duration:"Duração",save:"Salvar / acompanhar",synopsis:"Sinopse / biografia",year:"Ano",quality:"Qualidade / classificação",role:"Função / personagem",works:"Quantidade de obras"};

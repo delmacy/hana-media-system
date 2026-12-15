@@ -1,0 +1,62 @@
+name: HANA acquire licensed photo fixtures
+on:
+  push:
+    branches: [design/hana-interactive-prototypes]
+    paths:
+      - '.github/workflows/acquire-hana-media.yml'
+      - 'prototypes/hana/tools/acquire-media.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: hana-design-media-acquisition
+  cancel-in-progress: false
+jobs:
+  acquire:
+    if: github.ref == 'refs/heads/design/hana-interactive-prototypes'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    outputs:
+      commit: ${{ steps.commit.outputs.sha }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Prepare photo conversion
+        run: python3 -c 'import PIL' || (python3 -m venv /tmp/hana-photo-env && /tmp/hana-photo-env/bin/pip install Pillow==11.3.0)
+      - name: Acquire and attribute local photographs
+        shell: bash
+        run: |
+          set -euo pipefail
+          PY=python3
+          if [ -x /tmp/hana-photo-env/bin/python ]; then PY=/tmp/hana-photo-env/bin/python; fi
+          "$PY" prototypes/hana/tools/acquire-media.py
+          node prototypes/hana/verify-media.mjs
+          node prototypes/hana/build-prototypes.mjs
+          node prototypes/hana/build-prototypes.mjs --check
+      - name: Commit verified assets and generated prototypes
+        id: commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add prototypes/hana/assets/media/manifest.json prototypes/hana/assets/media/*.webp prototypes/hana/spatial-navigation-lab.html prototypes/hana/spectator-experience.html prototypes/hana/soft-cinematic.html prototypes/hana/card-anatomy-lab.html prototypes/hana/media-library.html
+          if ! git diff --cached --quiet; then
+            git commit -m "assets(design): acquire verified attributed local photographic fixtures"
+            git push origin HEAD:refs/heads/design/hana-interactive-prototypes
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+  verify-and-publish:
+    if: github.ref == 'refs/heads/design/hana-interactive-prototypes'
+    needs: acquire
+    uses: ./.github/workflows/prototype-check.yml
+    with:
+      checkout_ref: ${{ needs.acquire.outputs.commit }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write

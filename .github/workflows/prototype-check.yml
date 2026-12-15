@@ -6,6 +6,11 @@ on:
       - 'prototypes/hana/**'
       - '.github/workflows/prototype-check.yml'
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      checkout_ref:
+        required: true
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -17,6 +22,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ inputs.checkout_ref || github.sha }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
@@ -49,6 +56,10 @@ jobs:
           fi
       - name: Verify generated prototypes are synchronized
         run: node prototypes/hana/build-prototypes.mjs --check
+      - name: Validate local photo fixture library
+        run: node prototypes/hana/verify-media.mjs
+      - name: Media library and shared viewer smoke
+        run: node prototypes/hana/media-library.smoke.mjs
       - name: Shared component consistency
         run: node prototypes/hana/shared-components.smoke.mjs
       - run: node prototypes/hana/smoke.mjs
@@ -74,6 +85,8 @@ jobs:
       pages: read
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ inputs.checkout_ref || github.sha }}
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Stage only public synthetic prototypes
@@ -83,11 +96,14 @@ jobs:
           mkdir -p _site
           cp prototypes/hana/pages-index.html _site/index.html
           cp prototypes/hana/index.html _site/legacy.html
-          for name in spectator-experience soft-cinematic glow-color-lab timed-interaction-lab spatial-navigation-lab card-anatomy-lab; do
+          for name in spectator-experience soft-cinematic glow-color-lab timed-interaction-lab spatial-navigation-lab card-anatomy-lab media-library; do
             cp "prototypes/hana/${name}.html" "_site/${name}.html"
           done
+          mkdir -p _site/assets/media
+          cp prototypes/hana/assets/media/manifest.json _site/assets/media/
+          cp prototypes/hana/assets/media/*.webp _site/assets/media/
           touch _site/.nojekyll
-          test "$(find _site -maxdepth 1 -name '*.html' | wc -l)" -eq 8
+          test "$(find _site -maxdepth 1 -name '*.html' | wc -l)" -eq 9
       - name: Upload static site
         uses: actions/upload-pages-artifact@v4
         with:

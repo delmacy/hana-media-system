@@ -37,3 +37,7 @@
 .hc-episode-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,175px),1fr));gap:10px;align-items:start;margin-top:10px}
 .hc-artist-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,110px),1fr));gap:10px;align-items:start}
 @container(max-width:640px){.hc-episode-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hc-artist-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.hc-title{font-size:12px}.hc-status,.hc-length{font-size:9px}.hc-country{max-width:calc(100% - 12px)}}
+/* Real local photo fixtures share the exact crop surface used by future HSP. */
+.hana-media-photo[hidden]{display:none!important}
+.hero-illustration>.poster-scene{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.hc-media>.hana-media-photo{object-fit:cover}

@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "source": "Wikimedia Commons",
+  "target": 90,
+  "counts": {
+    "work": 0,
+    "episode": 0,
+    "stage": 0
+  },
+  "assets": []
+}
