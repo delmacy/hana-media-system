@@ -33,10 +33,16 @@ Pedido do editor em 15/12/2026, limitado à Home na apresentação sem trilho pe
 
 ## Abertura em duas etapas no celular · PG-001 e PG-003
 
-Revisão de 15/12/2026 para ENG-003 e BLK-006. Arrastar da esquerda para a direita revela a [barra de ícones de 63 px](evidence/preview/mobile-step-1.png), mesmo em um gesto longo. Soltar e arrastar novamente sobre a barra abre o [menu com rótulos](evidence/preview/mobile-step-2.png). O conteúdo se desloca no máximo 63 px. Um gesto para a esquerda ou Esc recua um nível. Tocar na borda e depois em Expandir permite abrir sem arrastar. Fechar ou tocar no fundo dispensa o painel por completo. O botão hambúrguer do Work Hub continua abrindo diretamente no desktop.
+Revisão de 15/12/2026 para ENG-003 e BLK-006. Arrastar da esquerda para a direita revela a [faixa MENU com seta para a esquerda](evidence/preview/mobile-step-1.png), mesmo em um gesto longo. Soltar e arrastar novamente sobre a barra abre o [menu completo](evidence/preview/mobile-step-2.png). O conteúdo se desloca no máximo 63 px. Um gesto para a esquerda ou Esc recua um nível. Tocar na borda e depois em MENU permite abrir sem arrastar. Fechar ou tocar no fundo dispensa o painel por completo. O botão hambúrguer do Work Hub continua abrindo diretamente no desktop.
 
 ## Rolagem além do primeiro item · ENG-003 e BLK-006
 
 Revisão do protótipo conforme INTERACTION_SPEC §2, base dede70a. Em Preview, o gesto pode começar no conteúdo. O carrossel consome o deslocamento até o primeiro item. Arrastar mais 36 px para a direita além desse limite revela a faixa compacta ao soltar. Repetir sobre o conteúdo ou puxar a faixa expande o menu. A rolagem horizontal para a esquerda pelo trackpad segue o mesmo limite e agrupa eventos separados por até 180 ms para evitar que a inércia pule uma etapa. No desktop com faixa permanente, o próximo nível é o menu aberto.
 
 A navegação vertical, o editor, campos de entrada, diálogos e o player ficam fora desse gesto. O teste spatial-navigation-lab.smoke.mjs cobre carrossel deslocado, passagem pelo limite, expansão, inércia e arraste com mouse em PG-001. Validar também em aparelho físico.
+
+## Faixa MENU e atalhos no topo · BLK-002, BLK-006 e ENG-003
+
+Revisão de design sobre daa14b6. No celular e tablet, o primeiro nível contém apenas a seta para a esquerda e MENU. A ação acessível continua sendo Expandir menu. No segundo nível a barra inferior sobe até o topo do painel. A mesma barra oferece Início, Catálogo, Biblioteca e Perfil, sem duplicação na lista. Ela volta ao rodapé ao recolher. O movimento respeita a preferência de redução de animações. O desktop mantém a navegação permanente e a exceção do Work Hub.
+
+Regressão em spatial-navigation-lab.smoke.mjs com toque emulado, incluindo navegação por Perfil logo após abrir, gesto sobre o atalho sem ativá-lo, retorno ao rodapé e identificação da mesma barra nos dois estados.

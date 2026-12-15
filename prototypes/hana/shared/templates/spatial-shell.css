@@ -74,3 +74,31 @@ html:has(.home-edge[data-dock="2"]){overflow:hidden}
 
 /* Let ENG-003 handle horizontal overscroll without browser history navigation. */
 html:has(.viewer.spatial),.spatial-canvas :is(.shelf,.chips){overscroll-behavior-x:contain}
+
+/* ENG-003: the first stop is a single invitation, never a column of shortcuts. */
+.dock .menu-cue{display:none}
+.spatial[data-desktop="false"] #dock:not(.expanded) .rail-inner{
+  padding:0;overflow:hidden;background:linear-gradient(90deg,var(--hana-surface),var(--hana-interactive))
+}
+.spatial[data-desktop="false"] #dock:not(.expanded) .rail-inner>:not([data-action="dock-forward"]),
+.spatial[data-desktop="false"] #dock:not(.expanded) [data-action="dock-forward"]>:not(.menu-cue),
+.spatial[data-desktop="false"] #dock.expanded [data-action="dock-forward"],
+.spatial[data-desktop="false"] #dock.expanded .rail-inner>:is([data-action="nav:PG-001"],[data-action="nav:PG-002"],[data-action="nav:PG-006"]){display:none}
+.spatial[data-desktop="false"] #dock:not(.expanded) [data-action="dock-forward"]{
+  height:100%;border-radius:0;color:var(--hana-primary-start)
+}
+.spatial[data-desktop="false"] #dock:not(.expanded) .menu-cue{
+  display:flex;flex-direction:column;align-items:center;gap:14px
+}
+.menu-cue strong{writing-mode:vertical-rl;transform:rotate(180deg);font:700 13px/1 system-ui;letter-spacing:.2em;color:var(--hana-text)}
+#dock>.hana-bottom-nav{
+  position:relative;flex:none;bottom:auto;margin:0;padding:6px 4px;
+  border:0;border-bottom:1px solid var(--hana-border);box-shadow:0 4px 14px #0003
+}
+#dock>.hana-bottom-nav button{padding:2px 0;justify-content:center;gap:3px;min-width:0}
+#dock>.hana-bottom-nav button span{display:block}
+#dock>.hana-bottom-nav svg{padding:4px}
+#dock>.hana-bottom-nav+.rail-inner{height:auto;min-height:0;flex:1;overscroll-behavior:contain}
+
+#dock>.hana-bottom-nav+.rail-inner .dock-foot{margin-top:6px;flex:1}
+#dock>.hana-bottom-nav+.rail-inner [data-action="close-dock"]{margin-top:auto}

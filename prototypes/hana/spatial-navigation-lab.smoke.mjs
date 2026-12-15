@@ -74,18 +74,34 @@ try{
  const phoneState=n=>phone.waitForFunction(n=>document.querySelector("#app").dataset.dock===String(n),n,{timeout:3000});
  await phoneState(0);
  const openInSteps=async y=>{
-   // Even a full-width first swipe must stop at the icon rail.
+   // Even a full-width first swipe stops at the menu cue.
+   const shortcuts=phone.locator('#hana-bottom-nav');
+   const original=await shortcuts.elementHandle();
+   const bottom=await shortcuts.boundingBox();
    await swipe(12,y,322,0);await phoneState(1);
    const rail=phone.locator('#dock');
    assert.ok(Math.abs((await rail.boundingBox()).width-63)<=1);
    assert.ok(await rail.locator('button[data-action="dock-forward"]').isVisible());
    assert.ok(await rail.locator('.dock-title').first().isHidden());
+   assert.equal(await rail.locator('button:visible').count(),1);
+   assert.ok(await rail.getByText('MENU',{exact:true}).isVisible());
+   assert.ok(await rail.locator('.menu-cue svg').isVisible());
+   assert.deepEqual(await shortcuts.boundingBox(),bottom);
    await swipe(32,y,204,0);await phoneState(2);
+   assert.ok(await original.evaluate(el=>el===document.querySelector('#dock>#hana-bottom-nav')));
+   assert.deepEqual(await shortcuts.locator('button').allTextContents(),['Início','Catálogo','Biblioteca','Perfil']);
+   assert.equal(await shortcuts.getByRole('button').count(),4);
+   const raised=await shortcuts.boundingBox();
+   assert.ok(raised.y<bottom.y&&Math.abs(raised.y-(await rail.boundingBox()).y)<2);
+   assert.ok(await rail.locator('.menu-cue').isHidden());
+   assert.equal(await shortcuts.evaluate(el=>el.getAnimations().length),0);
    assert.ok(await rail.locator('.dock-title').first().isVisible());
    assert.ok(await phone.locator('#spatial-canvas').evaluate(el=>el.inert));
  };
  const closeInSteps=async()=>{
    await swipe(212,410,-180,0);await phoneState(1);
+   const restored=await phone.locator('body>#hana-bottom-nav').boundingBox();
+   assert.ok(Math.abs(restored.y+restored.height-844)<2);
    await swipe(58,410,-49,0);await phoneState(0);
    assert.ok(await phone.locator('#spatial-canvas').evaluate(el=>!el.inert));
  };
@@ -141,6 +157,16 @@ try{
  assert.equal(await phone.locator('#app').evaluate(el=>el.style.getPropertyValue('--canvas-shift')),'63px');
  assert.equal(await phone.locator('#dock').evaluate(el=>getComputedStyle(el).position),'fixed');
  await closeInSteps();
+ await swipe(12,480,260,0);await phoneState(1);
+ await swipe(32,480,200,0);await phoneState(2);
+ const profile=await phone.locator('#hana-bottom-nav').getByRole('button',{name:'Perfil'}).boundingBox();
+ await swipe(profile.x+20,profile.y+20,-130,0);
+ await phoneState(1);
+ assert.equal(await phone.locator('#route-picker').inputValue(),'PG-001');
+ await swipe(32,480,200,0);await phoneState(2);
+ await phone.locator('#hana-bottom-nav').getByRole('button',{name:'Perfil'}).tap();
+ await phone.waitForFunction(()=>document.querySelector('#route-picker').value==='PG-009',null,{timeout:3000});
+ await phoneState(0);
  await phone.close();
  await page.emulateMedia({reducedMotion:'no-preference'});
  await picker.selectOption('PG-003');
