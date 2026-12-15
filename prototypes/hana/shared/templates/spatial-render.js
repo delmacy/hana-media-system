@@ -1,1 +1,1 @@
-function render(){picker.value=S.route;root.className="app"+(S.route==="PG-004"?"":" viewer spatial");root.innerHTML=S.route==="PG-004"?player():consumer(consumerPage());bindVideo();bindDock();if(S.route==="PG-004")syncIntro()}
+function render(){picker.value=S.route;root.className="app"+(S.route==="PG-004"?"":" viewer spatial");root.innerHTML=S.route==="PG-004"?player():consumer(consumerPage());bindVideo();bindDock();renderBottomNav();if(S.route==="PG-004")syncIntro()}

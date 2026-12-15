@@ -73,6 +73,8 @@ jobs:
         run: node prototypes/hana/spectator-experience.smoke.mjs
       - name: Spatial navigation lab browser smoke
         run: node prototypes/hana/spatial-navigation-lab.smoke.mjs
+      - name: Consumer header and viewport bottom navigation
+        run: node prototypes/hana/consumer-header.smoke.mjs
       - name: Shared card anatomy browser smoke
         run: node prototypes/hana/card-anatomy-lab.smoke.mjs
   prototype-pages-artifact:

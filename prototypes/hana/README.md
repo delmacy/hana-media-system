@@ -67,3 +67,7 @@ The browser-smoke job installs only the pinned Playwright dependencies from `pro
 ## Photographic fixture library
 
 [Media acquisition and attribution](../../docs/02-design/PROTOTYPE_MEDIA_FIXTURES.md). Target 90 local licensed photographs; inspect actual count in `assets/media/manifest.json` and `media-library.html`. Use the shared `scene()` media surface, no external hotlinks. Acquisition workflow commits verified local WebP images and calls existing browser/publication workflow. Existing gallery and viewer reuse the same asset mapping. Routine CI validates hashes and metadata without downloading again.
+
+## Consumer header/navigation v1.1
+
+[Decision and behavior](../../docs/02-design/CONSUMER_HEADER_NAVIGATION.md). Shared header and fixed bottom nav live in `shared/templates/consumer-header.js` and `.css`; generated active spectator pages reuse both. No header profile; search in header; profile in viewport-pinned bottom nav.

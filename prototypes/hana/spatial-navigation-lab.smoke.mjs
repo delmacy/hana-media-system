@@ -18,10 +18,10 @@ try{
  const b=await dock.boundingBox();await page.mouse.move(b.x+25,b.y+24);await page.mouse.down();await page.mouse.move(b.x+115,b.y+24,{steps:8});assert.equal(await state(),'1');assert.ok(await width()>100);assert.ok(Math.abs((await dock.boundingBox()).width-await width())<=1);assert.equal(await shift(),63);await page.mouse.move(b.x+240,b.y+24,{steps:8});await page.mouse.up();await waitState(2);assert.equal(await shift(),63);assert.ok(await canvas.evaluate(e=>e.inert));
  await page.keyboard.press('Escape');await waitState(1);await page.keyboard.press('Escape');await waitState(0);assert.equal(await shift(),0);assert.ok(await edge.evaluate(e=>document.activeElement===e));
  await page.waitForFunction(()=>performance.now()>=suppressClickUntil);
- await page.locator('#nav-mode').click();assert.ok(await page.locator('.fallback-nav').isVisible());assert.equal(await page.locator('#nav-mode').getAttribute('aria-pressed'),'true');
- await page.locator('.fallback-nav').getByRole('button',{name:'Buscar',exact:true}).click();assert.equal(await picker.inputValue(),'PG-005');assert.ok(await page.locator('.fallback-nav').isVisible());
+ assert.ok(await page.locator('.fallback-nav').isVisible());assert.equal(await page.locator('#nav-mode').count(),0);
+ await page.locator('.top').getByRole('button',{name:'Buscar',exact:true}).click();assert.equal(await picker.inputValue(),'PG-005');assert.ok(await page.locator('.fallback-nav').isVisible());
  await page.locator('#search-input').fill('Depois da Chuva');await edge.click();await waitState(1);await page.keyboard.press('Escape');await waitState(0);assert.equal(await page.locator('#search-input').inputValue(),'Depois da Chuva');
- await page.locator('#nav-mode').click();assert.equal(await page.locator('.fallback-nav').isVisible(),false);
+ assert.ok(await page.locator('.fallback-nav').isVisible());
  await edge.click();await waitState(1);await dock.getByRole('button',{name:'Expandir menu',exact:true}).click();await waitState(2);await dock.getByRole('button',{name:'Catálogo',exact:true}).click();await waitState(0);assert.equal(await picker.inputValue(),'PG-002');
  await page.locator('#filter-trigger').click();assert.ok(await page.locator('#soft-filter').isVisible());await page.keyboard.press('Escape');
  await picker.selectOption('PG-004');assert.equal(await dock.count(),0);assert.equal(await page.locator('.fallback-nav').count(),0);

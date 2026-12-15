@@ -1,6 +1,5 @@
 function beforeFiltersOpen(){setDock(0)}
 function handleShellAction(k){
-if(k==="toggle-fallback"){S.fallbackNav=!S.fallbackNav;document.querySelector(".fallback-nav").hidden=!S.fallbackNav;document.getElementById("nav-mode").setAttribute("aria-pressed",String(S.fallbackNav));return true}
 if(k==="dock-forward"){const fromEdge=document.activeElement?.id==="edge-handle";setDock(S.dock+1);if(S.dock>0&&fromEdge)document.querySelector("#dock button:not(:disabled)")?.focus({preventScroll:true});return true}
 if(k==="dock-back"){setDock(S.dock-1,true);return true}
 if(k==="close-dock"){setDock(0,true);return true}
