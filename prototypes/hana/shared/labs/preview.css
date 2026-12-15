@@ -22,7 +22,7 @@ html[data-intro=bottom] #intro-skip::after{content:"";position:absolute;bottom:0
 #review p{color:#c9c1d5;margin:8px 0 16px}
 #review #version,#review #feedback,#review a{color:#d4bcff}
 #choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:18px}
-#review.contextual #choices{grid-template-columns:1fr}
+
 #review label{display:grid;gap:5px;color:#cbc4d7;font-size:13px;min-width:0}
 #review :is(button,select,textarea){background:#2a2533;color:white;border:1px solid #514660;min-height:44px;border-radius:10px;padding:8px 12px}
 #review :is(select,textarea){width:100%;min-width:0;font-size:14px}
@@ -34,7 +34,7 @@ html[data-intro=bottom] #intro-skip::after{content:"";position:absolute;bottom:0
 #versions summary{cursor:pointer;color:#d6c6ef;padding:14px 0}
 #review nav a{padding:8px 0}
 html[data-editing] :is(#app,.hana-bottom-nav) *{cursor:crosshair}
-html[data-editing] [data-inspect]{outline:2px solid #cfadff!important;outline-offset:-2px;box-shadow:0 0 0 3px #a886ed55!important}
+html[data-editing] [data-inspect]{outline:2px solid #cfadff!important;outline-offset:2px;box-shadow:0 0 0 3px #a886ed55!important}
 html[data-iconsize] #app .iconbtn:not([data-style-scope-icon-size]) svg{width:var(--preview-iconSize);height:var(--preview-iconSize)}
 html[data-iconradius] #app .iconbtn:not([data-style-scope-icon-radius]){border-radius:var(--preview-iconRadius)}
 html[data-navsize] :is(#hana-bottom-nav,#dock) button:not([data-style-scope-nav-size]) svg{width:var(--preview-navSize);height:var(--preview-navSize)}
@@ -58,7 +58,7 @@ html[data-icon-tone=ghost] #app .iconbtn:enabled:not([data-style-scope-icon-tone
 #scopeLabel{margin-top:12px;color:#e3d6ff;font-weight:600}
 #review #applyScope{background:#30283f;border-color:#9276c0}
 #review.contextual #scope{font-size:13px;margin-bottom:12px}
-#review.contextual #editActions{position:sticky;bottom:-1px;background:#1b1822;padding:8px 0}
+
 #app [data-style-scope-radius]{border-radius:var(--scope-radius)!important}
 #app [data-style-scope-glow]:enabled{box-shadow:var(--scope-shadow)!important}
 #app [data-style-scope-button-weight]{font-weight:var(--scope-weight)!important}
@@ -97,3 +97,32 @@ html[data-icon-tone=ghost] #app .iconbtn:enabled:not([data-style-scope-icon-tone
 #requests pre{font-size:12px;background:#100e16;padding:12px}
 #requestStatus{display:block;color:#dac6ff;margin-top:8px}
 @media(max-width:680px){.lab #requestsToggle{font-size:12px;padding-inline:6px}.lab .mode-switch button,.lab #reviewToggle{padding-inline:7px;font-size:13px}}
+
+#review #layerLabel{margin-top:10px;color:#e3d6ff;font-weight:600}
+#review #layerPicker{background:#30283f;border-color:#9276c0;text-overflow:ellipsis}
+#review #layerNotice{color:#ffd99c}
+#review.contextual #choices{grid-template-columns:repeat(2,minmax(0,1fr))}
+#review.contextual #choices label{align-content:end}
+#review.contextual #choices select{padding-inline:6px}
+
+:is(#app,.hana-bottom-nav)[data-style-scope],:is(#app,.hana-bottom-nav) [data-style-scope]{
+  &[data-style-scope-border-width]:not([data-style-scope-border-width=auto]){border-width:var(--scope-borderWidth)!important;border-style:solid!important}
+  &[data-style-scope-border-tone=accent]{border-color:var(--hana-primary-start)!important}
+  &[data-style-scope-border-tone=subtle]{border-color:var(--hana-border)!important}
+  &[data-style-scope-border-tone=light]{border-color:var(--hana-text)!important}
+  &[data-style-scope-border-tone=dark]{border-color:var(--hana-canvas)!important}
+  &[data-style-scope-box-radius]:not([data-style-scope-box-radius=auto]){border-radius:var(--scope-boxRadius)!important}
+  &[data-style-scope-box-padding]:not([data-style-scope-box-padding=auto]){padding:var(--scope-boxPadding)!important}
+}
+
+#review.contextual .review-heading{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:6px}
+#review.contextual strong{font-size:16px;overflow-wrap:anywhere}
+#review.contextual #editActions{position:static;padding:0}
+#review.contextual #scope{margin:5px 0 10px}
+#review.contextual #instruction{min-height:52px;height:60px}
+#review.contextual :is(#layerLabel,#scopeLabel){margin-top:6px}
+#review.contextual #choices,#review.contextual #instructionLabel{margin-bottom:10px}
+@media(max-width:680px){
+  #review.contextual,#review.contextual.left{max-height:66dvh}
+  #review.contextual .review-heading{margin-top:-6px}
+}
