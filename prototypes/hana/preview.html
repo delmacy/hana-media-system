@@ -280,7 +280,7 @@ html[data-intro=bottom] #intro-skip::after{content:"";position:absolute;bottom:0
 #review p{color:#c9c1d5;margin:8px 0 16px}
 #review #version,#review #feedback,#review a{color:#d4bcff}
 #choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:18px}
-#review.contextual #choices{grid-template-columns:1fr}
+
 #review label{display:grid;gap:5px;color:#cbc4d7;font-size:13px;min-width:0}
 #review :is(button,select,textarea){background:#2a2533;color:white;border:1px solid #514660;min-height:44px;border-radius:10px;padding:8px 12px}
 #review :is(select,textarea){width:100%;min-width:0;font-size:14px}
@@ -292,7 +292,7 @@ html[data-intro=bottom] #intro-skip::after{content:"";position:absolute;bottom:0
 #versions summary{cursor:pointer;color:#d6c6ef;padding:14px 0}
 #review nav a{padding:8px 0}
 html[data-editing] :is(#app,.hana-bottom-nav) *{cursor:crosshair}
-html[data-editing] [data-inspect]{outline:2px solid #cfadff!important;outline-offset:-2px;box-shadow:0 0 0 3px #a886ed55!important}
+html[data-editing] [data-inspect]{outline:2px solid #cfadff!important;outline-offset:2px;box-shadow:0 0 0 3px #a886ed55!important}
 html[data-iconsize] #app .iconbtn:not([data-style-scope-icon-size]) svg{width:var(--preview-iconSize);height:var(--preview-iconSize)}
 html[data-iconradius] #app .iconbtn:not([data-style-scope-icon-radius]){border-radius:var(--preview-iconRadius)}
 html[data-navsize] :is(#hana-bottom-nav,#dock) button:not([data-style-scope-nav-size]) svg{width:var(--preview-navSize);height:var(--preview-navSize)}
@@ -316,7 +316,7 @@ html[data-icon-tone=ghost] #app .iconbtn:enabled:not([data-style-scope-icon-tone
 #scopeLabel{margin-top:12px;color:#e3d6ff;font-weight:600}
 #review #applyScope{background:#30283f;border-color:#9276c0}
 #review.contextual #scope{font-size:13px;margin-bottom:12px}
-#review.contextual #editActions{position:sticky;bottom:-1px;background:#1b1822;padding:8px 0}
+
 #app [data-style-scope-radius]{border-radius:var(--scope-radius)!important}
 #app [data-style-scope-glow]:enabled{box-shadow:var(--scope-shadow)!important}
 #app [data-style-scope-button-weight]{font-weight:var(--scope-weight)!important}
@@ -356,6 +356,35 @@ html[data-icon-tone=ghost] #app .iconbtn:enabled:not([data-style-scope-icon-tone
 #requestStatus{display:block;color:#dac6ff;margin-top:8px}
 @media(max-width:680px){.lab #requestsToggle{font-size:12px;padding-inline:6px}.lab .mode-switch button,.lab #reviewToggle{padding-inline:7px;font-size:13px}}
 
+#review #layerLabel{margin-top:10px;color:#e3d6ff;font-weight:600}
+#review #layerPicker{background:#30283f;border-color:#9276c0;text-overflow:ellipsis}
+#review #layerNotice{color:#ffd99c}
+#review.contextual #choices{grid-template-columns:repeat(2,minmax(0,1fr))}
+#review.contextual #choices label{align-content:end}
+#review.contextual #choices select{padding-inline:6px}
+
+:is(#app,.hana-bottom-nav)[data-style-scope],:is(#app,.hana-bottom-nav) [data-style-scope]{
+  &[data-style-scope-border-width]:not([data-style-scope-border-width=auto]){border-width:var(--scope-borderWidth)!important;border-style:solid!important}
+  &[data-style-scope-border-tone=accent]{border-color:var(--hana-primary-start)!important}
+  &[data-style-scope-border-tone=subtle]{border-color:var(--hana-border)!important}
+  &[data-style-scope-border-tone=light]{border-color:var(--hana-text)!important}
+  &[data-style-scope-border-tone=dark]{border-color:var(--hana-canvas)!important}
+  &[data-style-scope-box-radius]:not([data-style-scope-box-radius=auto]){border-radius:var(--scope-boxRadius)!important}
+  &[data-style-scope-box-padding]:not([data-style-scope-box-padding=auto]){padding:var(--scope-boxPadding)!important}
+}
+
+#review.contextual .review-heading{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:6px}
+#review.contextual strong{font-size:16px;overflow-wrap:anywhere}
+#review.contextual #editActions{position:static;padding:0}
+#review.contextual #scope{margin:5px 0 10px}
+#review.contextual #instruction{min-height:52px;height:60px}
+#review.contextual :is(#layerLabel,#scopeLabel){margin-top:6px}
+#review.contextual #choices,#review.contextual #instructionLabel{margin-bottom:10px}
+@media(max-width:680px){
+  #review.contextual,#review.contextual.left{max-height:66dvh}
+  #review.contextual .review-heading{margin-top:-6px}
+}
+
 /* HANA typography tokens — shared across every active generated prototype.
    Original Google Fonts files, locally hosted; licenses in assets/fonts. */
 @font-face{font-family:"HANA Lobster";src:url("assets/fonts/lobster.ttf") format("truetype");font-style:normal;font-weight:400;font-display:swap}
@@ -383,11 +412,15 @@ main .title{font-family:var(--hana-font-display);font-weight:var(--hana-weight-c
 <button id="reviewToggle" aria-controls="review" aria-haspopup="dialog">Ajustes</button>
 <button id="requestsToggle" aria-haspopup="dialog" aria-controls="requests">Pedidos (0)</button>
 <button id="compare" aria-pressed="false">Ver referência</button>
-<span id="editHint" hidden>Selecione um elemento</span>
+<span id="editHint" hidden>Toque em um elemento e escolha a camada</span>
 <select id="route-picker" aria-label="Tela do protótipo"></select><div class="spacer"></div><button data-size="mobile" title="Celular" aria-label="Celular">390 px</button><button data-size="small" aria-label="Celular 360 px">360 px</button><button data-size="large" aria-label="Celular 430 px">430 px</button><button data-size="tablet" title="Tablet" aria-label="Tablet">800 px</button><button data-size="desktop" class="active" title="Desktop" aria-label="Desktop">Desktop</button></header><dialog id="review" aria-labelledby="reviewTitle">
   <div class="review-heading"><strong id="reviewTitle">Ajustes gerais</strong>
     <button id="closeReview" aria-label="Fechar ajustes">×</button>
   </div>
+  <label id="layerLabel" hidden>Camada
+    <select id="layerPicker"></select>
+    <span id="layerNotice" role="status" hidden>Aplique ou cancele os ajustes antes de trocar de camada.</span>
+  </label>
   <label id="scopeLabel">Aplicar a
     <select id="applyScope">
       <option value="element">Só este elemento</option>
@@ -857,6 +890,10 @@ const presets=[
   const requiredKeys=Object.keys(fields);
   const fontOptions={auto:"Da composição",...Object.fromEntries(Object.entries(families).map(([id,f])=>[id,f.name]))};
   Object.assign(fields,{
+    borderWidth:["Borda",{auto:"Original",0:"Sem borda",1:"1 px",2:"2 px",3:"3 px",4:"4 px"},"auto"],
+    borderTone:["Cor da borda",{auto:"Original",accent:"Lilás",subtle:"Discreta",light:"Clara",dark:"Escura"},"auto"],
+    boxRadius:["Cantos da camada",{auto:"Original",0:"Retos",4:"4 px",8:"8 px",12:"12 px",16:"16 px",24:"24 px"},"auto"],
+    boxPadding:["Espaço interno",{auto:"Original",0:"Sem espaço",4:"4 px",8:"8 px",12:"12 px",16:"16 px",24:"24 px"},"auto"],
     display:["Fonte dos títulos",fontOptions,"auto"],
     menus:["Fonte de navegação",fontOptions,"auto"],
     text:["Fonte do texto",fontOptions,"auto"],
@@ -960,17 +997,93 @@ const targets=[
   [".btn,.chip,.filter-trigger","Botões e filtros",["buttonWeight","text"],"button"],
   ["h1,h2,h3,.hero","Títulos",["display","type"],"title"],
   [".playerpage","Player",["intro","iconSize","iconRadius"],"player"],
-  ["input,select,textarea,p,span,label,button,.body","Texto geral",["text","type"],"text"]
+  ["input,select,textarea,p,span,label,button","Texto geral",["text","type"],"text"],
+  [".body","Conteúdo da página",["text","type"],"text"],
+  ["#app,#app *,.hana-bottom-nav,.hana-bottom-nav *","",[],"layer"]
 ];
 const edit=byId("editMode"),view=byId("viewMode");
 let editing=false,selected=null,before=null,highlight=null;
+const layerPicker=byId("layerPicker");
+const boxKeys=["borderWidth","borderTone","boxRadius","boxPadding"];
+const boxContainers=".card,.panel,.playlist";
+const layerNames=[
+  [".season-browser","Contêiner de episódios"],[".season-heading","Cabeçalho da temporada"],
+  [".hc-episode-grid","Grade de episódios"],[".season-select","Seletor de temporada"],
+  [".hc-episode","Card de episódio"],[".hc-media","Mídia do card"],[".hc-title","Título do card"],
+  [".hc-main","Ação do card"],[".hana-card","Card"],[".shelf","Carrossel"],
+  [".hero-illustration","Imagem de fundo"],[".hero-copy","Informações da obra"],
+  [".hana-header","Cabeçalho"],[".hana-bottom-nav","Barra de navegação"],
+  [".body","Conteúdo da página"],["#spatial-canvas","Área de navegação"],["#app","Página"],
+  [".chips","Grupo de opções"],[".actions","Grupo de ações"],[".card,.panel","Painel"],
+  ["img","Imagem"],["svg","Ícone"],["section","Seção"],["button","Botão"],["span,p,strong","Texto"]
+];
+function layerName(el){
+  const name=layerNames.find(([selector])=>el.matches(selector))?.[1]||
+    el.classList[0]||el.localName;
+  const detail=el.dataset.component||el.dataset.cardCode||el.getAttribute("aria-label")||
+    (!el.childElementCount?el.textContent.trim().slice(0,32):"");
+  return detail?name+" · "+detail:name;
+}
+function exactTarget(element){
+  const [,title,keys,kind]=targets.find(([selector])=>element.matches(selector));
+  return {element,title:kind==="layer"?layerName(element):title,keys,kind};
+}
 function hit(target){
   if(!target.closest?.("#app,.hana-bottom-nav"))return null;
-  for(const [selector,title,keys,kind] of targets){
+  for(const [selector,,,kind] of targets){
+    if(kind==="layer"||selector===".body")break;
     const element=target.closest(selector);
-    if(element)return {element,title,keys,kind};
+    if(element)return {...exactTarget(element),origin:target};
   }
-  return null;
+  return exactTarget(target);
+}
+function listLayers(item){
+  byId("layerLabel").hidden=!item;
+  layerPicker.replaceChildren();
+  if(!item)return;
+  const path=[];
+  for(let el=item.origin||selected;el&&el!==document.body;el=el.parentElement){
+    path.push(el);
+    if(el===root)break;
+  }
+  const layers=[];
+  function group(label,elements){
+    if(!elements.length)return;
+    const section=document.createElement("optgroup");
+    section.label=label;
+    const names=elements.map(layerName);
+    for(const [i,el] of elements.entries()){
+      const base=names[i];
+      const name=names.indexOf(base)===names.lastIndexOf(base)?base:
+        base+" · "+(names.slice(0,i).filter(n=>n===base).length+1);
+      const option=new Option(name,String(layers.length));
+      option.selected=el===selected;
+      section.append(option);
+      layers.push(el);
+    }
+    layerPicker.append(section);
+  }
+  group("Seleção e contêineres",path);
+  group("Elementos internos",[...selected.children].filter(el=>el.getClientRects().length&&!path.includes(el)));
+  layerPicker.value=String(layers.indexOf(selected));
+  layerPicker.onchange=()=>{
+    const next=layers[Number(layerPicker.value)];
+    const saved=instructions.find(r=>r.id===subject.id&&r.scope===scopePicker.value);
+    if(Object.keys(patch).length||instruction.value!==(saved?.text??"")){
+      layerPicker.value=String(layers.indexOf(selected));
+      byId("layerNotice").hidden=false;
+      return;
+    }
+    inspect(exactTarget(next));
+  };
+}
+function showFields(item){
+  for(const [key,c] of Object.entries(controls)){
+    const box=boxKeys.includes(key);
+    const compatible=item?.element instanceof HTMLElement&&
+      (scopePicker.value!=="system"||item.element.matches(boxContainers));
+    c.parentElement.hidden=item?(box?!compatible:!item.keys.includes(key)):box;
+  }
 }
 function mark(element){
   if(highlight===element)return;
@@ -989,21 +1102,24 @@ function setMode(value){
   requestAnimationFrame(syncBottomNav);
 }
 function inspect(item){
-  if(panel.open)return;
+  const switching=panel.open;
   selected=item?.element||null;
   startScope(item);
   startInstruction(item);
+  listLayers(item);
+  byId("layerNotice").hidden=true;
   mark(selected);
-  byId("reviewTitle").textContent=item?.title||"Ajustes gerais";
+  byId("reviewTitle").textContent=item?.title.split(" · ")[0]||"Ajustes gerais";
   byId("versions").hidden=!!item;
   byId("editActions").hidden=!item;
-  for(const [key,c] of Object.entries(controls))c.parentElement.hidden=!!item&&!item.keys.includes(key);
+  showFields(item);
+  scopePicker.oninput=()=>showFields(item);
   panel.classList.toggle("contextual",!!item);
   panel.classList.toggle("left",!!item&&selected.getBoundingClientRect().left>innerWidth/2);
   panel.classList.toggle("above",!!item&&selected.getBoundingClientRect().top>innerHeight/2);
-  panel.showModal();
+  if(!switching)panel.showModal();
   panel.scrollTop=0;
-  panel.querySelector("label:not([hidden]) select")?.focus({preventScroll:true});
+  if(item)layerPicker.focus({preventScroll:true});
 }
 function finish(apply){
   if(before){
@@ -1031,7 +1147,10 @@ window.addEventListener("pointerover",e=>{
   if(editing&&!panel.open)mark(hit(e.target)?.element);
 },true);
 window.addEventListener("pointerdown",e=>{
-  if(editing&&!panel.open&&e.target.closest?.("#app,.hana-bottom-nav"))e.stopImmediatePropagation();
+  if(editing&&!panel.open&&e.target.closest?.("#app,.hana-bottom-nav")){
+    e.stopImmediatePropagation();
+    if(e.target.matches("select"))e.preventDefault();
+  }
 },true);
 window.addEventListener("click",e=>{
   if(!editing||panel.open||!e.target.closest?.("#app,.hana-bottom-nav"))return;
@@ -1060,6 +1179,10 @@ window.addEventListener("keydown",e=>{
 let design={choices:{...defaults},overrides:{}},subject=null,patch={};
 const scopePicker=byId("applyScope");
 function familyOf(element,kind){
+  if(kind==="layer"){
+    const key=element.dataset.component||[...element.classList].find(c=>!["active","open","selected"].includes(c))||element.localName;
+    return (element.matches(boxContainers)?"layer-box-":"layer-")+key.toLowerCase().replace(/[^a-z0-9-]/g,"-");
+  }
   if(element.dataset.cardType)return "card-"+element.dataset.cardType;
   if(kind==="button")return element.matches(".chip")?"chip":element.matches(".filter-trigger")?"filter":element.matches(".danger")?"danger":"secondary";
   if(kind==="title")return element.tagName.toLowerCase();
@@ -1115,7 +1238,7 @@ function describeScope(){
   byId("scope").textContent=!subject?"Padrões do sistema. Fixe uma versão para recuperá-la depois.":({
     element:"Apenas esta ocorrência em "+S.route+".",
     family:"Mesmo tipo em todas as telas. Substitui os ajustes individuais das propriedades alteradas.",
-    system:"Todas as telas e tipos compatíveis. Apenas propriedades alteradas serão substituídas."
+    system:selected?.matches(boxContainers)?"Borda, cantos e espaço interno de todos os painéis e contêineres compatíveis.":"Todas as telas e tipos compatíveis. Ajustes de caixa só são globais para painéis."
   })[scopePicker.value];
 }
 function applyPatch(){
@@ -1123,8 +1246,10 @@ function applyPatch(){
   const level=subject?scopePicker.value:"system";
   const map=design.overrides;
   for(const [key,v] of Object.entries(patch)){
+    if(level==="system"&&boxKeys.includes(key)&&!selected?.matches(boxContainers))continue;
     if(level!=="element"){
       for(const [id,props] of Object.entries(map)){
+        if(level==="system"&&boxKeys.includes(key)&&!id.startsWith("layer-box-"))continue;
         if(level==="family"&&id.split("|")[0]!==subject.family)continue;
         delete props[key];
         if(!Object.keys(props).length)delete map[id];
@@ -1161,15 +1286,19 @@ function renderScopes(){
     card.dataset.glow=current.cards;
     card.dataset.countryMotion=current.motion;
   }
-  if(!custom.size)return;
+  const globalBox=Object.fromEntries(boxKeys.filter(k=>current[k]!=="auto").map(k=>[k,current[k]]));
+  const hasBox=Object.keys(globalBox).length>0;
+  if(!custom.size&&!hasBox)return;
   const seen=new Set();
   for(const [selector,,,kind] of targets){
+    if(kind==="layer"&&!hasBox&&![...custom].some(f=>f.startsWith("layer-")))continue;
     for(const el of document.querySelectorAll(selector)){
       if(!el.closest("#app,.hana-bottom-nav")||seen.has(el))continue;
       seen.add(el);
       const family=familyOf(el,kind);
-      if(!custom.has(family))continue;
-      const values={...overrides[family],...overrides[instance(el,family)]};
+      const box=hasBox&&el.matches(boxContainers);
+      if(!custom.has(family)&&!box)continue;
+      const values={...(box?globalBox:{}),...overrides[family],...overrides[instance(el,family)]};
       if(!Object.keys(values).length)continue;
       const v={...current,...values};
       el.dataset.styleScope=family;
@@ -1180,7 +1309,7 @@ function renderScopes(){
       const put=(k,val)=>el.style.setProperty("--scope-"+k,val);
       for(const key of Object.keys(values)){
         el.dataset["styleScope"+key[0].toUpperCase()+key.slice(1)]=v[key];
-        if(["iconSize","iconRadius","navSize","cardRadius","radius"].includes(key)&&v[key]!=="auto")put(key,v[key]+"px");
+        if(["iconSize","iconRadius","navSize","cardRadius","radius","borderWidth","boxRadius","boxPadding"].includes(key)&&v[key]!=="auto")put(key,v[key]+"px");
       }
       if(values.glow)put("shadow","var(--hana-glow-"+v.glow+")");
       if(values.buttonWeight)put("weight",v.buttonWeight);
@@ -1222,9 +1351,9 @@ function startInstruction(item){
   byId("instructionLabel").hidden=!item;
   if(!item)return;
   const el=item.element;
-  const component=el.dataset.cardCode||
+  const component=el.closest("[data-card-code]")?.dataset.cardCode||
     ({primary:"BTN-001",icon:"BTN-004",intro:"ENG-004",player:"BLK-014",brand:"BLK-001"})[item.kind]||el.closest("[data-component]")?.dataset.component||item.title;
-  const label=el.getAttribute("aria-label")||el.querySelector(".hc-title")?.textContent||
+  const label=(item.kind==="layer"?layerName(el):"")||el.getAttribute("aria-label")||el.querySelector(".hc-title")?.textContent||
     el.getAttribute("title")||el.innerText||item.title;
   targetInfo={...subject,route:S.route,label:label.trim().replace(/\s+/g," ").slice(0,120),component,
     width:Math.max(1,Math.round(device.getBoundingClientRect().width))};

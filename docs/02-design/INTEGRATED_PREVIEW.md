@@ -33,6 +33,14 @@ Troque o alcance antes de aplicar para comparar os resultados. A alteração mai
 
 Tipografia, anatomia de cards, cores, temporizadores e acervo são consultas auxiliares. Alterações em outra aba não são sincronizadas. O espectador e o laboratório espacial já compartilham o mesmo runtime usado no estúdio. Soft Cinematic e o original são comparativos históricos. Os links diretos e suas verificações foram preservados fora da navegação principal.
 
+## Escolher uma camada
+
+No Editor, clique no componente e abra **Camada**. Escolha o alvo do toque, um contêiner acima dele ou um dos elementos internos exibidos. É possível descer pelos filhos repetindo a seleção. O contorno lilás indica a camada ativa. Aplique ou cancele o rascunho antes de mudar de alvo.
+
+Exemplo em [Entre Dois Mundos](../../prototypes/hana/preview.html?obra=entre-dois-mundos#PG-003). Toque em um episódio e escolha **Contêiner de episódios · BLK-012**. Para remover a moldura, selecione **Borda → Sem borda**. Para mudar a distância entre a moldura e os cards, ajuste **Espaço interno**. Para editar somente a grade, escolha **Grade de episódios** antes de fazer ajustes.
+
+As camadas HTML oferecem borda, cor da borda, cantos e espaço interno. O escopo de sistema dessas quatro propriedades se limita aos painéis compatíveis. A cor só aparece em bordas visíveis. Elementos gráficos internos, como caminhos SVG, podem receber instruções. Pseudo-elementos CSS pertencem à camada que os desenha. O mapa JSON registra o caminho da camada e o componente associado.
+
 ## Entrega ao frontend
 
 Anexe o JSON, SHA do laboratório, [captura desktop](evidence/preview/desktop.png), [captura mobile](evidence/preview/mobile.png) e desvios à issue de design. A fixação local não concede aprovação. Após aceite, versionar a decisão e atualizar os registros canônicos aplicáveis via PR. Implementar por componente em Next.js com testes e comparação visual.

@@ -25,9 +25,9 @@ function startInstruction(item){
   byId("instructionLabel").hidden=!item;
   if(!item)return;
   const el=item.element;
-  const component=el.dataset.cardCode||
+  const component=el.closest("[data-card-code]")?.dataset.cardCode||
     ({primary:"BTN-001",icon:"BTN-004",intro:"ENG-004",player:"BLK-014",brand:"BLK-001"})[item.kind]||el.closest("[data-component]")?.dataset.component||item.title;
-  const label=el.getAttribute("aria-label")||el.querySelector(".hc-title")?.textContent||
+  const label=(item.kind==="layer"?layerName(el):"")||el.getAttribute("aria-label")||el.querySelector(".hc-title")?.textContent||
     el.getAttribute("title")||el.innerText||item.title;
   targetInfo={...subject,route:S.route,label:label.trim().replace(/\s+/g," ").slice(0,120),component,
     width:Math.max(1,Math.round(device.getBoundingClientRect().width))};

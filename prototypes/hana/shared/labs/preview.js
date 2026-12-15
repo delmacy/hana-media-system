@@ -15,6 +15,10 @@
   const requiredKeys=Object.keys(fields);
   const fontOptions={auto:"Da composição",...Object.fromEntries(Object.entries(families).map(([id,f])=>[id,f.name]))};
   Object.assign(fields,{
+    borderWidth:["Borda",{auto:"Original",0:"Sem borda",1:"1 px",2:"2 px",3:"3 px",4:"4 px"},"auto"],
+    borderTone:["Cor da borda",{auto:"Original",accent:"Lilás",subtle:"Discreta",light:"Clara",dark:"Escura"},"auto"],
+    boxRadius:["Cantos da camada",{auto:"Original",0:"Retos",4:"4 px",8:"8 px",12:"12 px",16:"16 px",24:"24 px"},"auto"],
+    boxPadding:["Espaço interno",{auto:"Original",0:"Sem espaço",4:"4 px",8:"8 px",12:"12 px",16:"16 px",24:"24 px"},"auto"],
     display:["Fonte dos títulos",fontOptions,"auto"],
     menus:["Fonte de navegação",fontOptions,"auto"],
     text:["Fonte do texto",fontOptions,"auto"],

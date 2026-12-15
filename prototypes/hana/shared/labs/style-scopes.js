@@ -2,6 +2,10 @@
 let design={choices:{...defaults},overrides:{}},subject=null,patch={};
 const scopePicker=byId("applyScope");
 function familyOf(element,kind){
+  if(kind==="layer"){
+    const key=element.dataset.component||[...element.classList].find(c=>!["active","open","selected"].includes(c))||element.localName;
+    return (element.matches(boxContainers)?"layer-box-":"layer-")+key.toLowerCase().replace(/[^a-z0-9-]/g,"-");
+  }
   if(element.dataset.cardType)return "card-"+element.dataset.cardType;
   if(kind==="button")return element.matches(".chip")?"chip":element.matches(".filter-trigger")?"filter":element.matches(".danger")?"danger":"secondary";
   if(kind==="title")return element.tagName.toLowerCase();
@@ -57,7 +61,7 @@ function describeScope(){
   byId("scope").textContent=!subject?"Padrões do sistema. Fixe uma versão para recuperá-la depois.":({
     element:"Apenas esta ocorrência em "+S.route+".",
     family:"Mesmo tipo em todas as telas. Substitui os ajustes individuais das propriedades alteradas.",
-    system:"Todas as telas e tipos compatíveis. Apenas propriedades alteradas serão substituídas."
+    system:selected?.matches(boxContainers)?"Borda, cantos e espaço interno de todos os painéis e contêineres compatíveis.":"Todas as telas e tipos compatíveis. Ajustes de caixa só são globais para painéis."
   })[scopePicker.value];
 }
 function applyPatch(){
@@ -65,8 +69,10 @@ function applyPatch(){
   const level=subject?scopePicker.value:"system";
   const map=design.overrides;
   for(const [key,v] of Object.entries(patch)){
+    if(level==="system"&&boxKeys.includes(key)&&!selected?.matches(boxContainers))continue;
     if(level!=="element"){
       for(const [id,props] of Object.entries(map)){
+        if(level==="system"&&boxKeys.includes(key)&&!id.startsWith("layer-box-"))continue;
         if(level==="family"&&id.split("|")[0]!==subject.family)continue;
         delete props[key];
         if(!Object.keys(props).length)delete map[id];
@@ -103,15 +109,19 @@ function renderScopes(){
     card.dataset.glow=current.cards;
     card.dataset.countryMotion=current.motion;
   }
-  if(!custom.size)return;
+  const globalBox=Object.fromEntries(boxKeys.filter(k=>current[k]!=="auto").map(k=>[k,current[k]]));
+  const hasBox=Object.keys(globalBox).length>0;
+  if(!custom.size&&!hasBox)return;
   const seen=new Set();
   for(const [selector,,,kind] of targets){
+    if(kind==="layer"&&!hasBox&&![...custom].some(f=>f.startsWith("layer-")))continue;
     for(const el of document.querySelectorAll(selector)){
       if(!el.closest("#app,.hana-bottom-nav")||seen.has(el))continue;
       seen.add(el);
       const family=familyOf(el,kind);
-      if(!custom.has(family))continue;
-      const values={...overrides[family],...overrides[instance(el,family)]};
+      const box=hasBox&&el.matches(boxContainers);
+      if(!custom.has(family)&&!box)continue;
+      const values={...(box?globalBox:{}),...overrides[family],...overrides[instance(el,family)]};
       if(!Object.keys(values).length)continue;
       const v={...current,...values};
       el.dataset.styleScope=family;
@@ -122,7 +132,7 @@ function renderScopes(){
       const put=(k,val)=>el.style.setProperty("--scope-"+k,val);
       for(const key of Object.keys(values)){
         el.dataset["styleScope"+key[0].toUpperCase()+key.slice(1)]=v[key];
-        if(["iconSize","iconRadius","navSize","cardRadius","radius"].includes(key)&&v[key]!=="auto")put(key,v[key]+"px");
+        if(["iconSize","iconRadius","navSize","cardRadius","radius","borderWidth","boxRadius","boxPadding"].includes(key)&&v[key]!=="auto")put(key,v[key]+"px");
       }
       if(values.glow)put("shadow","var(--hana-glow-"+v.glow+")");
       if(values.buttonWeight)put("weight",v.buttonWeight);
