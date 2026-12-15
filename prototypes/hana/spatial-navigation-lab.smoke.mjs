@@ -32,9 +32,13 @@ try{
    await page.mouse.move(handle.x+to,handle.y+185,{steps:12});
    await page.mouse.up();
  };
- await dragHub(6,175);await waitState(2);
+ await dragHub(6,175);await waitState(1);
+ assert.equal(await width(),63);assert.equal(await shift(),63);
+ await dragHub(25,175);await waitState(2);
+ assert.equal(await shift(),63);
+ await dragHub(175,6);await waitState(1);
+ await dragHub(52,2);await waitState(0);
  assert.equal(await shift(),0);
- await dragHub(175,6);await waitState(0);
  await page.setViewportSize({width:1280,height:960});
  await picker.selectOption('PG-002');
  await page.locator('[data-size="mobile"]').click();await waitState(0);assert.equal(await app.getAttribute('data-desktop'),'false');
@@ -69,8 +73,24 @@ try{
  };
  const phoneState=n=>phone.waitForFunction(n=>document.querySelector("#app").dataset.dock===String(n),n,{timeout:3000});
  await phoneState(0);
- await swipe(12,410,185,0);await phoneState(2);
- await swipe(212,410,-180,0);await phoneState(0);
+ const openInSteps=async y=>{
+   // Even a full-width first swipe must stop at the icon rail.
+   await swipe(12,y,322,0);await phoneState(1);
+   const rail=phone.locator('#dock');
+   assert.ok(Math.abs((await rail.boundingBox()).width-63)<=1);
+   assert.ok(await rail.locator('button[data-action="dock-forward"]').isVisible());
+   assert.ok(await rail.locator('.dock-title').first().isHidden());
+   await swipe(32,y,204,0);await phoneState(2);
+   assert.ok(await rail.locator('.dock-title').first().isVisible());
+   assert.ok(await phone.locator('#spatial-canvas').evaluate(el=>el.inert));
+ };
+ const closeInSteps=async()=>{
+   await swipe(212,410,-180,0);await phoneState(1);
+   await swipe(58,410,-49,0);await phoneState(0);
+   assert.ok(await phone.locator('#spatial-canvas').evaluate(el=>!el.inert));
+ };
+ await openInSteps(410);
+ await closeInSteps();
  await swipe(12,550,0,-150);
  await phone.waitForFunction(()=>scrollY>0,null,{timeout:3000});
  await phoneState(0);
@@ -82,10 +102,10 @@ try{
  await phone.waitForFunction(()=>scrollY>0,null,{timeout:3000});
  await phoneState(0);
  assert.deepEqual(await strip.boundingBox(),initial);
- await swipe(12,480,190,0);await phoneState(2);
- assert.equal(await phone.locator('#app').evaluate(el=>el.style.getPropertyValue('--canvas-shift')),'0px');
+ await openInSteps(480);
+ assert.equal(await phone.locator('#app').evaluate(el=>el.style.getPropertyValue('--canvas-shift')),'63px');
  assert.equal(await phone.locator('#dock').evaluate(el=>getComputedStyle(el).position),'fixed');
- await swipe(215,410,-180,0);await phoneState(0);
+ await closeInSteps();
  await phone.close();
  await page.emulateMedia({reducedMotion:'no-preference'});
  await picker.selectOption('PG-003');

@@ -46,7 +46,7 @@
 /* PG-003 · one drawer, no reserved rail. Keep the trigger editable at its original ID. */
 .viewer.spatial.work-hub-menu{--rail-base:0px}
 .work-hub-menu .spatial-canvas .top{padding-left:68px}
-.work-hub-menu .edge-handle svg,.work-hub-menu .dock [data-action="dock-forward"]{display:none}
+.work-hub-menu .edge-handle svg,.work-hub-menu[data-desktop="true"] .dock [data-action="dock-forward"]{display:none}
 .work-hub-menu[data-desktop="false"][data-dock="0"] .edge-handle::after{
   content:"";position:absolute;top:0;left:0;width:18px;height:calc(var(--edge-height) - 6px);touch-action:pan-y
 }
@@ -67,7 +67,7 @@
 .spatial.home-edge .edge-handle::before{width:4px;height:64px;border-radius:0 6px 6px 0}
 .spatial.home-edge .edge-handle:focus-visible{width:44px}
 .spatial.home-edge .spatial-canvas .top{padding-left:20px}
-.spatial.home-edge #dock{height:calc(100dvh - var(--home-top))}
+.spatial.home-edge[data-dock="2"] #dock{height:calc(100dvh - var(--home-top))}
 .spatial.home-edge #dock .rail-inner{overscroll-behavior:contain}
-.spatial.home-edge #dock [data-action="dock-forward"]{display:none}
+
 html:has(.home-edge[data-dock="2"]){overflow:hidden}
