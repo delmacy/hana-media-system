@@ -42,3 +42,18 @@
 .spatial[data-desktop="false"][data-dock="0"] .spatial-canvas .top{padding-left:48px}
 .spatial .spatial-canvas .top .logo{white-space:nowrap}
 .spatial .dock button[data-action="dock-forward"] svg{transition:none}
+
+/* PG-003 · one drawer, no reserved rail. Keep the trigger editable at its original ID. */
+.viewer.spatial.work-hub-menu{--rail-base:0px}
+.work-hub-menu .spatial-canvas .top{padding-left:68px}
+.work-hub-menu .edge-handle svg,.work-hub-menu .dock [data-action="dock-forward"]{display:none}
+.work-hub-menu[data-desktop="false"][data-dock="0"] .edge-handle::after{
+  content:"";position:absolute;top:0;left:0;width:18px;height:calc(var(--edge-height) - 6px);touch-action:pan-y
+}
+.spatial.work-hub-menu[data-desktop="true"][data-dock="0"] .edge-handle{
+  display:grid!important;place-items:center;left:10px;top:calc(var(--edge-top) + 4px);
+  width:48px;height:48px;border-radius:12px;background:var(--hana-surface);color:var(--hana-text)
+}
+.work-hub-menu[data-desktop="true"] .edge-handle:hover{background:var(--hana-interactive)}
+.work-hub-menu[data-desktop="true"] .edge-handle::before{content:none}
+.work-hub-menu[data-desktop="true"] .edge-handle svg{display:block;width:24px;height:24px;margin:0;color:inherit}
