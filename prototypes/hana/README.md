@@ -1,3 +1,7 @@
+# HANA — Estúdio de design
+
+Abra [Editor e Preview](pages-index.html) para revisar as telas e ajustar estilos compartilhados. O [guia do estúdio](../../docs/02-design/INTEGRATED_PREVIEW.md) explica seleção, versões e entrega ao frontend. Para servir localmente, abra /pages-index.html no servidor de protótipos. As seções abaixo registram o histórico dos laboratórios.
+
 # HANA — Laboratório de protótipos v0.2
 
 Referência visual/interativa autônoma das 34 rotas PG, baseada em SCR-001, NAV-001, DS-001 e UX-001. Branch de design separada, sem dependência do Figma, servidor, instalação, CDN, API, banco ou credencial. Não é a aplicação produtiva nem substitui a especificação canônica.

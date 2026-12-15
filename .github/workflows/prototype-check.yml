@@ -5,6 +5,8 @@ on:
     paths:
       - 'prototypes/hana/**'
       - '.github/workflows/prototype-check.yml'
+  pull_request:
+    branches: [design/hana-interactive-prototypes]
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -79,6 +81,7 @@ jobs:
         run: node prototypes/hana/typography-lab.smoke.mjs
       - name: Shared card anatomy browser smoke
         run: node prototypes/hana/card-anatomy-lab.smoke.mjs
+      - run: node prototypes/hana/preview.smoke.mjs
   prototype-pages-artifact:
     if: github.ref == 'refs/heads/design/hana-interactive-prototypes'
     needs: prototype-browser-smoke
@@ -100,7 +103,7 @@ jobs:
           mkdir -p _site
           cp prototypes/hana/pages-index.html _site/index.html
           cp prototypes/hana/index.html _site/legacy.html
-          for name in spectator-experience soft-cinematic glow-color-lab timed-interaction-lab spatial-navigation-lab card-anatomy-lab media-library typography-lab; do
+          for name in preview spectator-experience soft-cinematic glow-color-lab timed-interaction-lab spatial-navigation-lab card-anatomy-lab media-library typography-lab; do
             cp "prototypes/hana/${name}.html" "_site/${name}.html"
           done
           mkdir -p _site/assets/media
@@ -109,7 +112,7 @@ jobs:
           mkdir -p _site/assets/fonts
           cp prototypes/hana/assets/fonts/*.ttf prototypes/hana/assets/fonts/*-OFL.txt prototypes/hana/assets/fonts/manifest.json _site/assets/fonts/
           touch _site/.nojekyll
-          test "$(find _site -maxdepth 1 -name '*.html' | wc -l)" -eq 10
+          test "$(find _site -maxdepth 1 -name '*.html' | wc -l)" -eq 11
       - name: Upload static site
         uses: actions/upload-pages-artifact@v4
         with:
