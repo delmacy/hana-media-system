@@ -19,7 +19,7 @@ test("PostgreSQL renews consumer activity up to the absolute limit and expires a
   const day = 86_400_000;
   const hour = 3_600_000;
   const digest = () => createHash("sha256").update(randomUUID()).digest();
-  const consumer = digest(), idle = digest(), admin = digest();
+  const consumer = digest(), idle = digest(), admin = digest(), precise = digest();
   const at = (offset: number) => new Date(start + offset);
   try {
     await pool.query("INSERT INTO identity.accounts(id, status) VALUES ($1, 'active')", [accountId]);
@@ -29,6 +29,11 @@ test("PostgreSQL renews consumer activity up to the absolute limit and expires a
         [accountId, token, kind, at(0), at(365 * day)],
       );
     }
+    await pool.query(
+      "INSERT INTO identity.sessions(account_id, token_digest, created_at, expires_at) VALUES ($1, $2, $3::timestamptz + interval '500 microseconds', $4)",
+      [accountId, precise, at(0), at(day)],
+    );
+    assert.ok(await getActiveAuthSession(pool, precise, at(0)), "database microseconds do not reject a newly created session at JavaScript millisecond precision");
     assert.ok(await getActiveAuthSession(pool, consumer, at(89 * day)));
     assert.ok(await getActiveAuthSession(pool, consumer, at(178 * day)));
     assert.equal(await getActiveAuthSession(pool, consumer, at(180 * day)), null);

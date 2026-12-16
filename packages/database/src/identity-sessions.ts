@@ -55,7 +55,7 @@ export async function getActiveAuthSession(pool: Pool, tokenDigestInput: Uint8Ar
     `UPDATE identity.sessions s SET last_seen_at = GREATEST(COALESCE(s.last_seen_at, s.created_at), $2)
      FROM identity.accounts a
      WHERE s.token_digest = $1 AND a.id = s.account_id AND a.status = 'active'
-       AND s.revoked_at IS NULL AND s.expires_at > $2 AND s.created_at <= $2
+       AND s.revoked_at IS NULL AND s.expires_at > $2 AND date_trunc('milliseconds', s.created_at) <= $2
        AND ((s.session_kind = 'consumer' AND s.created_at + $3::bigint * interval '1 millisecond' > $2
              AND COALESCE(s.last_seen_at, s.created_at) + $4::bigint * interval '1 millisecond' > $2)
          OR (s.session_kind = 'admin' AND s.created_at + $5::bigint * interval '1 millisecond' > $2))
