@@ -1,5 +1,13 @@
 # HANA — Estúdio de design
 
+## UI-05 · Curadoria e publicação visual
+
+Acesse **Admin → Curadoria** ou **Gerenciar obra → Direitos e publicação**. A demonstração considera o escopo de reprodução Web no Brasil e o relógio local do navegador. A ficha precisa estar visível e ativa. As obras originais têm episódios sintéticos de exemplo. Episódios novos exigem mídia pronta, referência da licença, vigência, revisão e motivo. O envio de nova mídia não substitui automaticamente a versão publicada.
+
+A publicação integral inclui todos os episódios atuais. A progressiva libera um episódio por operação. A programada substitui o plano dos episódios atuais e os mantém indisponíveis até o instante escolhido. O fim da licença é exclusivo. A retirada cancela a programação dos itens selecionados e mantém a ficha. As operações ficam no histórico local. A Home do cliente usa o destaque visível e a ordem salva para as três prateleiras existentes.
+
+A simulação não verifica licenças reais nem substitui a autorização de reprodução do servidor. O teste consumer-admin.smoke.mjs exercita a jornada com o relógio controlado em publication-flow.mjs.
+
 ## UI-04 · Fila de ingestão no Pages
 
 Em **Admin → Ingestão**, selecione uma obra e clique em **+ Episódios**. Escolha ou crie uma temporada, selecione vídeos e confira números, ordem e títulos. O lote rejeita arquivos vazios e repetições de nome e tamanho no mesmo destino. Essa comparação é uma heurística local.

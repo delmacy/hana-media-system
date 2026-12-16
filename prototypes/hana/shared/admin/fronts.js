@@ -1,3 +1,5 @@
+/* @include shared/admin/publication.js */
+/* @include shared/admin/curation.js */
 // Compose the Pages demos from the viewer. The Studio keeps its own fixture set.
 const viewer={matching,card,hero,fixtureWork,chooseSeason,render,seasonBrowser,action,navigate};
 matching=()=>viewer.matching().filter(listed);
@@ -12,6 +14,7 @@ fixtureWork=i=>{
  const data=viewer.fixtureWork(i),r=adminData[i];
  if(r.created)Object.assign(data,{year:null,rating:null,quality:null,views:null,
   status:r.episodes.length?"Demonstração":"Sem episódios",length:r.episodes.length+" eps",available:!!r.episodes.length});
+ if(!adminMode&&!availableEpisode(i))Object.assign(data,{status:"Indisponível",available:false});
  if(r.created||r.synopsis)data.synopsis=r.synopsis;
  return data;
 };
@@ -38,6 +41,7 @@ if(adminMode){
  root.addEventListener("click",e=>{if(e.target.closest("[data-first-episode]"))adminMediaForm(S.work,"episode")});
 }
 function syncWork(){
+ S.captureAvailability?.();
  const r=adminData[S.work];
  if(adminMode&&!root.querySelector(".admin-open-panel"))adminOpen();
  const mast=root.querySelector(".work-mast");
@@ -50,6 +54,10 @@ function syncWork(){
  if(r.created){
   mast.querySelector(".hero-copy p").textContent=works[S.work].slice(1,3).filter(Boolean).join(" · ");
   if(r.episodes.length)mast.querySelector(".tag").textContent="Reprodução simulada";
+ }
+ if(!adminMode&&!availableEpisode(S.work)){
+  mast.querySelector('[data-action="nav:PG-004"]')?.remove();
+  mast.querySelector(".tag").classList.remove("ok");mast.querySelector(".tag").textContent="Reprodução indisponível";
  }
  if(S.tab==="Sobre"&&(r.created||r.synopsis))root.querySelector("#viewer-content > .card").textContent=r.synopsis||"Sinopse não cadastrada.";
  if(S.tab==="Elenco"&&r.created)root.querySelector(".hc-artist-grid").textContent="Elenco não cadastrado.";
@@ -75,12 +83,15 @@ function decorateCards(){
  }
 }
 /* @include shared/admin/customer-profile.js */
+/* @include shared/admin/customer-publication.js */
 render=()=>{
+ if(!adminMode&&S.route==="PG-004"&&!canWatch()){navigate("PG-003");return}
  if(adminMode)lab.querySelector("#admin-area").value=R(S.route)[2]==="admin"?S.route:S.route==="PG-002"?"PG-103":"";
  if(adminMode&&R(S.route)[2]==="admin"){
   root.className="app admin";
-  root.innerHTML='<div class="body">'+(S.route==='PG-106'?queuePage():adminPage())+'</div>';
+  root.innerHTML='<div class="body">'+(S.route==='PG-106'?queuePage():S.route==='PG-107'?curationPage():adminPage())+'</div>';
   if(S.route==="PG-106")bindQueue();
+  if(S.route==="PG-107")bindCuration();
   document.querySelector("#hana-bottom-nav")?.remove();
   return;
  }
@@ -94,6 +105,10 @@ const params=new URLSearchParams(location.search);
 const requested=location.hash.slice(1);
 
 S.route=spectatorRoutes.some(r=>r[0]===requested)&&requested!=="PG-103"?requested:adminMode?"PG-002":"PG-001";
+if(adminMode&&S.route==="PG-107"&&params.has("id")){
+ const idx=works.findIndex((_,i)=>adminData[i].workId===params.get("id"));
+ if(idx>=0)chooseSeason(idx);else S.route="PG-002";
+}
 if(["PG-003","PG-004"].includes(S.route)){
  const slug=params.get("obra");
  const index=params.has("id")?works.findIndex((_,i)=>adminData[i].workId===params.get("id")):
@@ -102,15 +117,15 @@ if(["PG-003","PG-004"].includes(S.route)){
  else {
   chooseSeason(index);
   S.returnRoute="PG-002";
-  if(!adminData[index].episodes.length)S.route="PG-003";
+  if(!adminData[index].episodes.length||(!adminMode&&S.route==="PG-004"&&!canWatch()))S.route="PG-003";
  }
 }
 navigate=id=>{
  if(adminMode&&id==="PG-103")id="PG-002";
- if(id==="PG-004"&&!adminData[S.work].episodes.length)return;
+ if(id==="PG-004"&&(!adminData[S.work].episodes.length||(!adminMode&&!canWatch())))return;
  viewer.navigate(id);
  const url=new URL(location.href);
- if(["PG-003","PG-004"].includes(S.route))url.searchParams.set("id",adminData[S.work].workId);
+ if(["PG-003","PG-004","PG-107"].includes(S.route))url.searchParams.set("id",adminData[S.work].workId);
  else url.searchParams.delete("id");
  history.replaceState(null,"",url);
 };
