@@ -81,6 +81,8 @@ jobs:
         run: node prototypes/hana/typography-lab.smoke.mjs
       - name: Shared card anatomy browser smoke
         run: node prototypes/hana/card-anatomy-lab.smoke.mjs
+      - name: Shared customer catalog administration smoke
+        run: node prototypes/hana/consumer-admin.smoke.mjs
       - name: Admin media workflow browser smoke
         run: node prototypes/hana/admin-work-media.smoke.mjs
       - run: node prototypes/hana/preview.smoke.mjs
@@ -105,7 +107,7 @@ jobs:
           mkdir -p _site
           cp prototypes/hana/pages-index.html _site/index.html
           cp prototypes/hana/index.html _site/legacy.html
-          for name in preview spectator-experience soft-cinematic glow-color-lab timed-interaction-lab spatial-navigation-lab card-anatomy-lab media-library typography-lab admin-work-media; do
+          for name in preview spectator-experience soft-cinematic glow-color-lab timed-interaction-lab spatial-navigation-lab card-anatomy-lab media-library typography-lab admin-work-media admin-catalog; do
             cp "prototypes/hana/${name}.html" "_site/${name}.html"
           done
           mkdir -p _site/assets/media
@@ -114,7 +116,7 @@ jobs:
           mkdir -p _site/assets/fonts
           cp prototypes/hana/assets/fonts/*.ttf prototypes/hana/assets/fonts/*-OFL.txt prototypes/hana/assets/fonts/manifest.json _site/assets/fonts/
           touch _site/.nojekyll
-          test "$(find _site -maxdepth 1 -name '*.html' | wc -l)" -eq 12
+          test "$(find _site -maxdepth 1 -name '*.html' | wc -l)" -eq 13
       - name: Upload static site
         uses: actions/upload-pages-artifact@v4
         with:

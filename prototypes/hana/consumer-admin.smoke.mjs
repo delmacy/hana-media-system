@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import {chromium} from '@playwright/test';
+const browser=await chromium.launch({headless:true});
+try{
+ const p=await browser.newPage({viewport:{width:1280,height:900}}),errors=[];p.setDefaultTimeout(6000);
+ p.on('pageerror',e=>errors.push(e.message));
+ await p.goto(new URL('./admin-catalog.html?mode=admin#PG-002',import.meta.url).href);
+ await p.locator('.admin-mode-indicator').waitFor();
+ assert.ok(await p.locator('[data-admin=edit]').count()>0);
+ await p.locator('[data-admin=edit][data-work="0"]').first().click();
+ await p.locator('#admin-title').fill('Quando Floresce Atualizada');
+ await p.locator('#admin-code').fill('REG-2026-A');
+ await p.locator('#admin-synopsis').fill('Sinopse editorial.');
+ await p.getByRole('button',{name:'Salvar ficha'}).click();
+ await p.getByText('Quando Floresce Atualizada',{exact:true}).first().waitFor();
+ const chooser=p.waitForEvent('filechooser');
+ await p.locator('[data-admin=thumbnail][data-work="0"]').first().click();
+ await (await chooser).setFiles({name:'thumb.png',mimeType:'image/png',buffer:Buffer.from('synthetic')});
+ await p.locator('.admin-thumb-overlay').waitFor();
+ await assert.doesNotReject(()=>p.locator('.admin-card-controls').getByText('Thumb · thumb.png').waitFor());
+ await p.locator('[data-admin=visibility][data-work="0"]').first().click();
+ await p.goto(new URL('./admin-catalog.html?mode=client#PG-002',import.meta.url).href);
+ await p.waitForLoadState('domcontentloaded');
+ assert.equal(await p.getByText('Quando Floresce Atualizada',{exact:true}).count(),0);
+ await p.goto(new URL('./admin-catalog.html?mode=admin#PG-003',import.meta.url).href);
+ await p.locator('.admin-open-panel').waitFor();
+ await p.locator('[data-admin=episode-media]').first().click();
+ await p.locator('#admin-media-file').setInputFiles({name:'episode-take2.mp4',mimeType:'video/mp4',buffer:Buffer.from('synthetic')});
+ await p.locator('#catalog-admin-dialog form').evaluate(f=>f.requestSubmit());
+ await p.locator('.admin-open-panel [data-admin-new="episode"]').click();
+ await p.locator('#admin-media-title').fill('Episódio de teste');
+ await p.locator('#admin-media-file').setInputFiles({name:'episode.mp4',mimeType:'video/mp4',buffer:Buffer.from('synthetic')});
+ await p.locator('#catalog-admin-dialog form').evaluate(f=>f.requestSubmit());
+ await p.locator('[data-admin-catalog-list]').getByText(/Episódio · Episódio de teste · UUID/).waitFor();
+ assert.deepEqual(errors,[]);
+ console.log('Shared customer pages, catalog controls, optional registry, thumbnail, visibility and episode media passed.');
+}finally{await browser.close()}
