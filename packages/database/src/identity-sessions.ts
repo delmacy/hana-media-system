@@ -2,6 +2,12 @@ import { randomUUID } from "node:crypto";
 import { parseHanaId } from "@hana/contracts";
 import type { Pool } from "pg";
 
+export const SESSION_POLICY = {
+  consumerIdleMs: 90 * 24 * 60 * 60_000,
+  consumerMaxMs: 180 * 24 * 60 * 60_000,
+  adminMaxMs: 8 * 60 * 60_000,
+} as const;
+
 export type CreateAuthSessionInput = {
   readonly id?: string;
   readonly accountId: string;
@@ -16,6 +22,7 @@ export type AuthSessionReference = {
   readonly id: string;
   readonly accountId: string;
   readonly deviceId: string | null;
+  readonly kind: "consumer" | "admin";
 };
 
 function digestBuffer(value: Uint8Array): Buffer {
@@ -45,8 +52,15 @@ export async function getActiveAuthSession(pool: Pool, tokenDigestInput: Uint8Ar
   const tokenDigest = digestBuffer(tokenDigestInput);
   validInstant(now, "Session lookup time");
   const result = await pool.query<AuthSessionReference>(
-    "SELECT id, account_id AS \"accountId\", device_id AS \"deviceId\" FROM identity.sessions WHERE token_digest = $1 AND revoked_at IS NULL AND expires_at > $2",
-    [tokenDigest, now],
+    `UPDATE identity.sessions s SET last_seen_at = GREATEST(COALESCE(s.last_seen_at, s.created_at), $2)
+     FROM identity.accounts a
+     WHERE s.token_digest = $1 AND a.id = s.account_id AND a.status = 'active'
+       AND s.revoked_at IS NULL AND s.expires_at > $2 AND s.created_at <= $2
+       AND ((s.session_kind = 'consumer' AND s.created_at + $3::bigint * interval '1 millisecond' > $2
+             AND COALESCE(s.last_seen_at, s.created_at) + $4::bigint * interval '1 millisecond' > $2)
+         OR (s.session_kind = 'admin' AND s.created_at + $5::bigint * interval '1 millisecond' > $2))
+     RETURNING s.id, s.account_id AS "accountId", s.device_id AS "deviceId", s.session_kind AS kind`,
+    [tokenDigest, now, SESSION_POLICY.consumerMaxMs, SESSION_POLICY.consumerIdleMs, SESSION_POLICY.adminMaxMs],
   );
   return result.rows[0] ?? null;
 }
