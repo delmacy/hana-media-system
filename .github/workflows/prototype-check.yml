@@ -83,6 +83,8 @@ jobs:
         run: node prototypes/hana/card-anatomy-lab.smoke.mjs
       - name: Shared customer catalog administration smoke
         run: node prototypes/hana/consumer-admin.smoke.mjs
+      - name: Playback authorization and auto-next regression
+        run: node prototypes/hana/playback-authorization.smoke.mjs
       - name: Admin media workflow browser smoke
         run: node prototypes/hana/admin-work-media.smoke.mjs
       - run: node prototypes/hana/preview.smoke.mjs
