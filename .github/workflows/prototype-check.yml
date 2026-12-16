@@ -107,9 +107,10 @@ jobs:
           mkdir -p _site
           cp prototypes/hana/pages-index.html _site/index.html
           cp prototypes/hana/index.html _site/legacy.html
-          for name in preview spectator-experience soft-cinematic glow-color-lab timed-interaction-lab spatial-navigation-lab card-anatomy-lab media-library typography-lab admin-work-media admin-catalog; do
+          for name in preview spectator-experience soft-cinematic glow-color-lab timed-interaction-lab spatial-navigation-lab card-anatomy-lab media-library typography-lab admin-catalog; do
             cp "prototypes/hana/${name}.html" "_site/${name}.html"
           done
+          cp prototypes/hana/sources/media-redirect.html _site/admin-work-media.html
           mkdir -p _site/assets/media
           cp prototypes/hana/assets/media/manifest.json _site/assets/media/
           cp prototypes/hana/assets/media/*.webp _site/assets/media/

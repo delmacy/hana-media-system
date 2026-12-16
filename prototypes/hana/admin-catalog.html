@@ -324,6 +324,30 @@ html:has(.viewer.spatial),.spatial-canvas :is(.shelf,.chips){overscroll-behavior
 .admin-thumb-overlay~*{z-index:1}
 @media(max-width:520px){.admin-card-controls button,.admin-open-panel button{min-height:42px}.admin-open-panel>summary{flex-wrap:wrap;gap:7px}.admin-summary-meta{margin-left:0;width:100%}.admin-work-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.admin-work-actions button{min-width:0}.hana-admin-mode .admin-card-controls{align-items:stretch}.admin-card-controls .admin-manage-button{width:100%}}
 
+.lab[hidden],.lab [hidden]{display:none}
+.lab #admin-area{min-width:0;max-width:48%;flex:1;min-height:42px}
+.lab #admin-mode-link{font-size:12px;white-space:nowrap}
+.hana-admin-mode .hana-card{outline:none}
+.admin-card-controls .admin-manage-button{font-size:12px;padding:6px;flex:1;min-width:0}
+.admin-card-controls-compact .admin-card-state{font-size:10px}
+#catalog-admin-dialog select,#admin-create-season{min-height:42px;background:#362948;border-radius:8px;padding:8px;width:100%}
+.admin-dialog-fields .field{margin:10px 0}
+.admin-feedback:empty{display:none}
+@media(max-width:520px){.lab{padding:6px;gap:4px}.lab #admin-mode-link{padding:10px 6px}.lab #admin-area{width:100px}.admin-mode-indicator{font-size:9px}}
+
+.profile-row{width:100%;text-align:left;min-height:60px}
+.profile-row:hover{background:var(--hana-elevated)}
+.profile-row .spacer{min-width:0;overflow-wrap:anywhere}
+.admin-dialog-fields #profile-next{display:inline-block;width:auto}
+
+.hana-admin-mode .gridworks{grid-template-columns:repeat(auto-fill,minmax(min(154px,100%),1fr))}
+.hana-admin-mode .admin-card-controls-compact{display:grid;gap:4px;grid-template-columns:minmax(0,1fr);padding:6px;border:0;background:transparent}
+.admin-card-controls-compact .admin-manage-button{width:100%;background:#2e253d;color:#e2ceff;border-color:#594568}
+.admin-card-controls-compact .admin-manage-button:hover{background:#453458}
+.admin-card-controls-compact .admin-card-state{margin:auto}
+.hana-admin-mode .lab{justify-content:space-between}
+@container(max-width:480px){.hana-admin-mode .gridworks{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 /* HANA typography tokens — shared across every active generated prototype.
    Original Google Fonts files, locally hosted; licenses in assets/fonts. */
 @font-face{font-family:"HANA Lobster";src:url("assets/fonts/lobster.ttf") format("truetype");font-style:normal;font-weight:400;font-display:swap}
@@ -344,7 +368,7 @@ h1,h2,h3,.app h1,.app h2,.app h3,.app .section h2,.app .hero h1,.app .page-headi
 .brand{font-family:var(--hana-font-brand);font-weight:var(--hana-weight-brand);letter-spacing:0;color:var(--hana-primary-start)}
 main .title{font-family:var(--hana-font-display);font-weight:var(--hana-weight-card);letter-spacing:-.025em}
 </style></head>
-<body><header class="lab"><strong>HANA / LAB</strong><small>v0.9 · Spectator Experience · dados fictícios</small><select id="route-picker" aria-label="Tela do protótipo"></select><div class="spacer"></div><button data-size="mobile" title="Celular" aria-label="Celular">390 px</button><button data-size="small" aria-label="Celular 360 px">360 px</button><button data-size="large" aria-label="Celular 430 px">430 px</button><button data-size="tablet" title="Tablet" aria-label="Tablet">800 px</button><button data-size="desktop" class="active" title="Desktop" aria-label="Desktop">Desktop</button><a class="admin-mode-link" href="admin-catalog.html?mode=admin#PG-002">Modo administrador</a></header><main class="stage"><div id="device" class="device"><div id="app" class="app"></div></div></main>
+<body><header class="lab" hidden><select id="route-picker" hidden></select></header><main class="stage"><div id="device" class="device"><div id="app" class="app"></div></div></main>
 <script>
 "use strict";
 // BTN/ELM primitives. All callers supply escaped labels and trusted fixture markup.
@@ -735,24 +759,138 @@ document.addEventListener("change",e=>{const id=e.target.id;if(id==="auto-next")
 document.addEventListener("input",e=>{if(e.target.id==="catalog-query"){S.catalogQuery=e.target.value;refreshFilters()}});
 document.addEventListener("keydown",e=>{if(e.key==="Tab"&&S.route!=="PG-004"&&S.dock===2&&!document.querySelector("dialog[open]")){const items=[...document.querySelectorAll("#dock button:not(:disabled)")].filter(b=>b.getClientRects().length);if(items.length){const first=items[0],last=items.at(-1);if(!document.getElementById("dock").contains(document.activeElement)||(e.shiftKey&&document.activeElement===first)||(!e.shiftKey&&document.activeElement===last)){e.preventDefault();(e.shiftKey?last:first).focus();return}}}if(e.key==="Escape"&&S.route!=="PG-004"&&S.dock>dockMin()&&!document.querySelector("dialog[open]")){e.preventDefault();setDock(dockStep(S.dock,-1),true);return}if(S.route!=="PG-004"||S.locked||/INPUT|SELECT|TEXTAREA|BUTTON/.test(e.target.tagName))return;if(e.code==="Space"){e.preventDefault();playToggle()}else if(e.key==="ArrowLeft"){e.preventDefault();seek(S.position-10)}else if(e.key==="ArrowRight"){e.preventDefault();seek(S.position+10)}else if(e.key.toLowerCase()==="f")action("fullscreen")});
 setInterval(()=>{if(S.route==="PG-004"&&S.playing&&!S.localURL){S.position=Math.min(S.duration,S.position+S.speed);if(S.position>=S.duration){S.playing=false;if(S.autoNext&&S.episode<episodeCount()){S.episode++;S.position=0;render()}}syncPlayer()}},1000);
-if(spectatorRoutes.some(r=>r[0]===location.hash.slice(1)))S.route=location.hash.slice(1);render();
 "use strict";
 const adminMode=new URLSearchParams(location.search).get("mode")==="admin";
 const adminStoreKey="hana.consumer-catalog-admin.v1";
 let adminData={};
 try{adminData=JSON.parse(localStorage.getItem(adminStoreKey)||"{}")||{}}catch{}
 function adminRecord(i){const r=adminData[i]||(adminData[i]={workId:crypto.randomUUID(),visible:true,suspended:false,deleted:false,authorCode:"",thumbnail:"",thumbnailUrl:"",customTitle:"",synopsis:"",assets:[],episodes:[],seasons:[]});r.seasons??=[];r.episodes??=[];r.assets??=[];const counts=seasonFixtures[i]??[8];for(let n=0;n<counts.length;n++){let season=r.seasons.find(x=>x.index===n);if(!season){season={id:crypto.randomUUID(),index:n,title:"Temporada "+(n+1),episodes:[]};r.seasons.push(season)}season.episodes??=[];for(let e=0;e<(counts[n]||0);e++)if(!season.episodes[e])season.episodes[e]={id:crypto.randomUUID(),seasonId:season.id,number:e+1,title:"Episódio "+String(e+1).padStart(2,"0")}}r.episodes=r.seasons.flatMap(x=>x.episodes);return r}
-works.forEach((w,i)=>{const r=adminRecord(i);if(r.customTitle)w[0]=r.customTitle;seasonFixtures[i]??=[8];r.seasons.sort((a,b)=>a.index-b.index);for(const x of r.seasons)if(x.index>=seasonFixtures[i].length)seasonFixtures[i].push(x.episodes?.length||0);for(const x of r.seasons){seasonFixtures[i][x.index]=Math.max(seasonFixtures[i][x.index]||0,x.episodes?.length||0)}})
-function adminSave(){try{localStorage.setItem(adminStoreKey,JSON.stringify(adminData))}catch{}}
+// The two Pages entries share synthetic records on the same browser origin.
+const seedCount=works.length;
+function adminSave(){
+ try { localStorage.setItem(adminStoreKey,JSON.stringify(adminData));return true }
+ catch { toast("Não foi possível salvar neste navegador.");return false }
+}
+function importPreviousCatalog(){
+ if(adminData.importedV2)return;
+ let old;
+ try {old=JSON.parse(localStorage.getItem("hana.catalog.v2"))} catch {return}
+ if(!Array.isArray(old))return;
+ old.forEach((w,i)=>{
+  if(typeof w?.id!=="string"||!w?.title||!Array.isArray(w.seasons)||!Array.isArray(w.media))return;
+  const index=i<seedCount?i:works.length;
+  if(index>=seedCount){
+   works.push([w.title,"","","#5a3f6d","#241b36"]);
+   seasonFixtures[index]=[];
+  }
+  const existing=adminData[index],r=adminRecord(index);
+  if(!existing)r.workId=w.id;
+  if(index>=seedCount){r.created=true;r.visible=false}
+  r.customTitle ||= w.title;
+  r.authorCode ||= w.authorRegistrationCode||"";
+  function addAsset(a,seasonId,episodeId){
+   if(!r.assets.some(x=>x.id===a.id))r.assets.push({...a,workId:r.workId,seasonId,episodeId});
+  }
+  w.media.forEach(a=>addAsset(a));
+  w.seasons.forEach((s,n)=>{
+   const season=r.seasons[n]??={id:s.id,index:n,title:s.title,episodes:[]};
+   (s.episodes||[]).forEach((ep,k)=>{
+    const episode=season.episodes[k]??={id:ep.id,number:k+1,seasonId:season.id,title:ep.title};
+    if(!existing&&ep.title)episode.title=ep.title;
+    (ep.media||[]).forEach(a=>addAsset(a,season.id,episode.id));
+   });
+  });
+ });
+ adminData.importedV2=true;
+}
+for(let i=seedCount;adminData[i]?.created;i++){
+ works.push(["","","","#5a3f6d","#241b36"]);
+ seasonFixtures[i]=[];
+}
+importPreviousCatalog();
+works.forEach((w,i)=>{
+ const r=adminRecord(i);
+ if(r.customTitle)w[0]=r.customTitle;
+ w[1]=r.country||w[1];w[2]=r.genre||w[2];
+ r.seasons.sort((a,b)=>a.index-b.index);
+ seasonFixtures[i]=r.seasons.map(s=>s.episodes.length);
+ for(const asset of r.assets)asset.workId=r.workId;
+ if(r.thumbnailUrl?.startsWith("blob:"))r.thumbnailUrl="";
+});
 adminSave();
+function listed(i){
+ const r=adminData[i];
+ return !!r&&(adminMode||r.visible&&!r.deleted&&!r.suspended);
+}
+function openWork(i){
+ if(!listed(i))return;
+ if(S.route!=="PG-003")S.returnRoute=S.route;
+ chooseSeason(i);
+ S.tab="Episódios";
+ S.scrolls["PG-003"]=0;
+ navigate("PG-003");
+}
+window.addEventListener("storage",e=>{
+ if(e.key===adminStoreKey&&e.newValue!==JSON.stringify(adminData))location.reload();
+});
 function adminEsc(x){return String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function adminDialog(title,fields,submit){let d=document.getElementById("catalog-admin-dialog");if(!d){document.body.insertAdjacentHTML("beforeend",'<dialog id="catalog-admin-dialog"><form><div class="admin-dialog-head"><h2></h2><button type="button" data-admin-close aria-label="Fechar">×</button></div><div class="admin-dialog-fields"></div><p class="admin-error" role="alert"></p><div class="admin-dialog-actions"><button type="button" class="secondary" data-admin-close>Cancelar</button><button type="submit"></button></div></form></dialog>');d=document.getElementById("catalog-admin-dialog");d.addEventListener("click",e=>{if(e.target.closest("[data-admin-close]"))d.close()})}d.querySelector("h2").textContent=title;d.querySelector(".admin-dialog-fields").innerHTML=fields;d.querySelector(".admin-error").textContent="";d.querySelector('[type="submit"]').textContent=submit;return d}
 function adminField(label,id,value="",attrs=""){return '<label>'+label+'<input id="'+id+'" value="'+adminEsc(value)+'" '+attrs+'></label>'}
-function adminWorkForm(i){const r=adminRecord(i),w=works[i],d=adminDialog("Editar ficha da obra",adminField("Título","admin-title",w[0],"required")+adminField("Código de registro autoral (opcional)","admin-code",r.authorCode,'placeholder="Informe se houver registro"')+'<label>Sinopse<textarea id="admin-synopsis">'+adminEsc(r.synopsis||"")+'</textarea></label>',"Salvar ficha");d.querySelector("form").onsubmit=e=>{e.preventDefault();const title=d.querySelector("#admin-title").value.trim();if(!title){d.querySelector(".admin-error").textContent="Informe o título.";return}w[0]=title;r.customTitle=title;r.authorCode=d.querySelector("#admin-code").value.trim();r.synopsis=d.querySelector("#admin-synopsis").value;adminSave();d.close();render()};d.showModal()}
-function adminWorkPicker(i,kind){const input=document.createElement("input");input.type="file";input.accept=kind==="thumbnail"?"image/*":"video/*,audio/*,.mkv";input.onchange=()=>{const f=input.files?.[0];if(!f)return;const r=adminRecord(i);if(kind==="thumbnail"){r.thumbnail=f.name;r.thumbnailUrl=URL.createObjectURL(f);r.assets.push({id:crypto.randomUUID(),workId:r.workId,type:"thumbnail",title:"Miniatura de "+works[i][0],file:f.name,status:"Rascunho"});adminSave();render()}else adminMediaForm(i,"extra",f)};input.click()}
-function adminAttachEpisode(i,episodeId,episodeNumber){const r=adminRecord(i),ep=r.episodes.find(x=>x.id===episodeId);if(!ep)return;const d=adminDialog("Associar vídeo ao episódio",'<p class="field-help">EP '+episodeNumber+' · UUID do episódio · '+ep.id+'</p><label>Arquivo de vídeo<input id="admin-media-file" type="file" accept="video/*,.mkv" required></label>',"Associar vídeo");d.showModal();d.querySelector("form").onsubmit=e=>{e.preventDefault();const f=d.querySelector("#admin-media-file").files[0];if(!f){d.querySelector(".admin-error").textContent="Selecione um vídeo.";return}r.assets.push({id:crypto.randomUUID(),workId:r.workId,seasonId:ep.seasonId,episodeId:ep.id,episodeNumber,type:"episode-video",title:"Vídeo principal",file:f.name,status:"Rascunho"});adminSave();d.close();render()}}
-function adminMediaForm(i,kind,preset){const r=adminRecord(i),choices=r.seasons,seasonOptions=choices.map(x=>'<option value="'+x.index+'">'+adminEsc(x.title)+'</option>').join("")||'<option value="" selected disabled>Crie uma temporada para continuar</option>';const fields=(kind==="episode"?'<label>Temporada existente<select id="admin-season">'+seasonOptions+'</select></label><button type="button" class="secondary" id="admin-create-season">+ Criar temporada</button><div id="admin-new-season" hidden>'+adminField("Nome da temporada","admin-season-title","Temporada "+(choices.length+1))+'</div>':"")+adminField(kind==="episode"?"Título do episódio":"Título da mídia","admin-media-title","")+ (preset?'<p class="admin-file-name">Arquivo selecionado · '+adminEsc(preset.name)+'</p>':'<label>Arquivo<input id="admin-media-file" type="file" accept="video/*,audio/*,.mkv" required></label>');const d=adminDialog(kind==="episode"?"Adicionar episódio":"Nova mídia",fields,kind==="episode"?"Adicionar episódio":"Adicionar ao catálogo");d.showModal();let newSeason=false;d.querySelector("#admin-create-season")?.addEventListener("click",()=>{newSeason=true;d.querySelector("#admin-new-season").hidden=false});d.querySelector("form").onsubmit=e=>{e.preventDefault();const title=d.querySelector("#admin-media-title").value.trim(),file=preset||d.querySelector("#admin-media-file")?.files?.[0];if(!title||!file){d.querySelector(".admin-error").textContent="Informe título e arquivo de mídia.";return}let episodeId=null,seasonIndex=null,episodeNumber=null;if(kind==="episode"){if(newSeason){const seasonTitle=d.querySelector("#admin-season-title").value.trim();if(!seasonTitle){d.querySelector(".admin-error").textContent="Informe o nome da temporada.";return}seasonFixtures[i]??=[];seasonFixtures[i].push(0);seasonIndex=seasonFixtures[i].length-1;const season={id:crypto.randomUUID(),index:seasonIndex,title:seasonTitle,episodes:[]};r.seasons.push(season)}else seasonIndex=Number(d.querySelector("#admin-season").value);if(!newSeason&&!r.seasons.some(x=>x.index===seasonIndex)){d.querySelector(".admin-error").textContent="Selecione uma temporada ou crie uma nova.";return}const season=r.seasons.find(x=>x.index===seasonIndex);episodeId=crypto.randomUUID();episodeNumber=(seasonFixtures[i][seasonIndex]||0)+1;seasonFixtures[i][seasonIndex]=episodeNumber;const episode={id:episodeId,workId:works[i].id,seasonId:season.id,number:episodeNumber,title};season.episodes.push(episode);r.episodes.push(episode)}r.assets.push({id:crypto.randomUUID(),workId:works[i].id,seasonId:seasonIndex===null?null:r.seasons.find(x=>x.index===seasonIndex)?.id,episodeId,episodeNumber,type:kind,title,file:file.name,status:"Rascunho"});adminSave();d.close();render()}}
-function adminOpen(){const existing=document.querySelector(".admin-open-panel");if(existing){existing.remove();return}const i=S.work,r=adminRecord(i),state=r.deleted?"Arquivada":r.suspended?"Suspensa":r.visible?"Visível":"Oculta";const panel=document.createElement("details");panel.className="admin-open-panel";panel.setAttribute("aria-label","Gerenciar obra");panel.innerHTML='<summary><span class="admin-summary-title">Gerenciar obra</span><span class="admin-summary-state">'+state+'</span><span class="admin-summary-meta">'+r.seasons.length+' temporadas · '+r.episodes.length+' episódios</span></summary><div class="admin-open-content"><div class="admin-work-actions"><button data-admin="edit" data-work="'+i+'">Editar ficha</button><button data-admin="thumbnail" data-work="'+i+'">'+(r.thumbnail?"Trocar miniatura":"Selecionar miniatura")+'</button><button data-admin-new="episode">+ Episódio</button><button data-admin-new="trailer">+ Trailer</button><button data-admin-new="extra">+ Adicional</button><button data-admin="visibility" data-work="'+i+'">'+(r.visible?"Ocultar no catálogo":"Tornar visível")+'</button><button data-admin="suspend" data-work="'+i+'">'+(r.suspended?"Reativar obra":"Suspender obra")+'</button>'+(r.deleted?'<button class="admin-restore" data-admin="restore" data-work="'+i+'">Restaurar obra</button>':'<button class="admin-archive" data-admin="archive" data-work="'+i+'">Arquivar obra</button>')+'</div><p class="admin-feedback" role="status" aria-live="polite"></p><details class="admin-identifiers"><summary>Identificadores e acervo</summary><p>UUID da obra <code>'+r.workId+'</code>'+(r.authorCode?' · Registro autoral <code>'+adminEsc(r.authorCode)+'</code>':' · Sem código de registro autoral')+'</p><div class="admin-catalog-items" data-admin-catalog-list>'+(r.assets.length?r.assets.map(x=>'<span>'+adminEsc(({episode:'Episódio',trailer:'Trailer',extra:'Adicional',thumbnail:'Miniatura','episode-video':'Vídeo do episódio'})[x.type]||x.type)+' · '+adminEsc(x.title)+' · '+adminEsc(x.file||'')+' <code>'+adminEsc(x.id)+'</code></span>').join(''):'<span>Nenhuma mídia cadastrada.</span>')+'</div></details></div>';document.querySelector("#viewer-content")?.prepend(panel);panel.addEventListener("click",e=>{const k=e.target.closest("[data-admin-new]")?.dataset.adminNew;if(k)adminMediaForm(i,k)})}
+function adminWorkForm(i){
+ const create=i===undefined,r=adminData[i]||{},w=works[i]||[];
+ const fields=adminField("Título","admin-title",w[0],"required maxlength=140")+
+  selectField("País","work-country",["Coreia","China","Japão"],w[1])+
+  selectField("Gênero","work-genre",["Romance","Drama","Fantasia","Histórico"],w[2])+
+  adminField("Código de registro autoral (opcional)","admin-code",r.authorCode,"maxlength=100")+
+  '<label>Sinopse<textarea id="admin-synopsis" maxlength="3000">'+adminEsc(r.synopsis)+'</textarea></label>'+
+  (create?'<p class="muted">A ficha começa oculta. Você poderá adicionar mídias a seguir.</p>':'');
+ const d=adminDialog(create?"Nova obra":"Editar ficha da obra",fields,create?"Criar obra":"Salvar ficha");
+ d.querySelector("form").onsubmit=e=>{
+  e.preventDefault();
+  const value=id=>d.querySelector("#"+id).value.trim();
+  const title=value("admin-title"),code=value("admin-code");
+  const error=d.querySelector(".admin-error");
+  if(!title){error.textContent="Informe o título.";return}
+  if(code&&works.some((_,j)=>j!==i&&adminData[j].authorCode?.toUpperCase()===code.toUpperCase())){
+   error.textContent="Este registro autoral já está associado a outra obra.";return;
+  }
+  const j=create?works.length:i;
+  if(create)seasonFixtures[j]=[];
+  const before=adminData[j];
+  adminData[j]={...adminRecord(j),customTitle:title,country:value("work-country"),genre:value("work-genre"),
+   synopsis:value("admin-synopsis"),authorCode:code,...(create?{visible:false,created:true}:{})};
+  if(!adminSave()){adminData[j]=before;error.textContent="Falha ao salvar. Confira o espaço disponível.";return}
+  works[j]=[title,adminData[j].country,adminData[j].genre,w[3]||"#5a3f6d",w[4]||"#241b36"];
+  d.close();
+  if(create)Object.assign(S,{country:"Todos",genre:"Todos",catalogQuery:"",pce:null});
+  openWork(j);
+  toast(create?"Obra criada · Oculta no catálogo":"Ficha salva");
+ };
+ d.showModal();
+}
+function adminWorkPicker(i){
+ const input=document.createElement("input");
+ input.type="file";input.accept="image/*";
+ input.onchange=async()=>{
+  const f=input.files[0];if(!f)return;
+  try {
+   const img=await createImageBitmap(f);
+   const canvas=document.createElement("canvas");
+   const scale=Math.min(1,480/Math.max(img.width,img.height));
+   canvas.width=Math.max(1,img.width*scale);canvas.height=Math.max(1,img.height*scale);
+   canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);img.close();
+   const r=adminRecord(i);
+   const asset={id:crypto.randomUUID(),workId:r.workId,type:"thumbnail",title:"Miniatura de "+works[i][0],file:f.name,status:"Rascunho"};
+   adminData[i]={...r,thumbnail:f.name,thumbnailUrl:canvas.toDataURL("image/webp",.82),assets:[...r.assets,asset]};
+   if(!adminSave()){adminData[i]=r;return}
+   render();toast("Miniatura salva");
+  } catch {toast("Escolha uma imagem válida.")}
+ };
+ input.click();
+}
+function adminAttachEpisode(i,episodeId,episodeNumber){const r=adminRecord(i),ep=r.episodes.find(x=>x.id===episodeId);if(!ep)return;const d=adminDialog("Associar vídeo ao episódio",'<p class="field-help">EP '+episodeNumber+' · '+adminEsc(ep.title)+'</p><label>Arquivo de vídeo<input id="admin-media-file" type="file" accept="video/*,.mkv" required></label>',"Associar vídeo");d.showModal();d.querySelector("form").onsubmit=e=>{e.preventDefault();const f=d.querySelector("#admin-media-file").files[0];if(!f){d.querySelector(".admin-error").textContent="Selecione um vídeo.";return}r.assets.push({id:crypto.randomUUID(),workId:r.workId,seasonId:ep.seasonId,episodeId:ep.id,episodeNumber,type:"episode-video",title:"Vídeo principal",file:f.name,status:"Rascunho"});adminSave();d.close();render()}}
+function adminMediaForm(i,kind,preset){const r=adminRecord(i),choices=r.seasons,seasonOptions=choices.map(x=>'<option value="'+x.index+'">'+adminEsc(x.title)+'</option>').join("")||'<option value="" selected disabled>Crie uma temporada para continuar</option>';const fields=(kind==="episode"?'<label>Temporada existente<select id="admin-season">'+seasonOptions+'</select></label><button type="button" class="secondary" id="admin-create-season">+ Criar temporada</button><div id="admin-new-season" hidden>'+adminField("Nome da temporada","admin-season-title","Temporada "+(choices.length+1))+'</div>':"")+adminField(kind==="episode"?"Título do episódio":"Título da mídia","admin-media-title","")+ (preset?'<p class="admin-file-name">Arquivo selecionado · '+adminEsc(preset.name)+'</p>':'<label>Arquivo<input id="admin-media-file" type="file" accept="video/*,audio/*,.mkv" required></label>');const d=adminDialog(kind==="episode"?"Adicionar episódio":"Nova mídia",fields,kind==="episode"?"Adicionar episódio":"Adicionar ao catálogo");d.showModal();let newSeason=false;if(kind==="episode"&&!choices.length)d.querySelector("#admin-create-season").hidden=true;d.querySelector("#admin-create-season")?.addEventListener("click",()=>{newSeason=!newSeason;d.querySelector("#admin-season").disabled=newSeason;d.querySelector("#admin-create-season").textContent=newSeason?"Usar temporada existente":"+ Criar temporada";d.querySelector("#admin-new-season").hidden=!newSeason});if(kind==="episode"){if(!choices.length)d.querySelector("#admin-create-season").click();else d.querySelector("#admin-season").value=String(S.season)}d.querySelector("form").onsubmit=e=>{e.preventDefault();const title=d.querySelector("#admin-media-title").value.trim(),file=preset||d.querySelector("#admin-media-file")?.files?.[0];if(!title||!file){d.querySelector(".admin-error").textContent="Informe título e arquivo de mídia.";return}let episodeId=null,seasonIndex=null,episodeNumber=null;if(kind==="episode"){if(newSeason){const seasonTitle=d.querySelector("#admin-season-title").value.trim();if(!seasonTitle){d.querySelector(".admin-error").textContent="Informe o nome da temporada.";return}seasonFixtures[i]??=[];seasonFixtures[i].push(0);seasonIndex=seasonFixtures[i].length-1;const season={id:crypto.randomUUID(),index:seasonIndex,title:seasonTitle,episodes:[]};r.seasons.push(season)}else seasonIndex=Number(d.querySelector("#admin-season").value);if(!newSeason&&!r.seasons.some(x=>x.index===seasonIndex)){d.querySelector(".admin-error").textContent="Selecione uma temporada ou crie uma nova.";return}const season=r.seasons.find(x=>x.index===seasonIndex);episodeId=crypto.randomUUID();episodeNumber=(seasonFixtures[i][seasonIndex]||0)+1;seasonFixtures[i][seasonIndex]=episodeNumber;const episode={id:episodeId,workId:r.workId,seasonId:season.id,number:episodeNumber,title};season.episodes.push(episode);r.episodes.push(episode);chooseSeason(i,seasonIndex)}r.assets.push({id:crypto.randomUUID(),workId:r.workId,seasonId:seasonIndex===null?null:r.seasons.find(x=>x.index===seasonIndex)?.id,episodeId,episodeNumber,type:kind,title,file:file.name,status:"Rascunho"});adminSave();d.close();render()}}
+function adminOpen(){const existing=document.querySelector(".admin-open-panel");if(existing){existing.remove();return}const i=S.work,r=adminRecord(i),state=r.deleted?"Arquivada":r.suspended?"Suspensa":r.visible?"Visível":"Oculta";const panel=document.createElement("details");panel.className="admin-open-panel";panel.setAttribute("aria-label","Gerenciar obra");panel.innerHTML='<summary><span class="admin-summary-title">Gerenciar obra</span><span class="admin-summary-state">'+state+'</span><span class="admin-summary-meta">'+r.seasons.length+(r.seasons.length===1?" temporada":" temporadas")+' · '+r.episodes.length+' episódios</span></summary><div class="admin-open-content"><div class="admin-work-actions"><button data-admin="edit" data-work="'+i+'">Editar ficha</button><button data-admin="thumbnail" data-work="'+i+'">'+(r.thumbnail?"Trocar miniatura":"Selecionar miniatura")+'</button><button data-admin-new="episode">+ Episódio</button><button data-admin-new="trailer">+ Trailer</button><button data-admin-new="extra">+ Adicional</button><button data-admin="visibility" data-work="'+i+'">'+(r.visible?"Ocultar no catálogo":"Tornar visível")+'</button><button data-admin="suspend" data-work="'+i+'">'+(r.suspended?"Reativar obra":"Suspender obra")+'</button>'+(r.deleted?'<button class="admin-restore" data-admin="restore" data-work="'+i+'">Restaurar obra</button>':'<button class="admin-archive" data-admin="archive" data-work="'+i+'">Arquivar obra</button>')+'</div><p class="admin-feedback" role="status" aria-live="polite"></p><details class="admin-identifiers"><summary>Identificadores e acervo</summary><p>UUID da obra <code>'+adminEsc(r.workId)+'</code>'+(r.authorCode?' · Registro autoral <code>'+adminEsc(r.authorCode)+'</code>':' · Sem código de registro autoral')+'</p><div class="admin-catalog-items" data-admin-catalog-list>'+(r.assets.length?r.assets.map(x=>'<span>'+adminEsc(({episode:'Episódio',trailer:'Trailer',extra:'Adicional',thumbnail:'Miniatura','episode-video':'Vídeo do episódio'})[x.type]||x.type)+' · '+adminEsc(x.title)+' · '+adminEsc(x.file||'')+' <code>'+adminEsc(x.id)+'</code></span>').join(''):'<span>Nenhuma mídia cadastrada.</span>')+'</div></details></div>';document.querySelector("#viewer-content")?.prepend(panel);if(r.deleted||r.suspended)panel.querySelector("[data-admin=visibility]").disabled=true;if(r.deleted)panel.querySelector("[data-admin=suspend]").disabled=true;panel.addEventListener("click",e=>{const k=e.target.closest("[data-admin-new]")?.dataset.adminNew;if(k)adminMediaForm(i,k)})}
 function adminControls(card){
  const main=card.querySelector(".hc-main"),action=main?.dataset.action||"";
  if(card.querySelector(".admin-card-controls")){
@@ -765,20 +903,184 @@ function adminControls(card){
  if(i===null)return;
  const r=adminRecord(i);
  if(!adminMode&&(!r.visible||r.suspended||r.deleted)){card.hidden=true;return}
- if(!adminMode)return;
+ if(!adminMode){if(workMatch)adminApplyThumb(card,r);return}
  card.hidden=false;adminApplyThumb(card,r);card.classList.add("admin-editing-card");
  const controls=document.createElement("div");controls.className="admin-card-controls";
  if(workMatch){controls.classList.add("admin-card-controls-compact");controls.innerHTML='<span class="admin-card-state">'+(r.deleted?"Arquivada":r.suspended?"Suspensa":r.visible?"Visível":"Oculta")+'</span><button class="admin-manage-button" data-admin="manage" data-work="'+i+'">Gerenciar obra</button>'
  }else{
  const seasonIndex=S.season,ep=r.seasons.find(x=>x.index===seasonIndex)?.episodes?.[Number(episodeMatch[1])-1],n=ep?r.assets.filter(x=>x.episodeId===ep.id).length:0;
  if(ep)card.querySelector(".hc-title")&&(card.querySelector(".hc-title").textContent=ep.title);
- controls.innerHTML='<span>EP '+episodeMatch[1]+' · UUID '+(ep?.id||"")+'</span><small class="admin-episode-media-count">'+n+' mídias associadas</small><button data-admin="episode-media" data-work="'+i+'" data-episode="'+(ep?.id||"")+'" data-episode-number="'+episodeMatch[1]+'">Enviar vídeo</button>'
+ controls.innerHTML='<span>EP '+episodeMatch[1]+'</span><small class="admin-episode-media-count">'+n+' mídias associadas</small><button data-admin="episode-media" data-work="'+i+'" data-episode="'+adminEsc(ep?.id)+'" data-episode-number="'+episodeMatch[1]+'">Enviar vídeo</button>'
  }
  card.append(controls)
 }
 function adminRefresh(){document.querySelectorAll("#app .hana-card").forEach(adminControls);if(adminMode){const r=adminRecord(S.work);document.querySelectorAll(".season-select option").forEach(o=>{const x=r.seasons.find(q=>q.index===Number(o.value));if(x&&o.textContent!==x.title)o.textContent=x.title})}}
-function adminApplyThumb(card,r){if(!r.thumbnailUrl)return;const host=card.querySelector(".hc-media");if(!host)return;let img=host.querySelector(".admin-thumb-overlay");if(!img){img=document.createElement("img");img.className="admin-thumb-overlay";img.alt="Miniatura selecionada no modo administrador";host.prepend(img)}img.src=r.thumbnailUrl}
-function adminBar(){if(!adminMode)return;const lab=document.querySelector("header.lab");if(!lab||document.getElementById("admin-mode-link"))return;lab.insertAdjacentHTML("beforeend",'<span class="admin-mode-indicator">ADMIN</span><a id="admin-mode-link" class="admin-mode-link" href="admin-catalog.html?mode=client#PG-002">Ver como cliente</a>')}
-function adminHook(){adminBar();if(adminMode&&S.route==="PG-003"&&!document.querySelector(".admin-open-panel"))adminOpen();adminRefresh()}
-adminHook();if(adminMode){document.body.classList.add("hana-admin-mode");new MutationObserver(adminHook).observe(document.querySelector("#app"),{childList:true,subtree:true});document.addEventListener("click",e=>{const b=e.target.closest("[data-admin]");if(!b)return;const i=Number(b.dataset.work),r=adminRecord(i),kind=b.dataset.admin;if(kind==="manage"){e.preventDefault();e.stopImmediatePropagation();S.work=i;S.season=0;action("hub:"+i)}else if(kind==="edit")adminWorkForm(i);else if(kind==="thumbnail")adminWorkPicker(i,"thumbnail");else if(kind==="upload")adminMediaForm(i,"extra");else if(kind==="episode-media")adminAttachEpisode(i,b.dataset.episode,Number(b.dataset.episodeNumber));else if(kind==="visibility"){r.visible=!r.visible;adminSave();render()}else if(kind==="suspend"){r.suspended=!r.suspended;adminSave();render()}else if(kind==="archive"){const d=adminDialog("Arquivar obra",'<p>A obra será ocultada no catálogo e poderá ser restaurada depois.</p><p><strong>'+adminEsc(works[i][0])+'</strong></p>',"Arquivar obra");d.showModal();d.querySelector("form").onsubmit=event=>{event.preventDefault();r.deleted=true;r.visible=false;adminSave();d.close();render()}}else if(kind==="restore"){r.deleted=false;r.visible=true;r.suspended=false;adminSave();render()}});window.addEventListener("change",e=>{if(e.target.matches("#admin-mode-switch"))location.href="admin-catalog.html?mode="+(e.target.checked?"admin":"client")+"#"+S.route})}
+function adminApplyThumb(card,r){if(!r.thumbnailUrl?.startsWith("data:image/webp;base64,"))return;const host=card.querySelector(".hc-media");if(!host)return;let img=host.querySelector(".admin-thumb-overlay");if(!img){img=document.createElement("img");img.className="admin-thumb-overlay";img.alt="Miniatura selecionada no modo administrador";host.prepend(img)}if(img.src!==r.thumbnailUrl)img.src=r.thumbnailUrl}
+// Compose the Pages demos from the viewer. The Studio keeps its own fixture set.
+const viewer={matching,card,hero,fixtureWork,chooseSeason,render,seasonBrowser,action,navigate};
+matching=()=>viewer.matching().filter(listed);
+card=(i,wide)=>listed(i)?viewer.card(i,wide):"";
+hero=(i,expanded)=>{
+ if(!listed(i))i=matching()[0];
+ if(i===undefined)return '<p class="empty">Nenhuma obra disponível.</p>';
+ const r=adminData[i];
+ return viewer.hero(i,expanded).replace("Uma história fictícia sobre encontros, escolhas e recomeços.",()=>esc(r.synopsis||"Sinopse não cadastrada.")).replace(" · 2026",r.created?"":" · 2026");
+};
+fixtureWork=i=>{
+ const data=viewer.fixtureWork(i),r=adminData[i];
+ if(r.created)Object.assign(data,{year:null,rating:null,quality:null,views:null,
+  status:r.episodes.length?"Demonstração":"Sem episódios",length:r.episodes.length+" eps",available:!!r.episodes.length});
+ if(r.created||r.synopsis)data.synopsis=r.synopsis;
+ return data;
+};
+chooseSeason=(i,n)=>{
+ if(!seasons(i)[n??0])Object.assign(S,{work:i,season:n??0,episode:1,position:0,tab:"Episódios"});
+ else viewer.chooseSeason(i,n);
+};
+seasonBrowser=()=>seasons().length?viewer.seasonBrowser():
+ '<section class="card"><h2>Nenhum episódio cadastrado</h2>'+
+ (adminMode?'<button class="btn" data-first-episode>+ Primeiro episódio</button>':'<p>Reprodução indisponível.</p>')+'</section>';
+const lab=document.querySelector("header.lab");
+const sections=routes.filter(r=>r[2]==="admin"&&r[3]==="MVP"&&!["PG-104","PG-105"].includes(r[0]));
+const clientPages=spectatorRoutes.filter(r=>["MVP","CONDICIONAL"].includes(r[3]));
+spectatorRoutes.splice(0,spectatorRoutes.length,...clientPages,...(adminMode?sections:[]));
+if(adminMode){
+ document.body.classList.add("hana-admin-mode");
+ bottomRoutes.splice(0,4,"PG-101","PG-002","PG-106","PG-107");
+ navRoutes.splice(0,4,...bottomRoutes);
+ lab.hidden=false;
+ lab.insertAdjacentHTML("beforeend",'<span class="admin-mode-indicator">ADMIN</span><select aria-label="Área administrativa" id="admin-area">'+
+  ('<option value="" disabled>Acervo</option>')+sections.map(([id,name])=>'<option value="'+id+'">'+esc(name)+'</option>').join("")+
+  '</select><a id="admin-mode-link" class="admin-mode-link" href="admin-catalog.html?mode=client#PG-002">Ver como cliente</a>');
+ lab.querySelector("#admin-area").onchange=e=>navigate(e.target.value==="PG-103"?"PG-002":e.target.value);
+ root.addEventListener("click",e=>{if(e.target.closest("[data-first-episode]"))adminMediaForm(S.work,"episode")});
+}
+function syncWork(){
+ const r=adminData[S.work];
+ if(adminMode&&!root.querySelector(".admin-open-panel"))adminOpen();
+ const mast=root.querySelector(".work-mast");
+ if(!mast)return;
+ if(r.thumbnailUrl?.startsWith("data:image/webp;base64,")){const img=new Image();img.src=r.thumbnailUrl;img.alt="";img.className="admin-thumb-overlay";mast.querySelector(".hero-illustration").replaceChildren(img)}
+ if(!r.episodes.length){
+  mast.querySelector('[data-action="nav:PG-004"]')?.remove();
+  mast.querySelector(".tag").textContent="Sem episódios";
+ }
+ if(r.created){
+  mast.querySelector(".hero-copy p").textContent=works[S.work].slice(1,3).filter(Boolean).join(" · ");
+  if(r.episodes.length)mast.querySelector(".tag").textContent="Reprodução simulada";
+ }
+ if(S.tab==="Sobre"&&(r.created||r.synopsis))root.querySelector("#viewer-content > .card").textContent=r.synopsis||"Sinopse não cadastrada.";
+ if(S.tab==="Elenco"&&r.created)root.querySelector(".hc-artist-grid").textContent="Elenco não cadastrado.";
+}
+function decorateCards(){
+ if(S.route==="PG-002"&&adminMode){
+  const h=root.querySelector(".page-heading");
+  if(h&&!h.querySelector("[data-admin=create]")){
+  h.querySelector(".result-count")?.remove();
+  h.insertAdjacentHTML("beforeend",'<button type="button" class="btn" data-admin="create">+ Nova obra</button>');
+  }
+ }
+
+ adminRefresh();
+ for(const o of root.querySelectorAll(".season-select option")){
+  const season=adminData[S.work].seasons[o.value];
+  if(season&&o.textContent!==season.title)o.textContent=season.title;
+ }
+ for(const b of root.querySelectorAll('.hc-main[data-action^="episode:"]')){
+  const ep=adminData[S.work].seasons[S.season]?.episodes[Number(b.dataset.action.split(":")[1])-1];
+  const title=b.querySelector(".hc-title");
+  if(ep&&title&&title.textContent!==ep.title)title.textContent=ep.title;
+ }
+}
+const profileKey="hana.pages.profile.v1";
+let profile={name:"Visitante",autoNext:true,caption:"Desativadas",audio:"Original"};
+if(!adminMode){
+ try {Object.assign(profile,JSON.parse(localStorage.getItem(profileKey)))}catch{}
+ Object.assign(S,{autoNext:profile.autoNext,caption:profile.caption,audio:profile.audio});
+ bottomRoutes[1]="PG-005";
+}
+function profileRow(icon,title,sub,action){
+ return '<button class="row profile-row" data-action="'+esc(action)+'">'+ico(icon)+'<span class="spacer"><strong>'+esc(title)+'</strong><span class="sub">'+esc(sub)+'</span></span>'+ico("chevron")+'</button>';
+}
+function customerProfile(){
+ const host=document.querySelector("#viewer-content");
+ host.innerHTML='<h1>Meu perfil</h1><section class="card">'+
+  profileRow("user","Dados pessoais",profile.name,"profile:identity")+
+  profileRow("settings","Reprodução","Áudio, legendas e próximo episódio","profile:playback")+
+  profileRow("card","Assinatura","Single Pass","nav:PG-010")+
+  profileRow("devices","Dispositivos","Gerenciar sessões","nav:PG-011")+
+  profileRow("phone","Vincular dispositivo","Demonstração","nav:PG-008")+
+  profileRow("help","Suporte e privacidade","Dados da demonstração","profile:privacy")+
+  profileRow("user","Entrar","Login de demonstração","nav:PG-007")+'</section>';
+}
+action=a=>{
+ if(adminMode||!a.startsWith("profile:"))return viewer.action(a);
+ const identity=a==="profile:identity",privacy=a==="profile:privacy";
+ const fields=privacy?"<p>Use dados fictícios. As preferências e o nome ficam neste navegador. O suporte ainda não está conectado.</p>":
+  identity?adminField("Nome de exibição","display-name",profile.name,"required maxlength=60")+
+  '<p>Conta de demonstração · +55 •• •••••-0000</p>':
+  selectField("Áudio","profile-audio",["Original","Português"],S.audio)+
+  selectField("Legendas","profile-caption",["Desativadas","Português"],S.caption)+
+  '<label><input type="checkbox" id="profile-next" '+(S.autoNext?"checked":"")+'> Reproduzir próximo episódio</label>';
+ const d=adminDialog(privacy?"Suporte e privacidade":identity?"Dados pessoais":"Reprodução",fields,privacy?"Entendi":"Salvar");
+ d.querySelector("form").onsubmit=e=>{
+  e.preventDefault();
+  if(privacy){d.close();return}
+  const next={...profile};
+  if(identity){
+   next.name=d.querySelector("#display-name").value.trim();
+   if(!next.name){d.querySelector(".admin-error").textContent="Informe um nome.";return}
+  }else{
+   next.audio=d.querySelector("#profile-audio").value;
+   next.caption=d.querySelector("#profile-caption").value;
+   next.autoNext=d.querySelector("#profile-next").checked;
+  }
+  try {localStorage.setItem(profileKey,JSON.stringify(next))}
+  catch {d.querySelector(".admin-error").textContent="Não foi possível salvar.";return}
+  profile=next;
+  Object.assign(S,{autoNext:next.autoNext,caption:next.caption,audio:next.audio});
+  d.close();render();toast("Alterações salvas");
+ };
+ d.showModal();
+};
+render=()=>{
+ if(adminMode)lab.querySelector("#admin-area").value=R(S.route)[2]==="admin"?S.route:S.route==="PG-002"?"PG-103":"";
+ if(adminMode&&R(S.route)[2]==="admin"){
+  root.className="app admin";
+  root.innerHTML='<div class="body">'+adminPage()+'</div>';
+  document.querySelector("#hana-bottom-nav")?.remove();
+  return;
+ }
+ viewer.render();
+ if(!adminMode&&S.route==="PG-009")customerProfile();
+ if(S.route==="PG-003")syncWork();
+ decorateCards();
+};
+new MutationObserver(decorateCards).observe(root,{childList:true,subtree:true});
+const params=new URLSearchParams(location.search);
+const requested=location.hash.slice(1);
+
+S.route=spectatorRoutes.some(r=>r[0]===requested)&&requested!=="PG-103"?requested:adminMode?"PG-002":"PG-001";
+if(["PG-003","PG-004"].includes(S.route)){
+ const slug=params.get("obra");
+ const index=params.has("id")?works.findIndex((_,i)=>adminData[i].workId===params.get("id")):
+  slug?works.findIndex(w=>workSlug(w[0])===slug):0;
+ if(!listed(index))S.route="PG-002";
+ else {
+  chooseSeason(index);
+  S.returnRoute="PG-002";
+  if(!adminData[index].episodes.length)S.route="PG-003";
+ }
+}
+navigate=id=>{
+ if(adminMode&&id==="PG-103")id="PG-002";
+ if(id==="PG-004"&&!adminData[S.work].episodes.length)return;
+ viewer.navigate(id);
+ const url=new URL(location.href);
+ if(["PG-003","PG-004"].includes(S.route))url.searchParams.set("id",adminData[S.work].workId);
+ else url.searchParams.delete("id");
+ history.replaceState(null,"",url);
+};
+render();
+if(adminMode){document.addEventListener("click",e=>{const b=e.target.closest("[data-admin]");if(!b)return;if(b.dataset.admin==="create"){adminWorkForm();return}const i=Number(b.dataset.work),r=adminRecord(i),kind=b.dataset.admin;if(kind==="manage"){e.preventDefault();e.stopImmediatePropagation();openWork(i)}else if(kind==="edit")adminWorkForm(i);else if(kind==="thumbnail")adminWorkPicker(i,"thumbnail");else if(kind==="upload")adminMediaForm(i,"extra");else if(kind==="episode-media")adminAttachEpisode(i,b.dataset.episode,Number(b.dataset.episodeNumber));else if(kind==="visibility"){if(r.deleted||r.suspended)return;r.visible=!r.visible;adminSave();render();toast(r.visible?"Ficha visível na demonstração":"Ficha oculta")}else if(kind==="suspend"){r.suspended=!r.suspended;adminSave();render()}else if(kind==="archive"){const d=adminDialog("Arquivar obra",'<p>A obra será ocultada no catálogo e poderá ser restaurada depois.</p><p><strong>'+adminEsc(works[i][0])+'</strong></p>',"Arquivar obra");d.showModal();d.querySelector("form").onsubmit=event=>{event.preventDefault();r.deleted=true;r.visible=false;adminSave();d.close();render()}}else if(kind==="restore"){r.deleted=false;r.visible=false;adminSave();render()}});}
 </script></body></html>
