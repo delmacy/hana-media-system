@@ -444,6 +444,44 @@ const relationalMigrations = [{
   source: "distinguish consumer and administrative session lifetimes",
   sql: `ALTER TABLE identity.sessions ADD COLUMN session_kind TEXT NOT NULL DEFAULT 'consumer'
     CHECK (session_kind IN ('consumer', 'admin'));`,
+}, {
+  version: 16,
+  source: "record commercial offer draft audit",
+  sql: `CREATE TABLE commercial.offer_audit (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    offer_version_id UUID NOT NULL REFERENCES commercial.offer_version(id) ON DELETE RESTRICT,
+    actor_account_id UUID NOT NULL REFERENCES identity.accounts(id) ON DELETE RESTRICT,
+    action TEXT NOT NULL CHECK (action = 'offer.draft.created'),
+    reason TEXT NOT NULL CHECK (length(btrim(reason)) BETWEEN 3 AND 500),
+    snapshot JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  );
+  CREATE INDEX commercial_offer_audit_version_idx ON commercial.offer_audit(offer_version_id, created_at);`,
+}, {
+  version: 17,
+  source: "persist ingestion transfer progress independently of login sessions",
+  sql: `ALTER TABLE ingestion_item ADD COLUMN expected_size_bytes BIGINT CHECK (expected_size_bytes >= 0);
+  ALTER TABLE ingestion_item ADD COLUMN transferred_bytes BIGINT NOT NULL DEFAULT 0 CHECK (transferred_bytes >= 0);
+  ALTER TABLE ingestion_item ADD CONSTRAINT ingestion_item_transfer_size_check
+    CHECK (expected_size_bytes IS NULL OR transferred_bytes <= expected_size_bytes);`,
+}, {
+  version: 18,
+  source: "persist account library and episode progress with optimistic revisions",
+  sql: `CREATE TABLE account_saved_work (
+    account_id UUID NOT NULL REFERENCES identity.accounts(id) ON DELETE RESTRICT,
+    work_id UUID NOT NULL REFERENCES catalog_work_ref(work_id) ON DELETE RESTRICT,
+    saved_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (account_id, work_id)
+  );
+  CREATE TABLE account_episode_progress (
+    account_id UUID NOT NULL REFERENCES identity.accounts(id) ON DELETE RESTRICT,
+    episode_id UUID NOT NULL REFERENCES catalog_episode_ref(episode_id) ON DELETE RESTRICT,
+    position_ms BIGINT NOT NULL CHECK (position_ms >= 0),
+    revision INTEGER NOT NULL CHECK (revision >= 1),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (account_id, episode_id)
+  );
+  CREATE INDEX account_episode_progress_recent_idx ON account_episode_progress(account_id, updated_at DESC);`,
 }];
 
 const graphMigrations = [{
