@@ -525,7 +525,7 @@ const relationalMigrations = [{
   sql: `ALTER TABLE identity.sessions ADD COLUMN admin_mfa_verified_at TIMESTAMPTZ;
   CREATE TABLE identity.admin_roles (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    code TEXT NOT NULL UNIQUE CHECK (code ~ '^[a-z][a-z0-9._-]{0,79}$')
+    role_key TEXT NOT NULL UNIQUE CHECK (role_key ~ '^[a-z][a-z0-9._-]{0,79}$')
   );
   CREATE TABLE identity.admin_role_permissions (
     role_id UUID NOT NULL REFERENCES identity.admin_roles(id) ON DELETE RESTRICT,

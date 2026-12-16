@@ -17,7 +17,7 @@ test("PostgreSQL admin authorization requires current MFA session and scoped per
   const consumer = createHash("sha256").update(randomUUID()).digest();
   try {
     await pool.query("INSERT INTO identity.accounts(id,status) VALUES ($1,'active')", [account]);
-    await pool.query("INSERT INTO identity.admin_roles(id,code) VALUES ($1,$2)", [role, "test." + role]);
+    await pool.query("INSERT INTO identity.admin_roles(id,role_key) VALUES ($1,$2)", [role, "test." + role]);
     await pool.query("INSERT INTO identity.admin_role_permissions(role_id,permission) VALUES ($1,'media.edit')", [role]);
     await pool.query("INSERT INTO identity.admin_role_assignments(account_id,role_id,resource_id) VALUES ($1,$2,$3)", [account, role, resource]);
     await pool.query(`INSERT INTO identity.sessions(account_id,token_digest,session_kind,created_at,expires_at)
