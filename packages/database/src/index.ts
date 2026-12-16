@@ -19,3 +19,5 @@ export { enqueueMediaTransfers, listAccountMediaTransfers, recordMediaTransferPr
 export type { QueuedTransfer, TransferState } from "./ingestion-queue.js";
 export { readAccountLibrary, saveEpisodeProgress, setWorkSaved } from "./account-library.js";
 export type { EpisodeProgress } from "./account-library.js";
+export { enqueueNotification, finishNotification, leaseNotification } from "./notification-outbox.js";
+export type { NotificationLease, NotificationRequest } from "./notification-outbox.js";

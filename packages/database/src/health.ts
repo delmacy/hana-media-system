@@ -482,6 +482,25 @@ const relationalMigrations = [{
     PRIMARY KEY (account_id, episode_id)
   );
   CREATE INDEX account_episode_progress_recent_idx ON account_episode_progress(account_id, updated_at DESC);`,
+}, {
+  version: 19,
+  source: "add durable operational notification outbox",
+  sql: `CREATE TABLE notification_outbox (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    account_id UUID NOT NULL REFERENCES identity.accounts(id) ON DELETE RESTRICT,
+    event_key TEXT NOT NULL UNIQUE CHECK (length(event_key) BETWEEN 1 AND 160),
+    template_key TEXT NOT NULL CHECK (length(template_key) BETWEEN 1 AND 100),
+    subject_id UUID,
+    state TEXT NOT NULL DEFAULT 'pending' CHECK (state IN ('pending','leased','accepted','failed')),
+    attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+    available_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    lease_id UUID,
+    lease_until TIMESTAMPTZ,
+    provider_delivery_id TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  );
+  CREATE INDEX notification_outbox_pending_idx ON notification_outbox(available_at, id) WHERE state IN ('pending','leased');`,
 }];
 
 const graphMigrations = [{

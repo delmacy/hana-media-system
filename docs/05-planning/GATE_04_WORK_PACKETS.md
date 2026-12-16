@@ -11,9 +11,11 @@ Base inicial `365f3ff`, dependente do PR #108. Referências [plano](IMPLEMENTATI
 | G04-E | G04-D, WP-04-04 | Checkout mock, inbox verificada e transações idempotentes; confirmar valor/moeda e replay | Pendente, transições dependem das políticas comerciais |
 | G04-F | G04-E, WP-04-05 | Conceder/revogar acesso em transação e autorizar reprodução com direitos vigentes | Pendente |
 | G04-G | G04-F, WP-04-06 | Persistir progresso, salvos e histórico por conta; testar concorrência e isolamento | Parcial: persistência interna com revisão; autorização, API e política de seek pendentes |
-| G04-H | G04-A, WP-04-07 | Notificações duráveis com outbox, retry e canais simulados | Pendente |
+| G04-H | G04-A, WP-04-07 | Notificações duráveis com outbox, retry e canais simulados | Parcial: outbox e função de despacho testáveis; composição do worker e canais pendentes |
 | G04-I | G04-C/E/F/H, WP-04-08 | Consultas financeiras e operacionais auditadas, reconciliação e métricas mínimas | Pendente |
 | G04-J | G04-A até I, WP-04-09 / WP-02-07 | Ligar frontend às APIs; testar login, compra simulada, reprodução, progresso, expiração e negação | Pendente |
 | G04-K | G04-A, WP-03-06 / WP-04-02 | Persistir operações de mídia e fila independente do logout; reabrir painel após login | Parcial: fila e progresso persistidos; autorização, transporte e painel pendentes |
 
 O GATE-04 exige jornada comercial com bancos reais e provedor mock. O GATE-02B exige telas integradas. Homologação de fornecedores pertence ao GATE-05. Nenhuma contratação ou publicação produtiva está autorizada.
+
+As funções de persistência desta branch são internas. As rotas futuras devem obter a conta pela sessão e verificar permissões e autorização de reprodução. O despacho de notificações exige resolução de destinatário verificado e template aprovado. A aceitação pelo provedor não comprova entrega. Uma falha após envio e antes de gravar a aceitação pode gerar repetição; a mitigação depende de idempotência do provedor. As transferências persistem estado sem vínculo com a sessão, mas ainda faltam transporte, autorização por recurso e painel.
