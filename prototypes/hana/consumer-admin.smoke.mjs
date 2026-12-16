@@ -1,3 +1,4 @@
+import {publicationFlow} from './publication-flow.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from '@playwright/test';
 const browser=await chromium.launch({headless:true});
@@ -146,6 +147,12 @@ try{
  await p.clock.fastForward(8500);
  await row.getByRole('button',{name:'Simular falha'}).click();
  await row.getByText('Falha no processamento').waitFor();
+ await row.locator('[data-open-work]').click();
+ await p.locator('.admin-open-panel > summary').click();
+ await p.locator('.admin-open-panel [data-action="nav:PG-107"]').click();
+ await p.locator('#release-form [type=submit]').click();
+ await p.getByText(/precisam de vídeo pronto/).waitFor();
+ await p.locator('#admin-area').selectOption('PG-106');
  await row.getByRole('button',{name:'Tentar novamente'}).click();
  await p.clock.fastForward(5500);
  await row.getByText('Pronto para revisão').waitFor();
@@ -159,6 +166,7 @@ try{
  assert.equal(await p.locator('.transfer').filter({hasText:'novo.mp4'}).count(),0);
  await row.locator('[data-open-work]').click();
  await p.getByRole('heading',{name:'Primavera de teste'}).waitFor();
+ await publicationFlow(p);
  assert.deepEqual(errors,[]);
  console.log('Shared customer catalog, compact management entry, work hub controls, reversible archive, thumbnails and episode media passed.');
 }finally{await browser.close()}
