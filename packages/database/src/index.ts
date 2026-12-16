@@ -21,3 +21,6 @@ export { readAccountLibrary, saveEpisodeProgress, setWorkSaved } from "./account
 export type { EpisodeProgress } from "./account-library.js";
 export { enqueueNotification, finishNotification, leaseNotification } from "./notification-outbox.js";
 export type { NotificationLease, NotificationRequest } from "./notification-outbox.js";
+export { persistVerifiedPaymentFact } from "./payment-inbox.js";
+export type { VerifiedPaymentFact } from "./payment-inbox.js";
+export { authorizeAdminAction } from "./admin-access.js";

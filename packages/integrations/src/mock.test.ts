@@ -26,6 +26,12 @@ test("mock payment creates a realistic checkout and verifies amount-bound idempo
   await assert.rejects(mock.createCheckout({ idempotencyKey: "bad", amount: 0, currency: "BRL", externalReference: "synthetic" }), /Invalid mock checkout/);
   const tampered = { ...webhook, signature: "0".repeat(64) };
   assert.deepEqual(mock.verifyPaymentWebhook(tampered), { verified: false });
+  assert.equal(webhook.resource.external_reference, "synthetic-intent-1");
+  assert.deepEqual(mock.verifyPaymentWebhook({ ...webhook, resource: { ...webhook.resource, status: "rejected" } }), { verified: false });
+  assert.deepEqual(mock.verifyPaymentWebhook({ ...webhook, resource: { ...webhook.resource, external_reference: "other" } }), { verified: false });
+  await assert.rejects(mock.createCheckout({ idempotencyKey: "synthetic-order-1", amount: 990, currency: "BRL", externalReference: "other" }), /different checkout terms/);
+  await mock.createCheckout({ idempotencyKey: "synthetic-order-1", amount: 990, currency: "BRL", externalReference: "synthetic-intent-1" });
+  assert.equal(mock.verifyPaymentWebhook(webhook).status, "approved", "checkout retry preserves provider facts");
 });
 
 test("Bunny media mock emits actual Stream webhook fields and TUS upload headers", async () => {
