@@ -30,7 +30,7 @@ function adminWorkForm(i){
  };
  d.showModal();
 }
-function adminWorkPicker(i){
+function adminWorkPicker(i,kind){
  const input=document.createElement("input");
  input.type="file";input.accept="image/*";
  input.onchange=async()=>{
@@ -38,14 +38,14 @@ function adminWorkPicker(i){
   try {
    const img=await createImageBitmap(f);
    const canvas=document.createElement("canvas");
-   const scale=Math.min(1,480/Math.max(img.width,img.height));
+   const scale=Math.min(1,(kind==="wallpaper"?1280:480)/Math.max(img.width,img.height));
    canvas.width=Math.max(1,img.width*scale);canvas.height=Math.max(1,img.height*scale);
    canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);img.close();
    const r=adminRecord(i);
-   const asset={id:crypto.randomUUID(),workId:r.workId,type:"thumbnail",title:"Miniatura de "+works[i][0],file:f.name,status:"Rascunho"};
-   adminData[i]={...r,thumbnail:f.name,thumbnailUrl:canvas.toDataURL("image/webp",.82),assets:[...r.assets,asset]};
+   const asset={id:crypto.randomUUID(),workId:r.workId,type:kind,title:(kind==="wallpaper"?"Fundo de ":"Miniatura de ")+works[i][0],file:f.name,status:"Rascunho"};
+   adminData[i]={...r,[kind]:f.name,[kind+"Url"]:canvas.toDataURL("image/webp",.82),assets:[...r.assets,asset]};
    if(!adminSave()){adminData[i]=r;return}
-   render();toast("Miniatura salva");
+   render();toast("Imagem salva");
   } catch {toast("Escolha uma imagem válida.")}
  };
  input.click();
