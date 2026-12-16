@@ -87,7 +87,7 @@ Decisão aprovada pelo responsável do produto: até 3 reproduções simultânea
 
 ### Continuidade de transferências autorizadas
 
-A sessão do administrador é exigida para emitir uma autorização de transferência. Após a emissão, o link ou credencial tem validade própria e escopo limitado ao recurso e à operação. Enquanto válido, seu uso não exige que o administrador permaneça conectado. Expirar a sessão ou fechar o painel não interrompe uploads e downloads já autorizados, inclusive lotes. Novas autorizações ou renovações exigem sessão válida e permissão atual. O provedor valida a validade do link em cada requisição conforme seu protocolo. Uma transferência já aceita pode concluir conforme o protocolo. Revogação explícita por segurança segue as capacidades do provedor.
+O logout ou a expiração da sessão administrativa não cancela uploads ou downloads em andamento. A operação mantém seu identificador e estado persistidos, independentemente da sessão de login. Ao entrar novamente, um administrador autorizado consulta a fila e vê o progresso e o resultado das operações. A transferência usa a autorização específica do recurso enquanto válida. Novas autorizações ou renovações exigem sessão válida e permissão atual. Revogação explícita por segurança segue as capacidades do provedor.
 
 ## 9. Vinculação de TV/dispositivo (condicional à homologação)
 
