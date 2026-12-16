@@ -82,6 +82,8 @@ Cadastrar e configurar universo, associação de obras, tema e disponibilidade; 
 ### BO-03 — Gestão de acervo e fichas (MVP)
 Cadastrar, editar, revisar, publicar e despublicar obras, temporadas, episódios, classificações, elenco e metadados. Ficha editorial existe sem mídia, com sinopse e comentário editorial; manter procedência, licenças e direitos. Separar estados editorial, produção original, disponibilidade audiovisual, licenciamento e progresso individual.
 
+Identidade de catálogo: obra, temporada e episódio possuem UUIDs estáveis próprios; temporadas pertencem a obras e episódios a temporadas. Código de registro autoral é opcional e independente do UUID. Arquivos de mídia são registros separados, identificados por UUID e vinculados à obra ou ao episódio correspondente.
+
 TVmaze é fonte principal aprovada para metadados. Importação administrativa pode integrar o acervo inicial de forma simples; busca federada e cadastro automático acionado pela busca do consumidor ficam POST-MVP. Preservar referências externas, identificadores estáveis, deduplicação, fonte, data, licença e atribuição. Validar cobertura para doramas e direitos de imagens e dados derivados. Tradução automática posterior em português, armazenada por versão, sem IA a cada consulta; no MVP admitir edição editorial manual e textos de origem autorizados.
 
 ### BO-04 — Central universal de ingestão e mídia (MVP/FOUNDATION)

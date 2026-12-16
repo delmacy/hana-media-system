@@ -1,18 +1,6 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HANA · Administração de mídia</title><style>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HANA · Catálogo e mídias</title><style>
 /* @tokens-css */
 /* @include shared/admin/work-media.css */
-</style></head><body>
-<header><a class="brand" href="pages-index.html">hana.</a><span>Administração · Acervo</span><a class="back" href="soft-cinematic.html#PG-103">Backoffice</a></header>
-<main><div class="eyebrow">ACERVO / PG-103 · PG-104 · PG-105</div><div id="app"></div><p class="notice">Protótipo local · arquivos permanecem no dispositivo. Envio ao Bunny e publicação são simulados.</p></main>
-<dialog id="media-dialog"><form id="media-form"><div class="dialog-head"><h2 id="dialog-title">Nova mídia</h2><button type="button" id="close-dialog" aria-label="Fechar">×</button></div>
-<label>Tipo de mídia<select id="media-type"><option value="episode">Episódio</option><option value="trailer">Trailer</option><option value="extra">Adicional</option></select></label>
-<div id="season-fields"><label>Temporada<select id="season-select"></select></label><button type="button" id="new-season" class="secondary">+ Criar temporada</button>
-<div id="season-create" hidden><label>Número da temporada<input id="season-number" type="number" min="1" step="1"></label><button type="button" id="save-season" class="secondary">Criar temporada</button><button type="button" id="cancel-season" class="secondary">Cancelar</button></div>
-<label>Número do episódio<input id="episode-number" type="number" min="1" step="1"></label></div>
-<label>Título<input id="media-title" required maxlength="160" placeholder="Título da mídia"></label>
-<label>Arquivo de vídeo<input id="media-file" type="file" accept="video/*,.mkv" required></label>
-<p class="muted">Selecione um arquivo de teste. Apenas os dados do arquivo serão registrados neste protótipo.</p>
-<p id="form-error" role="alert"></p><div class="actions"><button type="button" id="cancel-media" class="secondary">Cancelar</button><button type="submit">Adicionar mídia</button></div></form></dialog>
-<script>
+</style></head><body><header><a class="brand" href="pages-index.html">hana.</a><span>Administração do acervo</span><a class="back" href="soft-cinematic.html#PG-103">Backoffice</a></header><main><div id="app" aria-live="polite"></div><p class="notice">Protótipo local. UUIDs e registros são fictícios. Upload, processamento e publicação são simulados.</p></main><dialog id="entity-dialog"><form id="entity-form"><div class="dialog-head"><h2 id="entity-title"></h2><button type="button" id="entity-close" aria-label="Fechar">×</button></div><div id="entity-fields"></div><p id="entity-error" role="alert"></p><div class="actions"><button type="button" id="entity-cancel" class="secondary">Cancelar</button><button id="entity-submit" type="submit">Salvar</button></div></form></dialog><script>
 /* @include shared/admin/work-media.js */
 </script></body></html>
