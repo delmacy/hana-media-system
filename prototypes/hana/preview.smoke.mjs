@@ -9,7 +9,7 @@ try {
   const errors=[];
   page.on("pageerror",e=>errors.push(e.message));
   await page.goto(new URL("./pages-index.html",import.meta.url).href);
-  assert.deepEqual(await page.locator("main > nav a").evaluateAll(links=>links.map(a=>a.getAttribute("href"))),["preview.html#editor","preview.html","admin-work-media.html"]);
+  assert.deepEqual(await page.locator("main > nav a").evaluateAll(links=>links.map(a=>a.getAttribute("href"))),["admin-catalog.html?mode=client#PG-001","admin-catalog.html?mode=admin#PG-002","preview.html#editor"]);
   const references=await page.locator("details nav a").evaluateAll(links=>links.map(a=>a.getAttribute("href")));
   assert.deepEqual(references,["typography-lab.html","card-anatomy-lab.html","glow-color-lab.html","timed-interaction-lab.html","media-library.html"]);
   for(const link of references){

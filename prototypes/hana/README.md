@@ -1,6 +1,14 @@
 # HANA — Estúdio de design
 
-Abra [Editor e Preview](pages-index.html) para revisar as telas e ajustar estilos compartilhados. O [guia do estúdio](../../docs/02-design/INTEGRATED_PREVIEW.md) explica seleção, versões e entrega ao frontend. Para servir localmente, abra /pages-index.html no servidor de protótipos. As seções abaixo registram o histórico dos laboratórios.
+## UI-01 a UI-03 · Experiências do Pages
+
+Em [Início](pages-index.html), abra **Admin → Obras → + Nova obra**. Crie a ficha, confira o estado oculto, adicione o primeiro episódio e use **Gerenciar obra → Tornar visível**. Confira em **Ver como cliente**. A ficha pode existir sem mídia. Restaurar uma obra arquivada a mantém oculta até revisão.
+
+As duas entradas usam dados sintéticos no mesmo navegador e origem. O protótipo importa uma vez o acervo anterior de hana.catalog.v2, associando as nove obras originais pela ordem fixa das fixtures. Cadastros adicionais começam ocultos. Imagens são reduzidas localmente. Vídeos são representados pelos nomes dos arquivos. O Pages é público e não autoriza operações reais. O Studio usa fixtures independentes para revisão visual.
+
+Para validar a jornada após gerar as páginas, execute `node consumer-admin.smoke.mjs` e `node preview.smoke.mjs` nesta pasta.
+
+Abra [Studio](preview.html#editor) para revisar as telas e ajustar estilos compartilhados. O [guia do estúdio](../../docs/02-design/INTEGRATED_PREVIEW.md) explica seleção, versões e entrega ao frontend. Para servir localmente, abra /pages-index.html no servidor de protótipos. As seções abaixo registram o histórico dos laboratórios.
 
 # HANA — Laboratório de protótipos v0.2
 
