@@ -1,5 +1,11 @@
 # HANA — Estúdio de design
 
+## UI-04 · Fila de ingestão no Pages
+
+Em **Admin → Ingestão**, selecione uma obra e clique em **+ Episódios**. Escolha ou crie uma temporada, selecione vídeos e confira números, ordem e títulos. O lote rejeita arquivos vazios e repetições de nome e tamanho no mesmo destino. Essa comparação é uma heurística local.
+
+A PG-106 simula envio e processamento por tempo decorrido. Pause e retome durante o envio. Durante o processamento, use **Simular falha** e **Tentar novamente**. A fila guarda metadados de vídeos no navegador. O estado técnico não altera a visibilidade da ficha. Não há transferência TUS, verificação de mídia ou publicação real. A imagem de fundo da ficha é independente da miniatura do catálogo.
+
 ## UI-01 a UI-03 · Experiências do Pages
 
 Em [Início](pages-index.html), abra **Admin → Obras → + Nova obra**. Crie a ficha, confira o estado oculto, adicione o primeiro episódio e use **Gerenciar obra → Tornar visível**. Confira em **Ver como cliente**. A ficha pode existir sem mídia. Restaurar uma obra arquivada a mantém oculta até revisão.

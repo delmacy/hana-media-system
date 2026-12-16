@@ -42,7 +42,7 @@ function syncWork(){
  if(adminMode&&!root.querySelector(".admin-open-panel"))adminOpen();
  const mast=root.querySelector(".work-mast");
  if(!mast)return;
- if(r.thumbnailUrl?.startsWith("data:image/webp;base64,")){const img=new Image();img.src=r.thumbnailUrl;img.alt="";img.className="admin-thumb-overlay";mast.querySelector(".hero-illustration").replaceChildren(img)}
+ if(r.wallpaperUrl?.startsWith("data:image/webp;base64,")){const img=new Image();img.src=r.wallpaperUrl;img.alt="";img.className="admin-thumb-overlay";mast.querySelector(".hero-illustration").replaceChildren(img)}
  if(!r.episodes.length){
   mast.querySelector('[data-action="nav:PG-004"]')?.remove();
   mast.querySelector(".tag").textContent="Sem episódios";
@@ -79,7 +79,8 @@ render=()=>{
  if(adminMode)lab.querySelector("#admin-area").value=R(S.route)[2]==="admin"?S.route:S.route==="PG-002"?"PG-103":"";
  if(adminMode&&R(S.route)[2]==="admin"){
   root.className="app admin";
-  root.innerHTML='<div class="body">'+adminPage()+'</div>';
+  root.innerHTML='<div class="body">'+(S.route==='PG-106'?queuePage():adminPage())+'</div>';
+  if(S.route==="PG-106")bindQueue();
   document.querySelector("#hana-bottom-nav")?.remove();
   return;
  }
