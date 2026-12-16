@@ -442,6 +442,6 @@ document.addEventListener("change",e=>{const id=e.target.id;if(id==="auto-next")
 
 document.addEventListener("input",e=>{if(e.target.id==="catalog-query"){S.catalogQuery=e.target.value;refreshFilters()}});
 document.addEventListener("keydown",e=>{if(S.route!=="PG-004"||S.locked||/INPUT|SELECT|TEXTAREA|BUTTON/.test(e.target.tagName))return;if(e.code==="Space"){e.preventDefault();playToggle()}else if(e.key==="ArrowLeft"){e.preventDefault();seek(S.position-10)}else if(e.key==="ArrowRight"){e.preventDefault();seek(S.position+10)}else if(e.key.toLowerCase()==="f")action("fullscreen")});
-setInterval(()=>{if(S.route==="PG-004"&&S.playing&&!S.localURL){S.position=Math.min(S.duration,S.position+S.speed);if(S.position>=S.duration){S.playing=false;if(S.autoNext&&S.episode<episodeCount()){S.episode++;S.position=0;render()}}syncPlayer()}},1000);
+setInterval(()=>{if(S.route==="PG-004"&&S.playing&&!S.localURL){S.position=Math.min(S.duration,S.position+S.speed);if(S.position>=S.duration){S.playing=false;const next=S.episode+1,exists=next<=episodeCount(),available=exists&&(typeof canWatch!=="function"||canWatch(S.work,next,S.season));if(S.autoNext&&available){S.episode=next;S.position=0;render()}else if(S.autoNext&&exists&&!available)toast("Próximo episódio indisponível")}syncPlayer()}},1000);
 if(R(location.hash.slice(1)))S.route=location.hash.slice(1);render();
 </script></body></html>
