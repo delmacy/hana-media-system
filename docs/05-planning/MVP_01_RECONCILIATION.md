@@ -33,15 +33,21 @@ Cada item é uma entrega separada. O coordenador confirma o SHA vigente, permiss
 
 | Ordem e dono | Dependência | Entrega e critério de aceite |
 |---|---|---|
-| ID-01 · hana-backend-identity-commerce | #108 atualizada contra a main | Verificar limites com relógio controlado. Aceitar imediatamente antes e negar no instante exato do vencimento. Registrar o teste PostgreSQL executado sem skip. |
-| ID-02 · hana-qa | ID-01 e autorização da #109 em base isolada | Em admin-access.test.ts, manter MFA, papel e recurso válidos. Demonstrar controle positivo e negativa por expiração. |
-| ID-03 · hana-qa | ID-02 | Demonstrar negativa por revogação da sessão antes de expirar, sem revogar o papel. |
-| PAY-01 · hana-integration-gateways | Contrato de pagamento simulado e ID-01 | Provar que repetir o mesmo evento verificado não duplica o efeito financeiro. Sem chamar fornecedor real. |
+| ID-01 · Identidade (AGT-007) | #108 atualizada contra a main | Verificar limites com relógio controlado. Aceitar imediatamente antes e negar no instante exato do vencimento. Registrar o teste PostgreSQL executado sem skip. |
+| ID-02 · hana-data-relational | ID-01 e autorização da #109 em base isolada | Em admin-access.test.ts, manter MFA, papel e recurso válidos. Demonstrar controle positivo e negativa por expiração. |
+| ID-03 · hana-data-relational | ID-02 | Demonstrar negativa por revogação da sessão antes de expirar, sem revogar o papel. |
+| PAY-01 · Processamento financeiro (AGT-007) | Contrato de pagamento simulado e ID-01 | Provar que repetir o mesmo evento verificado não duplica o efeito financeiro. Sem chamar fornecedor real. |
 | PAY-02 · hana-data-relational | PAY-01 e política aprovada | Provar que valor divergente não gera concessão e que a transação é revertida em falha. |
 | UI-01 · hana-spec-guardian | Rotas de protótipos atuais | Reconciliar o teste de inventário e os dois registros com GitHub Pages. Verificar links e ausência de dependência operacional de Figma. |
 | UI-02 · hana-frontend-player | UI-01 | Preservar controles, bloqueio acessível e playlist da #82. Testar teclado e larguras de 390, 800 e 1440 px. |
 | UI-03 · hana-frontend-player | UI-02 | Incorporar a amostra opcional da #78 com atribuição, seleção, legendas e intervalos de bytes. Provar que a rota de desenvolvimento fica indisponível em produção. |
 | QA-01 · hana-qa | ID-03, PAY-02 e playback autorizado | Executar a jornada WP-04-09 com fixtures, provar concessão após confirmação e negativa após expiração. Não declarar GATE-04 aceito antes da evidência completa. |
+
+### Roteamento dos pacotes
+
+Verificar os perfis disponíveis no SHA de execução. Com a [separação da PR #112](https://github.com/delmacy/hana-media-system/pull/112), ID-01 usa `hana-backend-identity` e PAY-01 usa `hana-backend-payments`. Se a base ainda não tiver esses perfis, revalidar o pacote antes de despachar. Não reusar uma atribuição genérica.
+
+Os testes ID-02 e ID-03 ficam em `packages/database/src/admin-access.test.ts`, sob responsabilidade de Dados. Autorização define os cenários e QA verifica as evidências, ambos em leitura. Em PAY-01 o gateway só fornece o evento normalizado e verificado. Reservar ajustes de adaptador e de persistência em tarefas separadas. PAY-02 valida a transação em SQL. Não dividir a atomicidade da operação financeira.
 
 ## Medição da revisão paralela
 
