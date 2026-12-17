@@ -5,6 +5,10 @@ export type { MetadataCandidateState, MetadataImportActor, MetadataReference } f
 export { readEditorialCuration, replaceEditorialShelfItems, replaceEditorialStage, saveEditorialShelf, saveStagePlacement } from "./editorial-curation.js";
 export type { EditorialActor, ShelfInput, ShelfItemInput } from "./editorial-curation.js";
 export { migrateGraph, migratePostgres } from "./health.js";
+export { createCheckoutIntent, getCheckoutIntent } from "./checkout-intent.js";
+export type { CheckoutIntent, CheckoutIntentInput } from "./checkout-intent.js";
+export { getPendingPayment, recordPendingPayment } from "./payment-inbox.js";
+export type { PendingPayment, PendingPaymentInput } from "./payment-inbox.js";
 export { applyCatalogEventToSql, saveCatalogSnapshot } from "./catalog-projection.js";
 export { authorEpisodeRights, createPublicationPlan, isEpisodePublishedAndRightsValid, publishProgressiveEpisode, revokeEpisodeRights } from "./content-publication.js";
 export { consumeAuthChallenge, createAuthChallenge } from "./identity-challenges.js";

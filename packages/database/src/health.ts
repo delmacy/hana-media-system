@@ -444,7 +444,68 @@ const relationalMigrations = [{
   source: "distinguish consumer and administrative session lifetimes",
   sql: `ALTER TABLE identity.sessions ADD COLUMN session_kind TEXT NOT NULL DEFAULT 'consumer'
     CHECK (session_kind IN ('consumer', 'admin'));`,
+}, {
+  version: 16,
+  source: "add durable checkout intents and pending payment inbox",
+  sql: `CREATE TABLE commercial.checkout_intent (
+    id UUID PRIMARY KEY,
+    account_id UUID NOT NULL REFERENCES identity.accounts(id) ON DELETE RESTRICT,
+    offer_version_id UUID NOT NULL REFERENCES commercial.offer_version(id) ON DELETE RESTRICT,
+    amount_minor BIGINT NOT NULL CHECK (amount_minor >= 0),
+    currency TEXT NOT NULL CHECK (currency ~ '^[A-Z]{3}$'),
+    order_key TEXT NOT NULL UNIQUE CHECK (length(btrim(order_key)) BETWEEN 1 AND 200),
+    provider TEXT NOT NULL CHECK (length(btrim(provider)) BETWEEN 1 AND 80),
+    provider_context TEXT NOT NULL CHECK (length(btrim(provider_context)) BETWEEN 1 AND 120),
+    provider_intent_ref TEXT,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'paid', 'failed', 'cancelled')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (provider, provider_context, provider_intent_ref),
+    CHECK (provider_intent_ref IS NULL OR length(btrim(provider_intent_ref)) BETWEEN 1 AND 240)
+  );
+  CREATE INDEX checkout_intent_account_created_idx ON commercial.checkout_intent(account_id, created_at DESC);
+  CREATE TABLE commercial.payment_inbox (
+    id UUID PRIMARY KEY,
+    checkout_intent_id UUID NOT NULL REFERENCES commercial.checkout_intent(id) ON DELETE RESTRICT,
+    provider TEXT NOT NULL CHECK (length(btrim(provider)) BETWEEN 1 AND 80),
+    provider_context TEXT NOT NULL CHECK (length(btrim(provider_context)) BETWEEN 1 AND 120),
+    event_key TEXT NOT NULL CHECK (length(btrim(event_key)) BETWEEN 1 AND 240),
+    provider_payment_ref TEXT NOT NULL CHECK (length(btrim(provider_payment_ref)) BETWEEN 1 AND 240),
+    state TEXT NOT NULL DEFAULT 'pending' CHECK (state IN ('pending', 'processed', 'rejected')),
+    received_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    processed_at TIMESTAMPTZ,
+    UNIQUE (provider, provider_context, event_key),
+    UNIQUE (provider, provider_context, provider_payment_ref),
+    UNIQUE (checkout_intent_id, provider, provider_context, provider_payment_ref)
+  );
+  CREATE INDEX payment_inbox_pending_idx ON commercial.payment_inbox(received_at, id) WHERE state = 'pending';`,
 }];
+
+export type PostgreSqlMigrationRecord = { readonly version: number; readonly checksum: string };
+
+export function postgresMigrationChecksum(version: number): string {
+  const migration = relationalMigrations.find((candidate) => candidate.version === version);
+  if (!migration) throw new Error(`Unknown PostgreSQL migration version ${version}`);
+  return checksum(migration.source + migration.sql);
+}
+
+/** Validates the entire recorded prefix, independent of the requested migration target. */
+export function validatePostgresMigrationHistory(rows: readonly PostgreSqlMigrationRecord[]): void {
+  const knownByVersion = new Map(relationalMigrations.map((migration) => [migration.version, migration]));
+  for (const row of rows) {
+    if (!Number.isSafeInteger(row.version) || !knownByVersion.has(row.version)) {
+      throw new Error(`Unknown PostgreSQL migration version ${row.version}`);
+    }
+  }
+  const ordered = [...rows].sort((left, right) => left.version - right.version);
+  for (let index = 0; index < ordered.length; index += 1) {
+    const row = ordered[index]!;
+    const expectedVersion = index + 1;
+    if (row.version !== expectedVersion) throw new Error(`PostgreSQL migration history gap at ${expectedVersion}`);
+    const digest = postgresMigrationChecksum(row.version);
+    if (row.checksum !== digest) throw new Error(`PostgreSQL migration checksum mismatch at ${row.version}`);
+  }
+}
 
 const graphMigrations = [{
   version: 1,
@@ -525,6 +586,7 @@ export async function migratePostgres(connectionString: string, targetVersion = 
     )`);
     const applied = await client.query<{ version: number; checksum: string }>("SELECT version, checksum FROM hana_schema_migrations");
     const appliedByVersion = new Map(applied.rows.map((row) => [row.version, row.checksum]));
+    validatePostgresMigrationHistory(applied.rows);
     for (const migration of relationalMigrations) {
       if (migration.version > targetVersion) continue;
       const digest = checksum(migration.source + migration.sql);
