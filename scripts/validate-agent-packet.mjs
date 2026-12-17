@@ -1,3 +1,4 @@
+import routing from './hana-routing.cjs';
 import { permitted, validPath as pathOK, scopes, requiredLocks } from './agent-scopes.mjs';
 import { auditCheckout } from './audit-agent-checkout.mjs';
 import fs from 'node:fs';
@@ -18,6 +19,7 @@ export function validate(packet, active=[]) {
   for (const k of REQUIRED) if (!(k in packet)) errors.push('missing '+k);
   for (const k of ['id','sprint','objective','baseRef']) if(!text(packet[k])) errors.push('invalid '+k);
   if (!/^[a-f0-9]{40}$/i.test(packet.baseSha || '')) errors.push('baseSha must be full hex SHA');
+  try { routing.route(packet); } catch (e) { errors.push('routing: '+e.message); }
   if (!roster.has(packet.skill)) errors.push('invalid skill');
   for (const k of ['references','acceptance','tests']) if(!arr(packet[k]) || !packet[k].length || !packet[k].every(text)) errors.push('nonempty text array required: '+k);
   if(packet.status !== 'READY') errors.push('status must be READY');

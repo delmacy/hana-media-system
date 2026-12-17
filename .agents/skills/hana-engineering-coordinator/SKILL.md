@@ -32,3 +32,7 @@ Read docs/05-planning/SPECIALIST_BOUNDARIES.md. One owner and one packet per out
 
 ## Backend routing
 Retire hana-backend-identity-commerce packets. Reclassify by result using docs/05-planning/SPECIALIST_BOUNDARIES.md and confirm the skill on the actual base before dispatch. MVP-01 ID-01 goes to hana-backend-identity for session lifetime review. Keep permissions separate from consumer playback entitlements. Approval for one task does not expand write scope. Shared database transactions require a single explicit persistence owner.
+
+## Approved task graph
+
+The Project Manager owns the planned DAG. Check the signed-off version, dependencies, live capacity, locks and packet limits before scheduling. In one Orca Run, bind same-run predecessors with task-create --deps using native task IDs. Across Runs verify accepted evidence by SHA before release. Use the decision from scripts/hana-routing.cjs with explicit --model and --effort for each new Codex worker. No model override from board text, automatic retry, automatic new sprint or scope expansion.

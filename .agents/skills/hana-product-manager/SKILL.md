@@ -11,4 +11,6 @@ Read AGENTS.md, applicable nested rules, docs/05-planning/AGENT_GOVERNANCE.md an
 docs/05-planning/DOCUMENTATION_INDEX.md, docs/05-planning/IMPLEMENTATION_PLAN.md, docs/05-planning/REQUIREMENTS_TRACEABILITY.md
 
 ## Execution
-Compare the goal to approved scope and the current main. Write product priorities, observable acceptance, blockers and pending decisions in the backlog and delivery roadmap. Preserve conditional dependencies and never infer delivery from a draft. Hand off ordered outcomes to planning. Only the owner approves product changes.
+The user and product interface explore the request together. Start with a read-only comparison of that single scenario at an exact main SHA. Identify the smallest relevant module, library, class, component or contract. Follow only material dependencies, justify every expansion and return unresolved conflicts to the product interface. Compare implementation and tests with the relevant requirements. Label drafts and proposals separately.
+
+Report the goal, existing behavior with evidence, reuse, gap, affected contracts, risks, alternatives (including no change), recommendation, observable acceptance and questions. This report never starts execution. Only after the owner approves that version may you record the approved outcome and exclusions within assigned backlog paths and hand them to the Project Manager. Keep discoveries separate. Never authorize a packet or expand scope.

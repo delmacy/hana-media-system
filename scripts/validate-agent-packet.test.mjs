@@ -225,7 +225,7 @@ test('a payments task cannot deliver a local change to playback entitlements', (
 test('planning roles cannot write across responsibilities', () => {
   const paths = ['docs/05-planning/backlog/PRODUCT_BACKLOG.md','docs/05-planning/sprints/SPRINT-001/TASKS.md',
     'docs/05-planning/REQUIREMENTS_TRACEABILITY.md','apps/web/app/prototype-registry.test.ts'];
-  ['product-manager','sprint-planner','documentation-manager','qa','spec-guardian'].forEach((role,i) => {
+  ['product-manager','project-manager','documentation-manager','qa','spec-guardian'].forEach((role,i) => {
     paths.forEach((path,j) => {
       const errors = validate({...p,skill:'hana-'+role,writePaths:[path],ports:[],locks:requiredLocks([path])});
       if (i===j) assert.deepEqual(errors, []);
@@ -235,4 +235,54 @@ test('planning roles cannot write across responsibilities', () => {
 });
 test('planning views reflect the work packages and sprint records', () => {
   execFileSync(process.execPath,['scripts/render-planning.cjs','--check'],{cwd:root});
+});
+
+import routing from './hana-routing.cjs';
+
+test('routing covers the entire roster with bounded Codex defaults', () => {
+  const names = readdirSync(join(root,'.agents/skills')).filter(n=>n.startsWith('hana-'));
+  assert.deepEqual(Object.keys(routing.defaults).map(k=>'hana-'+k).sort(), names.sort());
+  for(const skill of names) {
+    const choice = routing.route({skill});
+    assert.equal(choice.model,'gpt-6-luna');
+    assert.ok(['low','medium','high','xhigh'].includes(choice.effort));
+  }
+  assert.equal(routing.route({skill:'hana-project-manager'}).effort,'high');
+  assert.equal(routing.route({skill:'hana-architect'}).effort,'xhigh');
+  assert.equal(routing.route({skill:'hana-frontend-primitives'}).effort,'low');
+});
+test('routing requires justified changes, preserves risk floors and rejects overrides', () => {
+  const card={skill:'hana-frontend-components'};
+  const routine={complexity:'routine',reason:'spacing only'};
+  assert.equal(routing.route(card).effort,'medium');
+  assert.equal(routing.route({...card,reasoning:routine}).effort,'low');
+  assert.equal(routing.route({...card,reasoning:{...routine,risk:'sensitive'}}).effort,'high');
+  assert.equal(routing.route({...card,reasoning:{...routine,complexity:'critical'}}).effort,'xhigh');
+  assert.equal(routing.route({skill:'hana-backend-payments',reasoning:routine}).effort,'high');
+  for (const change of [{skill:'unknown'},{model:'other'},{effort:'max'},{budget:{attempts:3}},
+    {reasoning:{complexity:'complex'}},{reasoning:{effort:'max'}},{reasoning:{complexity:'max',reason:'force'}}]) {
+    assert.throws(()=>routing.route({...card,...change}));
+  }
+  const second={...card,attempt:2,budget:{attempts:2},previousFailure:'reasoning',
+    reasoning:{escalation:'reasoning',reason:'wrong invariant'}};
+  assert.equal(routing.route(second).effort,'high');
+  for(const previousFailure of ['connection','dependency',undefined])
+    assert.throws(()=>routing.route({...second,previousFailure}));
+  assert.throws(()=>routing.route({...second,attempt:3}));
+});
+test('DAG orders prerequisites and refuses cycles or unregistered dependencies', () => {
+  const run = targets=>routing.order(targets,new Set(['BASE']));
+  const q='hana-qa';
+  assert.deepEqual(run({C:[q,'A','B'],B:[q,'BASE'],A:[q,'BASE']}),['A','B','C']);
+  for(const bad of [{A:[q,'B'],B:[q,'A']},{A:[q,'A']},{A:[q,'?']},{A:[q,'BASE','BASE']},{BASE:[q]}])
+    assert.throws(()=>run(bad));
+});
+test('one sprint, two executors and two reserves at full capacity', () => {
+  const events=Array.from({length:7},(_,id)=>({id,sprint:'Sprint 003',action:'start'}));
+  for(const n of [0,1,2]){
+    const w=routing.eligible(events,n,n?['Sprint 003']:[]);
+    assert.equal(w.pool.length,4-n);
+    assert.equal(w.selectable.length,2-n);
+  }
+  assert.equal(routing.eligible(events,1,['Sprint 004']).selectable.length,0);
 });

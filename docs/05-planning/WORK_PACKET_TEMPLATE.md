@@ -33,6 +33,7 @@ Use the following JSON shape with `node scripts/validate-agent-packet.mjs <packe
   "baseRef": "origin/main",
   "baseSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   "skill": "hana-frontend-player",
+  "reasoning": {"complexity":"complex","risk":"normal","reason":"Sincronizar eventos e estado do player"},
   "references": ["AGENTS.md"],
   "acceptance": ["One verifiable outcome"],
   "tests": ["Relevant regression"],
@@ -50,3 +51,7 @@ Dependency records require `id`, `status: ACCEPTED`, `evidence`. Active packet r
 ## Before dispatch and after delivery
 
 Run the [specialist scope checks](SPECIALIST_BOUNDARIES.md) in the target checkout with the trusted coordinator copy of the validator. Add the required locks for shared resources. Validation with two arguments alone checks packet structure, role and collisions only.
+
+## Simulação de esforço
+
+Use `node scripts/hana-routing.cjs packet.json` para inspecionar a recomendação local sem disparo. Registre a versão do escopo e a decisão do PO. A classificação é opcional e exige justificativa quando diferente do padrão. Consulte a [política de esforço](AGENT_OPERATING_MODEL.md) e valide o pacote e o inventário antes da execução.
