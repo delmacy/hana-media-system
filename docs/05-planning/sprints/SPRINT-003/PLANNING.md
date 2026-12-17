@@ -22,9 +22,9 @@ Sem cobrança ou fornecedor real, transação financeira efetiva, ativação de 
 
 Base de análise `2b66d41cfee4584275655170a56723bcfdbc85dd`. Atualizar o SHA da main, conferir o diff e revalidar cada pacote antes de iniciar. A aprovação do orçamento não libera a fila inteira.
 
-## Plano autorizado
+## Plano autorizado e resultado
 
-O [DAG de tarefas](TASKS.md) é sequencial. A estimativa é de 420 minutos de trabalho dos agentes, uma tentativa por tarefa. Usar gpt-6-luna somente na assinatura existente. Não consumir APIs pagas. A estimativa não prevê cobrança, tokens, tempo de fila ou prazo de calendário. O PO autorizou até **420 minutos de agentes** no total, incluindo verificações. Os limites por tarefa dependem do saldo disponível.
+O [DAG de tarefas](TASKS.md) é sequencial. O plano inicial estabeleceu 420 minutos e uma tentativa por tarefa. O PO autorizou uma segunda tentativa apenas para S3-02. A execução está encerrada. Consulte a [entrega](DELIVERY.md) e a [retrospectiva](RETROSPECTIVE.md). Usar gpt-6-luna somente na assinatura existente. Não consumir APIs pagas. A estimativa não prevê cobrança, tokens, tempo de fila ou prazo de calendário. O PO autorizou até **420 minutos de agentes** no total, incluindo verificações. Os limites por tarefa dependem do saldo disponível.
 
 ## Entrada e encerramento
 

@@ -2,7 +2,7 @@
 
 [Entrega #120](https://github.com/delmacy/hana-media-system/issues/120) · [Marco Sprint 003](https://github.com/delmacy/hana-media-system/milestone/3) · [Painel](https://github.com/users/delmacy/projects/9/views/4)
 
-Base de análise `2b66d41cfee4584275655170a56723bcfdbc85dd`. Atualizar o SHA da main, conferir o diff e revalidar cada pacote antes de iniciar. O PO autorizou até 420 minutos no total e uma tentativa por tarefa. Cada liberação exige a validação das dependências pelo Guardião.
+Base de análise `2b66d41cfee4584275655170a56723bcfdbc85dd`. Atualizar o SHA da main, conferir o diff e revalidar cada pacote antes de iniciar. O PO autorizou até 420 minutos no total e uma tentativa por tarefa, com exceção posterior de uma segunda tentativa para S3-02. Consulte a [entrega](DELIVERY.md). Cada liberação exige a validação das dependências pelo Guardião.
 
 ## Dependências
 
@@ -13,7 +13,7 @@ flowchart TD
     C --> D["S3-04 · QA"]
 ```
 
-Uma tentativa por tarefa, sem servidor ou porta local reservada. Estimativas em minutos de agente. O coordenador deve registrar os IDs nativos de tarefa apenas após autorização e conferir as evidências entre Runs. O [grafo legível por máquina](DAG.json) registra o estado na aprovação. O [painel](https://github.com/users/delmacy/projects/9/views/4) acompanha a execução.
+A regra inicial previa uma tentativa por tarefa, sem servidor ou porta local reservada. Estimativas em minutos de agente. O coordenador deve registrar os IDs nativos de tarefa apenas após autorização e conferir as evidências entre Runs. O [grafo legível por máquina](DAG.json) preserva a proposta inicial e registra o resultado em delivery. O [painel](https://github.com/users/delmacy/projects/9/views/4) acompanha a execução.
 
 ## S3-01 · Persistir intenção e evento pendente
 
@@ -39,11 +39,13 @@ Caminhos autorizados após liberação
 
 ## S3-02 · Verificar o checkout e o evento simulados
 
+O PO autorizou a segunda e última tentativa com esforço alto. As duas consumiram 11 minutos contabilizados dos 90 deste pacote.
+
 Definir o contrato mínimo do simulador e o retorno verificado. Vincular o identificador assinado ao recurso consultado e preservar a referência da intenção. Garantir que a repetição não crie outro checkout.
 
 - Responsável — `hana-integration-gateways`
 - Dependências — S3-01
-- Estimativa — 90 min · medium · 1 tentativa
+- Estimativa — 90 min · medium · 1 tentativa inicial
 - Reservas — payment-adapter
 - Condição — Aceite de S3-01 e contrato estável dos identificadores. Não confiar em campos financeiros fornecidos pelo navegador.
 
