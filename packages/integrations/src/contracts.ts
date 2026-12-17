@@ -1,6 +1,20 @@
 export type ProviderEnvironment = "development" | "test" | "staging" | "production";
 export type PaymentResult = { reference: string; status: "pending" | "confirmed" | "failed" };
 
+/** Trusted checkout terms loaded from the durable commercial.checkout_intent row. */
+export type PaymentCheckoutIntent = {
+  readonly id: string;
+  readonly accountId: string;
+  readonly offerVersionId: string;
+  readonly amountMinor: string;
+  readonly currency: string;
+  readonly orderKey: string;
+  readonly provider: string;
+  readonly providerContext: string;
+  readonly providerIntentRef: string | null;
+  readonly status: "pending" | "paid" | "failed" | "cancelled";
+};
+
 export interface PaymentProvider {
   createIntent(idempotencyKey: string): Promise<PaymentResult>;
 }
