@@ -2,7 +2,7 @@
 
 [Planejamento](PLANNING.md) · [Grafo](DAG.json) · [Critérios](../../backlog/S004-v1.md)
 
-**Todos bloqueados para execução.** Uma tentativa por nó após liberação. Base de análise `b8dd9048accd8b11b43efba11361fbad19762411`. Atualizar e validar os caminhos a cada liberação. S4-01 a S4-06 incluem testes focados e regressão das áreas afetadas. Usar os checks da PR e da main e evidência real de PostgreSQL nos testes de persistência. Nenhuma porta local.
+**Liberação progressiva autorizada.** O DAG mantém o bloqueio inicial. Acompanhar as liberações individuais no [quadro](https://github.com/users/delmacy/projects/9/views/4) e no Orca. Uma tentativa por nó após liberação. Base de análise `b8dd9048accd8b11b43efba11361fbad19762411`. Atualizar e validar os caminhos a cada liberação. S4-01 a S4-06 incluem testes focados e regressão das áreas afetadas. Usar os checks da PR e da main e evidência real de PostgreSQL nos testes de persistência. Nenhuma porta local.
 
 | ID | Entrega | Depende de | Esforço | Limite (min) |
 |---|---|---|---|---:|

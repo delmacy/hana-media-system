@@ -2,7 +2,7 @@
 
 [Entrega #128](https://github.com/delmacy/hana-media-system/issues/128) · [Marco](https://github.com/delmacy/hana-media-system/milestone/4) · [Quadro de planejamento](https://github.com/users/delmacy/projects/9/views/4)
 
-**S004-v1 · Planejamento.** O PO aprovou o [escopo e os critérios de aceite](../../backlog/S004-v1.md) em 17/12/2026. O orçamento aguarda decisão. Nenhuma tarefa está liberada. A entrega cobre parte de WP-04-04 e WP-04-05 do [plano](../../IMPLEMENTATION_PLAN.md), após a [entrega anterior](../SPRINT-003/DELIVERY.md).
+**S004-v1 · Execução progressiva autorizada.** O PO aprovou o [escopo e os critérios de aceite](../../backlog/S004-v1.md) em 17/12/2026. PO em 17/12/2026 aprovou a execução progressiva da S004-v1, #128, até 465 minutos de agentes, uma tentativa por tarefa, somente Codex na assinatura existente. Calcular a vigência em America/Sao_Paulo e persistir os instantes em UTC. O coordenador só libera um pacote após validação, conforme o saldo e as dependências. A entrega cobre parte de WP-04-04 e WP-04-05 do [plano](../../IMPLEMENTATION_PLAN.md), após a [entrega anterior](../SPRINT-003/DELIVERY.md).
 
 ## Resultado esperado
 
@@ -15,7 +15,7 @@ Uma conta de teste paga o primeiro mês do Single Pass de Doramas no simulador. 
 3. Integrar o fluxo em S4-06 somente com as quatro dependências aceitas. QA e revisão de segurança examinam o mesmo commit em paralelo. O coordenador encerra a conferência após os dois pareceres.
 4. A ordem indica prioridade entre nós elegíveis. Aplicar as dependências do [DAG](DAG.json). Não há dados suficientes para prever a duração de calendário.
 
-## Capacidade e orçamento proposto
+## Capacidade e orçamento aprovado
 
 | Trabalho | Minutos de agentes |
 |---|---:|
@@ -23,7 +23,7 @@ Uma conta de teste paga o primeiro mês do Single Pass de Doramas no simulador. 
 | QA e revisão de segurança | 105 |
 | Conferência de entrega | 30 |
 | Preparação pelo PjM, Guardião e coordenação | 65 |
-| **Teto proposto** | **465** |
+| **Teto aprovado** | **465** |
 
 A reserva de governança soma 20 + 25 + 20 minutos para a preparação e as verificações de liberação. A conferência final S4-09 tem objetivo separado. As consultas de planejamento já encerradas ficam fora da proposta de execução. São limites de uso em paralelo ou em série, sem previsão de tokens nem custo financeiro adicional. Usar somente Codex na assinatura existente, uma tentativa por tarefa, sem nova tentativa automática. Parar no teto da tarefa ou do saldo total, o que vier primeiro.
 
