@@ -11,7 +11,7 @@ test("session lifetimes match the approved policy", () => {
   assert.equal(SESSION_POLICY.adminMaxMs, 8 * 3_600_000);
 });
 
-test("PostgreSQL renews consumer activity up to the absolute limit and expires admin sessions", { skip: !process.env.DATABASE_URL }, async () => {
+test("PostgreSQL enforces idle, absolute and admin limits at the exact millisecond", { skip: !process.env.DATABASE_URL }, async () => {
   await migratePostgres(process.env.DATABASE_URL!);
   const pool = new Pool({ connectionString: process.env.DATABASE_URL });
   const accountId = randomUUID();
@@ -19,11 +19,11 @@ test("PostgreSQL renews consumer activity up to the absolute limit and expires a
   const day = 86_400_000;
   const hour = 3_600_000;
   const digest = () => createHash("sha256").update(randomUUID()).digest();
-  const consumer = digest(), idle = digest(), admin = digest(), precise = digest();
+  const consumer = digest(), idle = digest(), admin = digest(), precise = digest(), beforeIdle = digest();
   const at = (offset: number) => new Date(start + offset);
   try {
     await pool.query("INSERT INTO identity.accounts(id, status) VALUES ($1, 'active')", [accountId]);
-    for (const [token, kind] of [[consumer, "consumer"], [idle, "consumer"], [admin, "admin"]] as const) {
+    for (const [token, kind] of [[consumer, "consumer"], [idle, "consumer"], [beforeIdle, "consumer"], [admin, "admin"]] as const) {
       await pool.query(
         "INSERT INTO identity.sessions(account_id, token_digest, session_kind, created_at, expires_at) VALUES ($1, $2, $3, $4, $5)",
         [accountId, token, kind, at(0), at(365 * day)],
@@ -36,9 +36,13 @@ test("PostgreSQL renews consumer activity up to the absolute limit and expires a
     assert.ok(await getActiveAuthSession(pool, precise, at(0)), "database microseconds do not reject a newly created session at JavaScript millisecond precision");
     assert.ok(await getActiveAuthSession(pool, consumer, at(89 * day)));
     assert.ok(await getActiveAuthSession(pool, consumer, at(178 * day)));
+    assert.equal((await getActiveAuthSession(pool, consumer, at(180 * day - 1)))?.kind, "consumer");
     assert.equal(await getActiveAuthSession(pool, consumer, at(180 * day)), null);
+    // A successful lookup renews last_seen_at. Probe the idle boundary with two independent sessions.
+    assert.equal((await getActiveAuthSession(pool, beforeIdle, at(90 * day - 1)))?.kind, "consumer");
     assert.equal(await getActiveAuthSession(pool, idle, at(90 * day)), null);
     assert.equal((await getActiveAuthSession(pool, admin, at(7 * hour)))?.kind, "admin");
+    assert.equal((await getActiveAuthSession(pool, admin, at(8 * hour - 1)))?.kind, "admin");
     assert.equal(await getActiveAuthSession(pool, admin, at(8 * hour)), null);
     await pool.query("UPDATE identity.accounts SET status = 'suspended' WHERE id = $1", [accountId]);
     assert.equal(await getActiveAuthSession(pool, consumer, at(179 * day)), null);
