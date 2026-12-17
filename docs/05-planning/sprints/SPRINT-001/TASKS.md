@@ -1,6 +1,6 @@
 # Tarefas da Sprint 001
 
-Run Orca `run_c67c05beee0f`. [ID-01 · WP-04-01](https://github.com/delmacy/hana-media-system/issues/113) e [UI-01 · WP-02-03](https://github.com/delmacy/hana-media-system/issues/114). Posição inicial do plano. Consultar o Run para o estado corrente.
+Run Orca `run_c67c05beee0f`. [ID-01 · WP-04-01](https://github.com/delmacy/hana-media-system/issues/113) e [UI-01 · WP-02-03](https://github.com/delmacy/hana-media-system/issues/114). As cinco tarefas técnicas foram concluídas pelo coordenador em 17/12. Conferir o [resultado por issue](DELIVERY.md) e as [evidências](TEST_EVIDENCE.md).
 
 | ID | Tarefa Orca | Perfil | Depende de | Resultado |
 |---|---|---|---|---|
@@ -15,4 +15,4 @@ Run Orca `run_c67c05beee0f`. [ID-01 · WP-04-01](https://github.com/delmacy/hana
 - ID-01A — A #108 está atrás da main. Reconciliar a base e repetir CI antes da execução.
 - UI-01A — Fixar SHA da referência Pages e separar a fatia da #82 das PRs empilhadas antes de iniciar.
 
-Os outros três itens aguardam os predecessores. Nenhuma tarefa tem autorização de dispatch ou orçamento de execução. Na liberação, registrar pacote validado e SHA efetivo.
+Na abertura, os outros três itens aguardavam os predecessores. As dependências foram resolvidas na execução direta do coordenador. Não houve dispatch ou uso de agentes adicionais. A pendência de integração de ID-01 permanece em #113.

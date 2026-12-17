@@ -1,9 +1,11 @@
-# Decisões · Sprint 001
+# Decisões da Sprint 001
 
-O plano separa a revisão em leitura da escrita dos registros e da execução dos testes. A referência visual é o GitHub Pages. Permanecem em aberto a base elegível da #108, o recorte da #82 e os limites de execução.
+Em 17/12/2026, o coordenador registrou três decisões de execução.
 
-- Data e ID — pendente
-- Questão e opções — pendente
-- Decisão ou proposta — pendente
-- Autoridade e fonte — pendente
-- Impacto, riscos e reavaliação — pendente
+| ID | Decisão | Justificativa e impacto |
+|---|---|---|
+| D1 | Validar dois consumidores independentes no limite de inatividade. | A consulta bem-sucedida renova o último acesso. Reutilizar a mesma sessão alteraria o vencimento do caso negativo. |
+| D2 | Usar o inventário de [34 rotas](../../../02-design/PROTOTYPE_REGISTRY.md) do GitHub Pages. | A página inicial é um portal. O roteamento por fragmentos está em legacy.html. Preservar Figma apenas como histórico. |
+| D3 | Separar a entrega de UI-01 do destino das PRs antigas. | A #82 inclui controles do player. A #108 contém política de sessão, migração e alterações documentais mais amplas. Os checks verdes dos testes não liberam a incorporação automática desses rascunhos. |
+
+A referência de produto continua nas especificações. Nenhuma nova regra comercial foi aprovada.
