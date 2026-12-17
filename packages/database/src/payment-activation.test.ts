@@ -1,0 +1,167 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { Pool } from "pg";
+import { migratePostgres } from "./health.js";
+import { createCheckoutIntent } from "./checkout-intent.js";
+import { recordPendingPayment } from "./payment-inbox.js";
+import { applyVerifiedPayment } from "./payment-activation.js";
+
+const confirmedAt = "2026-12-17T18:15:00.123456Z";
+const proof = (universeId: string) => ({
+  confirmedAt,
+  universeId,
+  periodStartsAt: confirmedAt,
+  periodEndsAt: "2027-01-17T18:15:00.123456Z",
+});
+
+test("payment proof rejects timestamps without an exact UTC instant and invalid periods before database access", async () => {
+  const noDatabase = {} as Pool;
+  const base = {
+    checkoutIntentId: randomUUID(), provider: "synthetic-provider", providerContext: "ci:test",
+    eventKey: "synthetic-event", providerPaymentRef: "synthetic-ref",
+  };
+  await assert.rejects(recordPendingPayment(noDatabase, { ...base, proof: {
+    confirmedAt: "2026-12-17T18:15:00-03:00", universeId: randomUUID(),
+    periodStartsAt: confirmedAt, periodEndsAt: "2027-01-18T02:15:00Z",
+  } }), /ISO UTC instant/);
+  await assert.rejects(recordPendingPayment(noDatabase, { ...base, proof: {
+    confirmedAt: "2026-02-30T18:15:00Z", universeId: randomUUID(),
+    periodStartsAt: "2026-02-30T18:15:00Z", periodEndsAt: "2026-03-30T18:15:00Z",
+  } }), /valid ISO UTC instant/);
+  await assert.rejects(recordPendingPayment(noDatabase, { ...base, proof: {
+    confirmedAt, universeId: randomUUID(), periodStartsAt: "2026-12-17T18:15:01.000Z",
+    periodEndsAt: "2027-01-18T02:15:00.000Z",
+  } }), /must start at confirmation/);
+  await assert.rejects(recordPendingPayment(noDatabase, { ...base, proof: {
+    confirmedAt, universeId: randomUUID(), periodStartsAt: confirmedAt, periodEndsAt: confirmedAt,
+  } }), /must start at confirmation/);
+});
+
+test("PostgreSQL payment activation persists proof and atomically replays one set of effects", { skip: !process.env.DATABASE_URL }, async () => {
+  const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 8 });
+  const ids = { account: randomUUID(), passGroup: randomUUID(), offer: randomUUID(), universe: randomUUID() };
+  const suffix = randomUUID();
+  const orderKey = `synthetic-activation-${suffix}`;
+  const provider = "synthetic-provider";
+  const context = `ci:${suffix}`;
+  const functionName = `payment_activation_fail_${suffix.replaceAll("-", "")}`;
+  const triggerName = `payment_activation_fail_${suffix.replaceAll("-", "")}`;
+  const checkoutIds: string[] = [];
+  try {
+    await migratePostgres(process.env.DATABASE_URL!);
+    await pool.query("INSERT INTO identity.accounts(id, status) VALUES ($1, 'active')", [ids.account]);
+    await pool.query("INSERT INTO commercial.pass_group(id, code, name, quantity_rule) VALUES ($1, $2, 'Synthetic Single Pass', 'one pass')", [ids.passGroup, `P${suffix.replaceAll("-", "").slice(0, 30).toUpperCase()}`]);
+    await pool.query(`INSERT INTO commercial.offer_version
+      (id, pass_group_id, revision, amount_minor, currency, billing_period, eligible_count, effective_from, state)
+      VALUES ($1, $2, 1, 990, 'BRL', 'single-pass', 1, now(), 'published')`, [ids.offer, ids.passGroup]);
+    await pool.query(`INSERT INTO catalog_universe(id, code, name, theme_key, visibility, status)
+      VALUES ($1, 'doramas', 'Doramas', 'doramas', 'public', 'active')`, [ids.universe]);
+    await pool.query("INSERT INTO commercial.offer_universe_eligibility(offer_version_id, universe_id, available) VALUES ($1, $2, true)", [ids.offer, ids.universe]);
+
+    const createOrder = async (key: string, intentRef: string) => {
+      const intent = await createCheckoutIntent(pool, {
+        accountId: ids.account, offerVersionId: ids.offer, amountMinor: 990, currency: "BRL", orderKey: key,
+        provider, providerContext: context, providerIntentRef: intentRef,
+      });
+      checkoutIds.push(intent.id);
+      return intent;
+    };
+    const intent = await createOrder(orderKey, `synthetic-intent-${suffix}`);
+    const event = await recordPendingPayment(pool, {
+      checkoutIntentId: intent.id, provider, providerContext: context,
+      eventKey: `synthetic-event-${suffix}`, providerPaymentRef: `synthetic-ref-${suffix}`, proof: proof(ids.universe),
+    });
+    const persisted = await pool.query(`SELECT ci.universe_id,
+      to_char(ci.confirmed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS order_confirmed,
+      to_char(ci.period_starts_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS period_starts_at,
+      to_char(ci.period_ends_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS period_ends_at,
+      to_char(pi.confirmed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS event_confirmed
+      FROM commercial.checkout_intent ci JOIN commercial.payment_inbox pi ON pi.checkout_intent_id = ci.id
+      WHERE ci.id = $1 AND pi.id = $2`, [intent.id, event.id]);
+    assert.equal(persisted.rows[0].universe_id, ids.universe);
+    assert.equal(persisted.rows[0].order_confirmed, confirmedAt);
+    assert.equal(persisted.rows[0].event_confirmed, confirmedAt);
+    assert.equal(persisted.rows[0].period_starts_at, confirmedAt);
+
+    await pool.query(`CREATE FUNCTION public.${functionName}() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN RAISE EXCEPTION 'synthetic activation rollback'; END $$`);
+    await pool.query(`CREATE TRIGGER ${triggerName} BEFORE INSERT ON commercial.payment_audit
+      FOR EACH ROW EXECUTE FUNCTION public.${functionName}()`);
+    await assert.rejects(applyVerifiedPayment(pool, { checkoutIntentId: intent.id, inboxEventId: event.id }), /synthetic activation rollback/);
+    const afterRollback = await pool.query(`SELECT ci.status, pi.state, pi.confirmed_at,
+      (SELECT count(*)::int FROM commercial.payment_transaction WHERE checkout_intent_id = ci.id) AS payments,
+      (SELECT count(*)::int FROM commercial.subscription WHERE checkout_intent_id = ci.id) AS subscriptions,
+      (SELECT count(*)::int FROM commercial.entitlement WHERE account_id = ci.account_id) AS entitlements
+      FROM commercial.checkout_intent ci JOIN commercial.payment_inbox pi ON pi.checkout_intent_id = ci.id
+      WHERE ci.id = $1 AND pi.id = $2`, [intent.id, event.id]);
+    assert.deepEqual(afterRollback.rows[0], {
+      status: "pending", state: "pending", confirmed_at: afterRollback.rows[0].confirmed_at,
+      payments: 0, subscriptions: 0, entitlements: 0,
+    });
+    assert.equal(new Date(afterRollback.rows[0].confirmed_at).toISOString(), "2026-12-17T18:15:00.123Z");
+    await pool.query(`DROP TRIGGER ${triggerName} ON commercial.payment_audit`);
+    await pool.query(`DROP FUNCTION public.${functionName}()`);
+
+    const [first, concurrent] = await Promise.all([
+      applyVerifiedPayment(pool, { checkoutIntentId: intent.id, inboxEventId: event.id }),
+      applyVerifiedPayment(pool, { checkoutIntentId: intent.id, inboxEventId: event.id }),
+    ]);
+    assert.equal([first, concurrent].filter((applied) => !applied.alreadyApplied).length, 1);
+    assert.equal([first, concurrent].filter((applied) => applied.alreadyApplied).length, 1);
+    assert.equal(first.paymentTransactionId, concurrent.paymentTransactionId);
+    const restartPool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+    try {
+      const replay = await applyVerifiedPayment(restartPool, { checkoutIntentId: intent.id, inboxEventId: event.id });
+      assert.equal(replay.alreadyApplied, true);
+      assert.equal(replay.subscriptionId, first.subscriptionId);
+    } finally {
+      await restartPool.end();
+    }
+    const effects = await pool.query(`SELECT
+      (SELECT count(*)::int FROM commercial.payment_transaction WHERE checkout_intent_id = $1) payments,
+      (SELECT count(*)::int FROM commercial.subscription WHERE checkout_intent_id = $1) subscriptions,
+      (SELECT count(*)::int FROM commercial.entitlement WHERE account_id = $2) entitlements,
+      (SELECT count(*)::int FROM commercial.payment_audit WHERE idempotency_key = $3) audits,
+      (SELECT count(*)::int FROM commercial.outbox WHERE idempotency_key = $3) outbox`,
+    [intent.id, ids.account, `payment-applied:${intent.id}`]);
+    assert.deepEqual(effects.rows[0], { payments: 1, subscriptions: 1, entitlements: 1, audits: 1, outbox: 1 });
+    assert.deepEqual((await pool.query(`SELECT ci.status, pi.state FROM commercial.checkout_intent ci
+      JOIN commercial.payment_inbox pi ON pi.checkout_intent_id = ci.id WHERE ci.id = $1 AND pi.id = $2`, [intent.id, event.id])).rows[0], { status: "paid", state: "processed" });
+
+    const conflictingOrder = await createOrder(`${orderKey}-second`, `synthetic-intent-second-${suffix}`);
+    await assert.rejects(recordPendingPayment(pool, {
+      checkoutIntentId: conflictingOrder.id, provider, providerContext: context,
+      eventKey: `synthetic-event-second-${suffix}`, providerPaymentRef: `synthetic-ref-${suffix}`,
+    }), /conflicts with existing/);
+    const legacyOrder = await createOrder(`${orderKey}-legacy`, `synthetic-intent-legacy-${suffix}`);
+    const legacyEvent = await recordPendingPayment(pool, {
+      checkoutIntentId: legacyOrder.id, provider, providerContext: context,
+      eventKey: `synthetic-event-legacy-${suffix}`, providerPaymentRef: `synthetic-ref-legacy-${suffix}`,
+    });
+    await assert.rejects(applyVerifiedPayment(pool, { checkoutIntentId: legacyOrder.id, inboxEventId: legacyEvent.id }), /legacy|complete verified contract/);
+    const activeOrder = await createOrder(`${orderKey}-active`, `synthetic-intent-active-${suffix}`);
+    const activeEvent = await recordPendingPayment(pool, {
+      checkoutIntentId: activeOrder.id, provider, providerContext: context,
+      eventKey: `synthetic-event-active-${suffix}`, providerPaymentRef: `synthetic-ref-active-${suffix}`, proof: proof(ids.universe),
+    });
+    await assert.rejects(applyVerifiedPayment(pool, { checkoutIntentId: activeOrder.id, inboxEventId: activeEvent.id }), /active subscription/);
+    assert.equal((await pool.query("SELECT count(*)::int AS count FROM commercial.subscription WHERE account_id = $1", [ids.account])).rows[0].count, 1);
+  } finally {
+    await pool.query("DROP TRIGGER IF EXISTS " + triggerName + " ON commercial.payment_audit");
+    await pool.query(`DROP FUNCTION IF EXISTS public.${functionName}()`);
+    await pool.query("DELETE FROM commercial.outbox WHERE aggregate_id IN (SELECT id FROM commercial.checkout_intent WHERE order_key LIKE $1)", [`${orderKey}%`]);
+    await pool.query("DELETE FROM commercial.payment_audit WHERE target_id IN (SELECT id FROM commercial.checkout_intent WHERE order_key LIKE $1)", [`${orderKey}%`]);
+    await pool.query("DELETE FROM commercial.entitlement WHERE subscription_id IN (SELECT id FROM commercial.subscription WHERE checkout_intent_id IN (SELECT id FROM commercial.checkout_intent WHERE order_key LIKE $1))", [`${orderKey}%`]);
+    await pool.query("DELETE FROM commercial.subscription WHERE checkout_intent_id IN (SELECT id FROM commercial.checkout_intent WHERE order_key LIKE $1)", [`${orderKey}%`]);
+    await pool.query("DELETE FROM commercial.payment_transaction WHERE checkout_intent_id IN (SELECT id FROM commercial.checkout_intent WHERE order_key LIKE $1)", [`${orderKey}%`]);
+    await pool.query("DELETE FROM commercial.payment_inbox WHERE checkout_intent_id IN (SELECT id FROM commercial.checkout_intent WHERE order_key LIKE $1)", [`${orderKey}%`]);
+    await pool.query("DELETE FROM commercial.checkout_intent WHERE order_key LIKE $1", [`${orderKey}%`]);
+    await pool.query("DELETE FROM commercial.offer_universe_eligibility WHERE offer_version_id = $1", [ids.offer]);
+    await pool.query("DELETE FROM commercial.offer_version WHERE id = $1", [ids.offer]);
+    await pool.query("DELETE FROM commercial.pass_group WHERE id = $1", [ids.passGroup]);
+    await pool.query("DELETE FROM catalog_universe WHERE id = $1", [ids.universe]);
+    await pool.query("DELETE FROM identity.accounts WHERE id = $1", [ids.account]);
+    await pool.end();
+  }
+});
