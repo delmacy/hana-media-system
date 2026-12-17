@@ -45,6 +45,8 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build
+      - name: Verify HANA agent routing and packet constraints
+        run: node --test scripts/validate-agent-packet.test.mjs
       - run: npm test
   compose-config:
     name: compose-configuration

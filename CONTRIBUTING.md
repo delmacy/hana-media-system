@@ -9,7 +9,7 @@ Leia [AGENTS.md](AGENTS.md), a especificação da tarefa e seus documentos refer
 - Use branch curta e específica a partir da base autorizada; não faça push direto para `main`.
 - Abra PR pequeno com escopo, referências, dependências, riscos, compatibilidade/migrations e critérios verificáveis.
 - Revisão independente é recomendada quando disponível, mas não bloqueia merges até a conclusão do MVP. O responsável autorizado pode integrar via PR após todos os checks de CI passarem. Não aprove o próprio PR.
-- A proteção da `main` está intencionalmente desativada até o MVP, conforme [GOV-MAIN-001](DECISION_LOG.md). Mantenha o fluxo por branch/PR e confira os checks antes de integrar; a política será reavaliada após o MVP.
+- A `main` exige PR atualizada e checks aprovados no GitHub Actions, com zero aprovações humanas obrigatórias durante o MVP, conforme [GOV-MAIN-001](DECISION_LOG.md). Mantenha o fluxo por branch/PR e confira os checks antes de integrar; a política será reavaliada após o MVP.
 - Nunca force push, resete ou remova trabalho alheio.
 
 ## Código, dados e testes
