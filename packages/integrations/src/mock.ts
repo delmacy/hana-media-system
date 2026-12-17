@@ -22,8 +22,13 @@ export class PaymentMock implements PaymentProvider {
   private readonly seen = new Map<string, string>();
   private readonly payments = new Map<string, MockPaymentResource>();
   private readonly orderReferences = new Map<string, string>();
+  private readonly confirmationInstants = new Map<string, string>();
 
-  constructor(private readonly failure?: MockFailureMode, private readonly webhookSecret = "local-only-payment-mock-secret") {}
+  constructor(
+    private readonly failure?: MockFailureMode,
+    private readonly webhookSecret = "local-only-payment-mock-secret",
+    private readonly now: () => Date = () => new Date(),
+  ) {}
 
   async createIntent(idempotencyKey: string) {
     throwIfConfigured("payment", this.failure);
@@ -51,6 +56,7 @@ export class PaymentMock implements PaymentProvider {
       amountMinor: intent.amountMinor,
       currency: intent.currency,
       status: "pending",
+      confirmedAt: null,
     };
     const prior = this.payments.get(reference);
     if (prior && JSON.stringify(prior) !== JSON.stringify(resource)) throw new Error("Idempotency key reused with different checkout terms");
@@ -74,7 +80,12 @@ export class PaymentMock implements PaymentProvider {
   async emitPaymentWebhook(reference: string, outcome: MockPaymentStatus = "approved"): Promise<MockPaymentWebhook> {
     const payment = this.payments.get(reference);
     if (!payment) throw new Error("Unknown mock checkout");
-    const resource: MockPaymentResource = { ...payment, status: outcome };
+    let confirmedAt: string | null = null;
+    if (outcome === "approved") {
+      confirmedAt = this.confirmationInstants.get(reference) ?? this.now().toISOString();
+      this.confirmationInstants.set(reference, confirmedAt);
+    }
+    const resource: MockPaymentResource = { ...payment, status: outcome, confirmedAt };
     const body = { ...resource, eventId: `event-${reference}-${outcome}` };
     const signature = signMockPaymentWebhook(body, this.webhookSecret);
     return { origin: MOCK_PAYMENT_ORIGIN, body, headers: { "x-signature": `ts=0,v1=${signature}` }, resource };
