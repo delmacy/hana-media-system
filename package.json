@@ -14,10 +14,11 @@
     "lint": "npm run lint --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
+    "test:components": "npm run test:components --workspace @hana/web",
     "typecheck:e2e": "tsc --noEmit -p tests/e2e/tsconfig.json",
     "test:e2e": "playwright test",
     "build": "npm run build --workspaces --if-present",
-    "check": "npm run lint && npm run typecheck && npm run build && npm test"
+    "check": "npm run lint && npm run typecheck && npm run build && npm test && npm run test:components"
   },
   "devDependencies": {
     "@playwright/test": "1.66.0",

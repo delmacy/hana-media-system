@@ -34,6 +34,13 @@ test("work hub return path rejects external and malformed destinations", () => {
   assert.equal(getSafeWorkHubReturnPath("/dev/catalogo\\\\evil"), "/dev/home");
 });
 
+test("work hub return path accepts known local Work Hub routes and still rejects unknown slugs", () => {
+  assert.equal(getSafeWorkHubReturnPath("/dev/obra/fixture-moonlit-station"), "/dev/obra/fixture-moonlit-station");
+  assert.equal(getSafeWorkHubReturnPath("/dev/obra/fixture-blue-postcard?returnTo=%2Fdev%2Fobra%2Ffixture-moonlit-station"), "/dev/obra/fixture-blue-postcard?returnTo=%2Fdev%2Fobra%2Ffixture-moonlit-station");
+  assert.equal(getSafeWorkHubReturnPath("/dev/obra/not-a-fixture"), "/dev/home");
+  assert.equal(getSafeWorkHubReturnPath("/dev/obra/%2F%2Fevil.example"), "/dev/home");
+});
+
 test("every visible catalog fixture has a local synthetic Work Hub destination", () => {
   assert.deepEqual(workHubFixtures.map(({ work }) => work.id).sort(), catalogFixtures.filter(({ status }) => status === "available").map(({ id }) => id).sort());
 });
