@@ -4,7 +4,7 @@
   "milestone": 3,
   "analysisBase": "2b66d41cfee4584275655170a56723bcfdbc85dd",
   "scopeApproved": true,
-  "status": "BLOCKED",
+  "status": "COMPLETED",
   "budgetApproved": true,
   "dispatch": false,
   "model": "gpt-6-luna",
@@ -35,7 +35,21 @@
       "test": "Testar banco vazio, atualização da v15, reaplicação e rollback em banco descartável. Disputar a mesma chave com duas conexões. Obter uma linha pendente e um único ID. Rejeitar conflito sem sobrescrever o registro. Incluir lacuna, versão desconhecida e checksum divergente. Confirmar que não há efeitos parciais.",
       "gate": "Reservar a v16 exclusivamente na main para testes em PostgreSQL novo. Exigir confirmação da reserva pelo responsável de dados e validação do Guardião na base atual. Bloquear histórico desconhecido, com lacuna ou checksum divergente. Manter a #109 isolada.",
       "ports": [],
-      "proposedAttempts": 1
+      "proposedAttempts": 1,
+      "delivery": {
+        "status": "ACCEPTED",
+        "minutesRounded": 15,
+        "tasks": [
+          {
+            "task": "task_07beaec7de0e",
+            "dispatch": "ctx_4b3e21448031",
+            "outcome": "succeeded",
+            "base": "29ef9410768493fb8e220772947571087af52350",
+            "effort": "high"
+          }
+        ],
+        "pr": 123
+      }
     },
     {
       "key": "S3-02",
@@ -61,7 +75,28 @@
       "test": "Recusar origem inválida, assinatura adulterada, recurso trocado e termos conflitantes. Repetir o mesmo pedido usando uma instância nova do simulador a partir de dados confiáveis. Nenhum acesso a provedor real.",
       "gate": "Aceite de S3-01 e contrato estável dos identificadores. Não confiar em campos financeiros fornecidos pelo navegador.",
       "ports": [],
-      "proposedAttempts": 1
+      "proposedAttempts": 1,
+      "delivery": {
+        "status": "ACCEPTED",
+        "minutesRounded": 11,
+        "tasks": [
+          {
+            "task": "task_971df75bd4ef",
+            "dispatch": "ctx_f6b0af8456fa",
+            "outcome": "failed",
+            "base": "36189c6ad3d8ccddb8161ca52c7b983fdb5d99ea",
+            "effort": "medium"
+          },
+          {
+            "task": "task_3c8870de4ac2",
+            "dispatch": "ctx_0e609fbd18c8",
+            "outcome": "succeeded",
+            "base": "36189c6ad3d8ccddb8161ca52c7b983fdb5d99ea",
+            "effort": "high"
+          }
+        ],
+        "pr": 124
+      }
     },
     {
       "key": "S3-03",
@@ -86,7 +121,21 @@
       "test": "Exercitar o serviço com PostgreSQL. Evento inválido ou pedido desconhecido não grava evento nem altera a intenção. Duplicatas válidas retornam o mesmo ID. Uma falha de gravação não gera confirmação. Sem assinatura comercial ou direito de acesso. Incluir o cenário de reinício e as entregas simultâneas em apps/api/src/payment-inbox.test.ts, descoberto pelo npm test do workspace após compilação.",
       "gate": "Aceite de S3-02 com as referências de S3-01. Nenhum endpoint público, publicação de oferta ou operação financeira real.",
       "ports": [],
-      "proposedAttempts": 1
+      "proposedAttempts": 1,
+      "delivery": {
+        "status": "ACCEPTED",
+        "minutesRounded": 11,
+        "tasks": [
+          {
+            "task": "task_5f6f106853e0",
+            "dispatch": "ctx_5383528838f6",
+            "outcome": "succeeded",
+            "base": "1d0bd558c4297a62b98a053f8992da0b7f6f798e",
+            "effort": "high"
+          }
+        ],
+        "pr": 125
+      }
     },
     {
       "key": "S3-04",
@@ -104,10 +153,34 @@
       "test": "Conferir nos testes do workspace da API o reenvio simultâneo e após reinício, troca de pedido ou recurso, valor, moeda e assinatura inválidos. Exigir uma linha pendente, intenção preservada e nenhuma cobrança, assinatura comercial ou concessão. Ausência de evidência reprova o aceite.",
       "gate": "Aceite técnico de S3-03. Exigir os testes descobertos por npm test no workspace da API, executados sem skip, com Actions verdes no SHA avaliado. Antes da integração do produto, confirmar o resultado no PR e depois na main.",
       "ports": [],
-      "proposedAttempts": 1
+      "proposedAttempts": 1,
+      "delivery": {
+        "status": "ACCEPTED",
+        "minutesRounded": 1,
+        "tasks": [
+          {
+            "task": "task_4763b912e116",
+            "dispatch": "ctx_d4f9fa758dea",
+            "outcome": "succeeded",
+            "base": "44d3706b94cb2a9ea0a37feb32336ec22e66e813",
+            "effort": "medium"
+          }
+        ],
+        "pr": 125
+      }
     }
   ],
   "approvedAgentMinutes": 420,
   "approvalDate": "2026-12-17",
-  "orcaRun": "run_76f8fe29a635"
+  "orcaRun": "run_76f8fe29a635",
+  "agentMinutesRounded": 54,
+  "remainingAgentMinutes": 366,
+  "executionEvidence": "TEST_EVIDENCE.md",
+  "exceptions": [
+    {
+      "key": "S3-02",
+      "attemptsApproved": 2,
+      "reason": "Segunda e última tentativa com esforço alto autorizada pelo PO em 17/12/2026. Mesmos caminhos, 90 min totais para o nó."
+    }
+  ]
 }
