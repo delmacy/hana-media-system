@@ -4,8 +4,8 @@
   "milestone": 3,
   "analysisBase": "2b66d41cfee4584275655170a56723bcfdbc85dd",
   "scopeApproved": true,
-  "status": "PLANNING",
-  "budgetApproved": false,
+  "status": "BLOCKED",
+  "budgetApproved": true,
   "dispatch": false,
   "model": "gpt-6-luna",
   "estimatedAgentMinutes": 420,
@@ -32,8 +32,8 @@
         "packages/database/src/index.ts"
       ],
       "goal": "Persistir conta, versão da oferta, valor em centavos, moeda e referência estável da intenção. Vincular o evento à intenção por referência durável e impedir duplicação pela chave do provedor, contexto e evento.",
-      "test": "Testar banco vazio, atualização da v15, reaplicação e rollback em banco descartável. Disputar a mesma chave com duas conexões. Obter uma linha pendente e um único ID. Rejeitar conflito sem sobrescrever o registro.",
-      "gate": "Conciliar numeração e checksums com #109. Bloquear até comprovar compatibilidade e validar a reserva exclusiva de migração.",
+      "test": "Testar banco vazio, atualização da v15, reaplicação e rollback em banco descartável. Disputar a mesma chave com duas conexões. Obter uma linha pendente e um único ID. Rejeitar conflito sem sobrescrever o registro. Incluir lacuna, versão desconhecida e checksum divergente. Confirmar que não há efeitos parciais.",
+      "gate": "Reservar a v16 exclusivamente na main para testes em PostgreSQL novo. Exigir confirmação da reserva pelo responsável de dados e validação do Guardião na base atual. Bloquear histórico desconhecido, com lacuna ou checksum divergente. Manter a #109 isolada.",
       "ports": [],
       "proposedAttempts": 1
     },
@@ -106,5 +106,8 @@
       "ports": [],
       "proposedAttempts": 1
     }
-  ]
+  ],
+  "approvedAgentMinutes": 420,
+  "approvalDate": "2026-12-17",
+  "orcaRun": "run_76f8fe29a635"
 }
