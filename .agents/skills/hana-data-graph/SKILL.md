@@ -15,3 +15,6 @@ Respect descriptive catalog authority; do not authorize commerce or playback fro
 
 ## Handoff
 Return task ID, status, base/head SHA, changed paths, acceptance evidence, commands/results, CI/PR links if available, limitations, risks and next action. No fabricated evidence, secrets, unrelated edits, direct main push or autonomous production actions. A worktree is not a security sandbox.
+
+## Scope
+Follow docs/05-planning/SPECIALIST_BOUNDARIES.md and scripts/agent-scopes.mjs. Use only the approved subset. Report BLOCKED for unassigned writes. No scope expansion or production changes.

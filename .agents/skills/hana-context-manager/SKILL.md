@@ -15,3 +15,6 @@ Read the task and base SHA first. Search by IDs and paths; return a compact pack
 
 ## Handoff
 Return task ID, status, base/head SHA, changed paths, acceptance evidence, commands/results, CI/PR links if available, limitations, risks and next action. No fabricated evidence, secrets, unrelated edits, direct main push or autonomous production actions. A worktree is not a security sandbox.
+
+## Packet size
+Read docs/05-planning/SPECIALIST_BOUNDARIES.md. Return objective, SHA, exact inputs and outputs, writable paths, contract and necessary references by section, acceptance checks and blockers. Supply short relevant diff excerpts only. No bulk logs, whole-repository scans or duplicated histories. Add context only when the specialist identifies a missing dependency. No writes. Report available token counts, retries and duration without inferring price or guaranteed savings.

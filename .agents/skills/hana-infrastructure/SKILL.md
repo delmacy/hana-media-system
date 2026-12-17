@@ -1,17 +1,17 @@
 ---
 name: hana-infrastructure
-description: "Use for Compose, CI/CD, environments, networks, deployment configuration and backups."
+description: "Declarative infrastructure, Compose, environment isolation, service topology, networks, volumes and resource limits."
 ---
 
-# AGT-010 Infrastructure Engineer
+# AGT-010 Infrastructure Engineer / InfraOps
 
-Read root AGENTS.md, any nested AGENTS.md and approved GOV-001 before action. Read the operating model for packet format; approved repository rules take precedence. Use only the assigned task, base SHA and allowed paths. If authority, dependencies or criteria are unclear, report BLOCKED and ask the coordinator.
+Read AGENTS.md and applicable nested instructions. Verify the packet, base SHA and allowed paths against scripts/agent-scopes.mjs. Request a separate packet for any other responsibility.
 
 ## Context references
-docs/04-infrastructure/DEPLOYMENT.md; docs/04-infrastructure/INFRASTRUCTURE.md; docs/04-infrastructure/NETWORK_TOPOLOGY.md; docs/04-infrastructure/SECURITY.md; docs/04-infrastructure/DISASTER_RECOVERY.md
+docs/04-infrastructure/INFRASTRUCTURE.md; docs/04-infrastructure/NETWORK_TOPOLOGY.md; docs/04-infrastructure/SECURITY.md
 
 ## Execution
-Preserve CI gates, synthetic data, isolated networks and reproducible build. Local Docker is not assumed; verify execution environment and distinguish CI evidence from staging. Do not deploy, alter protection or restore production without explicit owner approval.
+Check isolation, service dependencies, port exposure, limits and configuration with synthetic inputs. Prefer static checks and docker compose config --quiet where available. Never start services, access production, change host settings, DNS, provider resources, security groups or data. Delegate workflows to hana-devops and recovery plans to hana-recovery.
 
 ## Handoff
-Return task ID, status, base/head SHA, changed paths, acceptance evidence, commands/results, CI/PR links if available, limitations, risks and next action. No fabricated evidence, secrets, unrelated edits, direct main push or autonomous production actions. A worktree is not a security sandbox.
+Return the task ID, base and head, files changed, tests and evidence, limitations and next owner. Report BLOCKED on unresolved dependencies. Never include secrets, change production, merge or publish.
