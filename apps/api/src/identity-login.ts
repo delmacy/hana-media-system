@@ -1,6 +1,7 @@
 import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import type { Pool } from "pg";
 import { parseHanaId } from "@hana/contracts";
+import { SESSION_POLICY } from "@hana/database";
 import { assertProviderAllowed, type ChannelProvider, type ProviderEnvironment } from "@hana/integrations";
 
 export type LoginChannelIdentity = {
@@ -21,7 +22,8 @@ export type LoginRateLimit = {
 export type LoginChallengePolicy = {
   readonly serverKey: Uint8Array;
   readonly challengeTtlMs: number;
-  readonly sessionTtlMs: number;
+  /** Optional shorter lifetime for isolated tests; defaults to the approved consumer maximum. */
+  readonly sessionTtlMs?: number;
   readonly maxAttempts: number;
   readonly codeDigits: number;
 };
@@ -72,7 +74,7 @@ export class IdentityLoginService {
     if (channelName !== "mock") throw new Error("Only the mock channel adapter is enabled in this implementation slice");
     if (!(policy.serverKey instanceof Uint8Array) || policy.serverKey.byteLength < 32) throw new TypeError("Identity server key must contain at least 32 bytes");
     if (!Number.isSafeInteger(policy.challengeTtlMs) || policy.challengeTtlMs <= 0) throw new TypeError("Challenge lifetime must be configured");
-    if (!Number.isSafeInteger(policy.sessionTtlMs) || policy.sessionTtlMs <= 0) throw new TypeError("Session lifetime must be configured");
+    if (policy.sessionTtlMs !== undefined && (!Number.isSafeInteger(policy.sessionTtlMs) || policy.sessionTtlMs <= 0)) throw new TypeError("Session lifetime must be configured");
     if (!Number.isSafeInteger(policy.maxAttempts) || policy.maxAttempts <= 0) throw new TypeError("Challenge attempt limit must be configured");
     if (!Number.isSafeInteger(policy.codeDigits) || policy.codeDigits < 6 || policy.codeDigits > 9) throw new TypeError("Challenge code length must be configured");
     this.serverKey = Buffer.from(policy.serverKey);
@@ -160,8 +162,10 @@ export class IdentityLoginService {
       const sessionId = randomUUID();
       const token = randomBytes(32).toString("base64url");
       const tokenDigest = createHash("sha256").update(token).digest();
-      const expiresAt = new Date(now.getTime() + this.policy.sessionTtlMs);
+      const sessionTtlMs = this.policy.sessionTtlMs ?? SESSION_POLICY.consumerMaxMs;
+      const expiresAt = new Date(now.getTime() + sessionTtlMs);
       instant(expiresAt, "Session expiry");
+      if (sessionTtlMs > SESSION_POLICY.consumerMaxMs) throw new RangeError("Session lifetime exceeds consumer policy");
       await client.query(
         "INSERT INTO identity.sessions(id, account_id, token_digest, expires_at, created_at) VALUES ($1, $2, $3, $4, $5)",
         [sessionId, linked.rows[0].account_id, tokenDigest, expiresAt, now],

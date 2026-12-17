@@ -9,7 +9,7 @@ export { applyCatalogEventToSql, saveCatalogSnapshot } from "./catalog-projectio
 export { authorEpisodeRights, createPublicationPlan, isEpisodePublishedAndRightsValid, publishProgressiveEpisode, revokeEpisodeRights } from "./content-publication.js";
 export { consumeAuthChallenge, createAuthChallenge } from "./identity-challenges.js";
 export type { ConsumeAuthChallengeInput, CreateAuthChallengeInput } from "./identity-challenges.js";
-export { createAuthSession, getActiveAuthSession, revokeAllAuthSessions, revokeAuthSession } from "./identity-sessions.js";
+export { SESSION_POLICY, createAuthSession, getActiveAuthSession, revokeAllAuthSessions, revokeAuthSession } from "./identity-sessions.js";
 export type { AuthSessionReference, CreateAuthSessionInput } from "./identity-sessions.js";
 export { consumeRateLimits } from "./identity-rate-limits.js";
 export type { RateLimitRule } from "./identity-rate-limits.js";

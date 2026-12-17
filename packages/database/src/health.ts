@@ -439,6 +439,11 @@ const relationalMigrations = [{
     UNIQUE (offer_version_id, provider, provider_namespace),
     UNIQUE (provider, provider_namespace, provider_offer_id)
   );`,
+}, {
+  version: 15,
+  source: "distinguish consumer and administrative session lifetimes",
+  sql: `ALTER TABLE identity.sessions ADD COLUMN session_kind TEXT NOT NULL DEFAULT 'consumer'
+    CHECK (session_kind IN ('consumer', 'admin'));`,
 }];
 
 const graphMigrations = [{

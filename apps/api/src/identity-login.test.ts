@@ -76,7 +76,7 @@ test("login challenges use neutral responses, opaque references, and atomic dige
     const session = await service.verifyChallenge({ ...identity, challengeId: requested.challengeId, code });
     assert.ok(session);
     assert.equal(session.accountId, accountId);
-    assert.deepEqual(await getActiveAuthSession(pool, createHash("sha256").update(session.token).digest()), { id: session.sessionId, accountId, deviceId: null });
+    assert.deepEqual(await getActiveAuthSession(pool, createHash("sha256").update(session.token).digest()), { id: session.sessionId, accountId, deviceId: null, kind: "consumer" });
     assert.equal(await service.verifyChallenge({ ...identity, challengeId: requested.challengeId, code }), null, "challenge replay cannot issue a second session");
 
     const concurrentRequest = await service.requestChallenge(identity);
