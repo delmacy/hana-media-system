@@ -58,7 +58,7 @@ test("mock checkout rejects conflicting terms for an existing stable order refer
   await assert.rejects(mock.createCheckout({ ...intent(), amountMinor: undefined } as unknown as ReturnType<typeof intent>), /Invalid trusted mock checkout intent/);
 });
 
-test("verified mock webhook preserves the durable intent and inbox references", async () => {
+test("verified mock webhook preserves references and exposes the signed confirmation instant", async () => {
   const trustedIntent = intent();
   const original = new PaymentMock();
   const checkout = await original.createCheckout(trustedIntent);
@@ -76,7 +76,47 @@ test("verified mock webhook preserves the durable intent and inbox references", 
     amountMinor: trustedIntent.amountMinor,
     currency: trustedIntent.currency,
     status: "confirmed",
+    confirmedAt: webhook.body.confirmedAt,
   });
+  assert.equal(verified.confirmedAt, webhook.resource.confirmedAt);
+  assert.match(verified.confirmedAt!, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+});
+
+test("identical confirmation replay preserves the original provider instant", async () => {
+  const trustedIntent = intent();
+  let tick = Date.parse("2026-12-17T12:00:00.000Z");
+  const mock = new PaymentMock(undefined, undefined, () => new Date(tick++));
+  const checkout = await mock.createCheckout(trustedIntent);
+  const first = await mock.emitPaymentWebhook(checkout.reference);
+  const retry = await mock.emitPaymentWebhook(checkout.reference);
+  assert.equal(first.body.eventId, retry.body.eventId);
+  assert.equal(first.body.confirmedAt, "2026-12-17T12:00:00.000Z");
+  assert.equal(retry.body.confirmedAt, first.body.confirmedAt);
+  assert.equal(retry.resource.confirmedAt, first.resource.confirmedAt);
+  const verifiedRetry = mock.verifyPaymentWebhook(retry, trustedIntent);
+  assert.ok(verifiedRetry.verified);
+  assert.equal(verifiedRetry.confirmedAt, first.body.confirmedAt);
+});
+
+test("missing, altered, non-UTC, or mismatched confirmation instants fail closed", async () => {
+  const trustedIntent = intent();
+  const mock = new PaymentMock();
+  const checkout = await mock.createCheckout(trustedIntent);
+  const webhook = await mock.emitPaymentWebhook(checkout.reference);
+  const { confirmedAt: _omitted, ...withoutInstant } = webhook.body;
+  assert.deepEqual(mock.verifyPaymentWebhook({ ...webhook, body: withoutInstant as MockPaymentWebhookBody }, trustedIntent), { verified: false });
+  const { confirmedAt: _resourceInstant, ...resourceWithoutInstant } = webhook.resource;
+  assert.deepEqual(mock.verifyPaymentWebhook({ ...webhook, resource: resourceWithoutInstant as MockPaymentResource }, trustedIntent), { verified: false });
+
+  const changedBody = { ...webhook.body, confirmedAt: "2026-12-18T12:00:00.000Z" };
+  assert.deepEqual(mock.verifyPaymentWebhook({ ...webhook, body: changedBody }, trustedIntent), { verified: false });
+  const changedResource = { ...webhook.resource, confirmedAt: "2026-12-18T12:00:00.000Z" };
+  assert.deepEqual(mock.verifyPaymentWebhook({ ...webhook, resource: changedResource }, trustedIntent), { verified: false });
+  for (const confirmedAt of ["2026-12-17T12:00:00Z", "2026-02-30T12:00:00.000Z", "2026-12-17T09:00:00.000-03:00"]) {
+    const body = { ...webhook.body, confirmedAt };
+    const resource = { ...webhook.resource, confirmedAt };
+    assert.deepEqual(mock.verifyPaymentWebhook(signFixture(webhook, body, resource), trustedIntent), { verified: false }, confirmedAt);
+  }
 });
 
 test("verified pending and rejected mock outcomes remain distinct from confirmation", async () => {
@@ -87,8 +127,16 @@ test("verified pending and rejected mock outcomes remain distinct from confirmat
   const rejected = mock.verifyPaymentWebhook(await mock.emitPaymentWebhook(checkout.reference, "rejected"), trustedIntent);
   assert.ok(pending.verified);
   assert.equal(pending.status, "pending");
+  assert.equal(pending.confirmedAt, null);
   assert.ok(rejected.verified);
   assert.equal(rejected.status, "failed");
+  assert.equal(rejected.confirmedAt, null);
+  const approvedEvent = await mock.emitPaymentWebhook(checkout.reference);
+  const approvedWithoutInstant = signFixture(approvedEvent, { ...approvedEvent.body, confirmedAt: null }, { ...approvedEvent.resource, confirmedAt: null });
+  assert.deepEqual(mock.verifyPaymentWebhook(approvedWithoutInstant, trustedIntent), { verified: false });
+  const pendingWithInstant = await mock.emitPaymentWebhook(checkout.reference, "pending");
+  const inconsistentPending = signFixture(pendingWithInstant, { ...pendingWithInstant.body, confirmedAt: "2026-12-17T12:00:00.000Z" }, { ...pendingWithInstant.resource, confirmedAt: "2026-12-17T12:00:00.000Z" });
+  assert.deepEqual(mock.verifyPaymentWebhook(inconsistentPending, trustedIntent), { verified: false });
 });
 
 test("mock webhook rejects an invalid origin before accepting a valid signature", async () => {
