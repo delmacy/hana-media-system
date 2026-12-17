@@ -45,3 +45,8 @@ Use the following JSON shape with `node scripts/validate-agent-packet.mjs <packe
 ```
 
 Dependency records require `id`, `status: ACCEPTED`, `evidence`. Active packet records require `id`, `writePaths`, `locks`, `ports`. The validator checks shape and collisions; it cannot verify actual approvals, cost, live ports or Git ancestry. Do not dispatch until those checks are independently satisfied.
+
+
+## Before dispatch and after delivery
+
+Run the [specialist scope checks](SPECIALIST_BOUNDARIES.md) in the target checkout with the trusted coordinator copy of the validator. Add the required locks for shared resources. Validation with two arguments alone checks packet structure, role and collisions only.

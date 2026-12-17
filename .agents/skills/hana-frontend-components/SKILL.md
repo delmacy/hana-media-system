@@ -1,20 +1,17 @@
 ---
 name: hana-frontend-components
-description: "Use for primitives, reusable cards, composites, blocks, design tokens and component registry."
+description: "Reusable composite cards and blocks, their contracts, variants and registry. Excludes primitives, pages, shared state and API calls."
 ---
 
 # AGT-006 Frontend Engineer / component system
 
-Read root AGENTS.md, any nested AGENTS.md and approved GOV-001 before action. Read the operating model for packet format; approved repository rules take precedence. Use only the assigned task, base SHA and allowed paths. If authority, dependencies or criteria are unclear, report BLOCKED and ask the coordinator.
+Read AGENTS.md and applicable nested instructions. Verify the packet, base SHA and allowed paths against scripts/agent-scopes.mjs. Request a separate packet for any other responsibility.
 
 ## Context references
-apps/web/AGENTS.md; docs/02-design/COMPONENT_REGISTRY.md; docs/02-design/DESIGN_SYSTEM.md; docs/02-design/INTERACTION_SPEC.md; docs/03-engineering/FRONTEND_ARCHITECTURE.md
+docs/02-design/COMPONENT_REGISTRY.md; docs/02-design/DESIGN_SYSTEM.md
 
 ## Execution
-Search registry and consumers before adding elements; preserve stable IDs and variants. Own only assigned files in packages/ui or shared web implementation. Coordinate cross-consumer contract changes; test states, accessibility, viewport and consumers. Do not rewrite page logic or product contracts.
+Check for existing building blocks and stable CARD/BLK IDs. Compose primitives using explicit props and callbacks. Render a supplied progress value and emit onPlay, never persist progress, fetch data or authorize playback. Local presentation state only. Document compatibility and test focus, keyboard, visual variants and event payloads. Delegate new primitives to hana-frontend-primitives.
 
 ## Handoff
-Return task ID, status, base/head SHA, changed paths, acceptance evidence, commands/results, CI/PR links if available, limitations, risks and next action. No fabricated evidence, secrets, unrelated edits, direct main push or autonomous production actions. A worktree is not a security sandbox.
-
-## HANA screen design via GitHub Pages
-For HANA screen design, use the code-based prototype in prototypes/hana. Do not call Figma MCP, require a Figma link, or assign new work to codex/figma-registry. Preserve past references and PR dependencies. For prototype tasks, plan and verify against origin/design/hana-interactive-prototypes, read prototypes/hana/README.md and use the existing Pages preview for visual review. Only when assigned prototype edits, use a separate task branch from that design base and change scoped sources/ or shared/ files. Regenerate with node prototypes/hana/build-prototypes.mjs and verify with --check. Keep examples synthetic and public-safe. Report results without publishing or merging unless authorized. Application tasks retain their own approved base and scope.
+Return the task ID, base and head, files changed, tests and evidence, limitations and next owner. Report BLOCKED on unresolved dependencies. Never include secrets, change production, merge or publish.
