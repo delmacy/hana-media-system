@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { assertProviderAllowed } from "./contracts.js";
-import { ChannelMock, MediaMock, MetadataMock, MockProviderError, PaymentMock } from "./mock.js";
+import { ChannelMock, LivePixPaymentMock, MediaMock, MetadataMock, MockProviderError, PaymentMock } from "./mock.js";
 
 test("payment mock is deterministic and idempotent by key", async () => {
   const mock = new PaymentMock();
@@ -42,6 +42,25 @@ test("Bunny media mock emits actual Stream webhook fields and TUS upload headers
   assert.equal(ready.IsLiveStreamWebhook, false);
   assert.throws(() => mock.emitWebhook(asset.assetId, 2), /cannot return/);
   assert.throws(() => mock.uploadDescriptor("unknown", 0), /invalid upload expiry/);
+});
+
+test("LivePix API v2 payment mock mirrors checkout, inbound webhook and detail response", () => {
+  const mock = new LivePixPaymentMock();
+  const request = { idempotencyKey: "hana-intent-1", amount: 990, currency: "BRL", redirectUrl: "https://hana.example/checkout/return" };
+  const checkout = mock.createPayment(request);
+  assert.match(checkout.data.redirectUrl, /^https:\/\/checkout\.livepix\.gg\//);
+  assert.deepEqual(mock.createPayment(request), checkout);
+  assert.throws(() => mock.createPayment({ ...request, amount: 1790 }), /different LivePix payment terms/);
+  const event = mock.emitPaymentWebhook(checkout.data.reference);
+  assert.deepEqual(event, { userId: "61021c7bdabe5e001225b65b", clientId: "61021c7bdabe5e001225b65c", event: "new", resource: { id: checkout.data.reference, reference: checkout.data.reference, type: "payment" } });
+  const detail = mock.getPayment(event.resource.id).data;
+  assert.deepEqual({ amount: detail.amount, currency: detail.currency, reference: detail.reference }, { amount: 990, currency: "BRL", reference: checkout.data.reference });
+  const expected = { clientId: event.clientId, userId: event.userId, reference: event.resource.reference, amount: 990, currency: "BRL" };
+  assert.equal(mock.processPaymentWebhook(event, expected).accepted, true);
+  assert.equal(mock.processPaymentWebhook(event, expected).duplicate, true);
+  assert.deepEqual(mock.processPaymentWebhook({ ...event, clientId: "other-client" }, expected), { accepted: false, reason: "webhook_mismatch" });
+  assert.deepEqual(mock.processPaymentWebhook(event, { ...expected, amount: 1790 }), { accepted: false, reason: "payment_mismatch" });
+  assert.throws(() => mock.createPayment({ ...request, amount: 99 }), /integer cents >= 100/);
 });
 
 test("media, channel and metadata mocks return isolated fixtures", async () => {

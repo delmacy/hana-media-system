@@ -87,6 +87,8 @@ Nem todos fornecedores oferecem mesmos recursos. Capabilities explícitas e oper
 ## 6. Seleção do fornecedor
 
 Candidatos Hotmart (referência inicial), Asaas, Mercado Pago e alternativas compatíveis. Não há ranking, tarifas ou capacidades confirmadas nesta revisão. Comparação e evidências antes de contratação:
+
+Para teste de contrato, `LivePixPaymentMock` reproduz solicitações avulsas (`amount` em centavos, `currency`, `redirectUrl` -> `data.reference`/`data.redirectUrl`), detalhes (`id`, `proof`, `reference`, `amount`, `currency`, `createdAt`) e webhook (`userId`, `clientId`, `event: new`, `resource.id/reference/type`). Confere app/usuário/referência e os detalhes consultados; deduplica por `resource.id`. A API pública documenta OAuth2, validação de `clientId` e idempotência; seu webhook descrito não especifica assinatura criptográfica. O mock não reproduz OAuth, não chama LivePix e não inventa assinatura. Ele cobre pagamento único e não comprova recorrência, termos, taxas, elegibilidade ou suitability de LivePix para o HANA. Referência: [documentação oficial LivePix API v2](https://docs.livepix.gg/api).
 | Critério | Pergunta/gate |
 |---|---|
 | Elegibilidade | Aceita atividade, titularidade, CPF/CNPJ e conteúdo licenciado nas condições reais? |
