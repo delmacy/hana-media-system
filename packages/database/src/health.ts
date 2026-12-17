@@ -479,6 +479,111 @@ const relationalMigrations = [{
     UNIQUE (checkout_intent_id, provider, provider_context, provider_payment_ref)
   );
   CREATE INDEX payment_inbox_pending_idx ON commercial.payment_inbox(received_at, id) WHERE state = 'pending';`,
+}, {
+  version: 17,
+  source: "persist verified payment time, contracted universe, and first-period evidence",
+  sql: `ALTER TABLE commercial.checkout_intent
+    ADD COLUMN universe_id UUID,
+    ADD COLUMN confirmed_at TIMESTAMPTZ,
+    ADD COLUMN period_starts_at TIMESTAMPTZ,
+    ADD COLUMN period_ends_at TIMESTAMPTZ,
+    ADD CONSTRAINT checkout_intent_offer_universe_fk
+      FOREIGN KEY (offer_version_id, universe_id)
+      REFERENCES commercial.offer_universe_eligibility(offer_version_id, universe_id)
+      ON DELETE RESTRICT,
+    ADD CONSTRAINT checkout_intent_period_complete_check
+      CHECK ((period_starts_at IS NULL) = (period_ends_at IS NULL)),
+    ADD CONSTRAINT checkout_intent_period_order_check
+      CHECK (period_ends_at IS NULL OR (confirmed_at IS NOT NULL AND period_starts_at = confirmed_at AND period_ends_at > period_starts_at)),
+    ADD CONSTRAINT checkout_intent_id_account_unique UNIQUE (id, account_id),
+    ADD CONSTRAINT checkout_intent_terms_unique UNIQUE (id, account_id, amount_minor, currency),
+    ADD CONSTRAINT checkout_intent_contract_unique UNIQUE (id, account_id, offer_version_id, universe_id);
+  ALTER TABLE commercial.payment_inbox ADD COLUMN confirmed_at TIMESTAMPTZ;
+  ALTER TABLE commercial.payment_inbox ADD CONSTRAINT payment_inbox_id_checkout_unique UNIQUE (id, checkout_intent_id);
+  ALTER TABLE commercial.payment_inbox ADD CONSTRAINT payment_inbox_payment_evidence_unique
+    UNIQUE (id, checkout_intent_id, provider, provider_context, provider_payment_ref, confirmed_at);
+  CREATE UNIQUE INDEX payment_inbox_one_confirmed_per_checkout
+    ON commercial.payment_inbox(checkout_intent_id) WHERE confirmed_at IS NOT NULL;
+  CREATE TABLE commercial.payment_transaction (
+    id UUID PRIMARY KEY,
+    checkout_intent_id UUID NOT NULL,
+    payment_inbox_id UUID NOT NULL,
+    account_id UUID NOT NULL,
+    provider TEXT NOT NULL CHECK (length(btrim(provider)) BETWEEN 1 AND 80),
+    provider_context TEXT NOT NULL CHECK (length(btrim(provider_context)) BETWEEN 1 AND 120),
+    provider_payment_ref TEXT NOT NULL CHECK (length(btrim(provider_payment_ref)) BETWEEN 1 AND 240),
+    amount_minor BIGINT NOT NULL CHECK (amount_minor >= 0),
+    currency TEXT NOT NULL CHECK (currency ~ '^[A-Z]{3}$'),
+    confirmed_at TIMESTAMPTZ NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (checkout_intent_id),
+    UNIQUE (payment_inbox_id),
+    UNIQUE (provider, provider_context, provider_payment_ref),
+    UNIQUE (id, checkout_intent_id),
+    UNIQUE (id, checkout_intent_id, confirmed_at),
+    FOREIGN KEY (checkout_intent_id, account_id, amount_minor, currency)
+      REFERENCES commercial.checkout_intent(id, account_id, amount_minor, currency) ON DELETE RESTRICT,
+    FOREIGN KEY (payment_inbox_id, checkout_intent_id, provider, provider_context, provider_payment_ref, confirmed_at)
+      REFERENCES commercial.payment_inbox(id, checkout_intent_id, provider, provider_context, provider_payment_ref, confirmed_at) ON DELETE RESTRICT
+  );
+  CREATE TABLE commercial.subscription (
+    id UUID PRIMARY KEY,
+    checkout_intent_id UUID NOT NULL UNIQUE,
+    payment_transaction_id UUID NOT NULL UNIQUE,
+    account_id UUID NOT NULL REFERENCES identity.accounts(id) ON DELETE RESTRICT,
+    offer_version_id UUID NOT NULL,
+    universe_id UUID NOT NULL,
+    confirmed_at TIMESTAMPTZ NOT NULL,
+    period_starts_at TIMESTAMPTZ NOT NULL,
+    period_ends_at TIMESTAMPTZ NOT NULL,
+    state TEXT NOT NULL CHECK (state IN ('active', 'expired', 'revoked')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (id, account_id, universe_id),
+    UNIQUE (id, checkout_intent_id, confirmed_at),
+    UNIQUE (id, account_id, universe_id, period_starts_at, period_ends_at),
+    CHECK (period_starts_at = confirmed_at AND period_ends_at > period_starts_at),
+    FOREIGN KEY (checkout_intent_id, account_id, offer_version_id, universe_id)
+      REFERENCES commercial.checkout_intent(id, account_id, offer_version_id, universe_id) ON DELETE RESTRICT,
+    FOREIGN KEY (payment_transaction_id, checkout_intent_id, confirmed_at)
+      REFERENCES commercial.payment_transaction(id, checkout_intent_id, confirmed_at) ON DELETE RESTRICT
+  );
+  CREATE TABLE commercial.entitlement (
+    id UUID PRIMARY KEY,
+    subscription_id UUID NOT NULL,
+    account_id UUID NOT NULL REFERENCES identity.accounts(id) ON DELETE RESTRICT,
+    universe_id UUID NOT NULL REFERENCES catalog_universe(id) ON DELETE RESTRICT,
+    period_starts_at TIMESTAMPTZ NOT NULL,
+    period_ends_at TIMESTAMPTZ NOT NULL,
+    state TEXT NOT NULL CHECK (state IN ('active', 'expired', 'revoked')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (subscription_id, universe_id),
+    CHECK (period_ends_at > period_starts_at),
+    FOREIGN KEY (subscription_id, account_id, universe_id, period_starts_at, period_ends_at)
+      REFERENCES commercial.subscription(id, account_id, universe_id, period_starts_at, period_ends_at) ON DELETE RESTRICT
+  );
+  CREATE TABLE commercial.payment_audit (
+    id UUID PRIMARY KEY,
+    idempotency_key TEXT NOT NULL UNIQUE CHECK (length(btrim(idempotency_key)) BETWEEN 1 AND 240),
+    actor_ref UUID,
+    action TEXT NOT NULL CHECK (length(btrim(action)) BETWEEN 1 AND 120),
+    target_type TEXT NOT NULL CHECK (length(btrim(target_type)) BETWEEN 1 AND 80),
+    target_id UUID NOT NULL,
+    details JSONB NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(details) = 'object'),
+    occurred_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  );
+  CREATE TABLE commercial.outbox (
+    event_id UUID PRIMARY KEY,
+    idempotency_key TEXT NOT NULL UNIQUE CHECK (length(btrim(idempotency_key)) BETWEEN 1 AND 240),
+    aggregate_id UUID NOT NULL,
+    aggregate_type TEXT NOT NULL CHECK (length(btrim(aggregate_type)) BETWEEN 1 AND 80),
+    event_type TEXT NOT NULL CHECK (length(btrim(event_type)) BETWEEN 1 AND 120),
+    schema_version INTEGER NOT NULL CHECK (schema_version >= 1),
+    payload JSONB NOT NULL CHECK (jsonb_typeof(payload) = 'object'),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    delivered_at TIMESTAMPTZ
+  );
+  CREATE INDEX commercial_outbox_pending_idx ON commercial.outbox(created_at, event_id) WHERE delivered_at IS NULL;`,
 }];
 
 export type PostgreSqlMigrationRecord = { readonly version: number; readonly checksum: string };
