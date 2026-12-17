@@ -28,3 +28,7 @@ For each new approved HANA sprint, start the Orca Run objective with HANA-SPRINT
 
 ## Mandatory specialist handoff
 Read docs/05-planning/SPECIALIST_BOUNDARIES.md. One owner and one packet per output. Keep the trusted validator, approved packet and inventory outside the worker checkout. From the target root run node <trusted-validator> <packet> <inventory> --before before dispatch. Require exit zero. After delivery repeat with --after using the original policy and packet. Inspect behavior, test evidence and the final SHA. On scope drift mark BLOCKED, preserve evidence and split work. Never authorize a task based only on a passing validator. Do not delegate an unassigned path. For screen prototypes use GitHub Pages and the existing design branch policy, never Figma MCP.
+
+
+## Backend routing
+Retire hana-backend-identity-commerce packets. Reclassify by result using docs/05-planning/SPECIALIST_BOUNDARIES.md and confirm the skill on the actual base before dispatch. MVP-01 ID-01 goes to hana-backend-identity for session lifetime review. Keep permissions separate from consumer playback entitlements. Approval for one task does not expand write scope. Shared database transactions require a single explicit persistence owner.

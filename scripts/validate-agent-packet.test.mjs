@@ -19,7 +19,7 @@ test('every documented route has a discoverable specialist and valid context', (
   const model = read('docs/05-planning/AGENT_OPERATING_MODEL.md');
   const registry = [...model.matchAll(/^- `(hana-[a-z-]+)`: (.+)$/gm)];
   const dirs = readdirSync(join(root, '.agents/skills')).filter(x => x.startsWith('hana-'));
-  assert.equal(registry.length, 26);
+  assert.equal(registry.length, 31);
   assert.deepEqual(registry.map(m => m[1]).sort(), dirs.sort());
   for (const [, name, role] of registry) {
     const body = read('.agents/skills/' + name + '/SKILL.md').replaceAll('\r\n', '\n');
@@ -103,7 +103,7 @@ test('route client, server, store and playback tasks to separate owners', () => 
     ['apps/web/features/search/search-model.ts','frontend-state'],
     ['apps/web/api-client/search.ts','frontend-api'],
     ['packages/ui/engines/playback.ts','frontend-player'],
-    ['apps/api/src/identity-login.ts','backend-identity-commerce'],
+    ['apps/api/src/identity-login.ts','backend-identity'],
     ['packages/database/src/catalog-projection.ts','data-graph'],
     ['packages/database/src/identity-sessions.ts','data-relational']
   ]) assert.deepEqual([...scopes.keys()].filter(name=>permitted(name,path)),['hana-'+role],path);
@@ -151,4 +151,73 @@ test('checkout guard catches new, indexed, committed and renamed paths, even fro
     renameSync(join(cwd,allowed),join(cwd,'compose.yaml'));
     assert.ok(check('--after').includes('outside packet: compose.yaml'));
   } finally { rmSync(cwd,{recursive:true,force:true}); }
+});
+
+test('the former multi-domain identity skill is retired, including for read-only packets', () => {
+  assert.ok(!scopes.has('hana-backend-identity-commerce'));
+  assert.ok(validate(packet('backend-identity-commerce', [])).includes('invalid skill'));
+});
+
+test('six backend owners and the HTTP layer accept only their own domain', () => {
+  const examples = {
+    identity: ['identity-login.ts','identity-rate-limit.test.ts','identity/session.ts','session-expiry.test.ts'],
+    authorization: ['admin-access.ts','permission-grant.ts','authorization/scoped.test.ts'],
+    commerce: ['commercial-offer.ts','pricing.test.ts','commerce/publish.ts'],
+    subscriptions: ['subscription-renewal.ts','subscriptions/cancel.test.ts','renewal.ts'],
+    payments: ['payment-inbox.ts','payments/amount.test.ts','checkout.ts','refund.test.ts'],
+    entitlements: ['entitlement-check.ts','entitlements/check.test.ts','playback-access.ts'],
+    api: ['catalog.ts','api-error.filter.ts','http/session.controller.ts','main.ts']
+  };
+  for(const [owner, examplesForOwner] of Object.entries(examples)) {
+    for (const file of examplesForOwner) {
+      const target = 'apps/api/src/' + file;
+      const matches = [...scopes.keys()].filter(key=>permitted(key,target));
+      assert.deepEqual(matches,['hana-backend-'+owner],target);
+      for (const role of Object.keys(examples)) {
+        const errors=validate(packet('backend-'+role,[target]));
+        if(role===owner) assert.deepEqual(errors,[],target);
+        else assert.ok(errors.some(e=>e.includes('outside specialist scope')),role+' cannot own '+target);
+      }
+    }
+  }
+});
+
+test('a mixed packet, a shared SQL write or an unmapped API file needs separate routing', () => {
+  const quote='apps/api/src/commerce/quote.ts';
+  const renew='apps/api/src/subscription-renewal.ts';
+  const login='apps/api/src/identity-login.ts';
+  const mixed=validate(packet('backend-commerce',[quote,renew,login]));
+  assert.ok(mixed.includes('outside specialist scope: '+renew));
+  assert.ok(mixed.includes('outside specialist scope: '+login));
+  for(const file of ['apps/api/src','apps/api/src/payments-old/retry.ts','apps/api/src/unknown-rule.ts']) {
+    assert.ok(![...scopes.keys()].some(role=>permitted(role,file)),file);
+  }
+  for(const [target,owner] of [
+    ['packages/database/src/identity-sessions.ts','data-relational'],
+    ['packages/database/src/admin-access.ts','data-relational'],
+    ['packages/database/src/payment-inbox.ts','data-relational'],
+    ['packages/integrations/src/mock.ts','integration-gateways'],
+    ['apps/worker/src/notification-dispatch.ts','worker-pipelines']
+  ]) assert.deepEqual([...scopes.keys()].filter(s=>permitted(s,target)),['hana-'+owner],target);
+});
+
+test('a payments task cannot deliver a local change to playback entitlements', () => {
+  const cwd=mkdtempSync(join(tmpdir(),'hana-payments-'));
+  const git=(...args)=>execFileSync('git',args,{cwd,encoding:'utf8'});
+  try {
+    git('init','-q');
+    git('-c','user.name=QA','-c','user.email=test@example.invalid','-c','commit.gpgsign=false',
+      'commit','-qm','base','--allow-empty');
+    const authorized='apps/api/src/payments/checkout.ts';
+    const other='apps/api/src/entitlements/grant.ts';
+    const job={...packet('backend-payments',[authorized]),baseSha:git('rev-parse','HEAD').trim()};
+    assert.deepEqual(validate(job),[]);
+    assert.deepEqual(auditCheckout(job,'--before',cwd),[]);
+    mkdirSync(join(cwd,'apps/api/src/payments'),{recursive:true});
+    writeFileSync(join(cwd,authorized),'// test');
+    assert.deepEqual(auditCheckout(job,'--after',cwd),[]);
+    mkdirSync(join(cwd,'apps/api/src/entitlements'),{recursive:true});
+    writeFileSync(join(cwd,other),'// outside');
+    assert.ok(auditCheckout(job,'--after',cwd).includes('outside packet: '+other));
+  } finally {rmSync(cwd,{recursive:true,force:true});}
 });

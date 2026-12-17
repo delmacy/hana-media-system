@@ -25,7 +25,12 @@ Aplicar a [matriz de especialidades e limites de escrita](SPECIALIST_BOUNDARIES.
 - `hana-frontend-components`: AGT-006 Frontend Engineer / component system
 - `hana-frontend-journeys`: AGT-006 Frontend Engineer / page composition
 - `hana-backend-api`: AGT-007 Backend Engineer / API and use cases
-- `hana-backend-identity-commerce`: AGT-007 Backend Engineer / identity, finance and entitlements
+- `hana-backend-identity`: AGT-007 Backend Engineer / identity and authentication
+- `hana-backend-authorization`: AGT-007 Backend Engineer / permissions and administrative access
+- `hana-backend-commerce`: AGT-007 Backend Engineer / offers and pricing
+- `hana-backend-subscriptions`: AGT-007 Backend Engineer / subscription lifecycle
+- `hana-backend-payments`: AGT-007 Backend Engineer / financial processing
+- `hana-backend-entitlements`: AGT-007 Backend Engineer / content entitlements
 - `hana-integration-gateways`: AGT-009 Integration Engineer / gateways and external adapters
 - `hana-data-relational`: AGT-008 Data Engineer / PostgreSQL
 - `hana-data-graph`: AGT-008 Data Engineer / Neo4j and catalog graph

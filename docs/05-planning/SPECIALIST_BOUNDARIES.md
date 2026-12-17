@@ -1,6 +1,6 @@
 # Especialidades e limites de escrita do HANA
 
-O coordenador escolhe uma especialidade pelo resultado esperado e restringe o pacote aos arquivos mínimos. Os 26 perfis são opções de trabalho para o Codex. Continuam valendo dois executores no máximo e apenas um pacote com serviços locais por vez. Planejamento, execução e publicação são decisões distintas.
+O coordenador escolhe uma especialidade pelo resultado esperado e restringe o pacote aos arquivos mínimos. Os 31 perfis são opções de trabalho para o Codex. Continuam valendo dois executores no máximo e apenas um pacote com serviços locais por vez. Planejamento, execução e publicação são decisões distintas.
 
 ## Operações · AGT-010
 
@@ -28,6 +28,27 @@ Exemplo de falha no player após uma publicação. Observabilidade identifica a 
 | `hana-frontend-visual-qa` | Regressão visual, teclado e evidência sintética | Correção da implementação e alteração de critérios de aceite |
 
 Um card de episódio recebe `progressPercent` e emite `onPlay(episodeId)`. O componente pode controlar foco e falha de imagem local. Ele não busca o progresso nem decide se o episódio pode ser reproduzido. A jornada conecta os eventos aos demais responsáveis.
+
+## Backend · AGT-007
+
+O coordenador distribui a tarefa pela decisão a implementar. Cada especialista escreve somente nos arquivos do pacote dentro da sua área. As pastas abaixo são reservas relativas a `apps/api/src/`. A existência de uma reserva não significa que o serviço está implementado.
+
+| Especialidade | Pergunta e entrega | Pasta e prefixos de arquivos planos | Teste de aceite |
+|---|---|---|---|
+| `hana-backend-identity` | Quem se autenticou e a sessão continua válida? Retorna a identidade verificada ou recusa. | `identity/` · identity, authentication, session | Reuso de desafio, sessão revogada, inatividade e limite absoluto |
+| `hana-backend-authorization` | O principal pode executar a ação administrativa neste recurso? Verifica papel, escopo e MFA. | `authorization/` · authorization, permission, admin-access | Papel válido com sessão inválida, recurso errado ou MFA ausente deve negar |
+| `hana-backend-commerce` | Qual oferta e preço são válidos? Produz a versão comercial e a cotação. | `commerce/` · commerce, commercial, offer, pricing | Alteração posterior não muda a cotação já vinculada ao pedido |
+| `hana-backend-subscriptions` | Em que período e estado está a assinatura? Aplica renovação, regularização, expiração e cancelamento. | `subscriptions/` · subscription, renewal | Evento repetido não estende o período duas vezes |
+| `hana-backend-payments` | Que efeito financeiro é válido? Confere pedido, valor, moeda e duplicidade do evento verificado. | `payments/` · payment, checkout, reconciliation, refund | Repetição sem novo efeito, divergência sem concessão e reversão em falha |
+| `hana-backend-entitlements` | A conta pode reproduzir esta obra agora? Verifica vigência, universo, direitos e publicação. | `entitlements/` · entitlement, playback-access | Negar conteúdo expirado, fora do passe, indisponível ou de outra conta |
+
+A camada HTTP de `hana-backend-api` recebe dados e delega decisões. Novas rotas de transporte ficam em `apps/api/src/http/`. Um arquivo plano desconhecido não é automaticamente atribuído à API. Conferir as regras exatas em [agent-scopes.mjs](../../scripts/agent-scopes.mjs).
+
+**Contratos compartilhados.** Identidade mantém o documento de identidade e acesso. Pagamentos mantém o documento de arquitetura de pagamentos. Uma alteração transversal exige a validação dos especialistas afetados e um único responsável pela escrita. O responsável por gateways verifica o formato e a autenticidade do evento. Dados mantém SQL, migrações e testes junto da persistência. Dividir responsabilidades não autoriza separar operações que exigem uma transação atômica.
+
+**Exemplo de entrega.** Uma confirmação de compra não é, sozinha, autorização de reprodução. O adaptador normaliza o evento, Pagamentos valida o efeito financeiro, Assinaturas aplica a transição aprovada e Entitlements verifica o acesso no momento da solicitação. Os testes devem cobrir um evento duplicado, um valor divergente e uma sessão sem direito vigente. Somente fixtures e mocks.
+
+**Migração.** O identificador `hana-backend-identity-commerce` foi aposentado nesta revisão. Pacotes antigos são recusados, inclusive em leitura. Reclassificar pelo resultado, verificar a versão da skill no checkout, revisar dependências e executar o validador novamente. Não traduzir o identificador antigo automaticamente para uma das seis áreas.
 
 ## Operação do coordenador
 

@@ -4,7 +4,12 @@ const scope = (roots = [], files = [], patterns = []) => ({roots, files, pattern
 const docs = 'docs/04-infrastructure/';
 const design = 'docs/02-design/';
 const tests = name => 'apps/web/app/' + name + '.test.ts';
-const identity = /^apps\/api\/src\/(?:identity-|commercial-|entitlement-|payment-|subscription-)[\w.-]+\.ts$/;
+// Reserve the domain folder and its flat <domain>-*.ts files for the same owner.
+// Keep HTTP routing explicit. A new domain must not fall through to the API owner.
+const backend = (directory, stems, files = []) => scope(
+  ['apps/api/src/' + directory], files,
+  [new RegExp('^apps/api/src/(?:' + stems.join('|') + ')(?:-[a-z0-9][a-z0-9-]*)?(?:\\.[a-z0-9-]+)*\\.ts$')]
+);
 const graph = /^packages\/database\/src\/(?:catalog-projection|metadata-import|zz-metadata-import)(?:\.test)?\.ts$/;
 
 export const scopes = new Map(Object.entries({
@@ -31,10 +36,17 @@ export const scopes = new Map(Object.entries({
     [/^apps\/(?:api|web|worker)\/Dockerfile$/]),
   'hana-observability': scope(['infra/observability','tests/observability'], [docs+'PERFORMANCE_BUDGET.md']),
   'hana-recovery': scope(['infra/recovery','tests/recovery'], [docs+'DISASTER_RECOVERY.md']),
-  'hana-backend-api': scope(['packages/contracts/src','apps/web/app/api'], ['docs/03-engineering/API_CONTRACTS.md'],
-    [/^apps\/api\/src\/(?!(?:identity-|commercial-|entitlement-|payment-|subscription-))[\w.-]+\.ts$/]),
-  'hana-backend-identity-commerce': scope(['apps/api/src/identity','apps/api/src/commerce'],
-    ['docs/03-engineering/IDENTITY_AND_ACCESS.md','docs/03-engineering/PAYMENT_ARCHITECTURE.md'],[identity]),
+  'hana-backend-api': scope(['packages/contracts/src','apps/web/app/api','apps/api/src/http'],
+    ['docs/03-engineering/API_CONTRACTS.md'],
+    [/^apps\/api\/src\/(?:api-error\.filter|catalog|catalog-to-player|health|main)(?:\.test)?\.ts$/]),
+  'hana-backend-identity': backend('identity', ['identity','authentication','session'],
+    ['docs/03-engineering/IDENTITY_AND_ACCESS.md']),
+  'hana-backend-authorization': backend('authorization', ['authorization','permission','admin-access']),
+  'hana-backend-commerce': backend('commerce', ['commerce','commercial','offer','pricing']),
+  'hana-backend-subscriptions': backend('subscriptions', ['subscription','renewal']),
+  'hana-backend-payments': backend('payments', ['payment','checkout','reconciliation','refund'],
+    ['docs/03-engineering/PAYMENT_ARCHITECTURE.md']),
+  'hana-backend-entitlements': backend('entitlements', ['entitlement','playback-access']),
   'hana-data-graph': scope(['packages/database/graph'], ['docs/03-engineering/KNOWLEDGE_GRAPH_ARCHITECTURE.md'], [graph]),
   'hana-data-relational': scope(['packages/database/migrations'], ['docs/03-engineering/DATA_ARCHITECTURE.md'],
     [/^packages\/database\/src\/(?!(?:catalog-projection|metadata-import|zz-metadata-import)(?:\.test)?\.ts$)[\w.-]+\.ts$/]),
