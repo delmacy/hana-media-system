@@ -1,5 +1,6 @@
 import type { ChannelProvider, MediaProvider, MetadataProvider, PaymentProvider } from "./contracts.js";
-import { createHmac, timingSafeEqual } from "node:crypto";
+import type { PaymentCheckoutIntent } from "./contracts.js";
+import { expectedMockPaymentReference, MOCK_PAYMENT_ORIGIN, signMockPaymentWebhook, verifyMockPaymentWebhook, type MockPaymentResource, type MockPaymentStatus, type MockPaymentWebhook } from "./payment-webhook.js";
 
 export type MockFailureMode = "timeout" | "unavailable";
 
@@ -19,7 +20,8 @@ function throwIfConfigured(provider: string, mode?: MockFailureMode) {
 
 export class PaymentMock implements PaymentProvider {
   private readonly seen = new Map<string, string>();
-  private readonly payments = new Map<string, { amount: number; currency: string; status: "pending" | "approved" | "rejected" }>();
+  private readonly payments = new Map<string, MockPaymentResource>();
+  private readonly orderReferences = new Map<string, string>();
 
   constructor(private readonly failure?: MockFailureMode, private readonly webhookSecret = "local-only-payment-mock-secret") {}
 
@@ -27,37 +29,73 @@ export class PaymentMock implements PaymentProvider {
     throwIfConfigured("payment", this.failure);
     const reference = this.seen.get(idempotencyKey) ?? `mock-payment-${this.seen.size + 1}`;
     this.seen.set(idempotencyKey, reference);
-    if (!this.payments.has(reference)) this.payments.set(reference, { amount: 0, currency: "BRL", status: "pending" });
     return { reference, status: "pending" as const };
   }
 
-  async createCheckout(input: { idempotencyKey: string; amount: number; currency: string; externalReference: string }) {
-    if (!Number.isSafeInteger(input.amount) || input.amount < 1 || !/^[A-Z]{3}$/.test(input.currency) || !input.externalReference.trim()) throw new TypeError("Invalid mock checkout amount, currency or external reference");
-    const intent = await this.createIntent(input.idempotencyKey);
-    const prior = this.payments.get(intent.reference)!;
-    if (prior.amount && (prior.amount !== input.amount || prior.currency !== input.currency)) throw new Error("Idempotency key reused with different checkout terms");
-    this.payments.set(intent.reference, { amount: input.amount, currency: input.currency, status: "pending" });
-    return { ...intent, amount: input.amount, currency: input.currency, externalReference: input.externalReference, checkoutUrl: `http://localhost/mock-checkout/${encodeURIComponent(intent.reference)}` };
+  /** Creates a deterministic mock checkout from the durable intent returned by getCheckoutIntent. */
+  async createCheckout(intent: PaymentCheckoutIntent) {
+    throwIfConfigured("payment", this.failure);
+    validateCheckoutIntent(intent);
+    const reference = expectedMockPaymentReference(intent);
+    const orderReference = this.orderReferences.get(intent.orderKey);
+    if (orderReference && orderReference !== reference) throw new Error("Idempotency key reused with different checkout terms");
+    const resource: MockPaymentResource = {
+      id: reference,
+      checkoutReference: reference,
+      checkoutIntentId: intent.id,
+      accountId: intent.accountId,
+      offerVersionId: intent.offerVersionId,
+      orderKey: intent.orderKey,
+      provider: intent.provider,
+      providerContext: intent.providerContext,
+      amountMinor: intent.amountMinor,
+      currency: intent.currency,
+      status: "pending",
+    };
+    const prior = this.payments.get(reference);
+    if (prior && JSON.stringify(prior) !== JSON.stringify(resource)) throw new Error("Idempotency key reused with different checkout terms");
+    this.orderReferences.set(intent.orderKey, reference);
+    this.payments.set(reference, resource);
+    return {
+      reference,
+      status: "pending" as const,
+      checkoutIntentId: intent.id,
+      orderKey: intent.orderKey,
+      provider: intent.provider,
+      providerContext: intent.providerContext,
+      amountMinor: intent.amountMinor,
+      currency: intent.currency,
+      externalReference: intent.id,
+      checkoutUrl: `https://payments.mock.local/checkout/${encodeURIComponent(reference)}`,
+    };
   }
 
-  /** Emits Mercado Pago's documented payment notification shape as a test fixture only; no provider is selected. */
-  async emitPaymentWebhook(reference: string, outcome: "approved" | "rejected" = "approved") {
+  /** Produces a fully signed synthetic event and separately returned resource; never calls a provider. */
+  async emitPaymentWebhook(reference: string, outcome: MockPaymentStatus = "approved"): Promise<MockPaymentWebhook> {
     const payment = this.payments.get(reference);
-    if (!payment || !payment.amount) throw new Error("Unknown mock checkout");
-    const eventId = `event-${reference}-${outcome}`;
-    const body = { id: eventId, live_mode: false, type: "payment", date_created: new Date(0).toISOString(), user_id: "synthetic-seller", api_version: "v1", action: "payment.updated", data: { id: reference } };
-    const signature = createHmac("sha256", this.webhookSecret).update(JSON.stringify(body)).digest("hex");
-    return { body, headers: { "x-signature": `ts=0,v1=${signature}` }, signature, resource: { id: reference, status: outcome, transaction_amount: payment.amount / 100, currency_id: payment.currency, external_reference: reference } };
+    if (!payment) throw new Error("Unknown mock checkout");
+    const resource: MockPaymentResource = { ...payment, status: outcome };
+    const body = { ...resource, eventId: `event-${reference}-${outcome}` };
+    const signature = signMockPaymentWebhook(body, this.webhookSecret);
+    return { origin: MOCK_PAYMENT_ORIGIN, body, headers: { "x-signature": `ts=0,v1=${signature}` }, resource };
   }
 
-  verifyPaymentWebhook(event: Awaited<ReturnType<PaymentMock["emitPaymentWebhook"]>>) {
-    const expected = createHmac("sha256", this.webhookSecret).update(JSON.stringify(event.body)).digest();
-    const received = Buffer.from(event.signature, "hex");
-    if (received.length !== expected.length || !timingSafeEqual(received, expected)) return { verified: false as const };
-    const payment = this.payments.get(event.resource.id);
-    if (!payment || event.resource.transaction_amount !== payment.amount / 100 || event.resource.currency_id !== payment.currency) return { verified: false as const };
-    if (payment.status === "pending") payment.status = event.resource.status;
-    return { verified: true as const, eventId: event.body.id, status: payment.status, reference: event.resource.id };
+  verifyPaymentWebhook(event: MockPaymentWebhook, intent: PaymentCheckoutIntent) {
+    return verifyMockPaymentWebhook(event, intent, this.webhookSecret) ?? { verified: false as const };
+  }
+}
+
+function validateCheckoutIntent(intent: PaymentCheckoutIntent): void {
+  if (!intent || typeof intent.id !== "string" || !intent.id.trim() ||
+      typeof intent.accountId !== "string" || !intent.accountId.trim() ||
+      typeof intent.offerVersionId !== "string" || !intent.offerVersionId.trim() ||
+      typeof intent.orderKey !== "string" || !intent.orderKey.trim() ||
+      typeof intent.providerContext !== "string" || !intent.providerContext.trim() ||
+      typeof intent.provider !== "string" || intent.provider !== "mock" || intent.status !== "pending" ||
+      typeof intent.amountMinor !== "string" || !/^[1-9]\d*$/.test(intent.amountMinor) ||
+      typeof intent.currency !== "string" || !/^[A-Z]{3}$/.test(intent.currency) ||
+      (intent.providerIntentRef !== null && (typeof intent.providerIntentRef !== "string" || !intent.providerIntentRef.trim()))) {
+    throw new TypeError("Invalid trusted mock checkout intent");
   }
 }
 
