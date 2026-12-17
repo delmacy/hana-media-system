@@ -1,6 +1,6 @@
 # Especialidades e limites de escrita do HANA
 
-O coordenador escolhe uma especialidade pelo resultado esperado e restringe o pacote aos arquivos mínimos. Os 31 perfis são opções de trabalho para o Codex. Continuam valendo dois executores no máximo e apenas um pacote com serviços locais por vez. Planejamento, execução e publicação são decisões distintas.
+O coordenador escolhe uma especialidade pelo resultado esperado e restringe o pacote aos arquivos mínimos. Os 33 perfis são opções de trabalho para o Codex. Continuam valendo dois executores no máximo e apenas um pacote com serviços locais por vez. Planejamento, execução e publicação são decisões distintas.
 
 ## Operações · AGT-010
 
@@ -66,3 +66,9 @@ Reservas obrigatórias para recursos compartilhados incluem `ci` para workflows 
 ### Contexto mínimo por tarefa
 
 O Context Manager fornece o resultado esperado, SHA, contrato de entrada e saída, caminhos de escrita, referências com seções e testes de aceite. Incluir somente as dependências relevantes e o trecho do diff necessário. Evitar repetir históricos ou despejar o monorepo. Se houver lacuna, solicitar a referência específica. Comparar tokens de entrada sem cache, duração, tentativas e falhas de aceite entre tarefas equivalentes antes de alegar economia.
+
+## Produto e planejamento
+
+- PM mantém backlog e roadmap. O plano de implementação e os registros da sprint pertencem ao planejador.
+- Gestão documental mantém índice, rastreabilidade, métricas e registros de protótipos. Alterações em contratos técnicos continuam com o especialista do domínio.
+- Guardian somente lê e aponta divergências. QA testa o inventário em separado. Toda escrita exige pacote validado e caminhos mínimos.

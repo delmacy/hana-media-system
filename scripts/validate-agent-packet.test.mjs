@@ -19,7 +19,7 @@ test('every documented route has a discoverable specialist and valid context', (
   const model = read('docs/05-planning/AGENT_OPERATING_MODEL.md');
   const registry = [...model.matchAll(/^- `(hana-[a-z-]+)`: (.+)$/gm)];
   const dirs = readdirSync(join(root, '.agents/skills')).filter(x => x.startsWith('hana-'));
-  assert.equal(registry.length, 31);
+  assert.equal(registry.length, 33);
   assert.deepEqual(registry.map(m => m[1]).sort(), dirs.sort());
   for (const [, name, role] of registry) {
     const body = read('.agents/skills/' + name + '/SKILL.md').replaceAll('\r\n', '\n');
@@ -220,4 +220,19 @@ test('a payments task cannot deliver a local change to playback entitlements', (
     writeFileSync(join(cwd,other),'// outside');
     assert.ok(auditCheckout(job,'--after',cwd).includes('outside packet: '+other));
   } finally {rmSync(cwd,{recursive:true,force:true});}
+});
+
+test('planning roles cannot write across responsibilities', () => {
+  const paths = ['docs/05-planning/backlog/PRODUCT_BACKLOG.md','docs/05-planning/sprints/SPRINT-001/TASKS.md',
+    'docs/05-planning/REQUIREMENTS_TRACEABILITY.md','apps/web/app/prototype-registry.test.ts'];
+  ['product-manager','sprint-planner','documentation-manager','qa','spec-guardian'].forEach((role,i) => {
+    paths.forEach((path,j) => {
+      const errors = validate({...p,skill:'hana-'+role,writePaths:[path],ports:[],locks:requiredLocks([path])});
+      if (i===j) assert.deepEqual(errors, []);
+      else assert.ok(errors.some(e=>e.includes('outside specialist')), role+' '+path);
+    });
+  });
+});
+test('planning views reflect the work packages and sprint records', () => {
+  execFileSync(process.execPath,['scripts/render-planning.cjs','--check'],{cwd:root});
 });

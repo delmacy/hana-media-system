@@ -16,7 +16,9 @@ A unidade de planejamento é a entrega verificável (WP ou fatia vertical); a un
 
 Aplicar a [matriz de especialidades e limites de escrita](SPECIALIST_BOUNDARIES.md) antes da distribuição e no aceite. Para esta configuração, use somente Codex.
 
-- `hana-sprint-planner`: AGT-002 Product Manager / planejamento de sprint
+- `hana-product-manager`: AGT-002 Product Manager
+- `hana-sprint-planner`: AGT-005 Engineering Coordinator / planejamento de sprint
+- `hana-documentation-manager`: AGT-005 Engineering Coordinator / gestão documental
 - `hana-architect`: AGT-003 Software Architect
 - `hana-context-manager`: Cross-cutting context function supporting AGT-004/005
 - `hana-spec-guardian`: AGT-004 Specification Guardian
@@ -74,3 +76,7 @@ Usar [WORK_PACKET_TEMPLATE.md](WORK_PACKET_TEMPLATE.md). Cada tarefa deve ter um
 
 ## Operational worktree policy
 Follow [WORKTREE_POLICY.md](WORKTREE_POLICY.md) for host capacity, reservation, base selection, dispatch and cleanup. Use the executable structural validator before dispatch, in addition to Guardian and runtime checks.
+
+## Planejamento e evidências
+
+[Índice de planejamento](DOCUMENTATION_INDEX.md). O PM propõe prioridades. O planejador registra o plano e as dependências. O coordenador valida e despacha. A gestão documental mantém a rastreabilidade e o Guardian realiza a conferência independente, somente em leitura. Preparar uma sprint não autoriza sua execução.
