@@ -17,6 +17,8 @@ export type MockPaymentResource = {
   readonly amountMinor: string;
   readonly currency: string;
   readonly status: MockPaymentStatus;
+  /** Confirmation time supplied by the simulator and signed with the event; null until approved. */
+  readonly confirmedAt: string | null;
 };
 
 export type MockPaymentWebhookBody = MockPaymentResource & {
@@ -42,6 +44,8 @@ export type VerifiedPaymentWebhook = {
   readonly amountMinor: string;
   readonly currency: string;
   readonly status: "pending" | "confirmed" | "failed";
+  /** Verified provider confirmation time. Non-confirming states have no confirmation proof. */
+  readonly confirmedAt: string | null;
 };
 
 function canonical(value: unknown): string {
@@ -56,6 +60,13 @@ function isPaymentStatus(value: unknown): value is MockPaymentStatus {
   return value === "pending" || value === "approved" || value === "rejected";
 }
 
+function isConfirmedAt(value: unknown): value is string | null {
+  if (value === null) return true;
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)) return false;
+  const timestamp = Date.parse(value);
+  return Number.isFinite(timestamp) && new Date(timestamp).toISOString() === value;
+}
+
 function isResource(value: unknown): value is MockPaymentResource {
   if (!isRecord(value)) return false;
   return typeof value.id === "string" && value.id.trim().length > 0 &&
@@ -68,7 +79,7 @@ function isResource(value: unknown): value is MockPaymentResource {
     typeof value.providerContext === "string" && value.providerContext.trim().length > 0 &&
     typeof value.amountMinor === "string" && /^[1-9]\d*$/.test(value.amountMinor) &&
     typeof value.currency === "string" && /^[A-Z]{3}$/.test(value.currency) &&
-    isPaymentStatus(value.status);
+    isPaymentStatus(value.status) && isConfirmedAt(value.confirmedAt);
 }
 
 function isIntent(value: unknown): value is PaymentCheckoutIntent {
@@ -96,7 +107,8 @@ function matchesResource(body: MockPaymentWebhookBody, resource: MockPaymentReso
     body.providerContext === resource.providerContext &&
     body.amountMinor === resource.amountMinor &&
     body.currency === resource.currency &&
-    body.status === resource.status;
+    body.status === resource.status &&
+    body.confirmedAt === resource.confirmedAt;
 }
 
 export function expectedMockPaymentReference(intent: PaymentCheckoutIntent): string {
@@ -143,6 +155,8 @@ export function verifyMockPaymentWebhook(
 
   // Compare the provider lookup to the signed event field by field, independent of key order.
   if (!matchesResource(body, resource) || body.id !== body.checkoutReference) return null;
+  // Only a confirmed payment carries proof of an instant; pending/failed states must not.
+  if ((body.status === "approved") !== (body.confirmedAt !== null)) return null;
   if (!matchesIntent(body, intent)) return null;
 
   return {
@@ -156,5 +170,6 @@ export function verifyMockPaymentWebhook(
     amountMinor: intent.amountMinor,
     currency: intent.currency,
     status: body.status === "approved" ? "confirmed" : body.status === "rejected" ? "failed" : "pending",
+    confirmedAt: body.confirmedAt,
   };
 }
