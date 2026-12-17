@@ -19,7 +19,7 @@ function throwIfConfigured(provider: string, mode?: MockFailureMode) {
 
 export class PaymentMock implements PaymentProvider {
   private readonly seen = new Map<string, string>();
-  private readonly payments = new Map<string, { amount: number; currency: string; status: "pending" | "approved" | "rejected" }>();
+  private readonly payments = new Map<string, { amount: number; currency: string; externalReference?: string; status: "pending" | "approved" | "rejected" }>();
 
   constructor(private readonly failure?: MockFailureMode, private readonly webhookSecret = "local-only-payment-mock-secret") {}
 
@@ -35,8 +35,8 @@ export class PaymentMock implements PaymentProvider {
     if (!Number.isSafeInteger(input.amount) || input.amount < 1 || !/^[A-Z]{3}$/.test(input.currency) || !input.externalReference.trim()) throw new TypeError("Invalid mock checkout amount, currency or external reference");
     const intent = await this.createIntent(input.idempotencyKey);
     const prior = this.payments.get(intent.reference)!;
-    if (prior.amount && (prior.amount !== input.amount || prior.currency !== input.currency)) throw new Error("Idempotency key reused with different checkout terms");
-    this.payments.set(intent.reference, { amount: input.amount, currency: input.currency, status: "pending" });
+    if (prior.amount && (prior.amount !== input.amount || prior.currency !== input.currency || prior.externalReference !== input.externalReference)) throw new Error("Idempotency key reused with different checkout terms");
+    if (!prior.amount) this.payments.set(intent.reference, { amount: input.amount, currency: input.currency, externalReference: input.externalReference, status: "pending" });
     return { ...intent, amount: input.amount, currency: input.currency, externalReference: input.externalReference, checkoutUrl: `http://localhost/mock-checkout/${encodeURIComponent(intent.reference)}` };
   }
 
@@ -44,10 +44,11 @@ export class PaymentMock implements PaymentProvider {
   async emitPaymentWebhook(reference: string, outcome: "approved" | "rejected" = "approved") {
     const payment = this.payments.get(reference);
     if (!payment || !payment.amount) throw new Error("Unknown mock checkout");
+    payment.status = outcome;
     const eventId = `event-${reference}-${outcome}`;
     const body = { id: eventId, live_mode: false, type: "payment", date_created: new Date(0).toISOString(), user_id: "synthetic-seller", api_version: "v1", action: "payment.updated", data: { id: reference } };
     const signature = createHmac("sha256", this.webhookSecret).update(JSON.stringify(body)).digest("hex");
-    return { body, headers: { "x-signature": `ts=0,v1=${signature}` }, signature, resource: { id: reference, status: outcome, transaction_amount: payment.amount / 100, currency_id: payment.currency, external_reference: reference } };
+    return { body, headers: { "x-signature": `ts=0,v1=${signature}` }, signature, resource: { id: reference, status: outcome, transaction_amount: payment.amount / 100, currency_id: payment.currency, external_reference: payment.externalReference! } };
   }
 
   verifyPaymentWebhook(event: Awaited<ReturnType<PaymentMock["emitPaymentWebhook"]>>) {
@@ -55,8 +56,9 @@ export class PaymentMock implements PaymentProvider {
     const received = Buffer.from(event.signature, "hex");
     if (received.length !== expected.length || !timingSafeEqual(received, expected)) return { verified: false as const };
     const payment = this.payments.get(event.resource.id);
-    if (!payment || event.resource.transaction_amount !== payment.amount / 100 || event.resource.currency_id !== payment.currency) return { verified: false as const };
-    if (payment.status === "pending") payment.status = event.resource.status;
+    if (!payment || event.body.data.id !== event.resource.id || event.body.id !== `event-${event.resource.id}-${payment.status}`
+      || event.resource.status !== payment.status || event.resource.transaction_amount !== payment.amount / 100
+      || event.resource.currency_id !== payment.currency || event.resource.external_reference !== payment.externalReference) return { verified: false as const };
     return { verified: true as const, eventId: event.body.id, status: payment.status, reference: event.resource.id };
   }
 }

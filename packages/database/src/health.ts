@@ -444,6 +444,103 @@ const relationalMigrations = [{
   source: "distinguish consumer and administrative session lifetimes",
   sql: `ALTER TABLE identity.sessions ADD COLUMN session_kind TEXT NOT NULL DEFAULT 'consumer'
     CHECK (session_kind IN ('consumer', 'admin'));`,
+}, {
+  version: 16,
+  source: "record commercial offer draft audit",
+  sql: `CREATE TABLE commercial.offer_audit (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    offer_version_id UUID NOT NULL REFERENCES commercial.offer_version(id) ON DELETE RESTRICT,
+    actor_account_id UUID NOT NULL REFERENCES identity.accounts(id) ON DELETE RESTRICT,
+    action TEXT NOT NULL CHECK (action = 'offer.draft.created'),
+    reason TEXT NOT NULL CHECK (length(btrim(reason)) BETWEEN 3 AND 500),
+    snapshot JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  );
+  CREATE INDEX commercial_offer_audit_version_idx ON commercial.offer_audit(offer_version_id, created_at);`,
+}, {
+  version: 17,
+  source: "persist ingestion transfer progress independently of login sessions",
+  sql: `ALTER TABLE ingestion_item ADD COLUMN expected_size_bytes BIGINT CHECK (expected_size_bytes >= 0);
+  ALTER TABLE ingestion_item ADD COLUMN transferred_bytes BIGINT NOT NULL DEFAULT 0 CHECK (transferred_bytes >= 0);
+  ALTER TABLE ingestion_item ADD CONSTRAINT ingestion_item_transfer_size_check
+    CHECK (expected_size_bytes IS NULL OR transferred_bytes <= expected_size_bytes);`,
+}, {
+  version: 18,
+  source: "persist account library and episode progress with optimistic revisions",
+  sql: `CREATE TABLE account_saved_work (
+    account_id UUID NOT NULL REFERENCES identity.accounts(id) ON DELETE RESTRICT,
+    work_id UUID NOT NULL REFERENCES catalog_work_ref(work_id) ON DELETE RESTRICT,
+    saved_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (account_id, work_id)
+  );
+  CREATE TABLE account_episode_progress (
+    account_id UUID NOT NULL REFERENCES identity.accounts(id) ON DELETE RESTRICT,
+    episode_id UUID NOT NULL REFERENCES catalog_episode_ref(episode_id) ON DELETE RESTRICT,
+    position_ms BIGINT NOT NULL CHECK (position_ms >= 0),
+    revision INTEGER NOT NULL CHECK (revision >= 1),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (account_id, episode_id)
+  );
+  CREATE INDEX account_episode_progress_recent_idx ON account_episode_progress(account_id, updated_at DESC);`,
+}, {
+  version: 19,
+  source: "add durable operational notification outbox",
+  sql: `CREATE TABLE notification_outbox (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    account_id UUID NOT NULL REFERENCES identity.accounts(id) ON DELETE RESTRICT,
+    event_key TEXT NOT NULL UNIQUE CHECK (length(event_key) BETWEEN 1 AND 160),
+    template_key TEXT NOT NULL CHECK (length(template_key) BETWEEN 1 AND 100),
+    subject_id UUID,
+    state TEXT NOT NULL DEFAULT 'pending' CHECK (state IN ('pending','leased','accepted','failed')),
+    attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+    available_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    lease_id UUID,
+    lease_until TIMESTAMPTZ,
+    provider_delivery_id TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  );
+  CREATE INDEX notification_outbox_pending_idx ON notification_outbox(available_at, id) WHERE state IN ('pending','leased');`,
+}, {
+  version: 20,
+  source: "persist verified payment facts for idempotent processing",
+  sql: `CREATE TABLE commercial.payment_inbox (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    provider TEXT NOT NULL CHECK (length(provider) BETWEEN 1 AND 80),
+    provider_namespace TEXT NOT NULL CHECK (length(provider_namespace) BETWEEN 1 AND 120),
+    event_id TEXT NOT NULL CHECK (length(event_id) BETWEEN 1 AND 240),
+    payment_ref TEXT NOT NULL CHECK (length(payment_ref) BETWEEN 1 AND 240),
+    intent_ref TEXT NOT NULL CHECK (length(intent_ref) BETWEEN 1 AND 240),
+    amount_minor BIGINT NOT NULL CHECK (amount_minor > 0),
+    currency TEXT NOT NULL CHECK (currency ~ '^[A-Z]{3}$'),
+    payment_status TEXT NOT NULL CHECK (payment_status IN ('pending','approved','rejected')),
+    state TEXT NOT NULL DEFAULT 'pending' CHECK (state IN ('pending','processed','review')),
+    received_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (provider, provider_namespace, event_id)
+  );
+  CREATE INDEX payment_inbox_pending_idx ON commercial.payment_inbox(received_at, id) WHERE state = 'pending';`,
+}, {
+  version: 21,
+  source: "add deny-by-default administrative permission persistence",
+  sql: `ALTER TABLE identity.sessions ADD COLUMN admin_mfa_verified_at TIMESTAMPTZ;
+  CREATE TABLE identity.admin_roles (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    role_key TEXT NOT NULL UNIQUE CHECK (role_key ~ '^[a-z][a-z0-9._-]{0,79}$')
+  );
+  CREATE TABLE identity.admin_role_permissions (
+    role_id UUID NOT NULL REFERENCES identity.admin_roles(id) ON DELETE RESTRICT,
+    permission TEXT NOT NULL CHECK (permission ~ '^[a-z][a-z0-9._-]{0,119}$'),
+    PRIMARY KEY (role_id, permission)
+  );
+  CREATE TABLE identity.admin_role_assignments (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    account_id UUID NOT NULL REFERENCES identity.accounts(id) ON DELETE RESTRICT,
+    role_id UUID NOT NULL REFERENCES identity.admin_roles(id) ON DELETE RESTRICT,
+    resource_id UUID,
+    revoked_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  );
+  CREATE INDEX identity_admin_assignments_account_idx ON identity.admin_role_assignments(account_id) WHERE revoked_at IS NULL;`,
 }];
 
 const graphMigrations = [{

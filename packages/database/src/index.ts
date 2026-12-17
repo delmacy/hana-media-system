@@ -13,3 +13,14 @@ export { SESSION_POLICY, createAuthSession, getActiveAuthSession, revokeAllAuthS
 export type { AuthSessionReference, CreateAuthSessionInput } from "./identity-sessions.js";
 export { consumeRateLimits } from "./identity-rate-limits.js";
 export type { RateLimitRule } from "./identity-rate-limits.js";
+export { createOfferDraft } from "./commercial-offers.js";
+export type { OfferDraftActor, OfferDraftInput, OfferVersion } from "./commercial-offers.js";
+export { enqueueMediaTransfers, listAccountMediaTransfers, recordMediaTransferProgress } from "./ingestion-queue.js";
+export type { QueuedTransfer, TransferState } from "./ingestion-queue.js";
+export { readAccountLibrary, saveEpisodeProgress, setWorkSaved } from "./account-library.js";
+export type { EpisodeProgress } from "./account-library.js";
+export { enqueueNotification, finishNotification, leaseNotification } from "./notification-outbox.js";
+export type { NotificationLease, NotificationRequest } from "./notification-outbox.js";
+export { persistVerifiedPaymentFact } from "./payment-inbox.js";
+export type { VerifiedPaymentFact } from "./payment-inbox.js";
+export { authorizeAdminAction } from "./admin-access.js";
