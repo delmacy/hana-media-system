@@ -1,6 +1,6 @@
 # Sprint 001 · Sessões e referência do player
 
-**Em planejamento.** Janela proposta de 17 a 23 de dezembro de 2026, horário de Brasília. Sem compromisso de prazo ou autorização de execução. [Marco no GitHub](https://github.com/delmacy/hana-media-system/milestone/1). Base de planejamento [4420ef9](https://github.com/delmacy/hana-media-system/commit/4420ef9d4171f8dbf881bf9438822c7d5e2aa542).
+**Plano original · execução registrada em [Entrega](DELIVERY.md).** Janela proposta de 17 a 23 de dezembro de 2026, horário de Brasília. A janela era uma proposta. O plano inicial não autorizava dispatch automático. [Marco no GitHub](https://github.com/delmacy/hana-media-system/milestone/1). Base de planejamento [4420ef9](https://github.com/delmacy/hana-media-system/commit/4420ef9d4171f8dbf881bf9438822c7d5e2aa542).
 
 ## Resultado esperado
 
