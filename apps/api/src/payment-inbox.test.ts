@@ -93,8 +93,9 @@ test("payment inbox records one pending row for simultaneous deliveries and a ne
     assert.equal((await pool.query("SELECT count(*)::int AS count FROM commercial.checkout_intent WHERE order_key = $1", [orderKey])).rows[0].count, 1);
     assert.equal((await pool.query("SELECT count(*)::int AS count FROM commercial.payment_inbox WHERE provider = 'mock' AND provider_context = 'ci:hana-s003-s3-03'")).rows[0].count, 1);
     await assertIntentUnchanged(pool, intentId);
-    assert.equal((await pool.query("SELECT to_regclass('commercial.subscription') AS subscription, to_regclass('commercial.entitlement') AS entitlement")).rows[0].subscription, null);
-    assert.equal((await pool.query("SELECT to_regclass('commercial.entitlement') AS entitlement")).rows[0].entitlement, null);
+    assert.equal((await pool.query("SELECT count(*)::int AS count FROM commercial.payment_transaction WHERE checkout_intent_id = $1", [intentId])).rows[0].count, 0);
+    assert.equal((await pool.query("SELECT count(*)::int AS count FROM commercial.subscription WHERE checkout_intent_id = $1", [intentId])).rows[0].count, 0);
+    assert.equal((await pool.query("SELECT count(*)::int AS count FROM commercial.entitlement WHERE account_id = $1", [principal.accountId])).rows[0].count, 0);
   });
 });
 

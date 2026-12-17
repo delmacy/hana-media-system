@@ -10,7 +10,7 @@ import { authorCatalogSnapshot, authorUniverse, authorWorkEditorialState, author
 import { parseHanaId, type IntegrationEvent } from "@hana/contracts";
 
 test("PostgreSQL rejects unknown, gapped, and checksum-divergent full histories before migration", () => {
-  assert.throws(() => validatePostgresMigrationHistory([{ version: 17, checksum: "unknown" }]), /Unknown PostgreSQL migration version/);
+  assert.throws(() => validatePostgresMigrationHistory([{ version: 18, checksum: "unknown" }]), /Unknown PostgreSQL migration version/);
   assert.throws(() => validatePostgresMigrationHistory([
     { version: 1, checksum: postgresMigrationChecksum(1) },
     { version: 3, checksum: postgresMigrationChecksum(3) },
@@ -19,15 +19,15 @@ test("PostgreSQL rejects unknown, gapped, and checksum-divergent full histories 
   assert.doesNotThrow(() => validatePostgresMigrationHistory([]));
 });
 
-test("PostgreSQL disposable database proves fresh, invalid history, v15 failure rollback, and v16 retry", { skip: !process.env.DATABASE_URL }, async () => {
+test("PostgreSQL disposable database proves fresh, invalid history, v16 failure rollback, and v17 retry", { skip: !process.env.DATABASE_URL }, async () => {
   const admin = new Client({ connectionString: process.env.DATABASE_URL });
   const databaseName = `hana_s3_01_${randomUUID().replaceAll("-", "")}`;
   const databaseUrl = new URL(process.env.DATABASE_URL!);
   databaseUrl.pathname = `/${databaseName}`;
   let databaseCreated = false;
   const suffix = randomUUID().replaceAll("-", "");
-  const functionName = `fail_synthetic_v16_${suffix}`;
-  const triggerName = `reject_synthetic_v16_${suffix}`;
+  const functionName = `fail_synthetic_v17_${suffix}`;
+  const triggerName = `reject_synthetic_v17_${suffix}`;
   await admin.connect();
   try {
     await admin.query(`CREATE DATABASE ${databaseName}`);
@@ -41,7 +41,7 @@ test("PostgreSQL disposable database proves fresh, invalid history, v15 failure 
       const assertRejectedHistoryWithoutWrites = async (rows: readonly { version: number; checksum: string }[], error: RegExp) => {
         await client.query("DELETE FROM hana_schema_migrations");
         for (const row of rows) await client.query("INSERT INTO hana_schema_migrations(version, checksum) VALUES ($1, $2)", [row.version, row.checksum]);
-        await assert.rejects(migratePostgres(databaseUrl.toString(), 16), error);
+        await assert.rejects(migratePostgres(databaseUrl.toString(), 17), error);
         assert.deepEqual((await client.query("SELECT version, checksum FROM hana_schema_migrations ORDER BY version")).rows, [...rows].sort((a, b) => a.version - b.version));
         assert.equal((await client.query("SELECT to_regclass('catalog_universe') AS catalog, to_regclass('commercial.checkout_intent') AS intent")).rows[0].catalog, null);
         assert.equal((await client.query("SELECT to_regclass('commercial.checkout_intent') AS intent")).rows[0].intent, null);
@@ -52,26 +52,68 @@ test("PostgreSQL disposable database proves fresh, invalid history, v15 failure 
       ], /history gap at 2/);
       await assertRejectedHistoryWithoutWrites([
         { version: 1, checksum: postgresMigrationChecksum(1) },
-        { version: 17, checksum: "unknown-version-checksum" },
-      ], /Unknown PostgreSQL migration version 17/);
+        { version: 18, checksum: "unknown-version-checksum" },
+      ], /Unknown PostgreSQL migration version 18/);
       await assertRejectedHistoryWithoutWrites([{ version: 1, checksum: "deliberately-divergent" }], /checksum mismatch at 1/);
 
       await client.query("DROP TABLE hana_schema_migrations");
-      assert.deepEqual(await migratePostgres(databaseUrl.toString(), 15), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
-      await client.query(`CREATE FUNCTION public.${functionName}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.version = 16 THEN RAISE EXCEPTION 'synthetic rollback assertion'; END IF; RETURN NEW; END $$`);
+      assert.deepEqual(await migratePostgres(databaseUrl.toString(), 16), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
+      await client.query(`INSERT INTO identity.accounts(id, status) VALUES ('00000000-0000-4000-8000-000000000401', 'active');
+        INSERT INTO commercial.pass_group(id, code, name, quantity_rule) VALUES ('00000000-0000-4000-8000-000000000402', 'SINGLE', 'Single Pass', 'one universe');
+        INSERT INTO commercial.offer_version(id, pass_group_id, revision, amount_minor, currency, billing_period, eligible_count, effective_from, state)
+          VALUES ('00000000-0000-4000-8000-000000000403', '00000000-0000-4000-8000-000000000402', 1, 990, 'BRL', 'month', 1, now(), 'published');
+        INSERT INTO catalog_universe(id, code, name, theme_key, visibility, status)
+          VALUES ('00000000-0000-4000-8000-000000000404', 'doramas', 'Doramas', 'doramas', 'public', 'active');
+        INSERT INTO commercial.offer_universe_eligibility(offer_version_id, universe_id, available)
+          VALUES ('00000000-0000-4000-8000-000000000403', '00000000-0000-4000-8000-000000000404', true);
+        INSERT INTO commercial.checkout_intent(id, account_id, offer_version_id, amount_minor, currency, order_key, provider, provider_context)
+          VALUES ('00000000-0000-4000-8000-000000000411', '00000000-0000-4000-8000-000000000401', '00000000-0000-4000-8000-000000000403', 990, 'BRL', 'legacy-order', 'mock', 'test');
+        INSERT INTO commercial.payment_inbox(id, checkout_intent_id, provider, provider_context, event_key, provider_payment_ref)
+          VALUES ('00000000-0000-4000-8000-000000000412', '00000000-0000-4000-8000-000000000411', 'mock', 'test', 'legacy-event', 'legacy-payment');`);
+      await client.query(`CREATE FUNCTION public.${functionName}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.version = 17 THEN RAISE EXCEPTION 'synthetic rollback assertion'; END IF; RETURN NEW; END $$`);
       await client.query(`CREATE TRIGGER ${triggerName} BEFORE INSERT ON hana_schema_migrations FOR EACH ROW EXECUTE FUNCTION public.${functionName}()`);
-      await assert.rejects(migratePostgres(databaseUrl.toString(), 16), /synthetic rollback assertion/);
-      const relationsAfterRollback = (await client.query("SELECT to_regclass('commercial.checkout_intent') AS intent, to_regclass('commercial.payment_inbox') AS inbox")).rows[0];
-      assert.equal(relationsAfterRollback.intent, null);
-      assert.equal(relationsAfterRollback.inbox, null);
-      assert.equal((await client.query("SELECT max(version) AS max_version FROM hana_schema_migrations")).rows[0].max_version, 15);
+      await assert.rejects(migratePostgres(databaseUrl.toString(), 17), /synthetic rollback assertion/);
+      assert.notEqual((await client.query("SELECT to_regclass('commercial.checkout_intent') AS intent")).rows[0].intent, null);
+      assert.equal((await client.query("SELECT count(*)::int AS count FROM information_schema.columns WHERE table_schema = 'commercial' AND table_name = 'checkout_intent' AND column_name = 'universe_id'")).rows[0].count, 0);
+      assert.equal((await client.query("SELECT max(version) AS max_version FROM hana_schema_migrations")).rows[0].max_version, 16);
 
       await client.query(`DROP TRIGGER IF EXISTS ${triggerName} ON hana_schema_migrations`);
       await client.query(`DROP FUNCTION IF EXISTS public.${functionName}()`);
+      assert.deepEqual(await migratePostgres(databaseUrl.toString(), 17), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]);
+      assert.deepEqual(await migratePostgres(databaseUrl.toString(), 17), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]);
       assert.deepEqual(await migratePostgres(databaseUrl.toString(), 16), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
-      assert.deepEqual(await migratePostgres(databaseUrl.toString(), 16), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
-      assert.deepEqual(await migratePostgres(databaseUrl.toString(), 15), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
-      assert.equal((await client.query("SELECT max(version) AS max_version FROM hana_schema_migrations")).rows[0].max_version, 16);
+      assert.equal((await client.query("SELECT max(version) AS max_version FROM hana_schema_migrations")).rows[0].max_version, 17);
+      const legacy = (await client.query("SELECT pi.confirmed_at, ci.confirmed_at AS order_confirmed_at, ci.universe_id, ci.period_starts_at, ci.period_ends_at FROM commercial.payment_inbox pi JOIN commercial.checkout_intent ci ON ci.id = pi.checkout_intent_id WHERE pi.id = '00000000-0000-4000-8000-000000000412'")).rows[0];
+      assert.deepEqual(legacy, { confirmed_at: null, order_confirmed_at: null, universe_id: null, period_starts_at: null, period_ends_at: null });
+      await assert.rejects(client.query(`INSERT INTO commercial.payment_transaction(id, checkout_intent_id, payment_inbox_id, account_id, provider, provider_context, provider_payment_ref, amount_minor, currency, confirmed_at)
+        VALUES ('00000000-0000-4000-8000-000000000420', '00000000-0000-4000-8000-000000000411', '00000000-0000-4000-8000-000000000412', '00000000-0000-4000-8000-000000000401', 'mock', 'test', 'legacy-payment', 990, 'BRL', '2026-12-17T12:00:00Z')`));
+      await client.query("UPDATE commercial.payment_inbox SET confirmed_at = '2026-12-17T12:00:00Z' WHERE id = '00000000-0000-4000-8000-000000000412'");
+      await assert.rejects(client.query(`INSERT INTO commercial.payment_inbox(id, checkout_intent_id, provider, provider_context, event_key, provider_payment_ref, confirmed_at)
+        VALUES ('00000000-0000-4000-8000-000000000413', '00000000-0000-4000-8000-000000000411', 'mock', 'test', 'second-event', 'second-payment', now())`));
+      await client.query("UPDATE commercial.checkout_intent SET universe_id = '00000000-0000-4000-8000-000000000404', confirmed_at = '2026-12-17T12:00:00Z', period_starts_at = '2026-12-17T12:00:00Z', period_ends_at = '2027-01-17T12:00:00Z' WHERE id = '00000000-0000-4000-8000-000000000411'");
+      await assert.rejects(client.query("UPDATE commercial.checkout_intent SET period_starts_at = confirmed_at + interval '1 second' WHERE id = '00000000-0000-4000-8000-000000000411'"));
+      await assert.rejects(client.query("UPDATE commercial.checkout_intent SET period_ends_at = period_starts_at WHERE id = '00000000-0000-4000-8000-000000000411'"));
+      await assert.rejects(client.query("UPDATE commercial.checkout_intent SET universe_id = '00000000-0000-4000-8000-000000000405' WHERE id = '00000000-0000-4000-8000-000000000411'"));
+      await client.query(`INSERT INTO commercial.payment_transaction(id, checkout_intent_id, payment_inbox_id, account_id, provider, provider_context, provider_payment_ref, amount_minor, currency, confirmed_at)
+        VALUES ('00000000-0000-4000-8000-000000000421', '00000000-0000-4000-8000-000000000411', '00000000-0000-4000-8000-000000000412', '00000000-0000-4000-8000-000000000401', 'mock', 'test', 'legacy-payment', 990, 'BRL', '2026-12-17T12:00:00Z')`);
+      await assert.rejects(client.query(`INSERT INTO commercial.payment_transaction(id, checkout_intent_id, payment_inbox_id, account_id, provider, provider_context, provider_payment_ref, amount_minor, currency, confirmed_at)
+        VALUES ('00000000-0000-4000-8000-000000000422', '00000000-0000-4000-8000-000000000411', '00000000-0000-4000-8000-000000000412', '00000000-0000-4000-8000-000000000401', 'mock', 'test', 'legacy-payment', 990, 'BRL', '2026-12-17T12:00:00Z')`));
+      await client.query(`INSERT INTO commercial.subscription(id, checkout_intent_id, payment_transaction_id, account_id, offer_version_id, universe_id, confirmed_at, period_starts_at, period_ends_at, state)
+        VALUES ('00000000-0000-4000-8000-000000000431', '00000000-0000-4000-8000-000000000411', '00000000-0000-4000-8000-000000000421', '00000000-0000-4000-8000-000000000401', '00000000-0000-4000-8000-000000000403', '00000000-0000-4000-8000-000000000404', '2026-12-17T12:00:00Z', '2026-12-17T12:00:00Z', '2027-01-17T12:00:00Z', 'active')`);
+      await assert.rejects(client.query(`INSERT INTO commercial.entitlement(id, subscription_id, account_id, universe_id, period_starts_at, period_ends_at, state)
+        VALUES ('00000000-0000-4000-8000-000000000441', '00000000-0000-4000-8000-000000000431', '00000000-0000-4000-8000-000000000401', '00000000-0000-4000-8000-000000000404', '2026-12-17T12:00:00Z', '2027-01-18T12:00:00Z', 'active')`));
+      await client.query(`INSERT INTO commercial.entitlement(id, subscription_id, account_id, universe_id, period_starts_at, period_ends_at, state)
+        VALUES ('00000000-0000-4000-8000-000000000442', '00000000-0000-4000-8000-000000000431', '00000000-0000-4000-8000-000000000401', '00000000-0000-4000-8000-000000000404', '2026-12-17T12:00:00Z', '2027-01-17T12:00:00Z', 'active')`);
+      await assert.rejects(client.query(`INSERT INTO commercial.entitlement(id, subscription_id, account_id, universe_id, period_starts_at, period_ends_at, state)
+        VALUES ('00000000-0000-4000-8000-000000000443', '00000000-0000-4000-8000-000000000431', '00000000-0000-4000-8000-000000000401', '00000000-0000-4000-8000-000000000404', '2026-12-17T12:00:00Z', '2027-01-17T12:00:00Z', 'active')`));
+      await client.query(`INSERT INTO commercial.payment_audit(id, idempotency_key, action, target_type, target_id)
+        VALUES ('00000000-0000-4000-8000-000000000451', 'apply:legacy-order', 'payment.applied', 'checkout', '00000000-0000-4000-8000-000000000411')`);
+      await assert.rejects(client.query(`INSERT INTO commercial.payment_audit(id, idempotency_key, action, target_type, target_id)
+        VALUES ('00000000-0000-4000-8000-000000000452', 'apply:legacy-order', 'payment.applied', 'checkout', '00000000-0000-4000-8000-000000000411')`));
+      await client.query(`INSERT INTO commercial.outbox(event_id, idempotency_key, aggregate_id, aggregate_type, event_type, schema_version, payload)
+        VALUES ('00000000-0000-4000-8000-000000000461', 'payment-applied:legacy-order', '00000000-0000-4000-8000-000000000411', 'checkout', 'payment.applied', 1, '{}'::jsonb)`);
+      await assert.rejects(client.query(`INSERT INTO commercial.outbox(event_id, idempotency_key, aggregate_id, aggregate_type, event_type, schema_version, payload)
+        VALUES ('00000000-0000-4000-8000-000000000462', 'payment-applied:legacy-order', '00000000-0000-4000-8000-000000000411', 'checkout', 'payment.applied', 1, '{}'::jsonb)`));
     } finally {
       await client.end();
     }
@@ -83,8 +125,8 @@ test("PostgreSQL disposable database proves fresh, invalid history, v15 failure 
 
 test("PostgreSQL fresh migration and repeat upgrade are idempotent", { skip: !process.env.DATABASE_URL }, async () => {
   assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!, 1), [1]);
-  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
-  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
+  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]);
+  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]);
 });
 
 test("PostgreSQL identity schema enforces verified active links and keeps credentials as digests", { skip: !process.env.DATABASE_URL }, async () => {
