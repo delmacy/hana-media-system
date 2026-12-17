@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {validate} from './validate-agent-packet.mjs';
-const p = {id:'EXAMPLE-A',sprint:'EXAMPLE',objective:'example only',baseRef:'origin/main',baseSha:'a'.repeat(40),skill:'hana-frontend-player',references:['AGENTS.md'],acceptance:['example'],tests:['example'],dependencies:[],writePaths:['apps/web/features/playback'],locks:['player'],ports:[3101],budget:{approval:'synthetic example',minutes:10,attempts:1,costLimit:'example'},status:'READY'};
+const p = {createPaths:[],id:'EXAMPLE-A',sprint:'EXAMPLE',objective:'example only',baseRef:'origin/main',baseSha:'a'.repeat(40),skill:'hana-frontend-player',references:['AGENTS.md'],acceptance:['example'],tests:['example'],dependencies:[],writePaths:['apps/web/features/playback'],locks:['player'],ports:[3101],budget:{approval:'synthetic example',minutes:10,attempts:1,costLimit:'example'},status:'READY'};
 test('valid packet',()=>assert.deepEqual(validate(p),[]));
 test('invalid base, unready, traversal, missing evidence',()=>assert.ok(validate({...p,baseSha:'main',status:'BACKLOG',writePaths:['../x'],dependencies:[{id:'a',status:'PENDING'}]}).length>=4));
 test('path parent, lock and port collisions',()=>assert.ok(validate(p,[{id:'B',writePaths:['apps/web/features'],locks:['PLAYER'],ports:[3101]}]).length>=4));
@@ -285,4 +285,69 @@ test('one sprint, two executors and two reserves at full capacity', () => {
     assert.equal(w.selectable.length,2-n);
   }
   assert.equal(routing.eligible(events,1,['Sprint 004']).selectable.length,0);
+});
+
+import { checkReport, checkDelivery, workerBrief } from './agent-handoff.mjs';
+
+const report = (base, head) => ({provenance:'worker_report',outcome:'succeeded',body:'HANA_GIT '+base+' '+head});
+test('new files require explicit permission within the existing write scope', () => {
+  const dir = 'packages/integrations/src', file = dir+'/payment-webhook.ts';
+  const job = {...packet('integration-gateways',[dir]),createPaths:[file]};
+  assert.deepEqual(validate(job),[]);
+  assert.match(workerBrief(job),/Crie .*payment-webhook\.ts/);
+  assert.match(workerBrief(job),/HANA_GIT/);
+  for (const paths of [undefined, 'file', [null], ['apps/api/src/checkout.ts'], [file,file.toUpperCase()],
+    [dir+'/../index.ts'], [dir+'/SKILL.md']]) assert.ok(validate({...job,createPaths:paths}).length);
+  assert.ok(validate({...job,writePaths:[dir+'/mock.ts']}).length);
+  assert.ok(validate({...job,readOnly:true}).length);
+  assert.ok(validate({...job,writePaths:[]}).length);
+  assert.deepEqual(validate({...job,writePaths:[],createPaths:undefined,readOnly:true}),[]);
+});
+
+test('a report needs exact base and head, including read-only reviews and inconsistent summaries', () => {
+  const base = p.baseSha, head = 'b'.repeat(40), wrong = head.slice(0,8)+'c'.repeat(32);
+  const good = report(base,head);
+  assert.deepEqual(checkReport(p,head,good),[]);
+  assert.deepEqual(checkReport(p,base,report(base,base)),[]);
+  for (const result of [null, {}, report(wrong,head), report(base,wrong), report(base,'main'),
+    report(base,head.slice(0,8)), {...good,outcome:'failed'}, {...good,body:'READY'},
+    {...good,subject:'READY '+wrong}, {...good,body:good.body+'\n'+good.body}])
+    assert.ok(checkReport(p,head,result).length);
+});
+
+test('Orca CLI validates new files against Git and a successful native result from stdin', () => {
+  const tmp = mkdtempSync(join(tmpdir(),'hana-brief-')), cwd = join(tmp,'repo');
+  const git = (...args) => execFileSync('git',args,{cwd,encoding:'utf8'}).trim();
+  const prefix = 'packages/integrations/src', old = prefix+'/mock.ts', file = prefix+'/payment-webhook.ts';
+  const put = (target,data) => writeFileSync(join(cwd,target),data);
+  const frozen = join(tmp,'packet.json'), active = join(tmp,'active.json');
+  const cli = (...args) => [join(root,'scripts/validate-agent-packet.mjs'),frozen,active,...args];
+  try {
+    mkdirSync(join(cwd,prefix),{recursive:true});
+    git('init','-q','--object-format=sha1');
+    git('config','user.name','Test'); git('config','user.email','test@example.invalid');
+    git('config','commit.gpgsign','false');
+    put(old,'base\n'); git('add','.'); git('commit','-qm','base');
+    const baseSha = git('rev-parse','HEAD');
+    const job = {...packet('integration-gateways',[prefix]),baseSha,createPaths:[file]};
+    writeFileSync(frozen, JSON.stringify(job)); writeFileSync(active,'[]');
+    const before = execFileSync(process.execPath,cli('--before'),{cwd,encoding:'utf8'});
+    assert.match(JSON.parse(before).brief,/payment-webhook\.ts/);
+    assert.ok(checkDelivery({...job,createPaths:[old]},'--before',null,cwd).errors.length);
+    assert.ok(checkDelivery({...job,writePaths:[file],createPaths:[]},'--before',null,cwd).errors.length);
+    put(file,'new\n');
+    assert.ok(checkDelivery(job,'--after',report(baseSha,baseSha),cwd).errors.length);
+    git('add','.'); git('commit','-qm','new');
+    const head = git('rev-parse','HEAD'), result = report(baseSha,head);
+    const opts = {cwd,encoding:'utf8',stdio:'pipe',input:JSON.stringify(result)};
+    const verified = execFileSync(process.execPath,cli('--after','-'),opts);
+    assert.equal(JSON.parse(verified).headSha,head);
+    assert.throws(()=>execFileSync(process.execPath,cli('--after'),opts));
+    assert.throws(()=>execFileSync(process.execPath,cli('--after','-'),{...opts,input:JSON.stringify(report(baseSha,baseSha))}));
+    assert.ok(checkDelivery({...job,createPaths:[]},'--after',result,cwd).errors.length);
+    assert.ok(checkDelivery({...job,createPaths:[file,prefix+'/missing.ts']},'--after',result,cwd).errors.length);
+    assert.ok(checkDelivery({...job,writePaths:[],createPaths:[]},'--after',result,cwd).errors.length);
+    put(old,'dirty\n');
+    assert.ok(checkDelivery(job,'--after',result,cwd).errors.length);
+  } finally { rmSync(tmp,{recursive:true,force:true}); }
 });
