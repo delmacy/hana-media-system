@@ -4,6 +4,8 @@
 
 Use o [painel local](SCOPE_DASHBOARD.html) para filtrar por área, escopo, estado ou texto. Use a [matriz Markdown](SCOPE_COMPARISON.md) para leitura no GitHub e comparação entre commits. Ambos são gerados do [snapshot JSON](scope-status.json), única fonte editável destes dois relatórios. Não precisam de servidor, Docker ou banco; abra o HTML diretamente no navegador. Nenhum dado externo é carregado; links de evidência levam ao GitHub somente quando acionados.
 
+A [reconciliação MVP-01](MVP_01_RECONCILIATION.md) separa rascunhos, dependências e critérios de aceite do produto já integrado.
+
 ## O que cada elemento responde
 
 | Elemento | Pergunta |
