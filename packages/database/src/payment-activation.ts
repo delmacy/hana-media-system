@@ -62,6 +62,7 @@ export async function applyVerifiedPayment(pool: Pool, input: ApplyVerifiedPayme
         [input.checkoutIntentId, input.inboxEventId],
       );
       if (!existing.rows[0]) throw new Error("Processed payment is missing its committed activation effects");
+      await client.query("COMMIT");
       return { checkoutIntentId: input.checkoutIntentId, ...existing.rows[0], alreadyApplied: true };
     }
     if (order.status !== "pending" || order.eventState !== "pending") throw new Error("Checkout or payment evidence is not pending");

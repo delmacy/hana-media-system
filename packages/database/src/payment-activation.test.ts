@@ -15,6 +15,42 @@ const proof = (universeId: string) => ({
   periodEndsAt: "2027-01-17T18:15:00.123456Z",
 });
 
+test("already-applied replay commits before releasing its pooled connection", async () => {
+  let inTransaction = false;
+  let releasedCleanly: boolean | undefined;
+  const client = {
+    async query(sql: string) {
+      if (sql === "BEGIN") {
+        inTransaction = true;
+        return { rows: [], rowCount: 0 };
+      }
+      if (sql === "COMMIT" || sql === "ROLLBACK") {
+        inTransaction = false;
+        return { rows: [], rowCount: 0 };
+      }
+      if (sql.includes("FROM commercial.checkout_intent ci")) {
+        return { rows: [{
+          checkoutIntentId: "checkout", provider: "synthetic-provider", providerContext: "ci:test",
+          status: "paid", eventProvider: "synthetic-provider", eventContext: "ci:test", eventState: "processed",
+        }], rowCount: 1 };
+      }
+      if (sql.includes("FROM commercial.payment_transaction payment")) {
+        return { rows: [{ paymentTransactionId: "payment", subscriptionId: "subscription", entitlementId: "entitlement" }], rowCount: 1 };
+      }
+      throw new Error(`Unexpected query in replay test: ${sql}`);
+    },
+    release() { releasedCleanly = !inTransaction; },
+  };
+  const pool = { connect: async () => client } as unknown as Pool;
+
+  const replay = await applyVerifiedPayment(pool, {
+    checkoutIntentId: randomUUID(), inboxEventId: randomUUID(),
+  });
+
+  assert.equal(replay.alreadyApplied, true);
+  assert.equal(releasedCleanly, true, "pooled connection must be released outside a transaction");
+});
+
 test("payment proof rejects timestamps without an exact UTC instant and invalid periods before database access", async () => {
   const noDatabase = {} as Pool;
   const base = {
@@ -112,9 +148,18 @@ test("PostgreSQL payment activation persists proof and atomically replays one se
     assert.equal(first.paymentTransactionId, concurrent.paymentTransactionId);
     const restartPool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
     try {
+      const restartClient = await restartPool.connect();
+      const restartBackendPid = (await restartClient.query<{ pid: number }>("SELECT pg_backend_pid() AS pid")).rows[0].pid;
+      restartClient.release();
       const replay = await applyVerifiedPayment(restartPool, { checkoutIntentId: intent.id, inboxEventId: event.id });
       assert.equal(replay.alreadyApplied, true);
       assert.equal(replay.subscriptionId, first.subscriptionId);
+      const backend = await pool.query<{ state: string; transactionFinished: boolean }>(
+        "SELECT state, xact_start IS NULL AS \"transactionFinished\" FROM pg_stat_activity WHERE pid = $1",
+        [restartBackendPid],
+      );
+      assert.deepEqual(backend.rows[0], { state: "idle", transactionFinished: true },
+        "replayed connection must return to the pool outside an open transaction");
     } finally {
       await restartPool.end();
     }
