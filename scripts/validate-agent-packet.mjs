@@ -1,3 +1,4 @@
+import { validateCreation, workerBrief, checkDelivery } from './agent-handoff.mjs';
 import routing from './hana-routing.cjs';
 import { permitted, validPath as pathOK, scopes, requiredLocks } from './agent-scopes.mjs';
 import { auditCheckout } from './audit-agent-checkout.mjs';
@@ -33,6 +34,7 @@ export function validate(packet, active=[]) {
   if(!arr(packet.ports) || !packet.ports.every(validPort) || new Set(packet.ports).size!==packet.ports.length) errors.push('ports must be unique integers in 3100-3399');
   if(!packet.budget || !text(packet.budget.approval) || !Number.isFinite(packet.budget.minutes) || packet.budget.minutes<=0 || !Number.isInteger(packet.budget.attempts) || packet.budget.attempts<1 || !text(packet.budget.costLimit)) errors.push('budget requires approval, minutes, attempts, costLimit');
   if (arr(packet.writePaths) && packet.writePaths.every(pathOK)) {
+    errors.push(...validateCreation(packet));
     for (const target of packet.writePaths) {
       if (!permitted(packet.skill, target)) errors.push('outside specialist scope: ' + target);
     }
@@ -54,13 +56,25 @@ export function validate(packet, active=[]) {
 }
 if (process.argv[1] && import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href) {
   try {
-    if(!process.argv[2] || !process.argv[3] || process.argv.length > 5) throw Error('usage: node scripts/validate-agent-packet.mjs <packet.json> <active-packets.json> [--before|--after]');
+    const phase=process.argv[4], source=process.argv[5];
+    if(!process.argv[2] || !process.argv[3] || process.argv.length > 6 ||
+       (phase !== undefined && !['--before','--after'].includes(phase)) ||
+       (phase === '--after' ? !source : source !== undefined))
+      throw Error('usage: node scripts/validate-agent-packet.mjs <packet.json> <active-packets.json> [--before | --after <result.json|->]');
     const read=p=>JSON.parse(fs.readFileSync(p,'utf8').replace(/^\uFEFF/,''));
     const packet=read(process.argv[2]);
     const errors=validate(packet,read(process.argv[3]));
-    const phase=process.argv[4];
+    let headSha;
     if (!errors.length && phase) errors.push(...auditCheckout(packet, phase));
+    if (!errors.length && phase) {
+      const result = phase === '--after' ? read(source === '-' ? 0 : source) : null;
+      const delivery = checkDelivery(packet,phase,result);
+      headSha = delivery.head;
+      errors.push(...delivery.errors);
+    }
     if(errors.length){console.error(JSON.stringify({ok:false,errors},null,2)); process.exitCode=1;}
-    else console.log(JSON.stringify({ok:true,task:packet.id,phase:phase || 'structure',note:'Confirm live inventory, approvals, intended behavior and test evidence separately.'}));
+    else console.log(JSON.stringify({ok:true,task:packet.id,phase:phase || 'structure',headSha,
+      brief:phase === '--before' ? workerBrief(packet) : undefined,
+      note:'Confirm live inventory, approvals, intended behavior and test evidence separately.'}));
   }catch(e){console.error(e.message);process.exitCode=1;}
 }
