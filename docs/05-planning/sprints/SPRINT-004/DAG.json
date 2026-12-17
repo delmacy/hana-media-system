@@ -4,8 +4,8 @@
   "milestone": 4,
   "analysisBase": "b8dd9048accd8b11b43efba11361fbad19762411",
   "scopeApproved": true,
-  "status": "PLANNING",
-  "budgetApproved": false,
+  "status": "AUTHORIZED",
+  "budgetApproved": true,
   "dispatch": false,
   "model": "gpt-6-luna",
   "estimatedAgentMinutes": 465,
@@ -304,5 +304,10 @@
       "status": "BLOCKED",
       "dispatch": false
     }
-  ]
+  ],
+  "approvedAgentMinutes": 465,
+  "releaseMode": "progressive",
+  "timeZone": "America/Sao_Paulo",
+  "storage": "UTC",
+  "approval": "PO em 17/12/2026 aprovou a execução progressiva da S004-v1, #128, até 465 minutos de agentes, uma tentativa por tarefa, somente Codex na assinatura existente. Calcular a vigência em America/Sao_Paulo e persistir os instantes em UTC."
 }
