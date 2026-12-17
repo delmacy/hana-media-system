@@ -55,7 +55,7 @@ export const scopes = new Map(Object.entries({
   'hana-qa': scope(['tests/e2e','tests/integration','tests/contract','apps/web/component-tests'],
     ['docs/05-planning/TESTING_STRATEGY.md','playwright.config.ts','apps/web/app/prototype-registry.test.ts']),
   'hana-product-manager': scope(['docs/05-planning/backlog'], ['docs/05-planning/DELIVERY_ROADMAP.md']),
-  'hana-sprint-planner': scope(['docs/05-planning/sprints'], ['docs/05-planning/IMPLEMENTATION_PLAN.md']),
+  'hana-project-manager': scope(['docs/05-planning/sprints'], ['docs/05-planning/IMPLEMENTATION_PLAN.md']),
   'hana-documentation-manager': scope(['docs/05-planning/metrics'], [
     'docs/05-planning/DOCUMENTATION_INDEX.md','docs/05-planning/REQUIREMENTS_TRACEABILITY.md',
     'docs/02-design/PROTOTYPE_REGISTRY.md','docs/02-design/FIGMA_REGISTRY.md',

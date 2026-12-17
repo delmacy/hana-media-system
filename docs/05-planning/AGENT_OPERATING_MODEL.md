@@ -4,11 +4,18 @@
 
 ## Ciclo iterativo
 
-1. Planejamento: PO aprova objetivo; PM e Architect refinam somente as fatias necessárias, levantam perguntas e dependências.
-2. Preparação: Context Manager reúne referências por SHA e IDs; Guardian verifica Definition of Ready.
-3. Sprint: Coordinator converte WPs em work packets, define owners e DAG, despacha workers Orca apenas quando dependências estão aceitas. Um executor por conjunto de arquivos compartilhados.
-4. Validação: executor testa; QA e Reviewer verificam conforme risco e GOV-001; CI e evidências são obrigatórios. Integração por PR pelo responsável autorizado.
-5. Revisão: comparar objetivo, entrega, riscos e decisões; atualizar snapshot de escopo quando apropriado; escolher próxima fatia. A duração do sprint e orçamento serão definidos pelo PO após piloto.
+1. O usuário e a interface de produto delimitam o cenário. O PdM compara a solicitação com os requisitos, a main e os testes no SHA consultado. Começa pela classe, biblioteca ou contrato relevante, explica qualquer expansão e devolve alternativas, conflitos e perguntas. Uma hipótese pode terminar sem alteração.
+2. O PO aprova a versão da entrega e suas exclusões. Só então o Project Manager (PjM) organiza a sprint, o orçamento e o grafo de dependências. Registra a origem, os pacotes, as arestas, os riscos, as decisões e as evidências no planejamento da sprint. Descobertas retornam para discussão.
+3. Context Manager prepara referências e Guardian verifica o pacote. O Engineering Coordinator (EC) confere o grafo, a autorização e o inventário, reserva recursos e despacha. No mesmo Run, usa os IDs nativos em `task-create --deps`. Entre Runs, o EC exige evidência aceita antes de liberar a tarefa dependente. A conclusão do executor, isoladamente, não comprova integração.
+4. QA e revisão seguem risco e GOV-001. Uma sprint ativa, dois executores, um servidor e quatro itens liberados no máximo, incluindo os ativos. Se houver conflito de escopo, dependências, capacidade ou orçamento, suspenda os itens afetados. Ao esgotar o escopo, pare. Não inicie outra sprint por conta própria.
+
+### Política de esforço no Orca
+
+A [política executável](../../scripts/hana-routing.cjs) escolhe o esforço por especialidade, complexidade e risco. O PjM justifica exceções no [pacote](WORK_PACKET_TEMPLATE.md). O EC passa o modelo e o esforço ao Codex e registra a escolha com a tarefa. O quadro não pode alterar esses parâmetros por texto livre.
+
+- Usar `gpt-6-luna` e o padrão do perfil quando não houver classificação. Complexidades `routine`, `standard`, `complex` e `critical` sugerem `low`, `medium`, `high` e `xhigh`, respectivamente.
+- Risco `sensitive` exige pelo menos `high`. Risco `critical` exige `xhigh`. Perfis com padrão alto ou superior conservam esse piso.
+- Uma segunda tentativa só pode ocorrer mediante nova validação, dentro do orçamento. Falha de raciocínio documentada pode aumentar um nível. Erros de ambiente não justificam aumento. A fila não retenta automaticamente. `max` fica fora do roteamento automático e exige decisão expressa do PO.
 
 A unidade de planejamento é a entrega verificável (WP ou fatia vertical); a unidade de execução é um work packet atômico. Não criar issue por cada linha de código. Particionar somente quando há contrato, verificação e ownership independentes. Dependências não prontas ficam BLOCKED.
 
@@ -17,7 +24,7 @@ A unidade de planejamento é a entrega verificável (WP ou fatia vertical); a un
 Aplicar a [matriz de especialidades e limites de escrita](SPECIALIST_BOUNDARIES.md) antes da distribuição e no aceite. Para esta configuração, use somente Codex.
 
 - `hana-product-manager`: AGT-002 Product Manager
-- `hana-sprint-planner`: AGT-005 Engineering Coordinator / planejamento de sprint
+- `hana-project-manager`: AGT-013 Project Manager
 - `hana-documentation-manager`: AGT-005 Engineering Coordinator / gestão documental
 - `hana-architect`: AGT-003 Software Architect
 - `hana-context-manager`: Cross-cutting context function supporting AGT-004/005
@@ -79,4 +86,4 @@ Follow [WORKTREE_POLICY.md](WORKTREE_POLICY.md) for host capacity, reservation, 
 
 ## Planejamento e evidências
 
-[Índice de planejamento](DOCUMENTATION_INDEX.md). O PM propõe prioridades. O planejador registra o plano e as dependências. O coordenador valida e despacha. A gestão documental mantém a rastreabilidade e o Guardian realiza a conferência independente, somente em leitura. Preparar uma sprint não autoriza sua execução.
+[Índice de planejamento](DOCUMENTATION_INDEX.md). O PdM propõe prioridades. O PjM registra o plano e as dependências. O coordenador valida e despacha. A gestão documental mantém a rastreabilidade e o Guardian realiza a conferência independente, somente em leitura. Preparar uma sprint não autoriza sua execução.

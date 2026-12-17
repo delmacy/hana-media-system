@@ -16,7 +16,7 @@ Repositório é SSOT de especificações, decisões, contratos, código e evidê
 | AGT-002 | Product Manager | investigar necessidade, questionar hipóteses, cenários, critérios de aceite, backlog | propõe; não aprova escopo |
 | AGT-003 | Software Architect | alternativas, contratos, fronteiras, ADRs, impactos técnicos | não muda decisão aprovada silenciosamente |
 | AGT-004 | Specification Guardian | verificar SSOT, IDs, rastreabilidade, conflitos, drift, dependências | sinaliza/bloqueia; não inventa regra nem dá aprovação humana |
-| AGT-005 | Engineering Coordinator | dividir fatias, dependências, ownership, fila, atribuição e integração | não contorna gate |
+| AGT-005 | Engineering Coordinator | verificar o DAG, reservar recursos, distribuir pacotes e coordenar a integração | não contorna gate |
 | AGT-006 | Frontend Engineer | UI, componentes, engines, acessibilidade, testes | respeita registry e contratos |
 | AGT-007 | Backend Engineer | casos de uso, API, domínio, worker, testes | não duplica regras de acesso |
 | AGT-008 | Data Engineer | SQL/grafo, migrations, projeções, índices, testes | respeita autoridades ADR-DATA-001 |
@@ -24,6 +24,7 @@ Repositório é SSOT de especificações, decisões, contratos, código e evidê
 | AGT-010 | Infrastructure Engineer | Compose, CI/CD, redes, scripts, backup | sem deploy produtivo não aprovado |
 | AGT-011 | QA Engineer | cenários positivos/negativos, regressão, evidência | não altera regra para passar teste |
 | AGT-012 | Code/Security Reviewer | revisar diff, invariantes, segurança, contratos e testes | independente do contexto de execução do autor; parecer não substitui aprovação humana |
+| AGT-013 | Project Manager | planejar entregas aprovadas, sprints, DAG, orçamento e capacidade | não aprova escopo nem despacha executores |
 
 Uma pessoa/modelo pode assumir múltiplos papéis em sessões distintas. Autor não aprova próprio PR. GitHub Actions é verificador determinístico, não agente decisor. Guardian pode emitir resultado BLOCKED por falha de requisito/teste e solicitar revisão; não tem poderes de merge/admin. Revisão independente é recomendada quando disponível, mas não bloqueia merge até o MVP (GOV-MAIN-001). Coordenação mínima: PO + PM/Architect + Guardian + executor; envolver revisor conforme risco e disponibilidade, sem multiplicar chamadas para tarefa trivial.
 
