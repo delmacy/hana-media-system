@@ -1,0 +1,308 @@
+{
+  "id": "S004-v1",
+  "issue": 128,
+  "milestone": 4,
+  "analysisBase": "b8dd9048accd8b11b43efba11361fbad19762411",
+  "scopeApproved": true,
+  "status": "PLANNING",
+  "budgetApproved": false,
+  "dispatch": false,
+  "model": "gpt-6-luna",
+  "estimatedAgentMinutes": 465,
+  "governanceMinutes": {
+    "projectManager": 20,
+    "specGuardian": 25,
+    "engineeringCoordinator": 20
+  },
+  "roots": [
+    "S003-v1"
+  ],
+  "evidence": "Entrega #120 e PRs #123 a #126 aceitas. Parecer PDM-S004-01 e decisão S004-v1.",
+  "nodes": [
+    {
+      "key": "S4-01",
+      "short": "Preparar o banco para a primeira ativação",
+      "role": "Dados relacionais",
+      "skill": "hana-data-relational",
+      "mins": 50,
+      "effort": "high",
+      "reasoning": {
+        "risk": "sensitive",
+        "reason": "Integridade do histórico de migrações"
+      },
+      "deps": [],
+      "locks": [
+        "migrations",
+        "commercial-schema"
+      ],
+      "ports": [],
+      "files": [
+        "packages/database/src/health.ts",
+        "packages/database/src/migrations.test.ts"
+      ],
+      "createPaths": [],
+      "readOnly": false,
+      "goal": "Reservar versão livre após conferir #109. Adicionar evidência da confirmação, período, vínculo oferta–universo e restrições de unicidade para os efeitos. Não reescrever v16.",
+      "test": "Banco vazio, upgrade v16, checksums e reaplicação. Entradas legadas sem prova permanecem sem concessão.",
+      "attempts": 1,
+      "baseSha": "b8dd9048accd8b11b43efba11361fbad19762411",
+      "status": "BLOCKED",
+      "dispatch": false
+    },
+    {
+      "key": "S4-02",
+      "short": "Autenticar o instante da confirmação simulada",
+      "role": "Integrações",
+      "skill": "hana-integration-gateways",
+      "mins": 25,
+      "effort": "high",
+      "reasoning": {
+        "risk": "sensitive",
+        "reason": "Autenticidade do instante financeiro"
+      },
+      "deps": [],
+      "locks": [
+        "mock-confirmation"
+      ],
+      "ports": [],
+      "files": [
+        "packages/integrations/src/payment-webhook.ts",
+        "packages/integrations/src/mock.ts",
+        "packages/integrations/src/mock.test.ts"
+      ],
+      "createPaths": [],
+      "readOnly": false,
+      "goal": "Expor o instante verificado no contrato do simulador, confrontando a notificação assinada com o recurso consultado. Manter o recebimento anterior compatível.",
+      "test": "Alteração, ausência ou divergência não fornecem prova válida. Reenvio idêntico conserva o instante original.",
+      "attempts": 1,
+      "baseSha": "b8dd9048accd8b11b43efba11361fbad19762411",
+      "status": "BLOCKED",
+      "dispatch": false
+    },
+    {
+      "key": "S4-03",
+      "short": "Calcular o primeiro período mensal",
+      "role": "Assinaturas",
+      "skill": "hana-backend-subscriptions",
+      "mins": 25,
+      "effort": "high",
+      "reasoning": {
+        "risk": "sensitive",
+        "reason": "Limites contratuais do período"
+      },
+      "deps": [],
+      "locks": [
+        "subscription-period"
+      ],
+      "ports": [],
+      "files": [
+        "apps/api/src/subscription-period.ts",
+        "apps/api/src/subscription-period.test.ts"
+      ],
+      "createPaths": [
+        "apps/api/src/subscription-period.ts",
+        "apps/api/src/subscription-period.test.ts"
+      ],
+      "readOnly": false,
+      "goal": "Função pura com fuso explícito. Início inclusivo na confirmação e fim exclusivo no mês seguinte, mesmo horário e ajuste ao último dia.",
+      "test": "Relógio fixo, 31/01 para 28 ou 29/02, dezembro para janeiro, limites exatos. Sem renovação, escrita ou carência.",
+      "attempts": 1,
+      "baseSha": "b8dd9048accd8b11b43efba11361fbad19762411",
+      "status": "BLOCKED",
+      "dispatch": false
+    },
+    {
+      "key": "S4-04",
+      "short": "Delimitar o direito comercial de Doramas",
+      "role": "Direitos de acesso",
+      "skill": "hana-backend-entitlements",
+      "mins": 25,
+      "effort": "high",
+      "reasoning": {
+        "risk": "sensitive",
+        "reason": "Isolamento da concessão"
+      },
+      "deps": [
+        "S4-03"
+      ],
+      "locks": [
+        "single-entitlement"
+      ],
+      "ports": [],
+      "files": [
+        "apps/api/src/entitlement-single.ts",
+        "apps/api/src/entitlement-single.test.ts"
+      ],
+      "createPaths": [
+        "apps/api/src/entitlement-single.ts",
+        "apps/api/src/entitlement-single.test.ts"
+      ],
+      "readOnly": false,
+      "goal": "Função pura de elegibilidade vinculada à conta, à oferta contratada, ao universo e ao período. Sem conceder autorização de mídia.",
+      "test": "Negar outra conta, outro universo, oferta ambígua e instantes fora do período. Aceitar início e último instante válido.",
+      "attempts": 1,
+      "baseSha": "b8dd9048accd8b11b43efba11361fbad19762411",
+      "status": "BLOCKED",
+      "dispatch": false
+    },
+    {
+      "key": "S4-05",
+      "short": "Aplicar todos os efeitos em uma transação",
+      "role": "Dados relacionais",
+      "skill": "hana-data-relational",
+      "mins": 80,
+      "effort": "xhigh",
+      "reasoning": {
+        "risk": "critical",
+        "reason": "Atomicidade do pagamento e do benefício"
+      },
+      "deps": [
+        "S4-01"
+      ],
+      "locks": [
+        "commercial-schema",
+        "payment-activation"
+      ],
+      "ports": [],
+      "files": [
+        "packages/database/src/payment-inbox.ts",
+        "packages/database/src/payment-inbox.test.ts",
+        "packages/database/src/payment-activation.ts",
+        "packages/database/src/payment-activation.test.ts",
+        "packages/database/src/index.ts"
+      ],
+      "createPaths": [
+        "packages/database/src/payment-activation.ts",
+        "packages/database/src/payment-activation.test.ts"
+      ],
+      "readOnly": false,
+      "goal": "Persistir a prova verificada na entrada. Em transação única de aplicação, bloquear e reconferir pedido e evidência. Gravar pagamento, assinatura, concessão, auditoria e outbox, marcar pedido pago e evento processado. Exportar a operação.",
+      "test": "Falha pré-commit reverte o conjunto, preservando a entrada. Reinício, concorrência e replay pós-commit não duplicam efeitos nem alteram vigência. Referência conflitante não gera segunda ativação.",
+      "attempts": 1,
+      "baseSha": "b8dd9048accd8b11b43efba11361fbad19762411",
+      "status": "BLOCKED",
+      "dispatch": false
+    },
+    {
+      "key": "S4-06",
+      "short": "Ligar a confirmação à ativação recuperável",
+      "role": "Pagamentos",
+      "skill": "hana-backend-payments",
+      "mins": 60,
+      "effort": "high",
+      "reasoning": {
+        "risk": "sensitive",
+        "reason": "Vínculo financeiro à conta"
+      },
+      "deps": [
+        "S4-02",
+        "S4-03",
+        "S4-04",
+        "S4-05"
+      ],
+      "locks": [
+        "payment-activation"
+      ],
+      "ports": [],
+      "files": [
+        "apps/api/src/payment-inbox.ts",
+        "apps/api/src/payment-inbox.test.ts",
+        "apps/api/src/payment-activation.ts",
+        "apps/api/src/payment-activation.test.ts"
+      ],
+      "createPaths": [
+        "apps/api/src/payment-activation.ts",
+        "apps/api/src/payment-activation.test.ts"
+      ],
+      "readOnly": false,
+      "goal": "Revalidar conta, oferta, universo, contexto, pedido, valor e moeda. Conservar a entrada durável, recuperar sua prova após reinício e usar as regras puras e a operação única. Somente teste interno.",
+      "test": "Confirmar resultado só após commit. Provar evento falso, legado, pagamento divergente, oferta alterada, assinatura preexistente, concorrência e retomada com relógio controlado.",
+      "attempts": 1,
+      "baseSha": "b8dd9048accd8b11b43efba11361fbad19762411",
+      "status": "BLOCKED",
+      "dispatch": false
+    },
+    {
+      "key": "S4-07",
+      "short": "Comprovar o fluxo completo em PostgreSQL",
+      "role": "QA",
+      "skill": "hana-qa",
+      "mins": 70,
+      "effort": "high",
+      "reasoning": {
+        "risk": "sensitive",
+        "reason": "Cobertura de falhas financeiras"
+      },
+      "deps": [
+        "S4-06"
+      ],
+      "locks": [
+        "commercial-schema",
+        "payment-activation"
+      ],
+      "ports": [],
+      "files": [],
+      "createPaths": [],
+      "readOnly": true,
+      "goal": "Auditoria independente somente leitura no SHA integrado. Executar ou verificar testes reais dos proprietários dos módulos no CI, sem editar código ou testes.",
+      "test": "Mapear os seis critérios do escopo a evidências, incluindo falhas, reenvio em novo processo, concorrência, fevereiro, conta e universo. Bloquear se faltar prova ou houver teste essencial ignorado.",
+      "attempts": 1,
+      "baseSha": "b8dd9048accd8b11b43efba11361fbad19762411",
+      "status": "BLOCKED",
+      "dispatch": false
+    },
+    {
+      "key": "S4-08",
+      "short": "Revisar isolamento e consistência financeira",
+      "role": "Revisão de segurança",
+      "skill": "hana-code-security-review",
+      "mins": 35,
+      "effort": "xhigh",
+      "reasoning": {
+        "risk": "sensitive",
+        "reason": "Risco de acesso indevido"
+      },
+      "deps": [
+        "S4-06"
+      ],
+      "locks": [],
+      "ports": [],
+      "files": [],
+      "createPaths": [],
+      "readOnly": true,
+      "goal": "Examinar o mesmo SHA do QA, integridade da prova e autorização por conta. Revisão somente leitura.",
+      "test": "Verificar replay e corridas, restrições SQL, isolamento do mock e ausência de dados reais. Achados impeditivos voltam para decisão.",
+      "attempts": 1,
+      "baseSha": "b8dd9048accd8b11b43efba11361fbad19762411",
+      "status": "BLOCKED",
+      "dispatch": false
+    },
+    {
+      "key": "S4-09",
+      "short": "Conferir as evidências de encerramento",
+      "role": "Coordenação",
+      "skill": "hana-engineering-coordinator",
+      "mins": 30,
+      "effort": "medium",
+      "reasoning": {
+        "risk": "normal",
+        "reason": "Conferência final de evidências"
+      },
+      "deps": [
+        "S4-07",
+        "S4-08"
+      ],
+      "locks": [],
+      "ports": [],
+      "files": [],
+      "createPaths": [],
+      "readOnly": true,
+      "goal": "Consolidar dependências aceitas, revisões, PRs, checks e saldo em parecer de entrega somente leitura.",
+      "test": "Exigir checks obrigatórios e links verdes no SHA de cada PR e da main, evidência de QA e revisão sem bloqueio. Não encerrar o marco comercial inteiro.",
+      "attempts": 1,
+      "baseSha": "b8dd9048accd8b11b43efba11361fbad19762411",
+      "status": "BLOCKED",
+      "dispatch": false
+    }
+  ]
+}
