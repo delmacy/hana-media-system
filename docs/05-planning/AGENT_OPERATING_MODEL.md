@@ -14,6 +14,8 @@ A unidade de planejamento é a entrega verificável (WP ou fatia vertical); a un
 
 ## Skills e roteamento
 
+Aplicar a [matriz de especialidades e limites de escrita](SPECIALIST_BOUNDARIES.md) antes da distribuição e no aceite. Para esta configuração, use somente Codex.
+
 - `hana-sprint-planner`: AGT-002 Product Manager / planejamento de sprint
 - `hana-architect`: AGT-003 Software Architect
 - `hana-context-manager`: Cross-cutting context function supporting AGT-004/005
@@ -23,14 +25,28 @@ A unidade de planejamento é a entrega verificável (WP ou fatia vertical); a un
 - `hana-frontend-components`: AGT-006 Frontend Engineer / component system
 - `hana-frontend-journeys`: AGT-006 Frontend Engineer / page composition
 - `hana-backend-api`: AGT-007 Backend Engineer / API and use cases
-- `hana-backend-identity-commerce`: AGT-007 Backend Engineer / identity, finance and entitlements
+- `hana-backend-identity`: AGT-007 Backend Engineer / identity and authentication
+- `hana-backend-authorization`: AGT-007 Backend Engineer / permissions and administrative access
+- `hana-backend-commerce`: AGT-007 Backend Engineer / offers and pricing
+- `hana-backend-subscriptions`: AGT-007 Backend Engineer / subscription lifecycle
+- `hana-backend-payments`: AGT-007 Backend Engineer / financial processing
+- `hana-backend-entitlements`: AGT-007 Backend Engineer / content entitlements
 - `hana-integration-gateways`: AGT-009 Integration Engineer / gateways and external adapters
 - `hana-data-relational`: AGT-008 Data Engineer / PostgreSQL
 - `hana-data-graph`: AGT-008 Data Engineer / Neo4j and catalog graph
 - `hana-worker-pipelines`: AGT-007/009 Worker and async pipeline specialist
-- `hana-infrastructure`: AGT-010 Infrastructure Engineer
+- `hana-infrastructure`: AGT-010 Infrastructure Engineer / InfraOps
 - `hana-qa`: AGT-011 QA Engineer
 - `hana-code-security-review`: AGT-012 Code/Security Reviewer
+- `hana-frontend-primitives`: AGT-006 Frontend Engineer / primitives
+- `hana-frontend-design-system`: AGT-006 Frontend Engineer / design tokens
+- `hana-frontend-state`: AGT-006 Frontend Engineer / state
+- `hana-frontend-api`: AGT-006 Frontend Engineer / API client
+- `hana-frontend-interactions`: AGT-006 Frontend Engineer / interactions
+- `hana-frontend-visual-qa`: AGT-011 QA Engineer / visual regression
+- `hana-devops`: AGT-010 Infrastructure Engineer / DevOps
+- `hana-observability`: AGT-010 Infrastructure Engineer / observability
+- `hana-recovery`: AGT-010 Infrastructure Engineer / backup and recovery
 
 No Orca deste host, usar exclusivamente Codex nas novas sessões do HANA por decisão do PO. Se a cota acabar, registrar o bloqueio sem trocar de provedor. Especialidade não equivale a modelo nem a agente permanente. Não enviar a todos os especialistas a mesma tarefa; evitar duplicação de contexto. Começar com até dois workers simultâneos no host local; ajustar após medir recursos e custo por entrega aceita.
 

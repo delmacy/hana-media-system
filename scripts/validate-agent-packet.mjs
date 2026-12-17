@@ -1,3 +1,5 @@
+import { permitted, validPath as pathOK, scopes, requiredLocks } from './agent-scopes.mjs';
+import { auditCheckout } from './audit-agent-checkout.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -7,7 +9,6 @@ const roster = new Set(fs.readdirSync(skillRoot).filter(name => /^hana-[a-z0-9-]
 const REQUIRED = ['id','sprint','objective','baseRef','baseSha','skill','references','acceptance','tests','dependencies','writePaths','locks','ports','budget'];
 const text = x => typeof x === 'string' && x.trim().length > 0;
 const arr = x => Array.isArray(x);
-const pathOK = p => text(p) && !p.includes('\\') && !p.startsWith('/') && !/[:*?\[\]]/.test(p) && p.split('/').every(x => x && x !== '.' && x !== '..' && x.toLowerCase() !== '.git' && !/[. ]$/.test(x)) && p.toLowerCase()!=='.git' && !p.toLowerCase().startsWith('.git/');
 const overlap = (a,b) => { a=a.toLowerCase(); b=b.toLowerCase(); return a===b || a.startsWith(b+'/') || b.startsWith(a+'/'); };
 const validPort = p => Number.isInteger(p) && p>=3100 && p<=3399;
 export function validate(packet, active=[]) {
@@ -29,6 +30,15 @@ export function validate(packet, active=[]) {
   if(!arr(packet.locks) || !packet.locks.every(text)) errors.push('locks must be text array');
   if(!arr(packet.ports) || !packet.ports.every(validPort) || new Set(packet.ports).size!==packet.ports.length) errors.push('ports must be unique integers in 3100-3399');
   if(!packet.budget || !text(packet.budget.approval) || !Number.isFinite(packet.budget.minutes) || packet.budget.minutes<=0 || !Number.isInteger(packet.budget.attempts) || packet.budget.attempts<1 || !text(packet.budget.costLimit)) errors.push('budget requires approval, minutes, attempts, costLimit');
+  if (arr(packet.writePaths) && packet.writePaths.every(pathOK)) {
+    for (const target of packet.writePaths) {
+      if (!permitted(packet.skill, target)) errors.push('outside specialist scope: ' + target);
+    }
+    const locks = Array.isArray(packet.locks) ? packet.locks.filter(text).map(l=>l.toLowerCase()) : [];
+    for (const lock of requiredLocks(packet.writePaths)) {
+      if (!locks.includes(lock)) errors.push('missing lock: ' + lock);
+    }
+  }
   if(active.length>=2) errors.push('pilot worker capacity reached');
   for(const a of active){
     if(!a || !text(a.id) || !arr(a.writePaths) || !a.writePaths.every(pathOK) || !arr(a.locks) || !a.locks.every(text) || !arr(a.ports) || !a.ports.every(validPort)){errors.push('invalid active packet; reconcile inventory'); continue;}
@@ -42,11 +52,13 @@ export function validate(packet, active=[]) {
 }
 if (process.argv[1] && import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href) {
   try {
-    if(!process.argv[2] || !process.argv[3]) throw Error('usage: node scripts/validate-agent-packet.mjs <packet.json> <active-packets.json>');
+    if(!process.argv[2] || !process.argv[3] || process.argv.length > 5) throw Error('usage: node scripts/validate-agent-packet.mjs <packet.json> <active-packets.json> [--before|--after]');
     const read=p=>JSON.parse(fs.readFileSync(p,'utf8').replace(/^\uFEFF/,''));
     const packet=read(process.argv[2]);
     const errors=validate(packet,read(process.argv[3]));
+    const phase=process.argv[4];
+    if (!errors.length && phase) errors.push(...auditCheckout(packet, phase));
     if(errors.length){console.error(JSON.stringify({ok:false,errors},null,2)); process.exitCode=1;}
-    else console.log(JSON.stringify({ok:true,task:packet.id,note:'Structural validation only; confirm actual Orca inventory, SHA and approvals.'}));
+    else console.log(JSON.stringify({ok:true,task:packet.id,phase:phase || 'structure',note:'Confirm live inventory, approvals, intended behavior and test evidence separately.'}));
   }catch(e){console.error(e.message);process.exitCode=1;}
 }
