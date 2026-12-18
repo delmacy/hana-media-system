@@ -10,7 +10,7 @@ export type { CheckoutIntent, CheckoutIntentInput } from "./checkout-intent.js";
 export { getPendingPayment, recordPendingPayment } from "./payment-inbox.js";
 export type { PendingPayment, PendingPaymentInput, VerifiedPaymentProof } from "./payment-inbox.js";
 export { applyVerifiedPayment } from "./payment-activation.js";
-export type { AppliedPayment, ApplyVerifiedPaymentInput } from "./payment-activation.js";
+export type { AppliedPayment, ApplyVerifiedPaymentInput, PaymentActivationContract, PaymentActivationRule } from "./payment-activation.js";
 export { applyCatalogEventToSql, saveCatalogSnapshot } from "./catalog-projection.js";
 export { authorEpisodeRights, createPublicationPlan, isEpisodePublishedAndRightsValid, publishProgressiveEpisode, revokeEpisodeRights } from "./content-publication.js";
 export { consumeAuthChallenge, createAuthChallenge } from "./identity-challenges.js";

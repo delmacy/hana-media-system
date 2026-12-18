@@ -14,6 +14,79 @@ const proof = (universeId: string) => ({
   periodStartsAt: confirmedAt,
   periodEndsAt: "2027-01-17T18:15:00.123456Z",
 });
+const allowContract = () => true;
+
+test("API rule veto and unexpected returns roll back before any effect for either BEGIN spelling", async () => {
+  const checkoutIntentId = randomUUID();
+  const inboxEventId = randomUUID();
+  const transactionCommands: string[] = [];
+  const contractRow = {
+    checkoutIntentId, accountId: randomUUID(), accountStatus: "active", orderKey: "synthetic-order-test",
+    offerVersionId: randomUUID(), amountMinor: "990", offerAmountMinor: "990", currency: "BRL", offerCurrency: "BRL",
+    provider: "mock", providerContext: "ci:test", status: "pending", billingPeriod: "single-pass", offerState: "test",
+    universeId: randomUUID(), confirmedAt, periodStartsAt: confirmedAt, periodEndsAt: "2027-01-17T18:15:00.123456Z",
+    eventId: inboxEventId, eventProvider: "mock", eventContext: "ci:test", providerPaymentRef: "synthetic-ref",
+    eventState: "pending", eventConfirmedAt: confirmedAt, eligibilityAvailable: true, universeCode: "doramas",
+    eligibleUniverseIds: [], offerVersionCandidates: [],
+  };
+
+  for (const beginCommand of ["BEGIN", "BEGIN TRANSACTION"]) {
+    let inTransaction = false;
+    let releasedCleanly: boolean | undefined;
+    const statements: string[] = [];
+    const client = {
+      async query(sql: string) {
+        const command = sql === "BEGIN" ? beginCommand : sql;
+        statements.push(command);
+        if (command === "BEGIN" || command === "BEGIN TRANSACTION") {
+          inTransaction = true;
+          transactionCommands.push(command);
+          return { rows: [], rowCount: 0 };
+        }
+        if (command === "COMMIT" || command === "ROLLBACK") {
+          inTransaction = false;
+          return { rows: [], rowCount: 0 };
+        }
+        if (command.startsWith("LOCK TABLE ")) return { rows: [], rowCount: 0 };
+        if (command.includes("FROM commercial.checkout_intent ci")) return { rows: [contractRow], rowCount: 1 };
+        throw new Error(`Unexpected query in veto test: ${command}`);
+      },
+      release() { releasedCleanly = !inTransaction; },
+    };
+    const pool = { connect: async () => client } as unknown as Pool;
+
+    for (const rule of [
+      () => false,
+      () => ({ approved: true }) as never,
+      () => Promise.resolve(true) as never,
+    ]) {
+      const start = statements.length;
+      await assert.rejects(
+        applyVerifiedPayment(pool, { checkoutIntentId, inboxEventId }, rule),
+        /rejected by the API activation rule/,
+      );
+      const attempt = statements.slice(start);
+      const lockIndex = attempt.indexOf("LOCK TABLE commercial.offer_version, commercial.offer_universe_eligibility, catalog_universe IN SHARE MODE");
+      const trustedReadIndex = attempt.findIndex((sql) => sql.includes("FROM commercial.checkout_intent ci"));
+      assert.ok(lockIndex >= 0 && lockIndex < trustedReadIndex, "trusted contract must be read after locking commercial sources");
+      assert.equal(attempt.includes("COMMIT"), false, "veto must not commit");
+      assert.equal(attempt.includes("ROLLBACK"), true, "veto must roll back");
+      assert.equal(attempt.some((sql) => sql.startsWith("INSERT ")), false, "veto must precede all effect writes");
+      assert.equal(releasedCleanly, true, "connection must be released outside a transaction");
+    }
+  }
+  assert.deepEqual(transactionCommands, ["BEGIN", "BEGIN", "BEGIN", "BEGIN TRANSACTION", "BEGIN TRANSACTION", "BEGIN TRANSACTION"]);
+});
+
+test("activation refuses a missing rule before acquiring a connection", async () => {
+  let connects = 0;
+  const pool = { connect: async () => { connects += 1; throw new Error("must not connect"); } } as unknown as Pool;
+  await assert.rejects(
+    applyVerifiedPayment(pool, { checkoutIntentId: randomUUID(), inboxEventId: randomUUID() }, undefined as never),
+    /activation rule is required/,
+  );
+  assert.equal(connects, 0);
+});
 
 test("already-applied replay commits before releasing its pooled connection", async () => {
   let inTransaction = false;
@@ -28,6 +101,7 @@ test("already-applied replay commits before releasing its pooled connection", as
         inTransaction = false;
         return { rows: [], rowCount: 0 };
       }
+      if (sql.startsWith("LOCK TABLE ")) return { rows: [], rowCount: 0 };
       if (sql.includes("FROM commercial.checkout_intent ci")) {
         return { rows: [{
           checkoutIntentId: "checkout", provider: "synthetic-provider", providerContext: "ci:test",
@@ -45,7 +119,7 @@ test("already-applied replay commits before releasing its pooled connection", as
 
   const replay = await applyVerifiedPayment(pool, {
     checkoutIntentId: randomUUID(), inboxEventId: randomUUID(),
-  });
+  }, allowContract);
 
   assert.equal(replay.alreadyApplied, true);
   assert.equal(releasedCleanly, true, "pooled connection must be released outside a transaction");
@@ -124,7 +198,7 @@ test("PostgreSQL payment activation persists proof and atomically replays one se
       BEGIN RAISE EXCEPTION 'synthetic activation rollback'; END $$`);
     await pool.query(`CREATE TRIGGER ${triggerName} BEFORE INSERT ON commercial.payment_audit
       FOR EACH ROW EXECUTE FUNCTION public.${functionName}()`);
-    await assert.rejects(applyVerifiedPayment(pool, { checkoutIntentId: intent.id, inboxEventId: event.id }), /synthetic activation rollback/);
+    await assert.rejects(applyVerifiedPayment(pool, { checkoutIntentId: intent.id, inboxEventId: event.id }, allowContract), /synthetic activation rollback/);
     const afterRollback = await pool.query(`SELECT ci.status, pi.state, pi.confirmed_at,
       (SELECT count(*)::int FROM commercial.payment_transaction WHERE checkout_intent_id = ci.id) AS payments,
       (SELECT count(*)::int FROM commercial.subscription WHERE checkout_intent_id = ci.id) AS subscriptions,
@@ -140,8 +214,8 @@ test("PostgreSQL payment activation persists proof and atomically replays one se
     await pool.query(`DROP FUNCTION public.${functionName}()`);
 
     const [first, concurrent] = await Promise.all([
-      applyVerifiedPayment(pool, { checkoutIntentId: intent.id, inboxEventId: event.id }),
-      applyVerifiedPayment(pool, { checkoutIntentId: intent.id, inboxEventId: event.id }),
+      applyVerifiedPayment(pool, { checkoutIntentId: intent.id, inboxEventId: event.id }, allowContract),
+      applyVerifiedPayment(pool, { checkoutIntentId: intent.id, inboxEventId: event.id }, allowContract),
     ]);
     assert.equal([first, concurrent].filter((applied) => !applied.alreadyApplied).length, 1);
     assert.equal([first, concurrent].filter((applied) => applied.alreadyApplied).length, 1);
@@ -151,7 +225,7 @@ test("PostgreSQL payment activation persists proof and atomically replays one se
       const restartClient = await restartPool.connect();
       const restartBackendPid = (await restartClient.query<{ pid: number }>("SELECT pg_backend_pid() AS pid")).rows[0].pid;
       restartClient.release();
-      const replay = await applyVerifiedPayment(restartPool, { checkoutIntentId: intent.id, inboxEventId: event.id });
+      const replay = await applyVerifiedPayment(restartPool, { checkoutIntentId: intent.id, inboxEventId: event.id }, allowContract);
       assert.equal(replay.alreadyApplied, true);
       assert.equal(replay.subscriptionId, first.subscriptionId);
       const backend = await pool.query<{ state: string; transactionFinished: boolean }>(
@@ -184,13 +258,13 @@ test("PostgreSQL payment activation persists proof and atomically replays one se
       checkoutIntentId: legacyOrder.id, provider, providerContext: context,
       eventKey: `synthetic-event-legacy-${suffix}`, providerPaymentRef: `synthetic-ref-legacy-${suffix}`,
     });
-    await assert.rejects(applyVerifiedPayment(pool, { checkoutIntentId: legacyOrder.id, inboxEventId: legacyEvent.id }), /legacy|complete verified contract/);
+    await assert.rejects(applyVerifiedPayment(pool, { checkoutIntentId: legacyOrder.id, inboxEventId: legacyEvent.id }, allowContract), /legacy|complete verified contract/);
     const activeOrder = await createOrder(`${orderKey}-active`, `synthetic-intent-active-${suffix}`);
     const activeEvent = await recordPendingPayment(pool, {
       checkoutIntentId: activeOrder.id, provider, providerContext: context,
       eventKey: `synthetic-event-active-${suffix}`, providerPaymentRef: `synthetic-ref-active-${suffix}`, proof: proof(ids.universe),
     });
-    await assert.rejects(applyVerifiedPayment(pool, { checkoutIntentId: activeOrder.id, inboxEventId: activeEvent.id }), /active subscription/);
+    await assert.rejects(applyVerifiedPayment(pool, { checkoutIntentId: activeOrder.id, inboxEventId: activeEvent.id }, allowContract), /active subscription/);
     assert.equal((await pool.query("SELECT count(*)::int AS count FROM commercial.subscription WHERE account_id = $1", [ids.account])).rows[0].count, 1);
   } finally {
     await pool.query("DROP TRIGGER IF EXISTS " + triggerName + " ON commercial.payment_audit");

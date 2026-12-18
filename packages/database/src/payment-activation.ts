@@ -15,22 +15,66 @@ export type AppliedPayment = {
   readonly alreadyApplied: boolean;
 };
 
+/** PostgreSQL facts supplied to the API's pure payment eligibility rule. */
+export type PaymentActivationContract = {
+  readonly accountId: string;
+  readonly accountStatus: string;
+  readonly orderKey: string;
+  readonly orderProvider: string;
+  readonly orderContext: string;
+  readonly orderAmountMinor: string;
+  readonly orderCurrency: string;
+  readonly orderStatus: string;
+  readonly offerVersionId: string;
+  readonly amountMinor: string;
+  readonly currency: string;
+  readonly billingPeriod: string;
+  readonly offerState: string;
+  readonly universeId: string | null;
+  readonly universeCode: string | null;
+  readonly eligibleUniverseIds: readonly string[];
+  readonly offerVersionCandidates: readonly string[];
+  readonly confirmedAt: string | null;
+  readonly periodStartsAt: string | null;
+  readonly periodEndsAt: string | null;
+  readonly eventConfirmedAt: string | null;
+  readonly eventProvider: string;
+  readonly eventContext: string;
+  readonly eventState: string;
+};
+
+/** Must be synchronous and side-effect free; false vetoes activation inside the SQL transaction. */
+export type PaymentActivationRule = (contract: Readonly<PaymentActivationContract>) => boolean;
+
 /** Applies a previously verified, durably recorded payment and all access effects atomically. */
-export async function applyVerifiedPayment(pool: Pool, input: ApplyVerifiedPaymentInput): Promise<AppliedPayment> {
+export async function applyVerifiedPayment(
+  pool: Pool,
+  input: ApplyVerifiedPaymentInput,
+  validateContract: PaymentActivationRule,
+): Promise<AppliedPayment> {
+  if (typeof validateContract !== "function") throw new TypeError("A payment activation rule is required");
   parseHanaId(input.checkoutIntentId);
   parseHanaId(input.inboxEventId);
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+    // Freeze commercial facts before loading them so an offer edit cannot race validation.
+    await client.query("LOCK TABLE commercial.offer_version, commercial.offer_universe_eligibility, catalog_universe IN SHARE MODE");
     const result = await client.query<{
       checkoutIntentId: string; accountId: string; offerVersionId: string; amountMinor: string; currency: string;
+      offerAmountMinor: string; offerCurrency: string;
       provider: string; providerContext: string; status: string; universeId: string | null; confirmedAt: string | null;
       periodStartsAt: string | null; periodEndsAt: string | null; eventId: string; eventProvider: string;
       eventContext: string; providerPaymentRef: string; eventState: string; eventConfirmedAt: string | null;
       eligibilityAvailable: boolean | null; universeCode: string | null;
+      accountStatus: string; orderKey: string; billingPeriod: string; offerState: string;
+      eligibleUniverseIds: string[]; offerVersionCandidates: string[];
     }>(
-      `SELECT ci.id AS "checkoutIntentId", ci.account_id AS "accountId", ci.offer_version_id AS "offerVersionId",
+      `SELECT ci.id AS "checkoutIntentId", ci.account_id AS "accountId", account.status AS "accountStatus",
+         ci.order_key AS "orderKey", ci.offer_version_id AS "offerVersionId",
          ci.amount_minor AS "amountMinor", ci.currency, ci.provider, ci.provider_context AS "providerContext", ci.status,
+         offer.amount_minor AS "offerAmountMinor", offer.currency AS "offerCurrency",
+         offer.billing_period AS "billingPeriod", offer.state AS "offerState",
          ci.universe_id AS "universeId",
          to_char(ci.confirmed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "confirmedAt",
          to_char(ci.period_starts_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "periodStartsAt",
@@ -39,19 +83,59 @@ export async function applyVerifiedPayment(pool: Pool, input: ApplyVerifiedPayme
          pi.provider_context AS "eventContext", pi.provider_payment_ref AS "providerPaymentRef", pi.state AS "eventState",
          to_char(pi.confirmed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "eventConfirmedAt",
          eligibility.available AS "eligibilityAvailable", universe.code AS "universeCode"
+         , ARRAY(SELECT eligible.universe_id::text FROM commercial.offer_universe_eligibility eligible
+           WHERE eligible.offer_version_id = offer.id AND eligible.available ORDER BY eligible.universe_id) AS "eligibleUniverseIds"
+         , ARRAY(SELECT candidate.id::text FROM commercial.offer_version candidate
+           JOIN commercial.offer_universe_eligibility candidate_eligibility
+             ON candidate_eligibility.offer_version_id = candidate.id AND candidate_eligibility.available
+           JOIN catalog_universe candidate_universe
+             ON candidate_universe.id = candidate_eligibility.universe_id AND candidate_universe.code = 'doramas'
+           WHERE candidate.pass_group_id = offer.pass_group_id AND candidate.state = 'test'
+             AND candidate.billing_period = 'single-pass' AND candidate.amount_minor = 990 AND candidate.currency = 'BRL'
+             AND candidate.effective_from <= ci.confirmed_at
+             AND (candidate.effective_to IS NULL OR candidate.effective_to > ci.confirmed_at)
+           ORDER BY candidate.id) AS "offerVersionCandidates"
        FROM commercial.checkout_intent ci
        JOIN commercial.payment_inbox pi ON pi.checkout_intent_id = ci.id
+       JOIN identity.accounts account ON account.id = ci.account_id
+       JOIN commercial.offer_version offer ON offer.id = ci.offer_version_id
        LEFT JOIN commercial.offer_universe_eligibility eligibility
          ON eligibility.offer_version_id = ci.offer_version_id AND eligibility.universe_id = ci.universe_id
        LEFT JOIN catalog_universe universe ON universe.id = ci.universe_id
        WHERE ci.id = $1 AND pi.id = $2
-       FOR UPDATE OF ci, pi`, [input.checkoutIntentId, input.inboxEventId],
+       FOR UPDATE OF ci, pi, account`, [input.checkoutIntentId, input.inboxEventId],
     );
     const order = result.rows[0];
     if (!order) throw new Error("Checkout intent or payment evidence was not found");
     if (order.eventProvider !== order.provider || order.eventContext !== order.providerContext) {
       throw new Error("Payment evidence provider does not match checkout");
     }
+    const contract: PaymentActivationContract = {
+      accountId: order.accountId,
+      accountStatus: order.accountStatus,
+      orderKey: order.orderKey,
+      orderProvider: order.provider,
+      orderContext: order.providerContext,
+      orderAmountMinor: order.amountMinor,
+      orderCurrency: order.currency,
+      orderStatus: order.status,
+      offerVersionId: order.offerVersionId,
+      amountMinor: order.offerAmountMinor,
+      currency: order.offerCurrency,
+      billingPeriod: order.billingPeriod,
+      offerState: order.offerState,
+      universeId: order.universeId,
+      universeCode: order.universeCode,
+      eligibleUniverseIds: order.eligibleUniverseIds,
+      offerVersionCandidates: order.offerVersionCandidates,
+      confirmedAt: order.confirmedAt,
+      periodStartsAt: order.periodStartsAt,
+      periodEndsAt: order.periodEndsAt,
+      eventConfirmedAt: order.eventConfirmedAt,
+      eventProvider: order.eventProvider,
+      eventContext: order.eventContext,
+      eventState: order.eventState,
+    };
     if (order.eventState === "processed" && order.status === "paid") {
       const existing = await client.query<{ paymentTransactionId: string; subscriptionId: string; entitlementId: string }>(
         `SELECT payment.id AS "paymentTransactionId", subscription.id AS "subscriptionId", entitlement.id AS "entitlementId"
@@ -76,9 +160,11 @@ export async function applyVerifiedPayment(pool: Pool, input: ApplyVerifiedPayme
     if (order.universeCode !== "doramas" || order.eligibilityAvailable !== true) {
       throw new Error("Checkout is not eligible for the contracted Doramas universe");
     }
+    if (validateContract(Object.freeze(contract)) !== true) {
+      throw new Error("Durable payment contract was rejected by the API activation rule");
+    }
 
-    const account = await client.query<{ status: string }>("SELECT status FROM identity.accounts WHERE id = $1 FOR UPDATE", [order.accountId]);
-    if (account.rows[0]?.status !== "active") throw new Error("Checkout account is not active");
+    if (order.accountStatus !== "active") throw new Error("Checkout account is not active");
     const existingSubscription = await client.query(
       `SELECT id FROM commercial.subscription WHERE checkout_intent_id = $1
        UNION ALL
