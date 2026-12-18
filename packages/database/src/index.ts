@@ -19,3 +19,5 @@ export { SESSION_POLICY, createAuthSession, getActiveAuthSession, revokeAllAuthS
 export type { AuthSessionReference, CreateAuthSessionInput } from "./identity-sessions.js";
 export { consumeRateLimits } from "./identity-rate-limits.js";
 export type { RateLimitRule } from "./identity-rate-limits.js";
+export { getDoramasEntitlementStatus } from "./entitlement-status.js";
+export type { DoramasEntitlementStatus, EntitlementEvidence } from "./entitlement-status.js";
