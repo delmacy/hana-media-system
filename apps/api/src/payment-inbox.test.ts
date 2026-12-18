@@ -13,6 +13,7 @@ type Fixture = {
   pool: Pool;
   accountId: string;
   offerId: string;
+  universeId: string;
   orderKey: string;
   principal: TestPrincipal;
   intentId: string;
@@ -23,30 +24,42 @@ async function withFixture(run: (fixture: Fixture) => Promise<void>): Promise<vo
   assert.ok(databaseUrl, "DATABASE_URL is required for PostgreSQL acceptance tests");
   await migratePostgres(databaseUrl);
   const pool = new Pool({ connectionString: databaseUrl, max: 8 });
+  const fixtureLock = await pool.connect();
   const suffix = randomUUID();
   const accountId = randomUUID();
   const passGroupId = randomUUID();
   const offerId = randomUUID();
+  const universeId = randomUUID();
   const orderKey = `synthetic-order-${suffix}`;
   try {
+    await fixtureLock.query("SELECT pg_advisory_lock(54006, 1)");
     await pool.query("INSERT INTO identity.accounts(id, status) VALUES ($1, 'active')", [accountId]);
     await pool.query("INSERT INTO commercial.pass_group(id, code, name, quantity_rule) VALUES ($1, $2, 'Synthetic Single Pass', 'one pass')", [passGroupId, `T${suffix.replaceAll("-", "").slice(0, 30).toUpperCase()}`]);
     await pool.query(`INSERT INTO commercial.offer_version
       (id, pass_group_id, revision, amount_minor, currency, billing_period, eligible_count, effective_from, state)
       VALUES ($1, $2, 1, 990, 'BRL', 'single-pass', 1, now(), 'test')`, [offerId, passGroupId]);
+    await pool.query("INSERT INTO catalog_universe(id, code, name, theme_key, visibility, status) VALUES ($1, 'doramas', 'Synthetic Doramas', 'doramas', 'public', 'active')", [universeId]);
+    await pool.query("INSERT INTO commercial.offer_universe_eligibility(offer_version_id, universe_id, available) VALUES ($1, $2, true)", [offerId, universeId]);
     const principal = { authenticated: true as const, accountId };
     const intent = await createTestCheckoutIntent(pool, principal, { offerVersionId: offerId, orderKey });
     const simulator = new PaymentMock();
     const checkout = await simulator.createCheckout(intent);
     const webhook = await simulator.emitPaymentWebhook(checkout.reference, "approved");
-    await run({ pool, accountId, offerId, orderKey, principal, intentId: intent.id, webhook });
+    await run({ pool, accountId, offerId, universeId, orderKey, principal, intentId: intent.id, webhook });
   } finally {
-    await pool.query("DELETE FROM commercial.payment_inbox WHERE checkout_intent_id IN (SELECT id FROM commercial.checkout_intent WHERE account_id = $1)", [accountId]);
-    await pool.query("DELETE FROM commercial.checkout_intent WHERE account_id = $1", [accountId]);
-    await pool.query("DELETE FROM commercial.offer_version WHERE id = $1", [offerId]);
-    await pool.query("DELETE FROM commercial.pass_group WHERE id = $1", [passGroupId]);
-    await pool.query("DELETE FROM identity.accounts WHERE id = $1", [accountId]);
-    await pool.end();
+    try {
+      await pool.query("DELETE FROM commercial.payment_inbox WHERE checkout_intent_id IN (SELECT id FROM commercial.checkout_intent WHERE account_id = $1)", [accountId]);
+      await pool.query("DELETE FROM commercial.checkout_intent WHERE account_id = $1", [accountId]);
+      await pool.query("DELETE FROM commercial.offer_universe_eligibility WHERE offer_version_id = $1", [offerId]);
+      await pool.query("DELETE FROM commercial.offer_version WHERE id = $1", [offerId]);
+      await pool.query("DELETE FROM commercial.pass_group WHERE id = $1", [passGroupId]);
+      await pool.query("DELETE FROM catalog_universe WHERE id = $1", [universeId]);
+      await pool.query("DELETE FROM identity.accounts WHERE id = $1", [accountId]);
+    } finally {
+      await fixtureLock.query("SELECT pg_advisory_unlock(54006, 1)");
+      fixtureLock.release();
+      await pool.end();
+    }
   }
 }
 
@@ -133,6 +146,16 @@ test("payment inbox rejects a validly signed currency mismatch without writes or
   await withFixture(async ({ pool, principal, intentId, webhook }) => {
     const body = { ...webhook.body, currency: "USD" };
     const resource = { ...webhook.resource, currency: "USD" };
+    await assert.rejects(receiveTestPayment(pool, principal, intentId, signWebhook(webhook, body, resource)), /does not match/);
+    await assertIntentUnchanged(pool, intentId);
+    assert.equal((await pool.query("SELECT count(*)::int AS count FROM commercial.payment_inbox WHERE checkout_intent_id = $1", [intentId])).rows[0].count, 0);
+  });
+});
+
+test("payment inbox rejects a validly signed provider-context mismatch without writes or intent changes", { skip: !databaseUrl }, async () => {
+  await withFixture(async ({ pool, principal, intentId, webhook }) => {
+    const body = { ...webhook.body, providerContext: "ci:untrusted-context" };
+    const resource = { ...webhook.resource, providerContext: "ci:untrusted-context" };
     await assert.rejects(receiveTestPayment(pool, principal, intentId, signWebhook(webhook, body, resource)), /does not match/);
     await assertIntentUnchanged(pool, intentId);
     assert.equal((await pool.query("SELECT count(*)::int AS count FROM commercial.payment_inbox WHERE checkout_intent_id = $1", [intentId])).rows[0].count, 0);
