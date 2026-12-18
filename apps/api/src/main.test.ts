@@ -80,7 +80,7 @@ test("S005 Doramas pass HTTP uses real login and PostgreSQL activation across AP
   const accountB = randomUUID();
   const passGroupId = randomUUID();
   const offerId = randomUUID();
-  const orderKeys = [`synthetic-s005-a-${suffix}`, `synthetic-s005-b-${suffix}`];
+  const orderKeys = [`synthetic-order-s005-a-${suffix}`, `synthetic-order-s005-b-${suffix}`];
   const principalA: TestPrincipal = { authenticated: true, accountId: accountA };
   const identity: LoginChannelIdentity = {
     provider: "telegram", namespace: `s005:${suffix}`, subject: `s005-subject-${suffix}`,
