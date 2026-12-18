@@ -13,6 +13,91 @@ import { isSubscriptionPeriodActive } from "./subscription-period.js";
 const databaseUrl = process.env.DATABASE_URL;
 const CONFIRMED_AT = "2026-12-17T15:42:17.321Z";
 
+function memoryPaymentPool(beginForm: "BEGIN" | "BEGIN TRANSACTION", ambiguous = false, contractAccountId?: string) {
+  const commands: string[] = [];
+  let initialReads = 0;
+  const contract = {
+    checkoutIntentId: "00000000-0000-4000-8000-000000000601", accountId: contractAccountId ?? "00000000-0000-4000-8000-000000000602",
+    offerVersionId: "00000000-0000-4000-8000-000000000603", amountMinor: "990", currency: "BRL",
+    offerAmountMinor: "990", offerCurrency: "BRL", provider: "mock", providerContext: "ci:hana-s003-s3-03",
+    status: "pending", universeId: "00000000-0000-4000-8000-000000000604", confirmedAt: "2026-12-17T15:42:17.321000Z",
+    periodStartsAt: "2026-12-17T15:42:17.321000Z", periodEndsAt: "2027-01-17T15:42:17.321000Z",
+    eventId: "00000000-0000-4000-8000-000000000605", eventProvider: "mock", eventContext: "ci:hana-s003-s3-03",
+    providerPaymentRef: "synthetic-payment-ref", eventState: "pending", eventConfirmedAt: "2026-12-17T15:42:17.321000Z",
+    eligibilityAvailable: true, universeCode: "doramas", accountStatus: "active", orderKey: "synthetic-order-memory-test",
+    billingPeriod: "single-pass", offerState: "test", eligibleUniverseIds: ["00000000-0000-4000-8000-000000000604"],
+    offerVersionCandidates: ambiguous
+      ? ["00000000-0000-4000-8000-000000000603", "00000000-0000-4000-8000-000000000606"]
+      : ["00000000-0000-4000-8000-000000000603"],
+  };
+  const client = {
+    query: async (sql: string) => {
+      const normalized = /^BEGIN(?: TRANSACTION)?$/.test(sql) ? beginForm : sql;
+      commands.push(normalized);
+      if (commands.length === 3) return { rows: [contract], rowCount: 1 };
+      if (sql.startsWith("SELECT id FROM commercial.subscription") || sql.startsWith("SELECT id FROM commercial.payment_transaction")) {
+        return { rows: [], rowCount: 0 };
+      }
+      if (sql.startsWith("UPDATE commercial.checkout_intent") || sql.startsWith("UPDATE commercial.payment_inbox")) {
+        return { rows: [{ id: "ok" }], rowCount: 1 };
+      }
+      if (sql.startsWith("SELECT payment.id")) {
+        return { rows: [{ paymentTransactionId: "00000000-0000-4000-8000-000000000607", subscriptionId: "00000000-0000-4000-8000-000000000608", entitlementId: "00000000-0000-4000-8000-000000000609" }], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 0 };
+    },
+    release: () => undefined,
+  };
+  const pool = {
+    query: async () => {
+      initialReads += 1;
+      if (initialReads === 1) return { rows: [{
+        id: "00000000-0000-4000-8000-000000000601", accountId: "00000000-0000-4000-8000-000000000602",
+        offerVersionId: "00000000-0000-4000-8000-000000000603", amountMinor: "990", currency: "BRL",
+        orderKey: "synthetic-order-memory-test", provider: "mock", providerContext: "ci:hana-s003-s3-03",
+        providerIntentRef: null, status: "pending", createdAt: new Date(0), updatedAt: new Date(0),
+      }], rowCount: 1 };
+      return { rows: [{
+        id: "00000000-0000-4000-8000-000000000605", checkoutIntentId: "00000000-0000-4000-8000-000000000601",
+        provider: "mock", providerContext: "ci:hana-s003-s3-03", eventKey: "synthetic-event",
+        providerPaymentRef: "synthetic-payment-ref", state: "pending", receivedAt: new Date(0), processedAt: null,
+      }], rowCount: 1 };
+    },
+    connect: async () => client,
+  };
+  return { pool: pool as unknown as Pool, commands };
+}
+
+test("activation rule rejects ambiguous persisted offers before writes for either BEGIN spelling", async () => {
+  for (const beginForm of ["BEGIN", "BEGIN TRANSACTION"] as const) {
+    const fake = memoryPaymentPool(beginForm, true);
+    await assert.rejects(activateTestPayment(fake.pool, {
+      authenticated: true, accountId: "00000000-0000-4000-8000-000000000602",
+    }, "00000000-0000-4000-8000-000000000601", "00000000-0000-4000-8000-000000000605"), /unambiguous/);
+    assert.equal(fake.commands[0], beginForm);
+    assert.equal(fake.commands.includes("ROLLBACK"), true);
+    assert.equal(fake.commands.some((sql) => sql.startsWith("INSERT INTO commercial.")), false);
+  }
+});
+
+test("activation rule checks the locked account against the authenticated account", async () => {
+  const fake = memoryPaymentPool("BEGIN", false, "00000000-0000-4000-8000-000000000610");
+  await assert.rejects(activateTestPayment(fake.pool, {
+    authenticated: true, accountId: "00000000-0000-4000-8000-000000000602",
+  }, "00000000-0000-4000-8000-000000000601", "00000000-0000-4000-8000-000000000605"), /unambiguous/);
+  assert.equal(fake.commands.some((sql) => sql.startsWith("INSERT INTO commercial.")), false);
+});
+
+test("activation confirmation returns only after the database adapter commits", async () => {
+  const fake = memoryPaymentPool("BEGIN TRANSACTION");
+  const result = await activateTestPayment(fake.pool, {
+    authenticated: true, accountId: "00000000-0000-4000-8000-000000000602",
+  }, "00000000-0000-4000-8000-000000000601", "00000000-0000-4000-8000-000000000605");
+  assert.equal(result.alreadyApplied, false);
+  assert.equal(fake.commands[0], "BEGIN TRANSACTION");
+  assert.equal(fake.commands.at(-1), "COMMIT");
+});
+
 test("payment activation commits durable verified proof once and resumes across a process restart", { skip: !databaseUrl }, async () => {
   await migratePostgres(databaseUrl!);
   const pool = new Pool({ connectionString: databaseUrl, max: 8 });
