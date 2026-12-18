@@ -2,10 +2,33 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
+import type { TestPrincipal } from "./checkout-intent.js";
 import { migratePostgres } from "@hana/database";
 import { createTestCheckoutIntent } from "./checkout-intent.js";
 
 const databaseUrl = process.env.DATABASE_URL;
+
+test("checkout simulator rejects production config with real providers before using the pool", async () => {
+  const names = ["APP_ENV", "NODE_ENV", "PAYMENT_PROVIDER", "MEDIA_PROVIDER", "CHANNEL_PROVIDER", "METADATA_PROVIDER"] as const;
+  const original = Object.fromEntries(names.map((name) => [name, process.env[name]]));
+  let calls = 0;
+  const pool = { query: async () => { calls += 1; throw new Error("pool must not be touched"); } } as unknown as Pool;
+  const principal: TestPrincipal = { authenticated: true, accountId: "synthetic-account" };
+  const request = { offerVersionId: "synthetic-offer", orderKey: "synthetic-order-production" };
+  try {
+    Object.assign(process.env, { APP_ENV: "production", NODE_ENV: "test", PAYMENT_PROVIDER: "stripe", MEDIA_PROVIDER: "bunny", CHANNEL_PROVIDER: "provider", METADATA_PROVIDER: "provider" });
+    await assert.rejects(createTestCheckoutIntent(pool, principal, request), /disabled in production/);
+    process.env.APP_ENV = "development";
+    process.env.NODE_ENV = "production";
+    await assert.rejects(createTestCheckoutIntent(pool, principal, request), /disabled in production/);
+    assert.equal(calls, 0);
+  } finally {
+    for (const name of names) {
+      const value = original[name];
+      if (value === undefined) delete process.env[name]; else process.env[name] = value;
+    }
+  }
+});
 
 type Fixture = {
   pool: Pool;

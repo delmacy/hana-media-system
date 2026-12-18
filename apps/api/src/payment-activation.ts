@@ -1,7 +1,7 @@
 import { applyVerifiedPayment, getCheckoutIntent, getPendingPayment } from "@hana/database";
 import type { PaymentActivationContract } from "@hana/database";
 import type { Pool } from "pg";
-import type { TestPrincipal } from "./checkout-intent.js";
+import { assertTestPaymentsAllowed, type TestPrincipal } from "./checkout-intent.js";
 import { isSinglePassEligible } from "./entitlement-single.js";
 import { calculateSubscriptionPeriod } from "./subscription-period.js";
 
@@ -72,6 +72,7 @@ export async function activateTestPayment(
   checkoutIntentId: string,
   inboxEventId: string,
 ) {
+  assertTestPaymentsAllowed();
   if (!principal || principal.authenticated !== true || typeof principal.accountId !== "string" || !principal.accountId.trim()) {
     throw new Error("An authenticated test identity is required");
   }

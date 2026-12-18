@@ -1,7 +1,7 @@
 import { getCheckoutIntent, recordPendingPayment } from "@hana/database";
 import { verifyMockPaymentWebhook, type MockPaymentWebhook } from "@hana/integrations";
 import type { Pool } from "pg";
-import type { TestPrincipal } from "./checkout-intent.js";
+import { assertTestPaymentsAllowed, type TestPrincipal } from "./checkout-intent.js";
 import { calculateSubscriptionPeriod } from "./subscription-period.js";
 
 export type TestPaymentReceipt = {
@@ -20,6 +20,7 @@ export async function receiveTestPayment(
   checkoutIntentId: string,
   notification: MockPaymentWebhook,
 ): Promise<TestPaymentReceipt> {
+  assertTestPaymentsAllowed();
   if (!principal || principal.authenticated !== true || typeof principal.accountId !== "string" || !principal.accountId.trim()) {
     throw new Error("An authenticated test identity is required");
   }

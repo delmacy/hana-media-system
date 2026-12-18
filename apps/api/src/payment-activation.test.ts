@@ -13,6 +13,27 @@ import { isSubscriptionPeriodActive } from "./subscription-period.js";
 const databaseUrl = process.env.DATABASE_URL;
 const CONFIRMED_AT = "2026-12-17T15:42:17.321Z";
 
+test("payment activation simulator rejects production config with real providers before using the pool", async () => {
+  const names = ["APP_ENV", "NODE_ENV", "PAYMENT_PROVIDER", "MEDIA_PROVIDER", "CHANNEL_PROVIDER", "METADATA_PROVIDER"] as const;
+  const original = Object.fromEntries(names.map((name) => [name, process.env[name]]));
+  let calls = 0;
+  const pool = { query: async () => { calls += 1; throw new Error("pool must not be touched"); } } as unknown as Pool;
+  const principal: TestPrincipal = { authenticated: true, accountId: "synthetic-account" };
+  try {
+    Object.assign(process.env, { APP_ENV: "production", NODE_ENV: "test", PAYMENT_PROVIDER: "stripe", MEDIA_PROVIDER: "bunny", CHANNEL_PROVIDER: "provider", METADATA_PROVIDER: "provider" });
+    await assert.rejects(activateTestPayment(pool, principal, "synthetic-checkout", "synthetic-event"), /disabled in production/);
+    process.env.APP_ENV = "development";
+    process.env.NODE_ENV = "production";
+    await assert.rejects(activateTestPayment(pool, principal, "synthetic-checkout", "synthetic-event"), /disabled in production/);
+    assert.equal(calls, 0);
+  } finally {
+    for (const name of names) {
+      const value = original[name];
+      if (value === undefined) delete process.env[name]; else process.env[name] = value;
+    }
+  }
+});
+
 function memoryPaymentPool(beginForm: "BEGIN" | "BEGIN TRANSACTION", ambiguous = false, contractAccountId?: string) {
   const commands: string[] = [];
   let initialReads = 0;
