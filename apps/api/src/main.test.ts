@@ -71,6 +71,43 @@ test("S005 my-pass HTTP rejects ambiguity, protects session data and preserves n
   }
 });
 
+test("S005 my-pass HTTP returns generic no-store when database is unavailable", { concurrency: false }, async () => {
+  const previousDatabaseUrl = process.env.DATABASE_URL;
+  process.env.DATABASE_URL = "postgresql://127.0.0.1:1/unused";
+  const app = await createApi();
+  const captured: string[] = [];
+  const stdoutWrite = process.stdout.write;
+  const stderrWrite = process.stderr.write;
+  try {
+    await app.listen(0, "127.0.0.1");
+    const address = app.getHttpServer().address();
+    assert.ok(address && typeof address === "object");
+    const token = randomBytes(32).toString("base64url");
+    let result: Awaited<ReturnType<typeof httpGet>>;
+    process.stdout.write = ((chunk: string | Uint8Array) => { captured.push(String(chunk)); return true; }) as typeof process.stdout.write;
+    process.stderr.write = ((chunk: string | Uint8Array) => { captured.push(String(chunk)); return true; }) as typeof process.stderr.write;
+    try {
+      result = await httpGet(address.port, "/api/v1/me/passes/doramas", { authorization: `Bearer ${token}` });
+    } finally {
+      process.stdout.write = stdoutWrite;
+      process.stderr.write = stderrWrite;
+    }
+    assert.equal(result.status, 503);
+    assert.equal(result.headers["cache-control"], "private, no-store");
+    const envelope = JSON.parse(result.body);
+    assert.equal(typeof envelope.correlationId, "string");
+    assert.ok(result.body.length > 0);
+    assert.doesNotMatch(result.body, /postgresql:\/\//);
+  } finally {
+    process.stdout.write = stdoutWrite;
+    process.stderr.write = stderrWrite;
+    await app.close();
+    if (previousDatabaseUrl === undefined) delete process.env.DATABASE_URL;
+    else process.env.DATABASE_URL = previousDatabaseUrl;
+  }
+  assert.doesNotMatch(captured.join(""), /postgresql:\/\//);
+});
+
 test("S005 Doramas pass HTTP uses real login and PostgreSQL activation across API restart", { skip: !databaseUrl, timeout: 60_000 }, async (t) => {
   await migratePostgres(databaseUrl!);
   const pool = new Pool({ connectionString: databaseUrl, max: 8 });
@@ -79,6 +116,7 @@ test("S005 Doramas pass HTTP uses real login and PostgreSQL activation across AP
   const accountA = randomUUID();
   const accountB = randomUUID();
   const passGroupId = randomUUID();
+  const adversarialUniverseId = randomUUID();
   const offerId = randomUUID();
   const orderKeys = [`synthetic-order-s005-a-${suffix}`, `synthetic-order-s005-b-${suffix}`];
   const principalA: TestPrincipal = { authenticated: true, accountId: accountA };
@@ -130,11 +168,13 @@ test("S005 Doramas pass HTTP uses real login and PostgreSQL activation across AP
     const tokenB = await tokenFor(identityB);
     const invalidToken = randomBytes(32).toString("base64url");
     const revokedToken = randomBytes(32).toString("base64url");
+    const expiredToken = randomBytes(32).toString("base64url");
     const adminToken = randomBytes(32).toString("base64url");
     await pool.query("INSERT INTO identity.sessions(account_id, token_digest, session_kind, created_at, expires_at, revoked_at) VALUES ($1, $2, 'consumer', now(), now() + interval '1 hour', now())", [accountA, createHash("sha256").update(revokedToken).digest()]);
+    await pool.query("INSERT INTO identity.sessions(account_id, token_digest, session_kind, created_at, expires_at) VALUES ($1, $2, 'consumer', now() - interval '2 hours', now() - interval '1 hour')", [accountA, createHash("sha256").update(expiredToken).digest()]);
     await pool.query("INSERT INTO identity.sessions(account_id, token_digest, session_kind, created_at, expires_at) VALUES ($1, $2, 'admin', now(), now() + interval '1 hour')", [accountA, createHash("sha256").update(adminToken).digest()]);
     let port = await startApi();
-    for (const rejectedToken of [invalidToken, revokedToken, adminToken]) {
+    for (const rejectedToken of [invalidToken, revokedToken, expiredToken, adminToken]) {
       const rejected = await status(port, rejectedToken);
       assert.equal(rejected.status, 401);
       assert.equal(rejected.headers["cache-control"], "private, no-store");
@@ -166,6 +206,39 @@ test("S005 Doramas pass HTTP uses real login and PostgreSQL activation across AP
     assert.equal(activeA.status, 200);
     assert.deepEqual(JSON.parse(activeA.body), { active: true, validUntil });
 
+    await pool.query("UPDATE identity.accounts SET status = 'suspended' WHERE id = $1", [accountB]);
+    try {
+      const suspended = await status(port, tokenB);
+      assert.equal(suspended.status, 401);
+      assert.equal(suspended.headers["cache-control"], "private, no-store");
+      assert.ok(suspended.body.length > 0);
+      assert.doesNotMatch(suspended.body, new RegExp(tokenB));
+    } finally {
+      await pool.query("UPDATE identity.accounts SET status = 'active' WHERE id = $1", [accountB]);
+    }
+
+    await fixtureLock.query("BEGIN");
+    try {
+      await fixtureLock.query("INSERT INTO catalog_universe(id, code, name, theme_key, visibility, status) VALUES ($1, $2, 'Synthetic adversarial universe', 's005', 'private', 'active')", [adversarialUniverseId, `s005-${suffix}`]);
+      await fixtureLock.query("INSERT INTO commercial.offer_universe_eligibility(offer_version_id, universe_id, available) VALUES ($1, $2, true)", [offerId, adversarialUniverseId]);
+      const cloneIds = { intent: randomUUID(), inbox: randomUUID(), payment: randomUUID(), subscription: randomUUID(), entitlement: randomUUID() };
+      await fixtureLock.query(`INSERT INTO commercial.checkout_intent (id, account_id, offer_version_id, amount_minor, currency, order_key, provider, provider_context, provider_intent_ref, status, created_at, updated_at, universe_id, confirmed_at, period_starts_at, period_ends_at)
+        SELECT $2, $3, offer_version_id, amount_minor, currency, $4, provider, provider_context, $5, status, created_at, updated_at, $6, confirmed_at, period_starts_at, period_ends_at FROM commercial.checkout_intent WHERE id = $1`, [intent.id, cloneIds.intent, accountB, `adversarial-${suffix}`, `adversarial-ref-${suffix}`, adversarialUniverseId]);
+      intentIds.push(cloneIds.intent);
+      await fixtureLock.query(`INSERT INTO commercial.payment_inbox (id, checkout_intent_id, provider, provider_context, event_key, provider_payment_ref, state, received_at, processed_at, confirmed_at)
+        SELECT $2, $3, provider, provider_context, $4, $5, state, received_at, processed_at, confirmed_at FROM commercial.payment_inbox WHERE checkout_intent_id = $1`, [intent.id, cloneIds.inbox, cloneIds.intent, `adversarial-event-${suffix}`, `adversarial-pay-${suffix}`]);
+      await fixtureLock.query(`INSERT INTO commercial.payment_transaction (id, checkout_intent_id, payment_inbox_id, account_id, provider, provider_context, provider_payment_ref, amount_minor, currency, confirmed_at, created_at)
+        SELECT $2, $3, $4, $5, provider, provider_context, $6, amount_minor, currency, confirmed_at, created_at FROM commercial.payment_transaction WHERE checkout_intent_id = $1`, [intent.id, cloneIds.payment, cloneIds.intent, cloneIds.inbox, accountB, `adversarial-pay-${suffix}`]);
+      await fixtureLock.query(`INSERT INTO commercial.subscription (id, checkout_intent_id, payment_transaction_id, account_id, offer_version_id, universe_id, confirmed_at, period_starts_at, period_ends_at, state, created_at, updated_at)
+        SELECT $2, $3, $4, $5, offer_version_id, $6, confirmed_at, period_starts_at, period_ends_at, state, created_at, updated_at FROM commercial.subscription WHERE checkout_intent_id = $1`, [intent.id, cloneIds.subscription, cloneIds.intent, cloneIds.payment, accountB, adversarialUniverseId]);
+      await fixtureLock.query(`INSERT INTO commercial.entitlement (id, subscription_id, account_id, universe_id, period_starts_at, period_ends_at, state, created_at)
+        SELECT $2, $3, $4, $5, period_starts_at, period_ends_at, state, created_at FROM commercial.entitlement WHERE subscription_id = (SELECT id FROM commercial.subscription WHERE checkout_intent_id = $1)`, [intent.id, cloneIds.entitlement, cloneIds.subscription, accountB, adversarialUniverseId]);
+      await fixtureLock.query("COMMIT");
+    } catch (error) { await fixtureLock.query("ROLLBACK"); throw error; }
+    const adversarialStatus = await status(port, tokenB);
+    assert.equal(adversarialStatus.status, 200);
+    assert.deepEqual(JSON.parse(adversarialStatus.body), { active: false, validUntil: null });
+
     await app!.close();
     app = undefined;
     port = await startApi();
@@ -189,6 +262,8 @@ test("S005 Doramas pass HTTP uses real login and PostgreSQL activation across AP
       await pool.query("DELETE FROM commercial.payment_inbox WHERE checkout_intent_id = ANY($1::uuid[])", [intentIds]);
       await pool.query("DELETE FROM commercial.checkout_intent WHERE id = ANY($1::uuid[])", [intentIds]);
       await pool.query("DELETE FROM commercial.offer_universe_eligibility WHERE offer_version_id = $1", [offerId]);
+      await pool.query("DELETE FROM commercial.offer_universe_eligibility WHERE universe_id = $1", [adversarialUniverseId]);
+      await pool.query("DELETE FROM catalog_universe WHERE id = $1", [adversarialUniverseId]);
       await pool.query("DELETE FROM commercial.offer_version WHERE id = $1", [offerId]);
       await pool.query("DELETE FROM commercial.pass_group WHERE id = $1", [passGroupId]);
       await pool.query("DELETE FROM identity.sessions WHERE account_id = ANY($1::uuid[])", [[accountA, accountB]]);
