@@ -1,4 +1,5 @@
 import { createCheckoutIntent, type CheckoutIntent } from "@hana/database";
+import { loadRuntimeConfig } from "@hana/config";
 import type { Pool } from "pg";
 
 export type TestPrincipal = {
@@ -14,6 +15,13 @@ export type TestCheckoutRequest = {
 
 const TEST_PROVIDER_CONTEXT = "ci:hana-s003-s3-03";
 
+export function assertTestPaymentsAllowed(): void {
+  const config = loadRuntimeConfig(process.env);
+  if (config.environment === "production" || process.env.NODE_ENV === "production") {
+    throw new Error("Synthetic payment flows are disabled in production");
+  }
+}
+
 function requireTestIdentity(principal: TestPrincipal): void {
   if (!principal || principal.authenticated !== true || typeof principal.accountId !== "string" || !principal.accountId.trim()) {
     throw new Error("An authenticated test identity is required");
@@ -26,6 +34,7 @@ export async function createTestCheckoutIntent(
   principal: TestPrincipal,
   request: TestCheckoutRequest,
 ): Promise<CheckoutIntent> {
+  assertTestPaymentsAllowed();
   requireTestIdentity(principal);
   if (!request || typeof request.orderKey !== "string" || !request.orderKey.startsWith("synthetic-order-")) {
     throw new TypeError("Invalid synthetic checkout request");
