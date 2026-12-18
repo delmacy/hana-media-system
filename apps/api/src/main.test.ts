@@ -78,11 +78,12 @@ test("S005 my-pass HTTP returns generic no-store when database is unavailable", 
   const captured: string[] = [];
   const stdoutWrite = process.stdout.write;
   const stderrWrite = process.stderr.write;
+  let token = "";
   try {
     await app.listen(0, "127.0.0.1");
     const address = app.getHttpServer().address();
     assert.ok(address && typeof address === "object");
-    const token = randomBytes(32).toString("base64url");
+    token = randomBytes(32).toString("base64url");
     let result: Awaited<ReturnType<typeof httpGet>>;
     process.stdout.write = ((chunk: string | Uint8Array) => { captured.push(String(chunk)); return true; }) as typeof process.stdout.write;
     process.stderr.write = ((chunk: string | Uint8Array) => { captured.push(String(chunk)); return true; }) as typeof process.stderr.write;
@@ -96,7 +97,10 @@ test("S005 my-pass HTTP returns generic no-store when database is unavailable", 
     assert.equal(result.headers["cache-control"], "private, no-store");
     const envelope = JSON.parse(result.body);
     assert.equal(typeof envelope.correlationId, "string");
+    assert.equal(envelope.code, "INTERNAL_ERROR");
+    assert.equal(envelope.message, "An internal error occurred.");
     assert.ok(result.body.length > 0);
+    assert.equal(result.body.includes(token), false);
     assert.doesNotMatch(result.body, /postgresql:\/\//);
   } finally {
     process.stdout.write = stdoutWrite;
@@ -105,6 +109,7 @@ test("S005 my-pass HTTP returns generic no-store when database is unavailable", 
     if (previousDatabaseUrl === undefined) delete process.env.DATABASE_URL;
     else process.env.DATABASE_URL = previousDatabaseUrl;
   }
+  assert.equal(captured.join("").includes(token), false);
   assert.doesNotMatch(captured.join(""), /postgresql:\/\//);
 });
 
@@ -237,6 +242,7 @@ test("S005 Doramas pass HTTP uses real login and PostgreSQL activation across AP
     } catch (error) { await fixtureLock.query("ROLLBACK"); throw error; }
     const adversarialStatus = await status(port, tokenB);
     assert.equal(adversarialStatus.status, 200);
+    assert.equal(adversarialStatus.headers["cache-control"], "private, no-store");
     assert.deepEqual(JSON.parse(adversarialStatus.body), { active: false, validUntil: null });
 
     await app!.close();
