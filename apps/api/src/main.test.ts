@@ -153,7 +153,7 @@ test("S005 Doramas pass HTTP uses real login and PostgreSQL activation across AP
 
     const intent = await createTestCheckoutIntent(pool, principalA, { offerVersionId: offerId, orderKey: orderKeys[0] });
     intentIds.push(intent.id);
-    const paymentMock = new PaymentMock(undefined, "local-only-s005-payment-key", () => new Date());
+    const paymentMock = new PaymentMock(undefined, undefined, () => new Date());
     const checkout = await paymentMock.createCheckout(intent);
     const webhook = await paymentMock.emitPaymentWebhook(checkout.reference, "approved");
     const receipt = await receiveTestPayment(pool, principalA, intent.id, webhook);
