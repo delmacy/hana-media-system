@@ -31,13 +31,35 @@ These endpoints are public reads under `/api/v1`. Catalog descriptions come from
 
 Requests with missing/invalid filters or limits receive a safe client error. Missing stores return service unavailable; graph and SQL failures never fall back to fixtures or expose database details. These reads do not authorize playback or grant subscription entitlement. Administrative mutations remain outside this public contract pending the EP-04 session/authorization slice.
 
-## 4. Cross-database events
+## 4. Current consumer pass
+
+`GET /api/v1/me/passes/doramas` reports whether the authenticated consumer's Single Pass for Doramas is currently valid. It is a status query only and never authorizes media playback. The server derives the account from the authenticated consumer session; callers cannot select an account, universe, evaluation time, or status.
+
+For API clients, send one opaque consumer session credential in `Authorization: Bearer <token>` over TLS. Do not put credentials in the URL, logs, QR codes, or browser storage. Reject missing, invalid, inactive, expired, revoked, administrative, or ambiguous credentials with the generic `401` error envelope. Do not add cookie authentication to this route. Browser integration is outside this slice; browser sessions remain subject to the existing HttpOnly, Secure, SameSite and CSRF policy.
+
+Successful responses use the client-safe `MyPassResponse` shape defined in `packages/contracts/src/my-pass.ts`:
+
+```json
+{"active":true,"validUntil":"2027-02-28T12:00:00.000Z"}
+```
+
+```json
+{"active":false,"validUntil":null}
+```
+
+The timestamp is UTC in ISO 8601 format. An active pass requires both its related subscription and entitlement to be active for the server-derived account and canonical Doramas universe, with the server's single request instant satisfying `start <= now < end`. No current valid pair returns `active: false`. This response contains no account, history, price, internal ID, or media URL.
+
+Reject caller-supplied account, universe, time, or status parameters with `400` and the standard safe `ApiErrorEnvelope`. Return `503` with a generic safe error envelope for unavailable storage or contradictory records. Do not include database, credential, or exception details in responses or logs. Every success and error response carries `Cache-Control: private, no-store`; errors also follow the common correlation ID contract in section 2. Do not cache or infer playback authorization from this status.
+
+The current package export map exposes only `@hana/contracts` through `src/index.ts`; this slice defines the response type in its own source file and leaves package exports unchanged. A later package export change must be authorized and must not rely on an unsafe deep import.
+
+## 5. Cross-database events
 
 The minimum event envelope is `eventId`, `aggregateId`, `aggregateType`, positive aggregate `revision`, event `type`, positive `schemaVersion`, and object `payload`. IDs are stable HANA UUID strings. Payload fields are domain-owned and versioned with the event schema. The authority-specific outbox and consumer inbox persist these values transactionally in their own database; delivery is at least once, so consumers deduplicate and apply revisions idempotently.
 
 The envelope follows ARQ-11. It does not make cross-database writes atomic, authorize playback, or define domain payloads before their owning work package. Event names are scoped by domain and versioned by `schemaVersion`; unknown envelope additions are tolerated by consumers where safe.
 
-## 5. Evolution and validation
+## 6. Evolution and validation
 
 Contract changes are additive by default. A breaking field or semantic change requires a new API version or event schema version, compatibility plan, migration/replay strategy where applicable, and approval under GOV-001. The shared package contains client-safe types and small runtime guards only; database drivers, provider adapters, credentials, and server-only domain rules stay outside it.
 
