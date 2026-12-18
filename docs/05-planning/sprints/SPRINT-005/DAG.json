@@ -1,0 +1,99 @@
+{
+  "sprint": "S005-v1",
+  "issue": 138,
+  "base": "34c3bc81ad5de7296b39b82819b1abadeb766c86",
+  "limit": 330,
+  "G0": 30,
+  "G1": 30,
+  "R": 60,
+  "nodes": [
+    {
+      "id": "S5-01",
+      "skill": "hana-backend-api",
+      "minutes": 20,
+      "deps": [
+        "G0"
+      ],
+      "files": [
+        "packages/contracts/src/my-pass.ts",
+        "docs/03-engineering/API_CONTRACTS.md"
+      ],
+      "goal": "Fixar contrato HTTP e exemplos de resposta. Conferir transporte, erros e privacidade. Testar tipagem."
+    },
+    {
+      "id": "S5-02",
+      "skill": "hana-backend-identity",
+      "minutes": 35,
+      "deps": [
+        "S5-01"
+      ],
+      "files": [
+        "apps/api/src/session-consumer.ts",
+        "apps/api/src/session-consumer.test.ts"
+      ],
+      "goal": "Resolver sessão opaca do consumidor, sem tocar sessão admin. Testar rejeições e inatividade."
+    },
+    {
+      "id": "S5-03",
+      "skill": "hana-data-relational",
+      "minutes": 45,
+      "deps": [
+        "S5-01"
+      ],
+      "files": [
+        "packages/database/src/entitlement-status.ts",
+        "packages/database/src/entitlement-status.test.ts",
+        "packages/database/src/index.ts"
+      ],
+      "goal": "Consultar evidência de vigência por conta e Doramas no PostgreSQL. Testar duas contas e vínculo."
+    },
+    {
+      "id": "S5-04",
+      "skill": "hana-backend-entitlements",
+      "minutes": 30,
+      "deps": [
+        "S5-03"
+      ],
+      "files": [
+        "apps/api/src/entitlement-status.ts",
+        "apps/api/src/entitlement-status.test.ts"
+      ],
+      "goal": "Avaliar vigência conforme contrato, falhar fechado. Testar limites UTC, fevereiro, revogação e ambiguidade."
+    },
+    {
+      "id": "S5-05",
+      "skill": "hana-backend-api",
+      "minutes": 50,
+      "deps": [
+        "S5-02",
+        "S5-04"
+      ],
+      "files": [
+        "apps/api/src/main.ts",
+        "apps/api/src/http/my-pass.ts",
+        "apps/api/src/http/my-pass.test.ts"
+      ],
+      "goal": "Integrar rota e comprovar demonstração completa em HTTP com PostgreSQL descartável, sem mocks de identidade."
+    },
+    {
+      "id": "S5-06",
+      "skill": "hana-qa",
+      "minutes": 15,
+      "deps": [
+        "S5-05"
+      ],
+      "files": [],
+      "goal": "Verificar demonstração, regressão e evidências do candidato."
+    },
+    {
+      "id": "S5-07",
+      "skill": "hana-code-security-review",
+      "minutes": 15,
+      "deps": [
+        "S5-05"
+      ],
+      "files": [],
+      "goal": "Revisar isolamento, autenticação, dados e logs do candidato."
+    }
+  ]
+}
