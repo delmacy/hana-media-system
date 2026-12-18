@@ -80,7 +80,6 @@ test("S005 Doramas pass HTTP uses real login and PostgreSQL activation across AP
   const accountB = randomUUID();
   const passGroupId = randomUUID();
   const offerId = randomUUID();
-  const universeId = randomUUID();
   const orderKeys = [`synthetic-s005-a-${suffix}`, `synthetic-s005-b-${suffix}`];
   const principalA: TestPrincipal = { authenticated: true, accountId: accountA };
   const identity: LoginChannelIdentity = {
@@ -116,14 +115,16 @@ test("S005 Doramas pass HTTP uses real login and PostgreSQL activation across AP
 
   try {
     await fixtureLock.query("SELECT pg_advisory_lock(54006, 5)");
+    const canonicalUniverse = await pool.query<{ id: string }>("SELECT id FROM catalog_universe WHERE code = $1", ["doramas"]);
+    assert.equal(canonicalUniverse.rowCount, 1, "expected exactly one canonical Doramas universe");
+    const canonicalUniverseId = canonicalUniverse.rows[0]!.id;
     await pool.query("INSERT INTO identity.accounts(id, status) VALUES ($1, 'active'), ($2, 'active')", [accountA, accountB]);
     await pool.query("INSERT INTO identity.external_identities(account_id, provider, provider_namespace, subject, verified_at, status) VALUES ($1, $2, $3, $4, now(), 'active')", [accountA, identity.provider, identity.namespace, identity.subject]);
     await pool.query("INSERT INTO identity.external_identities(account_id, provider, provider_namespace, subject, verified_at, status) VALUES ($1, $2, $3, $4, now(), 'active')", [accountB, identityB.provider, identityB.namespace, identityB.subject]);
     await pool.query("INSERT INTO commercial.pass_group(id, code, name, quantity_rule) VALUES ($1, $2, 'Synthetic S005 Single Pass', 'one pass')", [passGroupId, `S${suffix.replaceAll("-", "").slice(0, 30).toUpperCase()}`]);
     await pool.query(`INSERT INTO commercial.offer_version (id, pass_group_id, revision, amount_minor, currency, billing_period, eligible_count, effective_from, state)
       VALUES ($1, $2, 1, 990, 'BRL', 'single-pass', 1, '2026-01-01T00:00:00Z', 'test')`, [offerId, passGroupId]);
-    await pool.query("INSERT INTO catalog_universe(id, code, name, theme_key, visibility, status) VALUES ($1, 'doramas', 'Synthetic S005 Doramas', 'doramas', 'public', 'active')", [universeId]);
-    await pool.query("INSERT INTO commercial.offer_universe_eligibility(offer_version_id, universe_id, available) VALUES ($1, $2, true)", [offerId, universeId]);
+    await pool.query("INSERT INTO commercial.offer_universe_eligibility(offer_version_id, universe_id, available) VALUES ($1, $2, true)", [offerId, canonicalUniverseId]);
 
     const token = await tokenFor(identity);
     const tokenB = await tokenFor(identityB);
@@ -190,7 +191,6 @@ test("S005 Doramas pass HTTP uses real login and PostgreSQL activation across AP
       await pool.query("DELETE FROM commercial.offer_universe_eligibility WHERE offer_version_id = $1", [offerId]);
       await pool.query("DELETE FROM commercial.offer_version WHERE id = $1", [offerId]);
       await pool.query("DELETE FROM commercial.pass_group WHERE id = $1", [passGroupId]);
-      await pool.query("DELETE FROM catalog_universe WHERE id = $1", [universeId]);
       await pool.query("DELETE FROM identity.sessions WHERE account_id = ANY($1::uuid[])", [[accountA, accountB]]);
       await pool.query("DELETE FROM identity.auth_challenges WHERE account_id = ANY($1::uuid[])", [[accountA, accountB]]);
       await pool.query("DELETE FROM identity.external_identities WHERE account_id = ANY($1::uuid[])", [[accountA, accountB]]);
