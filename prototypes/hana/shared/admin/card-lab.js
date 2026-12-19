@@ -201,7 +201,7 @@ function restoreSheet(){
   if(backStart&&resumeSheet&&S.route==="PG-003"){
    const t=e.changedTouches[0],dy=t.clientY-backStart.clientY,dx=t.clientX-backStart.clientX;
    backStart=null;
-   if(dy>70&&dy>Math.abs(dx)*1.6)navigate("PG-001");
+   if(dy>70&&dy>Math.abs(dx)*1.6)navigate(S.returnRoute||"PG-001");
    return;
   }
   if(!panel||!start)return;

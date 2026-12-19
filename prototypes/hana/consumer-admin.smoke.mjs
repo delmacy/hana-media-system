@@ -408,6 +408,59 @@ try{
   await v.waitForURL(/#PG-002$/);
   await v.close();
  }
+ // PG-002: same works, active search and filters across all four layouts.
+ for(const width of [320,390,412,844]){
+  const v=await browser.newPage({viewport:{width,height:width===844?390:width===320?568:844},hasTouch:true,isMobile:true,reducedMotion:"reduce"});
+  v.setDefaultTimeout(5000);
+  v.on("pageerror",e=>errors.push(e.message));
+  await v.goto(new URL("./admin-catalog.html?mode=client&v=2&lab=catalogo#PG-002",import.meta.url).href);
+  const mode=v.locator("#ct-mode"),input=v.locator(".ct-search input"),cards=v.locator(".ct-results .vface");
+  const first=await mode.elementHandle();
+  const titles=async()=> (await cards.locator("strong").allTextContents()).sort();
+  const all=await titles();
+  assert.ok(all.length>3);
+  await v.locator(".ct-head .wh-home-open").tap();
+  await v.locator("#dock[data-menu=cinema] .wh-context").tap();
+  for(const key of ["generos","lista","cinema","mosaico"]){
+   await mode.selectOption(key);
+   assert.deepEqual(await titles(),all);
+   assert.ok(await v.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+   await cards.first().tap();
+   await v.locator(".lc-model-7 [data-lc=close]").tap();
+  }
+  await v.locator('[data-v="country:2"]').tap();
+  await input.fill("depois");
+  await v.locator('[data-v="filters"]').tap();
+  await v.locator('dialog input[type=checkbox]').check();
+  await v.locator('[data-v="apply"]').tap();
+  await v.locator("#ct-sort").selectOption("az");
+  for(const key of ["cinema","generos","lista","mosaico"]){
+   await mode.selectOption(key);
+   assert.deepEqual(await titles(),["Depois da Chuva"]);
+   assert.equal(await input.inputValue(),"depois");
+   assert.equal(await v.locator('[data-v="country:2"]').getAttribute("aria-pressed"),"true");
+   assert.equal(await v.locator("#ct-sort").inputValue(),"az");
+   assert.equal(await v.locator(".ct-restrict").innerText(),"Disponíveis");
+   assert.ok(await first.evaluate(el=>el===document.querySelector("#ct-mode")));
+  }
+  await cards.first().tap();
+  await v.locator(".lc-model-7 [data-lc=rise]").tap();
+  await v.locator("dialog.lc-model-7 [data-lc=rise]").tap();
+  await v.waitForURL(/#PG-003$/);
+  await v.locator('.work-mast [data-action=return]').tap();
+  await v.waitForURL(/#PG-002$/);
+  await v.locator('dialog.lc-model-7 [data-lc=close]').tap();
+  assert.equal(await input.inputValue(),"depois");
+  await input.fill("sem resultado aqui");
+  await v.locator(".vempty [data-v=reset]").tap();
+  assert.deepEqual(await titles(),all);
+  await v.locator('[data-v="nav:001"]').tap();
+  await v.waitForURL(/#PG-001$/);
+  await v.locator('[data-v="nav:002"]').tap();
+  await v.waitForURL(/#PG-002$/);
+  await mode.waitFor();
+  await v.close();
+ }
  assert.deepEqual(errors,[]);
  console.log('Shared customer catalog, compact management entry, work hub controls, reversible archive, thumbnails and episode media passed.');
 }finally{await browser.close()}

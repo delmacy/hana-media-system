@@ -28,11 +28,11 @@ if (!adminMode && params.get("v")==="2") {
   <div class="vcopy" aria-live="polite"><div class="vlabel">Em destaque</div><h1>${title}</h1>${meta(i)}<p>${esc(synopsis(i)||"")}</p>${actions(i)}</div>
   ${n>1?'<div class="vpages">'+btn('prev','back','Destaque anterior')+'<span>0'+(featured+1)+' / 0'+n+'</span>'+btn('next','chevron','Próximo destaque')+'</div>':""}</section>`;
  }
- function tile(i,wide,rank){
+ function tile(i,wide,rank,scenic=false){
   const d=data(i),p=resumePoint(i),name=esc(d.title);
   const pct=Math.min(100,Math.round(p.position/27));
   return `<div class="vtile"><button class="vface" data-v="${wide?"play":"detail"}:${i}" aria-label="${wide?"Retomar ":"Explorar "}${name}">
-   <img alt="" loading="lazy" src="${i===0?art:img(i,wide)}" style="object-position:${i===0?"81%":"center"}">
+   <img alt="" loading="lazy" src="${i===0?art:img(i,wide||scenic)}" style="object-position:${i===0?"81%":"center"}">
    ${wide?'<span class="vplay">'+ico("play")+'</span>':'<span class="vbadge">'+esc(d.available?d.country:"Em breve")+'</span>'}
    ${rank?'<b class="vrank">'+rank+'</b>':''}
    <strong>${name}</strong>
@@ -44,11 +44,12 @@ if (!adminMode && params.get("v")==="2") {
  const list=()=>works.map((_,i)=>i).filter(listed);
  const historyIds=()=>list().filter(i=>{const p=resumePoint(i);return !hidden.has(i)&&p.position>0&&canWatch(i,p.episode,p.season)});
  const countries=["Todos","Coreia","China","Japão"];
- const filters=()=>`<div class="vbar"><div class="vgroup">${countries.map((v,j)=>btn("country:"+j,"",v,v,'aria-pressed="'+(v===country)+'"')).join("")}</div>
+ const countryButtons=()=>countries.map((v,j)=>btn("country:"+j,"",v,v,'aria-pressed="'+(v===country)+'"')).join("");
+ const filters=()=>`<div class="vbar"><div class="vgroup">${countryButtons()}</div>
  <div class="vgroup vmodes">${btn("filters","filter","Filtros avançados","Filtros"+(only||genre!=="Todos"||format!=="Todos"?" •":""))}
  ${[["rows","film","Prateleiras"],["grid","grid","Grade"],["list","list","Lista"]].map(([k,ic,l])=>btn("mode:"+k,ic,l,"",'aria-pressed="'+(layout===k)+'"')).join("")}</div></div>`;
  const nav=()=>`<nav class="vnav ${expanded?'exp':''}" aria-label="Principal">${btn("menu","menu","Alternar menu","","aria-expanded="+expanded)}
- ${[["001","house","Início"],["002","grid","Catálogo"],["005","search","Buscar"],["006","library","Biblioteca"],["009","user","Perfil"]].map(([id,ic,l])=>btn("nav:"+id,ic,l,"<span>"+l+"</span>",id==="001"?'aria-current="page"':"")).join("")}</nav>`;
+ ${[["001","house","Início"],["002","grid","Catálogo"],["005","search","Buscar"],["006","library","Biblioteca"],["009","user","Perfil"]].map(([id,ic,l])=>btn("nav:"+id,ic,l,"<span>"+l+"</span>",S.route==="PG-"+id?'aria-current="page"':"")).join("")}</nav>`;
 
 // Only move artwork. The tile, captions and touch targets stay in place.
 let frame=0;
@@ -83,13 +84,16 @@ new MutationObserver(queueArtwork).observe(root,{childList:true,subtree:true});
  /* @include shared/admin/card-lab.js */
  /* @include shared/admin/work-lab.js */
  let slides=[];
+ const filterWorks=pool=>pool.filter(i=>(genre==="Todos"||works[i][2]===genre)&&(!only||availableEpisode(i))&&(format==="Todos"||(format==="Filmes"?i===4:i!==4)));
+ /* @include shared/admin/catalog-lab.js */
  function paint(){
+  if(inCatalog()){paintCatalog();return}
   const old=[...root.querySelectorAll('.vtrack')].map(el=>el.scrollLeft);
   const all=list(),pool=all.filter(i=>country==="Todos"||works[i][1]===country);
   const top=pool.find(i=>adminData[i].workId===adminData.home?.featured)??pool[0];
   slides=[...new Set([top,...pool.filter(i=>i===1||i===2),...pool])].filter(i=>i!=null).slice(0,4);
   if(featured>=slides.length)featured=0;
-  const ids=pool.filter(i=>(genre==="Todos"||works[i][2]===genre)&&(!only||availableEpisode(i))&&(format==="Todos"||(format==="Filmes"?i===4:i!==4)));
+  const ids=filterWorks(pool);
   const resume=historyIds(),latest=ids.filter(i=>!resume.includes(i)&&availableEpisode(i)),popular=ids.filter(i=>availableEpisode(i)&&data(i).views).sort((a,b)=>parseInt(data(b).views)-parseInt(data(a).views)).slice(0,5);
   const groups={resume:row("Continuar assistindo",resume,"wide"),latest:row("Novidades",latest),popular:popular.length>2?row("Top "+popular.length+" em destaque",popular,"rank"):""};
   const discovery=layout==="rows"?homeOrder().map(k=>groups[k]).join("")+row("Em breve",ids.filter(i=>!availableEpisode(i))):groups.resume+row("Explorar · "+ids.length,ids,layout);
@@ -112,7 +116,7 @@ new MutationObserver(queueArtwork).observe(root,{childList:true,subtree:true});
   `${close}<img src="${img(i,true)}" alt=""><h2 id="vtitle">${esc(works[i][0])}</h2>${meta(i)}<p>${esc(synopsis(i)||"")}</p>${actions(i,true)}${episodeLinks(i)}${historyIds().includes(i)?btn("hide:"+i,"close","Ocultar de Continuar assistindo"," Ocultar de Continuar assistindo",'style="margin-top:18px"'):""}`;
   d.showModal();
  }
- render=()=>{if(panel)closeCard(false);const active=S.route==="PG-001";document.body.classList.toggle("hv",active);if(active){paint();restoreSheet()}else{
+ render=()=>{if(panel)closeCard(false);const active=S.route==="PG-001"||inCatalog();document.body.classList.toggle("hv",active);if(active){paint();restoreSheet()}else{
    original();if(S.route==="PG-003")mountWorkPage();queueArtwork();
    if(resumeSheet&&S.route==="PG-003")root.querySelector(".work-mast")?.classList.add("lc-return");
    else if(resumeSheet&&S.route!=="PG-004")resumeSheet=null;
@@ -121,11 +125,11 @@ new MutationObserver(queueArtwork).observe(root,{childList:true,subtree:true});
   const b=e.target.closest("#v2 [data-v]");if(!b)return;
   const [k,v,ep]=b.dataset.v.split(":"),i=Number(v),d=root.querySelector("dialog");
   if(k==="menu"){expanded=!expanded;b.parentElement.classList.toggle("exp",expanded);b.setAttribute("aria-expanded",expanded);return}
-  if(k==="nav"){if(v==="001")window.scrollTo(0,0);else navigate("PG-"+v);return}
+  if(k==="nav"){if(S.route==="PG-"+v)window.scrollTo(0,0);else navigate("PG-"+v);return}
   if(k==="ep"){
    const p=resumePoint(i);
    if(!canWatch(i,+ep,p.season))return;
-   chooseSeason(i,p.season);S.returnRoute="PG-001";
+   chooseSeason(i,p.season);S.returnRoute=S.route;
    if(S.episode===+ep)navigate("PG-004");else action("episode:"+ep+":"+p.season);
    return;
   }
@@ -147,6 +151,11 @@ new MutationObserver(queueArtwork).observe(root,{childList:true,subtree:true});
   if(k==="country"){country=countries[i];featured=0}
   if(k==="mode")layout=v;
   if(k==="prev"||k==="next")featured=(featured+(k==="next"?1:-1)+slides.length)%slides.length;
+  if(inCatalog()&&["country","apply","reset"].includes(k)){
+   if(d.open)d.close();
+   if(k==="reset"){catQuery="";root.querySelector(".ct-search input").value=""}
+   catalogResults();return;
+  }
   paint();root.querySelector('[data-v="'+b.dataset.v+'"]')?.focus({preventScroll:true});
  });
  let swipe;
