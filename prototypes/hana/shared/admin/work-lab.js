@@ -1,4 +1,5 @@
 // PG-003. Keep the existing hub, navigation, episode gates and CardBase instances.
+/* @include shared/admin/side-menu.js */
 const workLab=params.get("lab")==="obra";
 {
  const theme=document.createElement("style");
@@ -6,7 +7,7 @@ const workLab=params.get("lab")==="obra";
  document.head.append(theme);
 }
 const workModes=[["cinema","A · Cinema"],["episodes","B · Episódios"],["guide","C · Revista"]];
-let workMode=workModes.some(([key])=>key===params.get("vista"))?params.get("vista"):"cinema";
+let workMode=workLab&&workModes.some(([key])=>key===params.get("vista"))?params.get("vista"):"cinema";
 function workComparison(){
  return '<label class="wh-compare"><span>Ficha da obra</span><select aria-label="Modelo da ficha">'+workModes.map(([key,label])=>'<option value="'+key+'" '+(key===workMode?"selected":"")+'>'+label+'</option>').join("")+'</select></label>';
 }
@@ -34,10 +35,10 @@ function mountWorkPage(){
  const mast=root.querySelector(".work-mast"),body=root.querySelector("#viewer-content"),i=S.work;
  if(!mast||!body)return;
  mountWorkNavigation(body);
- if(!workLab)return;
+ if(compareMenu)mountSideMenu(mast);
  const canvas=mast.parentElement;
  canvas.dataset.ficha=workMode;
- mast.insertAdjacentHTML("beforebegin",workComparison());
+ if(workLab)mast.insertAdjacentHTML("beforebegin",workComparison());
  const top=mast.querySelector(".top"),heading=mast.querySelector("h1"),copy=mast.querySelector(".hero-copy");
  mast.prepend(top);
  mast.querySelector(".hero-illustration").innerHTML='<img class="wh-still" src="'+img(i,true)+'" alt="">';
@@ -52,7 +53,7 @@ function mountWorkPage(){
  const related=body.querySelector(".section");
  (related||body).insertAdjacentHTML(related?"beforebegin":"beforeend",workExtras(i));
 }
-if(workLab){
+{
  root.addEventListener("change",e=>{
   if(!e.target.matches(".wh-compare select"))return;
   workMode=e.target.value;
