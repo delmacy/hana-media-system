@@ -19,23 +19,7 @@ if (!adminMode && params.get("v")==="2") {
  ];
  let layout="rows",featured=0,genre="Todos",only=false,format="Todos",country="Todos",expanded=false;
  const btn=(k,icon,label,inner="",attrs="")=>`<button type="button" data-v="${k}" aria-label="${esc(label)}" title="${esc(label)}" ${attrs}>${icon?ico(icon):""}${inner}</button>`;
- const data=i=>fixtureWork(i);
- const synopsis=i=>adminData[i].synopsis||blurbs[i]||data(i).synopsis;
- const img=(i,wide=false)=>{
-  const r=adminData[i],custom=wide?r.wallpaperUrl:r.thumbnailUrl;
-  if(custom?.startsWith("data:image/webp;base64,"))return esc(custom);
-  if(i===0&&wide)return art;
-  if(wide)return HANA_MEDIA.stage[([0,6,10,3,7,2,11,5,1][i]??i)%HANA_MEDIA.stage.length].path;
-  return HANA_MEDIA.work[((posters[i]||i+1)-1)%HANA_MEDIA.work.length].path;
- };
- const meta=i=>{const d=data(i);return `<div class="vmeta">${d.rating?'<b>★ '+esc(d.rating)+'</b>':''}${[d.country,d.genre,d.year,d.length].filter(Boolean).map(esc).join(" · ")}</div>`};
- function actions(i,detail=false){
-  const p=resumePoint(i),saved=S.saved.has(i),can=canWatch(i,p.episode,p.season);
-  const label=can?(p.position?"Continuar T"+(p.season+1)+" · E"+p.episode:"Assistir"):availableEpisode(i)?"Ver episódios":saved?"Na minha lista":"Quero assistir";
-  return `<div class="vactions">${btn((can?"play":availableEpisode(i)?"hub":"save")+":"+i,can?"play":availableEpisode(i)?"film":"heart",label,label)}
-  ${btn("hub:"+i,"info","Ver ficha de "+works[i][0],detail?" Ficha":"",detail?'style="border-radius:23px;padding:0 10px;gap:4px"':"")}
-  ${availableEpisode(i)?btn("save:"+i,saved?"check":"bookmark",saved?"Remover da lista":"Salvar obra","",'aria-pressed="'+saved+'"'):""}</div>`;
- }
+ /* @include shared/admin/work-components.js */
  function slide(i,n){
   if(i==null)return '<div class="vempty">Nenhum destaque disponível.</div>';
   const t=works[i][0],title=t==="Quando Floresce"?"Quando <em>Floresce</em>":esc(t);
@@ -97,6 +81,7 @@ window.addEventListener("resize",queueArtwork);
 reduce.addEventListener("change",queueArtwork);
 new MutationObserver(queueArtwork).observe(root,{childList:true,subtree:true});
  /* @include shared/admin/card-lab.js */
+ /* @include shared/admin/work-lab.js */
  let slides=[];
  function paint(){
   const old=[...root.querySelectorAll('.vtrack')].map(el=>el.scrollLeft);
@@ -128,7 +113,7 @@ new MutationObserver(queueArtwork).observe(root,{childList:true,subtree:true});
   d.showModal();
  }
  render=()=>{if(panel)closeCard(false);const active=S.route==="PG-001";document.body.classList.toggle("hv",active);if(active){paint();restoreSheet()}else{
-   original();queueArtwork();
+   original();if(workLab&&S.route==="PG-003")mountWorkLab();queueArtwork();
    if(resumeSheet&&S.route==="PG-003")root.querySelector(".work-mast")?.classList.add("lc-return");
    else if(resumeSheet&&S.route!=="PG-004")resumeSheet=null;
   }};

@@ -313,6 +313,40 @@ try{
   assert.notEqual(before[1],after[1]);assert.equal(after[0],0);
   await v.close();
  }
+ // Keep one work hub across editorial layouts.
+ for(const width of [320,390,412,844]){
+  const v=await browser.newPage({viewport:{width,height:width===844?390:844},hasTouch:true,isMobile:true,reducedMotion:"reduce"});
+  v.setDefaultTimeout(4800);
+  v.on("pageerror",e=>errors.push(e.message));
+  await v.goto(new URL("./admin-catalog.html?mode=client&v=2&lab=obra#PG-003",import.meta.url).href);
+  const mode=v.locator(".wh-compare select"),lead=v.locator(".wh-lead");
+  assert.equal(await mode.inputValue(),"cinema");
+  await lead.locator('[data-v="save:0"]').tap();
+  const state=await lead.locator('[data-v="save:0"]').getAttribute("aria-pressed");
+  await v.locator(".season-select").selectOption("1");
+  const node=await lead.elementHandle();
+  for(const key of ["episodes","guide","cinema"]){
+   await mode.selectOption(key);
+   assert.ok(await node.evaluate(el=>el===document.querySelector(".wh-lead")));
+   assert.equal(await v.locator(".season-select").inputValue(),"1");
+   assert.equal(await lead.locator('[data-v="save:0"]').getAttribute("aria-pressed"),state);
+   assert.ok(await v.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+   assert.ok(await lead.locator("h1").isVisible());
+   assert.ok(await v.locator(".hc-episode-grid .hana-card").count()>0);
+  }
+  await v.locator('[data-action="tab:Elenco"]').tap();
+  await mode.selectOption("guide");
+  await v.locator(".hc-artist-grid").waitFor();
+  await v.locator('[data-action="tab:Sobre"]').tap();
+  await v.locator('[data-action="tab:OST"]').tap();
+  await lead.locator("[data-v=extras]").tap();
+  assert.equal(await v.locator("#wh-extra details[open]").count(),1);
+  await v.locator('[data-action="tab:Episódios"]').tap();
+  await v.locator(".season-select").selectOption("0");
+  await lead.locator('[data-v="play:0"]').tap();
+  await v.waitForURL(/#PG-004$/);
+  await v.close();
+ }
  assert.deepEqual(errors,[]);
  console.log('Shared customer catalog, compact management entry, work hub controls, reversible archive, thumbnails and episode media passed.');
 }finally{await browser.close()}

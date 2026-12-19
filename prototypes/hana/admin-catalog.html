@@ -1545,13 +1545,13 @@ if (!adminMode && params.get("v")==="2") {
 #v2 .vlabel:before{content:'';width:25px;height:2px;background:var(--vio)}
 #v2 h1{font:normal clamp(40px,5vw,80px)/1.08 Georgia,serif;letter-spacing:-.05em;margin:13px 0 15px;color:#fff;max-width:53vw;overflow-wrap:anywhere}
 #v2 h1 em{font:700 1.1em/1 'HANA Dancing Script',cursive;letter-spacing:-.04em;color:#ffd9eb}
-#v2 .vmeta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;font-weight:500;color:#dfdce5}
-#v2 .vmeta b{color:#ffda8d}
+:is(#v2,.wh-lead) .vmeta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;font-weight:500;color:#dfdce5}
+:is(#v2,.wh-lead) .vmeta b{color:#ffda8d}
 #v2 .vcopy p,#v2 dialog p{font-size:15px;line-height:1.55;max-width:min(435px,43vw);color:#dedbe6;margin:16px 0 23px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-#v2 .vactions,#v2 .vpages,#v2 .vbar,#v2 .vgroup,#v2 .vhead{display:flex;align-items:center;gap:9px}
-#v2 .vactions button,#v2 .vpages button,#v2 .vgroup button,#v2 .vhead button,#v2 .vexit{background:#211d2ccc;border:1px solid #ffffff25;border-radius:50%;height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center}
-#v2 .vactions button:first-child{border-radius:24px;padding:0 22px;background:linear-gradient(120deg,#d8caff,#b696ff);color:#1d1038;font-weight:750;gap:9px;box-shadow:0 4px 30px #a87bff33}
-#v2 .vactions button:hover,#v2 .vpages button:hover,#v2 .vhead button:hover,#v2 .vgroup button:hover{transform:translateY(-2px);filter:brightness(1.22)}
+:is(#v2,.wh-lead) .vactions,#v2 .vpages,#v2 .vbar,#v2 .vgroup,#v2 .vhead{display:flex;align-items:center;gap:9px}
+:is(#v2,.wh-lead) .vactions button,#v2 .vpages button,#v2 .vgroup button,#v2 .vhead button,#v2 .vexit{background:#211d2ccc;border:1px solid #ffffff25;border-radius:50%;height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center}
+:is(#v2,.wh-lead) .vactions button:first-child{border-radius:24px;padding:0 22px;background:linear-gradient(120deg,#d8caff,#b696ff);color:#1d1038;font-weight:750;gap:9px;box-shadow:0 4px 30px #a87bff33}
+:is(#v2,.wh-lead) .vactions button:hover,#v2 .vpages button:hover,#v2 .vhead button:hover,#v2 .vgroup button:hover{transform:translateY(-2px);filter:brightness(1.22)}
 #v2 .vpages{position:absolute;right:var(--in);bottom:42px}
 #v2 .vpages button,#v2 .vhead button{min-width:36px;height:36px}
 #v2 [data-v=prev] svg,#v2 [data-v=left] svg{transform:rotate(180deg)}
@@ -1611,7 +1611,7 @@ if (!adminMode && params.get("v")==="2") {
 #v2 .vbrand i{font-size:23px}
 #v2 h1{max-width:92vw;font-size:clamp(33px,9vw,49px);margin:9px 0}
 #v2 .vcopy p{max-width:90vw;font-size:13px;margin:10px 0 16px}
-#v2 .vmeta{font-size:12px;gap:6px}
+:is(#v2,.wh-lead) .vmeta{font-size:12px;gap:6px}
 #v2 .vpages{top:10px;right:4vw;bottom:auto;gap:5px}
 #v2 .vpages span{display:none}
 #v2 .vbar{flex-wrap:wrap;gap:8px}
@@ -1626,12 +1626,12 @@ if (!adminMode && params.get("v")==="2") {
 #v2 .vface{padding:12px}
 #v2 .vface strong{font-size:15px}
 #v2 h2{font-size:19px}
-#v2 .vactions button:first-child{font-size:13px;padding:0 13px}
+:is(#v2,.wh-lead) .vactions button:first-child{font-size:13px;padding:0 13px}
 #v2 .vhead{margin-top:20px}
 #v2 dialog{padding:16px}
 }
 @media(prefers-reduced-motion:reduce){#v2 *{animation:none!important;transition:none!important;transform:none!important}}
-#v2 [hidden]{display:none!important}#v2 .vpages [data-v=prev] svg,#v2 .vhead [data-v=left] svg{transform:none}#v2 dialog h2{padding-right:40px}#v2 .vnav button svg{flex-shrink:0}#v2 .vface img{display:block}#v2 .vactions{flex-wrap:wrap}
+#v2 [hidden]{display:none!important}#v2 .vpages [data-v=prev] svg,#v2 .vhead [data-v=left] svg{transform:none}#v2 dialog h2{padding-right:40px}#v2 .vnav button svg{flex-shrink:0}#v2 .vface img{display:block}:is(#v2,.wh-lead) .vactions{flex-wrap:wrap}
 #v2 .vepisodes{margin-top:18px}#v2 .vepisodes summary{padding:10px 0;cursor:pointer}#v2 .vepisodes div{display:flex;gap:6px;flex-wrap:wrap}#v2 .vepisodes button{background:#30273f;border-radius:8px;min-width:44px;height:44px}#v2 .vepisodes button:disabled{opacity:.38;cursor:default}#v2 .vhero{touch-action:pan-y pinch-zoom}#v2 dialog{overflow:auto}
 @media(prefers-reduced-motion:no-preference){
  /* 22% travel plus half a percent of bleed on either side. */
@@ -1659,7 +1659,7 @@ if (!adminMode && params.get("v")==="2") {
  ];
  let layout="rows",featured=0,genre="Todos",only=false,format="Todos",country="Todos",expanded=false;
  const btn=(k,icon,label,inner="",attrs="")=>`<button type="button" data-v="${k}" aria-label="${esc(label)}" title="${esc(label)}" ${attrs}>${icon?ico(icon):""}${inner}</button>`;
- const data=i=>fixtureWork(i);
+  const data=i=>fixtureWork(i);
  const synopsis=i=>adminData[i].synopsis||blurbs[i]||data(i).synopsis;
  const img=(i,wide=false)=>{
   const r=adminData[i],custom=wide?r.wallpaperUrl:r.thumbnailUrl;
@@ -1669,11 +1669,11 @@ if (!adminMode && params.get("v")==="2") {
   return HANA_MEDIA.work[((posters[i]||i+1)-1)%HANA_MEDIA.work.length].path;
  };
  const meta=i=>{const d=data(i);return `<div class="vmeta">${d.rating?'<b>★ '+esc(d.rating)+'</b>':''}${[d.country,d.genre,d.year,d.length].filter(Boolean).map(esc).join(" · ")}</div>`};
- function actions(i,detail=false){
+ function actions(i,detail=false,workPage=false){
   const p=resumePoint(i),saved=S.saved.has(i),can=canWatch(i,p.episode,p.season);
   const label=can?(p.position?"Continuar T"+(p.season+1)+" · E"+p.episode:"Assistir"):availableEpisode(i)?"Ver episódios":saved?"Na minha lista":"Quero assistir";
   return `<div class="vactions">${btn((can?"play":availableEpisode(i)?"hub":"save")+":"+i,can?"play":availableEpisode(i)?"film":"heart",label,label)}
-  ${btn("hub:"+i,"info","Ver ficha de "+works[i][0],detail?" Ficha":"",detail?'style="border-radius:23px;padding:0 10px;gap:4px"':"")}
+  ${workPage?btn("extras","info","Explorar a obra","","aria-controls=\"wh-extra\""):btn("hub:"+i,"info","Ver ficha de "+works[i][0],detail?" Ficha":"",detail?'style="border-radius:23px;padding:0 10px;gap:4px"':"")}
   ${availableEpisode(i)?btn("save:"+i,saved?"check":"bookmark",saved?"Remover da lista":"Salvar obra","",'aria-pressed="'+saved+'"'):""}</div>`;
  }
  function slide(i,n){
@@ -2062,6 +2062,124 @@ function restoreSheet(){
   }
  },{passive:true});
 }
+ // PG-003. Keep the existing hub, navigation, episode gates and CardBase instances.
+const workLab=params.get("lab")==="obra";
+if(workLab){
+ const theme=document.createElement("style");
+ theme.textContent=`[data-ficha]{--pad:clamp(16px,5vw,64px);--lav:#d4baff;--night:#100d18;background:var(--night);color:#faf8ff;font-family:"HANA Inter",sans-serif}
+[data-ficha] .wh-compare{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px var(--pad);background:#181321;border-bottom:1px solid #ffffff15;color:var(--lav);font-size:10px;text-transform:uppercase;letter-spacing:1.4px;font-weight:700}
+[data-ficha] .wh-compare select{height:44px;max-width:63%;border:1px solid #b397fa55;color:white;background:#2b233a;padding:0 12px;border-radius:22px;font-size:14px}
+#app [data-ficha] .work-mast{min-height:clamp(400px,60svh,640px);padding:0 0 18px;gap:18px;--hub-inset:var(--pad);background:var(--night)}
+#app [data-ficha] .work-mast:before{background:linear-gradient(#0c081779,transparent 26%,#100d1855 43%,#100d18e8 76%,var(--night))}
+[data-ficha] .wh-still{width:100%;height:100%;object-fit:cover;object-position:78% center}
+[data-ficha] .wh-lead{display:grid;gap:12px;position:relative;padding:0 var(--pad);max-width:760px;min-width:0}
+#app [data-ficha] .work-mast h1{font:500 clamp(34px,9vw,64px)/1.03 Georgia,serif;letter-spacing:-.045em;margin:0 0 10px;color:#fff}
+[data-ficha] .wh-poster{display:none}
+#app .wh-lead p{color:#e1dce9;line-height:1.5;font-size:14px;max-width:58ch;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin:0}
+.wh-lead .vactions button{color:white;cursor:pointer;padding:0}
+.wh-lead .vactions button[aria-pressed=true]{background:#59417b}
+.wh-lead .vactions button:first-child{flex:1;max-width:340px}
+.wh-lead .vactions svg{width:19px;height:19px;flex:none}
+#app [data-ficha] #viewer-content{padding:0 var(--pad) 108px}
+#app [data-ficha] #viewer-content>.chips{display:flex;gap:0;flex-wrap:nowrap;justify-content:space-between;max-width:580px;overflow:auto;scrollbar-width:none;border-bottom:1px solid #ffffff20;margin:0 0 14px}
+#app [data-ficha] .chips .chip{flex:none;color:#bdb4ce;background:transparent;min-height:46px;border:0;border-radius:0;border-bottom:2px solid transparent;padding:0 5px;font-size:13px}
+#app [data-ficha] .chips .chip.active{color:var(--lav);border-color:currentColor}
+#app [data-ficha] .season-browser{border:0;padding:0;background:transparent}
+[data-ficha] .season-select{min-height:44px;max-width:64%}
+[data-ficha] .season-heading{gap:6px;flex-wrap:wrap}
+#wh-extra{margin:24px 0;scroll-margin-top:16px}
+#wh-extra h2{margin-bottom:8px}
+#wh-extra details{border-bottom:1px solid #ffffff19}
+#wh-extra details details{padding-left:16px}
+#wh-extra summary{cursor:pointer;padding:14px 0;font-size:14px;min-height:44px}
+#wh-extra summary::marker{color:var(--lav)}
+#wh-extra p,#wh-extra small{color:#cec4db;line-height:1.5}
+#app [data-ficha=episodes] .work-mast{min-height:0;gap:12px}
+#app [data-ficha=episodes] .work-mast:before{background:linear-gradient(90deg,#100d18ed,transparent),linear-gradient(transparent,#100d18)}
+#app [data-ficha=episodes] .wh-lead p{display:none}
+#app [data-ficha=episodes] .work-mast h1{font:750 clamp(24px,6.6vw,40px)/1.1 "HANA Montserrat",sans-serif}
+#app [data-ficha=episodes] .hc-episode-grid{display:flex;overflow-x:auto;gap:12px;scroll-snap-type:x proximity;scrollbar-width:thin;padding:5px 3px 12px}
+#app [data-ficha=episodes] .hc-episode-grid>.hana-card{flex:0 0 min(68vw,300px);scroll-snap-align:start}
+#app [data-ficha=guide] .work-mast{min-height:0;gap:22px}
+#app [data-ficha=guide] .work-mast:before{background:linear-gradient(#100d1877,#100d18 78%)}
+[data-ficha=guide] .wh-still{filter:blur(16px);opacity:.55}
+[data-ficha=guide] .wh-lead{grid-template-columns:minmax(80px,31%) minmax(0,1fr);align-items:center;gap:16px}
+[data-ficha=guide] .wh-poster{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:14px;box-shadow:0 10px 28px #0007}
+#app [data-ficha=guide] .work-mast h1{font-size:clamp(25px,7vw,48px)}
+#app [data-ficha=guide] .wh-lead p{display:block;grid-column:1/-1}
+[data-ficha=guide] .vactions{grid-column:1/-1}
+@media(max-width:480px){#app [data-ficha] .chips .chip svg{display:none}}
+@media(min-width:820px){
+ #app [data-ficha] .wh-compare,#app [data-ficha] .wh-lead,#app [data-ficha] #viewer-content{padding-left:max(82px,var(--pad))}
+ #app [data-ficha] .work-mast:before{background:linear-gradient(90deg,#100d18e3,transparent 85%),linear-gradient(transparent 40%,#100d18)}
+}`;
+ document.head.append(theme);
+}
+const workModes=[["cinema","A · Cinema"],["episodes","B · Episódios"],["guide","C · Revista"]];
+let workMode=workModes.some(([key])=>key===params.get("vista"))?params.get("vista"):"cinema";
+function workComparison(){
+ return '<label class="wh-compare"><span>Ficha da obra</span><select aria-label="Modelo da ficha">'+workModes.map(([key,label])=>'<option value="'+key+'" '+(key===workMode?"selected":"")+'>'+label+'</option>').join("")+'</select></label>';
+}
+function workExtras(i){
+ const r=adminData[i],p=resumePoint(i);
+ const count=r.seasons.reduce((n,s)=>n+s.episodes.filter(ep=>releaseState(i,ep)==="Disponível").length,0);
+ const resume=canWatch(i,p.episode,p.season)?'Temporada '+(p.season+1)+' · Episódio '+p.episode+(p.position?' · '+Math.floor(p.position/60)+' min assistidos':''):'Sem episódio disponível neste ponto.';
+ const item=(label,body)=>'<details><summary>'+label+'</summary>'+body+'</details>';
+ return '<section id="wh-extra"><h2>Por dentro da obra</h2>'+
+  item("Novidades e críticas",'<p>'+count+' episódios disponíveis. Ainda não há críticas publicadas.</p>')+
+  item("Produtos da tela",'<p>Nenhum produto vinculado a esta obra.</p>')+
+  item("Pergunte à HANA",'<small>Demonstração com respostas do catálogo</small>'+item("Onde parei?",'<p>'+resume+'</p>')+item("Qual é a história?",'<p>'+esc(synopsis(i)||"Sinopse não cadastrada.")+'</p>'))+'</section>';
+}
+function mountWorkLab(){
+ const mast=root.querySelector(".work-mast"),body=root.querySelector("#viewer-content"),i=S.work;
+ if(!mast||!body)return;
+ const canvas=mast.parentElement;
+ canvas.dataset.ficha=workMode;
+ mast.insertAdjacentHTML("beforebegin",workComparison());
+ const top=mast.querySelector(".top"),heading=mast.querySelector("h1"),copy=mast.querySelector(".hero-copy");
+ mast.prepend(top);
+ mast.querySelector(".hero-illustration").innerHTML='<img class="wh-still" src="'+img(i,true)+'" alt="">';
+ const lead=document.createElement("div");
+ lead.className="wh-lead";
+ lead.innerHTML='<img class="wh-poster" alt="" src="'+img(i,false)+'"><div class="wh-title">'+meta(i)+'</div><p>'+esc(synopsis(i)||"")+'</p>'+actions(i,false,true);
+ lead.querySelector(".wh-title").prepend(heading);
+ copy.replaceWith(lead);
+ mast.querySelector(".work-heading")?.remove();
+ const tabs=body.querySelector(".chips");
+ for(const tab of tabs.querySelectorAll("button"))tab.setAttribute("aria-pressed",String(tab.classList.contains("active")));
+ if(S.tab==="Sobre")body.querySelector(".card").textContent=synopsis(i)||"Sinopse não cadastrada.";
+ if(S.tab==="OST")body.querySelector(".card").textContent="Ainda não há faixas da trilha sonora disponíveis.";
+ const related=body.querySelector(".section");
+ (related||body).insertAdjacentHTML(related?"beforebegin":"beforeend",workExtras(i));
+}
+if(workLab){
+ root.addEventListener("change",e=>{
+  if(!e.target.matches(".wh-compare select"))return;
+  workMode=e.target.value;
+  root.querySelector("[data-ficha]").dataset.ficha=workMode;
+  const u=new URL(location.href);u.searchParams.set("vista",workMode);history.replaceState(history.state,"",u);
+  queueArtwork();
+ });
+ document.addEventListener("change",e=>{
+  if(S.route==="PG-003"&&e.target.matches(".season-select")){
+   const lead=root.querySelector(".wh-lead");
+   if(lead)lead.querySelector(".vactions").outerHTML=actions(S.work,false,true);
+   const extra=root.querySelector("#wh-extra");
+   if(extra)extra.outerHTML=workExtras(S.work);
+  }
+ });
+ root.addEventListener("click",e=>{
+  const b=e.target.closest(".wh-lead [data-v]");
+  if(!b)return;
+  const cmd=b.dataset.v.split(":")[0];
+  if(cmd==="extras"){
+   const block=root.querySelector("#wh-extra");block.querySelector("details").open=true;
+   block.scrollIntoView({block:"start",behavior:reduce.matches?"instant":"smooth"});
+  }else if(cmd==="save")action("save:"+S.work);
+  else if(cmd==="play")action("nav:PG-004");
+  else if(cmd==="hub"){action("tab:Episódios");root.querySelector(".season-browser")?.scrollIntoView()}
+ });
+}
  let slides=[];
  function paint(){
   const old=[...root.querySelectorAll('.vtrack')].map(el=>el.scrollLeft);
@@ -2093,7 +2211,7 @@ function restoreSheet(){
   d.showModal();
  }
  render=()=>{if(panel)closeCard(false);const active=S.route==="PG-001";document.body.classList.toggle("hv",active);if(active){paint();restoreSheet()}else{
-   original();queueArtwork();
+   original();if(workLab&&S.route==="PG-003")mountWorkLab();queueArtwork();
    if(resumeSheet&&S.route==="PG-003")root.querySelector(".work-mast")?.classList.add("lc-return");
    else if(resumeSheet&&S.route!=="PG-004")resumeSheet=null;
   }};
