@@ -21,3 +21,5 @@ export { consumeRateLimits } from "./identity-rate-limits.js";
 export type { RateLimitRule } from "./identity-rate-limits.js";
 export { getDoramasEntitlementStatus } from "./entitlement-status.js";
 export type { DoramasEntitlementStatus, EntitlementEvidence } from "./entitlement-status.js";
+export { releasePlaybackSession, reservePlaybackSession } from "./playback-access.js";
+export type { PlaybackReservation, ReservePlaybackSessionInput } from "./playback-access.js";
