@@ -107,7 +107,7 @@ export async function searchCatalog(options: SearchCatalogOptions): Promise<Cata
 export async function getCatalogWork(options: GetCatalogWorkOptions): Promise<CatalogWorkDetail> {
   validateBaseUrl(options.baseUrl);
   validateContext(options.context);
-  if (typeof options.id !== "string" || options.id.length === 0) throw new TypeError("Catalog work ID is required");
+  if (!isHanaId(options.id)) throw new TypeError("Catalog work ID must be a canonical UUID string");
 
   const url = endpoint(options.baseUrl, `/api/v1/catalog/works/${encodeURIComponent(options.id)}`);
   addContext(url, options.context);
@@ -151,20 +151,34 @@ async function requestJson(url: URL, options: RequestOptions): Promise<unknown> 
     });
   } catch (error) {
     if (options.signal?.aborted || (error instanceof Error && error.name === "AbortError")) {
-      throw new DOMException("Catalog request was cancelled", "AbortError");
+      throw catalogAbortError();
     }
     throw new CatalogApiError("network");
   }
   if (!response.ok) {
-    const errorPayload = await response.json().catch(() => undefined) as unknown;
+    let errorPayload: unknown;
+    try {
+      errorPayload = await response.json() as unknown;
+    } catch (error) {
+      if (isAbortError(error)) throw catalogAbortError();
+    }
     const envelope = parseApiErrorEnvelope(errorPayload);
     throw new CatalogApiError("http", response.status, envelope);
   }
   try {
     return await response.json() as unknown;
-  } catch {
+  } catch (error) {
+    if (isAbortError(error)) throw catalogAbortError();
     throw new CatalogApiError("malformed-response", response.status);
   }
+}
+
+function catalogAbortError(): DOMException {
+  return new DOMException("Catalog request was cancelled", "AbortError");
+}
+
+function isAbortError(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "name" in error && error.name === "AbortError";
 }
 
 function parseApiErrorEnvelope(value: unknown): CatalogApiErrorEnvelope | undefined {
@@ -191,7 +205,7 @@ function parseSearchResult(value: unknown): CatalogSearchResult {
     throw new CatalogApiError("malformed-response");
   }
   const items = value.items.map(item => {
-    if (!isRecord(item) || !isString(item.id) || !isString(item.slug) || !isString(item.title)) {
+    if (!isRecord(item) || !isHanaId(item.id) || !isString(item.slug) || !isString(item.title)) {
       throw new CatalogApiError("malformed-response");
     }
     return { id: item.id, slug: item.slug, title: item.title };
@@ -200,15 +214,15 @@ function parseSearchResult(value: unknown): CatalogSearchResult {
 }
 
 function parseWorkDetail(value: unknown): CatalogWorkDetail {
-  if (!isRecord(value) || !isString(value.id) || !isString(value.slug) || !isString(value.title) || !Array.isArray(value.seasons)) {
+  if (!isRecord(value) || !isHanaId(value.id) || !isString(value.slug) || !isString(value.title) || !Array.isArray(value.seasons)) {
     throw new CatalogApiError("malformed-response");
   }
   const seasons = value.seasons.map(season => {
-    if (!isRecord(season) || !isString(season.id) || !isString(season.number) || !isNullableString(season.title) || !Array.isArray(season.episodes)) {
+    if (!isRecord(season) || !isHanaId(season.id) || !isString(season.number) || !isNullableString(season.title) || !Array.isArray(season.episodes)) {
       throw new CatalogApiError("malformed-response");
     }
     const episodes = season.episodes.map(episode => {
-      if (!isRecord(episode) || !isString(episode.id) || !isString(episode.number) || !isNullableString(episode.title) || !isNullableDuration(episode.durationMs)) {
+      if (!isRecord(episode) || !isHanaId(episode.id) || !isString(episode.number) || !isNullableString(episode.title) || !isNullableDuration(episode.durationMs)) {
         throw new CatalogApiError("malformed-response");
       }
       return { id: episode.id, number: episode.number, title: episode.title, durationMs: episode.durationMs };
@@ -224,6 +238,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isString(value: unknown): value is string {
   return typeof value === "string";
+}
+
+function isHanaId(value: unknown): value is string {
+  return typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 }
 
 function isNonEmptyString(value: unknown): value is string {
