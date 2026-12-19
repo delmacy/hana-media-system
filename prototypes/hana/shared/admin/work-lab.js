@@ -1,6 +1,6 @@
 // PG-003. Keep the existing hub, navigation, episode gates and CardBase instances.
 const workLab=params.get("lab")==="obra";
-if(workLab){
+{
  const theme=document.createElement("style");
  theme.textContent=`/* @include shared/admin/work-lab.css */`;
  document.head.append(theme);
@@ -20,9 +20,21 @@ function workExtras(i){
   item("Produtos da tela",'<p>Nenhum produto vinculado a esta obra.</p>')+
   item("Pergunte à HANA",'<small>Demonstração com respostas do catálogo</small>'+item("Onde parei?",'<p>'+resume+'</p>')+item("Qual é a história?",'<p>'+esc(synopsis(i)||"Sinopse não cadastrada.")+'</p>'))+'</section>';
 }
-function mountWorkLab(){
+function mountWorkNavigation(body){
+ const tabs=body.querySelector(".chips");
+ tabs.className="wh-tabs";
+ tabs.setAttribute("role","group");
+ tabs.setAttribute("aria-label","Seções da obra");
+ for(const tab of tabs.querySelectorAll("button")){
+  tab.setAttribute("aria-pressed",String(tab.classList.contains("active")));
+  tab.className="wh-tab";
+ }
+}
+function mountWorkPage(){
  const mast=root.querySelector(".work-mast"),body=root.querySelector("#viewer-content"),i=S.work;
  if(!mast||!body)return;
+ mountWorkNavigation(body);
+ if(!workLab)return;
  const canvas=mast.parentElement;
  canvas.dataset.ficha=workMode;
  mast.insertAdjacentHTML("beforebegin",workComparison());
@@ -35,14 +47,6 @@ function mountWorkLab(){
  lead.querySelector(".wh-title").prepend(heading);
  copy.replaceWith(lead);
  mast.querySelector(".work-heading")?.remove();
- const tabs=body.querySelector(".chips");
- tabs.className="wh-tabs";
- tabs.setAttribute("role","group");
- tabs.setAttribute("aria-label","Seções da obra");
- for(const tab of tabs.querySelectorAll("button")){
-  tab.setAttribute("aria-pressed",String(tab.classList.contains("active")));
-  tab.className="wh-tab";
- }
  if(S.tab==="Sobre")body.querySelector(".card").textContent=synopsis(i)||"Sinopse não cadastrada.";
  if(S.tab==="OST")body.querySelector(".card").textContent="Ainda não há faixas da trilha sonora disponíveis.";
  const related=body.querySelector(".section");

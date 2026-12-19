@@ -2064,7 +2064,7 @@ function restoreSheet(){
 }
  // PG-003. Keep the existing hub, navigation, episode gates and CardBase instances.
 const workLab=params.get("lab")==="obra";
-if(workLab){
+{
  const theme=document.createElement("style");
  theme.textContent=`[data-ficha]{--pad:clamp(16px,5vw,64px);--lav:#d4baff;--night:#100d18;background:var(--night);color:#faf8ff;font-family:"HANA Inter",sans-serif}
 [data-ficha] .wh-compare{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px var(--pad);background:#181321;border-bottom:1px solid #ffffff15;color:var(--lav);font-size:10px;text-transform:uppercase;letter-spacing:1.4px;font-weight:700}
@@ -2081,27 +2081,30 @@ if(workLab){
 .wh-lead .vactions button:first-child{flex:1;max-width:340px}
 .wh-lead .vactions svg{width:19px;height:19px;flex:none}
 #app [data-ficha] #viewer-content{padding:0 var(--pad) 108px}
-/* PG-003: navigation has its own surface, independent of catalog filter chips. */
+/* Shared PG-003 navigation. Same four-column rhythm and icon sizes as the bottom bar. */
 .wh-tabs{
- display:flex;align-items:stretch;justify-content:space-between;gap:4px;
- max-width:580px;overflow-x:auto;scrollbar-width:none;margin:0 0 10px;
- background:linear-gradient(#ffffff18,#ffffff18) bottom/100% 1px no-repeat
+ display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;
+ margin:0 0 12px;padding:4px;max-width:640px;background:var(--hana-surface);
+ border:1px solid var(--hana-border);border-radius:8px
 }
 .wh-tabs .wh-tab{
- display:inline-flex;align-items:center;justify-content:center;gap:7px;flex:none;
- position:relative;min-width:44px;min-height:48px;padding:0 5px;
- font:550 clamp(13px,3.65vw,15px)/1.3 var(--hana-font-text);letter-spacing:-.015em;
- color:#bbb5c9;background:transparent;border:0;cursor:pointer;white-space:nowrap
+ display:flex;flex-direction:column;align-items:center;justify-content:center;
+ min-width:0;min-height:58px;gap:5px;padding:6px 0;cursor:pointer;
+ border:0;border-radius:4px;color:#c4bdd2;background:transparent;
+ font:550 clamp(11px,3.1vw,13px)/1.2 var(--hana-font-text);
+ transition:background-color .16s,color .16s
 }
-.wh-tabs .wh-tab[aria-pressed=true]{color:#fcfaff;font-weight:700}
-.wh-tab[aria-pressed=true]::after{
- content:"";position:absolute;bottom:0;left:50%;transform:translateX(-50%);
- width:32px;height:3px;border-radius:3px;background:var(--lav);box-shadow:0 -2px 10px #b796ff45
+.wh-tabs .wh-tab svg{
+ width:20px;height:20px;flex:none;stroke:currentColor;stroke-width:1.8;fill:none
 }
-.wh-tabs .wh-tab:focus-visible{outline:2px solid var(--lav);outline-offset:-3px;border-radius:8px}
-.wh-tabs .wh-tab:active{color:var(--lav)}
-@media(hover:hover){.wh-tabs .wh-tab:hover{color:white}}
-@media(max-width:540px){.wh-tabs .wh-tab svg{display:none}}
+.wh-tabs .wh-tab[aria-pressed=true]{
+ background:var(--hana-interactive);color:#e1d3ff;font-weight:700;
+ box-shadow:inset 0 0 0 1px #b699ff40
+}
+.wh-tabs .wh-tab:focus-visible{outline:2px solid var(--hana-primary-start);outline-offset:-2px}
+.wh-tabs .wh-tab:active{background:#45335e}
+@media(hover:hover){.wh-tabs .wh-tab[aria-pressed=false]:hover{background:#ffffff0d;color:white}}
+@media(prefers-reduced-motion:reduce){.wh-tabs .wh-tab{transition:none}}
 #app [data-ficha] .season-browser{border:0;padding:0;background:transparent}
 [data-ficha] .season-browser .season-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px;min-height:44px}
 #app [data-ficha] .season-heading :is(.season-select,h3){
@@ -2117,7 +2120,7 @@ if(workLab){
 [data-ficha] .season-heading .muted{font:500 13px/1.4 var(--hana-font-text);color:#b9b2c8;white-space:nowrap}
 @media(forced-colors:active){
  #app [data-ficha] .season-heading .season-select{appearance:auto}
- .wh-tab[aria-pressed=true]::after{background:Highlight;forced-color-adjust:none}
+ .wh-tab[aria-pressed=true]{outline:2px solid Highlight;outline-offset:-3px}
 }
 #wh-extra{margin:24px 0;scroll-margin-top:16px}
 #wh-extra h2{margin-bottom:8px}
@@ -2161,9 +2164,21 @@ function workExtras(i){
   item("Produtos da tela",'<p>Nenhum produto vinculado a esta obra.</p>')+
   item("Pergunte à HANA",'<small>Demonstração com respostas do catálogo</small>'+item("Onde parei?",'<p>'+resume+'</p>')+item("Qual é a história?",'<p>'+esc(synopsis(i)||"Sinopse não cadastrada.")+'</p>'))+'</section>';
 }
-function mountWorkLab(){
+function mountWorkNavigation(body){
+ const tabs=body.querySelector(".chips");
+ tabs.className="wh-tabs";
+ tabs.setAttribute("role","group");
+ tabs.setAttribute("aria-label","Seções da obra");
+ for(const tab of tabs.querySelectorAll("button")){
+  tab.setAttribute("aria-pressed",String(tab.classList.contains("active")));
+  tab.className="wh-tab";
+ }
+}
+function mountWorkPage(){
  const mast=root.querySelector(".work-mast"),body=root.querySelector("#viewer-content"),i=S.work;
  if(!mast||!body)return;
+ mountWorkNavigation(body);
+ if(!workLab)return;
  const canvas=mast.parentElement;
  canvas.dataset.ficha=workMode;
  mast.insertAdjacentHTML("beforebegin",workComparison());
@@ -2176,14 +2191,6 @@ function mountWorkLab(){
  lead.querySelector(".wh-title").prepend(heading);
  copy.replaceWith(lead);
  mast.querySelector(".work-heading")?.remove();
- const tabs=body.querySelector(".chips");
- tabs.className="wh-tabs";
- tabs.setAttribute("role","group");
- tabs.setAttribute("aria-label","Seções da obra");
- for(const tab of tabs.querySelectorAll("button")){
-  tab.setAttribute("aria-pressed",String(tab.classList.contains("active")));
-  tab.className="wh-tab";
- }
  if(S.tab==="Sobre")body.querySelector(".card").textContent=synopsis(i)||"Sinopse não cadastrada.";
  if(S.tab==="OST")body.querySelector(".card").textContent="Ainda não há faixas da trilha sonora disponíveis.";
  const related=body.querySelector(".section");
@@ -2248,7 +2255,7 @@ if(workLab){
   d.showModal();
  }
  render=()=>{if(panel)closeCard(false);const active=S.route==="PG-001";document.body.classList.toggle("hv",active);if(active){paint();restoreSheet()}else{
-   original();if(workLab&&S.route==="PG-003")mountWorkLab();queueArtwork();
+   original();if(S.route==="PG-003")mountWorkPage();queueArtwork();
    if(resumeSheet&&S.route==="PG-003")root.querySelector(".work-mast")?.classList.add("lc-return");
    else if(resumeSheet&&S.route!=="PG-004")resumeSheet=null;
   }};
