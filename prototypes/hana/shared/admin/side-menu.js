@@ -1,7 +1,7 @@
 // PG-003 menu comparison. Keep the shell's original drawer, route buttons and drag handlers.
 const compareMenu=params.get("lab")==="menu";
 const sideModes=[["lista","Lista"],["grade","Grade"],["cinema","Cinema"]];
-let sideMode=sideModes.some(([k])=>params.get("menu")===k)?params.get("menu"):"cinema";
+let sideMode=compareMenu&&sideModes.some(([k])=>params.get("menu")===k)?params.get("menu"):"cinema";
 let showMenuOnce=compareMenu&&S.route==="PG-003";
 function updateSideMode(d){
  d.dataset.menu=sideMode;
@@ -14,7 +14,7 @@ function sideContent(i,home=false){
  const content=document.createElement("div");
  content.className="wh-menu";
  content.innerHTML='<div class="wh-tools"><b>hana.</b></div>'+
- '<div class="wh-variants" role="group" aria-label="Modelo do menu">'+sideModes.map(([key,name])=>'<button type="button" data-side="'+key+'">'+name+'</button>').join("")+'</div>'+
+ (compareMenu?'<div class="wh-variants" role="group" aria-label="Modelo do menu">'+sideModes.map(([key,name])=>'<button type="button" data-side="'+key+'">'+name+'</button>').join("")+'</div>':"")+
  '<button type="button" class="wh-context" data-action="close-dock"><img src="'+img(i,true)+'" alt=""><span><small>'+(home?"VOLTAR AO INÍCIO":"VOLTAR À OBRA")+'</small><strong>'+esc(works[i][0])+'</strong></span>'+ico("chevron")+'</button>'+
  '<div class="wh-links"></div><div class="wh-account"></div>';
 
