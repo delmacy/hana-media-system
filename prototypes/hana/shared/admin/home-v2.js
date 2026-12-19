@@ -20,10 +20,10 @@ if (!adminMode && params.get("v")==="2") {
  let layout="rows",featured=0,genre="Todos",only=false,format="Todos",country="Todos",expanded=false;
  const btn=(k,icon,label,inner="",attrs="")=>`<button type="button" data-v="${k}" aria-label="${esc(label)}" title="${esc(label)}" ${attrs}>${icon?ico(icon):""}${inner}</button>`;
  const data=i=>fixtureWork(i);
- const synopsis=i=>adminData[i].created?data(i).synopsis:blurbs[i]||data(i).synopsis;
+ const synopsis=i=>adminData[i].synopsis||blurbs[i]||data(i).synopsis;
  const img=(i,wide=false)=>{
   const r=adminData[i],custom=wide?r.wallpaperUrl:r.thumbnailUrl;
-  if(custom?.startsWith("data:image/webp;base64,"))return custom;
+  if(custom?.startsWith("data:image/webp;base64,"))return esc(custom);
   if(i===0&&wide)return art;
   if(wide)return HANA_MEDIA.stage[([0,6,10,3,7,2,11,5,1][i]??i)%HANA_MEDIA.stage.length].path;
   return HANA_MEDIA.work[((posters[i]||i+1)-1)%HANA_MEDIA.work.length].path;
@@ -82,19 +82,31 @@ if (!adminMode && params.get("v")==="2") {
    <dialog aria-labelledby="vtitle"></dialog></div>`;
   root.querySelectorAll('.vtrack').forEach((el,i)=>{el.scrollLeft=old[i]||0;el.previousElementSibling.querySelectorAll("button").forEach(b=>b.hidden=el.scrollWidth<=el.clientWidth+1)});
  }
+ function episodeLinks(i){
+  const p=resumePoint(i),episodes=adminData[i].seasons[p.season]?.episodes||[];
+  if(episodes.length<2)return "";
+  return '<details class="vepisodes"><summary>Temporada '+(p.season+1)+' · '+episodes.length+' episódios</summary><div>'+episodes.map(e=>btn("ep:"+i+":"+e.number,"","Episódio "+e.number,String(e.number).padStart(2,"0"),canWatch(i,e.number,p.season)?"":"disabled")).join("")+'</div></details>';
+ }
  function modal(i){
   const d=root.querySelector("dialog"),close=btn("exit","close","Fechar","",'class="vexit"');
   const select=(name,label,items,cur)=>`<label>${label}<select name="${name}">${items.map(v=>'<option '+(v===cur?"selected":"")+'>'+esc(v)+'</option>').join("")}</select></label>`;
   d.innerHTML=i==null?`${close}<h2 id="vtitle">Filtros</h2>${select("genre","Gênero",["Todos",...new Set(list().map(i=>works[i][2]))],genre)}${select("format","Formato",["Todos","Séries","Filmes"],format)}<label style="display:block"><input type="checkbox" ${only?"checked":""}> Apenas disponíveis</label><div class="vactions">${btn("apply","","Aplicar","Aplicar")}${btn("reset","refresh","Limpar filtros")}</div>`:
-  `${close}<img src="${img(i,true)}" alt=""><h2 id="vtitle">${esc(works[i][0])}</h2>${meta(i)}<p>${esc(synopsis(i)||"")}</p>${actions(i,true)}${historyIds().includes(i)?btn("hide:"+i,"close","Ocultar de Continuar assistindo"," Ocultar de Continuar assistindo",'style="margin-top:18px"'):""}`;
+  `${close}<img src="${img(i,true)}" alt=""><h2 id="vtitle">${esc(works[i][0])}</h2>${meta(i)}<p>${esc(synopsis(i)||"")}</p>${actions(i,true)}${episodeLinks(i)}${historyIds().includes(i)?btn("hide:"+i,"close","Ocultar de Continuar assistindo"," Ocultar de Continuar assistindo",'style="margin-top:18px"'):""}`;
   d.showModal();
  }
  render=()=>{const active=S.route==="PG-001";document.body.classList.toggle("hv",active);if(active)paint();else original()};
  root.addEventListener("click",e=>{
   const b=e.target.closest("#v2 [data-v]");if(!b)return;
-  const [k,v]=b.dataset.v.split(":"),i=Number(v),d=root.querySelector("dialog");
+  const [k,v,ep]=b.dataset.v.split(":"),i=Number(v),d=root.querySelector("dialog");
   if(k==="menu"){expanded=!expanded;b.parentElement.classList.toggle("exp",expanded);b.setAttribute("aria-expanded",expanded);return}
   if(k==="nav"){if(v==="001")window.scrollTo(0,0);else navigate("PG-"+v);return}
+  if(k==="ep"){
+   const p=resumePoint(i);
+   if(!canWatch(i,+ep,p.season))return;
+   chooseSeason(i,p.season);S.returnRoute="PG-001";
+   if(S.episode===+ep)navigate("PG-004");else action("episode:"+ep+":"+p.season);
+   return;
+  }
   if(k==="play"){if(canWatch(i,resumePoint(i).episode,resumePoint(i).season))action("resume:"+i);else openWork(i);return}
   if(k==="hub"){openWork(i);return}
   if(k==="detail"){modal(i);return}
@@ -115,5 +127,12 @@ if (!adminMode && params.get("v")==="2") {
   if(k==="prev"||k==="next")featured=(featured+(k==="next"?1:-1)+slides.length)%slides.length;
   paint();root.querySelector('[data-v="'+b.dataset.v+'"]')?.focus({preventScroll:true});
  });
+ let swipe;
+ root.addEventListener("touchstart",e=>{swipe=e.target.closest("#v2 .vhero")&&e.touches.length===1?e.touches[0]:null},{passive:true});
+ root.addEventListener("touchend",e=>{
+  if(!swipe)return;
+  const t=e.changedTouches[0],dx=t.clientX-swipe.clientX,dy=t.clientY-swipe.clientY;swipe=null;
+  if(Math.abs(dx)>64&&Math.abs(dx)>Math.abs(dy)*2)root.querySelector(dx>0?'[data-v="prev"]':'[data-v="next"]')?.click();
+ },{passive:true});
  window.addEventListener("scroll",()=>{if(!reduce.matches)root.querySelector("#v2 .vart")?.style.setProperty("--drift",Math.min(55,scrollY*.14)+"px")},{passive:true});
 }

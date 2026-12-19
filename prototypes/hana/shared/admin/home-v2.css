@@ -1,6 +1,6 @@
 body.hv {background:#09080d;color:#f7f5fc;overflow-x:hidden}
 .hv .stage,.hv #device,.hv #app {display:block;max-width:none;width:100%;height:auto;min-height:100svh;margin:0;padding:0;border:0;border-radius:0;overflow:visible;background:none;box-shadow:none;transform:none}
-#v2 {--in:4vw;--vio:#c4afff;margin-left:74px;padding-bottom:70px;font:14px 'HANA Inter',sans-serif;background:radial-gradient(ellipse 75% 450px at 74% 320px,var(--glow),transparent)}
+#v2 {--in:4vw;--vio:#c4afff;margin-left:74px;padding-bottom:70px;font:14px 'HANA Inter',sans-serif;background:radial-gradient(ellipse 75% 240px at 74% 570px,var(--glow),transparent)}
 #v2 button {color:inherit;cursor:pointer;font:inherit;transition:background .2s,transform .22s,color .2s}
 #v2 button:focus-visible,#v2 select:focus-visible{outline:3px solid #dbcaff;outline-offset:2px}
 #v2 button:active{transform:scale(.97)}
@@ -13,7 +13,7 @@ body.hv {background:#09080d;color:#f7f5fc;overflow-x:hidden}
 #v2 button:hover,#v2 .vnav button[aria-current],#v2 button[aria-pressed=true]{color:#d8c8ff;background:#af8afa24}
 #v2 .vhero{height:clamp(445px,54svh,640px);isolation:isolate;position:relative;display:flex;align-items:flex-end;padding:0 var(--in) 40px;overflow:hidden}
 #v2 .vart{z-index:-2;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:64% 42%;animation:vfade .48s ease-out;transform:translateY(var(--drift,0px))}
-#v2 .vhero:after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#09080df0,#09080d80 38%,transparent 71%),linear-gradient(0deg,#09080d 0%,transparent 42%,transparent 77%,#0a071244)}
+#v2 .vhero:after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#09080df0,#09080d80 38%,transparent 71%),linear-gradient(0deg,#09080d 0%,transparent 45%,transparent 77%,#0a071244)}
 #v2 .vbrand{position:absolute;top:22px;left:var(--in);font:800 25px 'HANA Montserrat',sans-serif;letter-spacing:-1.5px}
 #v2 .vbrand i{font:400 29px 'HANA Lobster',serif;color:var(--vio);letter-spacing:0}
 #v2 .vlabel{color:#e1d1ff;font-size:11px;letter-spacing:2.5px;font-weight:700;text-transform:uppercase;display:flex;align-items:center;gap:10px}
@@ -55,7 +55,7 @@ body.hv {background:#09080d;color:#f7f5fc;overflow-x:hidden}
 #v2 .vplay{display:grid;place-items:center;width:35px;height:35px;border-radius:50%;background:#100d1ca6;border:1px solid #ffffffa0;margin-bottom:4px}
 #v2 .vline{position:absolute;bottom:0;left:0;right:0;background:#ffffff35;height:4px}
 #v2 .vline i{display:block;height:100%;background:#cbb5ff}
-#v2 .vrank{position:absolute;top:12px;right:14px;font:italic bold 52px/1 Georgia;color:white;text-shadow:0 2px 14px #000a}
+#v2 b.vrank{position:absolute;top:12px;right:14px;font:italic bold 52px/1 Georgia;color:white;text-shadow:0 2px 14px #000a}
 #v2 .vhint{display:none;color:#e1d0ff;font-size:12px}
 @media(hover:hover){#v2 .vtile:hover,#v2 .vtile:focus-within{transform:scale(1.04);z-index:2}#v2 .vtile:hover .vhint,#v2 .vtile:focus-within .vhint{display:block}}
 #v2 .vgrid,#v2 .vlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));overflow:visible}
@@ -80,7 +80,7 @@ body.hv {background:#09080d;color:#f7f5fc;overflow-x:hidden}
 #v2 .vnav button:first-child,#v2 .vhead button{display:none}
 #v2 .vnav:not(.exp) span{display:block}
 #v2 .vhero{height:clamp(460px,61svh,560px);padding-bottom:22px}
-#v2 .vart{height:75%;object-position:87% 35%}
+#v2 .vart{height:75%;object-position:94% 35%}
 #v2 .vhero:after{background:linear-gradient(0deg,#09080d 26%,#09080dba 45%,transparent 73%,#09080d66)}
 #v2 .vbrand{top:15px;font-size:20px}
 #v2 .vbrand i{font-size:23px}
@@ -107,3 +107,4 @@ body.hv {background:#09080d;color:#f7f5fc;overflow-x:hidden}
 }
 @media(prefers-reduced-motion:reduce){#v2 *{animation:none!important;transition:none!important;transform:none!important}}
 #v2 [hidden]{display:none!important}#v2 .vpages [data-v=prev] svg,#v2 .vhead [data-v=left] svg{transform:none}#v2 dialog h2{padding-right:40px}#v2 .vnav button svg{flex-shrink:0}#v2 .vface img{display:block}#v2 .vactions{flex-wrap:wrap}
+#v2 .vepisodes{margin-top:18px}#v2 .vepisodes summary{padding:10px 0;cursor:pointer}#v2 .vepisodes div{display:flex;gap:6px;flex-wrap:wrap}#v2 .vepisodes button{background:#30273f;border-radius:8px;min-width:44px;height:44px}#v2 .vepisodes button:disabled{opacity:.38;cursor:default}#v2 .vhero{touch-action:pan-y pinch-zoom}#v2 dialog{overflow:auto}
