@@ -10,9 +10,9 @@ try{
   v.setDefaultTimeout(4000);v.on("pageerror",e=>{console.log(e.stack);errors.push(e.message)});
   const routes=["001","002","005","003","006","009","010","011"];
   let baseline,barBase;const comparisons=[];
-  for(const id of routes){
-   await v.goto(new URL("./admin-catalog.html?mode=client&v=2&lab=pesquisa&case="+id+"#PG-"+id,import.meta.url).href);
-   console.log("Testing navigation",width,id);
+  for(const [id,lab] of [...routes.map(id=>[id,"pesquisa"]),["003","obra"],["001","cards"],["002","catalogo"]]){
+   await v.goto(new URL("./admin-catalog.html?mode=client&v=2&lab="+lab+"&case="+id+"#PG-"+id,import.meta.url).href);
+   console.log("Testing navigation",width,id,lab);
    const layout=touch?"mobile":"desktop";
    await v.locator('#app[data-route="PG-'+id+'"][data-navigation="'+layout+'"]').waitFor();
    const open=v.locator(".hana-menu-toggle");
@@ -353,13 +353,15 @@ try{
   await swipe(".lc-panel .lc-scene",110);
   assert.equal(await v.locator(".vlist .lc-model-7 h2").innerText(),title);
   await v.emulateMedia({reducedMotion:"no-preference"});
+  // The fixture can fit at 844px. Use a scrollable viewport for vertical travel.
+  await v.setViewportSize({width:390,height:600});
   await v.goto(new URL("./admin-catalog.html?mode=client&v=2#PG-002",import.meta.url).href);
   const thumb=v.locator(".gridworks .work .hc-media img.poster-scene").nth(2);
   await thumb.evaluate(el=>el.scrollIntoView({block:"center"}));
   const before=await movement(thumb);
   await v.evaluate(()=>{
    const max=document.documentElement.scrollHeight-innerHeight;
-   console.debug("catalog scroll",scrollY,max);
+   if(max<90)throw Error("Insufficient scroll for vertical travel test: "+max);
    scrollBy({top:scrollY>max/2?-90:90,behavior:"instant"});
   });
   const after=await movement(thumb);

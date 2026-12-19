@@ -9,7 +9,7 @@ const workLab=params.get("lab")==="obra";
 const workModes=[["cinema","A · Cinema"],["episodes","B · Episódios"],["guide","C · Revista"]];
 let workMode=workLab&&workModes.some(([key])=>key===params.get("vista"))?params.get("vista"):"cinema";
 function workComparison(){
- return '<label class="wh-compare"><span>Ficha da obra</span><select aria-label="Modelo da ficha">'+workModes.map(([key,label])=>'<option value="'+key+'" '+(key===workMode?"selected":"")+'>'+label+'</option>').join("")+'</select></label>';
+ return '<div class="wh-compare"><span>Ficha da obra</span><select aria-label="Modelo da ficha">'+workModes.map(([key,label])=>'<option value="'+key+'" '+(key===workMode?"selected":"")+'>'+label+'</option>').join("")+'</select></div>';
 }
 function workExtras(i){
  const r=adminData[i],p=resumePoint(i);

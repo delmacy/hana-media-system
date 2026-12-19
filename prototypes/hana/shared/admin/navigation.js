@@ -22,7 +22,7 @@ function desktopNavigation(){
  root.append(bar);
 }
 function mobileNavigation(){
- const header=root.querySelector(".vhero,.ct-head,.ds-top .ds-line,.spatial-canvas .top");
+ const header=root.querySelector("#v2>.lc-switch,.wh-compare,.vhero,.ct-head,.ds-top .ds-line,.spatial-canvas .top");
  if(header){
   header.classList.add("hana-menu-slot");
   header.insertAdjacentHTML("afterbegin",menuButton());
