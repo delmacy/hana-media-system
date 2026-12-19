@@ -246,6 +246,7 @@ test("playback HTTP reserves atomically in PostgreSQL with account isolation", {
     await pool.query("DELETE FROM catalog_work_universe WHERE work_id = $1", [ids.work]);
     await pool.query("DELETE FROM catalog_episode_ref WHERE episode_id = $1", [ids.episode]);
     await pool.query("DELETE FROM catalog_season_ref WHERE season_id = $1", [ids.season]);
+    await pool.query("DELETE FROM catalog_work_editorial WHERE work_id = $1", [ids.work]);
     await pool.query("DELETE FROM catalog_work_ref WHERE work_id = $1", [ids.work]);
     await pool.query("DELETE FROM identity.sessions WHERE account_id = ANY($1::uuid[])", [[ids.accountA, ids.accountB]]);
     await pool.query("DELETE FROM identity.accounts WHERE id = ANY($1::uuid[])", [[ids.accountA, ids.accountB]]);
