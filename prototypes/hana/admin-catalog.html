@@ -1634,8 +1634,9 @@ if (!adminMode && params.get("v")==="2") {
 #v2 [hidden]{display:none!important}#v2 .vpages [data-v=prev] svg,#v2 .vhead [data-v=left] svg{transform:none}#v2 dialog h2{padding-right:40px}#v2 .vnav button svg{flex-shrink:0}#v2 .vface img{display:block}#v2 .vactions{flex-wrap:wrap}
 #v2 .vepisodes{margin-top:18px}#v2 .vepisodes summary{padding:10px 0;cursor:pointer}#v2 .vepisodes div{display:flex;gap:6px;flex-wrap:wrap}#v2 .vepisodes button{background:#30273f;border-radius:8px;min-width:44px;height:44px}#v2 .vepisodes button:disabled{opacity:.38;cursor:default}#v2 .vhero{touch-action:pan-y pinch-zoom}#v2 dialog{overflow:auto}
 @media(prefers-reduced-motion:no-preference){
- #v2 .vtrack:not(.vgrid,.vlist) .vface>img{transform:translateX(var(--travel,0%)) scale(1.19)}
- #v2 .vlist .vface>img{transform:translateY(var(--travel,0%)) scale(1.19);clip-path:inset(0 7.99%)}
+ #v2 .vgrid .vface>img,.hana-card.work .hc-media>:is(.poster-scene,.admin-thumb-overlay){transform:translateY(var(--travel,0%)) scale(1.23)}
+ #v2 .vtrack:not(.vgrid,.vlist) .vface>img,.shelf .hana-card.work .hc-media>:is(.poster-scene,.admin-thumb-overlay){transform:translateX(var(--travel,0%)) scale(1.23)}
+ #v2 .vlist .vface>img{transform:translateY(var(--travel,0%)) scale(1.23);clip-path:inset(0 9.35%)}
 }`;
  document.head.append(style);
  const original=render, hidden=new Set(), reduce=matchMedia("(prefers-reduced-motion:reduce)");
@@ -1709,17 +1710,19 @@ function queueArtwork(){
   frame=0;
   if(reduce.matches)return;
   const writes=[];
-  for(const rail of root.querySelectorAll("#v2 .vtrack:not(.vgrid)")){
-   const box=rail.getBoundingClientRect();
-   if(box.bottom<0||box.top>innerHeight)continue;
-   const vertical=rail.classList.contains("vlist");
-   for(const image of rail.querySelectorAll(".vface>img")){
-    const r=image.parentElement.getBoundingClientRect();
-    if(!r.width||r.bottom<0||r.top>innerHeight||r.right<box.left||r.left>box.right)continue;
-    const fraction=vertical?(innerHeight-r.top-r.bottom)/(innerHeight+r.height):
-     (box.left+box.right-r.left-r.right)/(box.width+r.width);
-    writes.push([image,(fraction*9).toFixed(2)+"%"]);
+  const bounds=new Map();
+  for(const cover of root.querySelectorAll("#v2 .vface,.hana-card.work .hc-media")){
+   const r=cover.getBoundingClientRect();
+   if(!r.width||r.bottom<0||r.top>innerHeight||r.right<0||r.left>innerWidth)continue;
+   const rail=cover.closest(".vtrack:not(.vlist,.vgrid),.shelf");
+   let fraction=(innerHeight-r.top-r.bottom)/(innerHeight+r.height);
+   if(rail){
+    if(!bounds.has(rail))bounds.set(rail,rail.getBoundingClientRect());
+    const box=bounds.get(rail);
+    if(r.right<box.left||r.left>box.right)continue;
+    fraction=(box.left+box.right-r.left-r.right)/(box.width+r.width);
    }
+   writes.push([cover,(Math.max(-1,Math.min(1,fraction))*11).toFixed(2)+"%"]);
   }
   for(const [image,delta] of writes)image.style.setProperty("--travel",delta);
  });
@@ -1728,12 +1731,13 @@ root.addEventListener("scroll",queueArtwork,{capture:true,passive:true});
 window.addEventListener("scroll",queueArtwork,{passive:true});
 window.addEventListener("resize",queueArtwork);
 reduce.addEventListener("change",queueArtwork);
+new MutationObserver(queueArtwork).observe(root,{childList:true,subtree:true});
  // PG-001 / ENG-001. Review-only, shares the viewer's catalog and playback policy.
 const labCards=params.get("lab")==="cards";
 const labels=["Na fileira","Painel inferior","Abaixo da fileira","Imersivo","Painel","Na fileira ↓","Híbrido"];
 const numbers=["2.1","2.2","2.3","2.4","2.2B","2.3B","2.5"];
-let model=Number(params.get("card"));
-if(!labels[model-1])model=1;
+let model=labCards?Number(params.get("card")):7;
+if(!labels[model-1])model=7;
 const surface=n=>[0,1,2,3,4,2,3,3][n];
 let variant=surface(model),resumeSheet=null;
 let origin=null, panel=null, track=null, offset=0, originalTop=0, heightStep=1;
@@ -1792,7 +1796,7 @@ function labCopy(i){
 function showCard(){
  const i=selected(),items=titles(),at=items.indexOf(origin);
  const paging=items.length>1?`<div class="lc-paging">${labButton("prev","back","Obra anterior")}<span>${at+1} / ${items.length}</span>${labButton("next","chevron","Próxima obra")}</div>`:"";
- const head=`<div class="lc-top">${switcher()}${labButton("close","close","Fechar expansão")}</div>`;
+ const head=`<div class="lc-top">${labCards?switcher():""}${labButton("close","close","Fechar expansão")}</div>`;
  const grip=model===7&&variant===2?'<div class="lc-grip"><i></i><button data-lc="lower">↓ Voltar à fileira</button></div>':variant===2?`<div class="lc-grip"><i></i><div>${["Mini","Médio","Completo"].map((s,n)=>`<button data-step="${n}" aria-pressed="${n===heightStep}">${s}</button>`).join("")}</div></div>`:"";
  panel.setAttribute("aria-label",works[i][0]);
  panel.innerHTML=`${grip}${head}<div class="lc-scene"><img src="${img(i,true)}" alt="">${paging}</div>${labCopy(i)}`;
@@ -1871,7 +1875,7 @@ function restoreSheet(){
   if(tile&&!panel){rail.scrollLeft=left;openCard(tile,true)}
  });
 }
-if(labCards){
+{
  const skin=document.createElement("style");
  skin.textContent=`body.lc-locked{overflow:hidden}
 #v2 .lc-switch{display:flex;align-items:center;gap:10px;position:relative;max-width:100%;min-width:0}
@@ -1980,7 +1984,9 @@ if(labCards){
  #v2 .lc-new.lc-3 .lc-copy{padding:74px 24px 22px}
 }
 @media(prefers-reduced-motion:reduce){#v2 .lc-new.lc-3{animation:none}}
-.work-mast.lc-return{touch-action:pan-x pan-up pinch-zoom}`;
+.work-mast.lc-return{touch-action:pan-x pan-up pinch-zoom}
+#v2 .lc-top>.lc-icon:only-child{margin-left:auto}
+#v2>.lc-model-7 .lc-grip+.lc-top:has(>.lc-icon:only-child){position:absolute;top:10px;left:auto;right:12px;z-index:5;padding:0}`;
  document.head.append(skin);
  root.addEventListener("change",e=>{if(e.target.matches("[data-lab-mode]"))chooseVersion(Number(e.target.value))});
  root.addEventListener("click",e=>{
@@ -2082,8 +2088,8 @@ if(labCards){
   `${close}<img src="${img(i,true)}" alt=""><h2 id="vtitle">${esc(works[i][0])}</h2>${meta(i)}<p>${esc(synopsis(i)||"")}</p>${actions(i,true)}${episodeLinks(i)}${historyIds().includes(i)?btn("hide:"+i,"close","Ocultar de Continuar assistindo"," Ocultar de Continuar assistindo",'style="margin-top:18px"'):""}`;
   d.showModal();
  }
- render=()=>{if(labCards&&panel)closeCard(false);const active=S.route==="PG-001";document.body.classList.toggle("hv",active);if(active){paint();if(labCards)restoreSheet()}else{
-   original();
+ render=()=>{if(panel)closeCard(false);const active=S.route==="PG-001";document.body.classList.toggle("hv",active);if(active){paint();restoreSheet()}else{
+   original();queueArtwork();
    if(resumeSheet&&S.route==="PG-003")root.querySelector(".work-mast")?.classList.add("lc-return");
    else if(resumeSheet&&S.route!=="PG-004")resumeSheet=null;
   }};

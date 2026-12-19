@@ -175,6 +175,10 @@ try{
   await v.goto(new URL('./admin-catalog.html?mode=client&v=2#PG-001',import.meta.url).href);
   const title=v.locator('#v2 .vhero h1');
   assert.equal(await title.textContent(),'Quando Floresce');
+  assert.equal(await v.locator(".lc-switch").count(),0);
+  await v.locator('[data-v="detail:1"]').first().click();
+  await v.locator(".lc-model-7 [data-lc=rise]").click();
+  await v.locator("dialog.lc-model-7 [data-lc=close]").click();
   await v.locator('[data-v="next"]').click();
   assert.notEqual(await title.textContent(),'Quando Floresce');
   await v.locator('[data-v="prev"]').click();
@@ -258,6 +262,13 @@ try{
   await v.evaluate(()=>window.scrollBy(0,-130));
   const y2=await movement(row);
   assert.notEqual(y[1],y2[1]);assert.equal(y2[0],0);
+  await v.locator('[data-v="mode:grid"]').tap();
+  const grid=v.locator(".vgrid .vface img").nth(2);
+  await grid.evaluate(el=>el.scrollIntoView({block:"center"}));
+  const gy=await movement(grid);
+  await v.evaluate(()=>window.scrollBy(0,-120));
+  assert.notEqual(gy[1],(await movement(grid))[1]);
+  await v.locator('[data-v="mode:list"]').tap();
   await v.emulateMedia({reducedMotion:"reduce"});
   assert.deepEqual(await movement(row),[0,0]);
   await v.locator(".vlist .vface").nth(2).tap();
@@ -279,6 +290,14 @@ try{
   assert.equal(await v.locator(".lc-panel h2").innerText(),title);
   await swipe(".lc-panel .lc-scene",110);
   assert.equal(await v.locator(".vlist .lc-model-7 h2").innerText(),title);
+  await v.emulateMedia({reducedMotion:"no-preference"});
+  await v.goto(new URL("./admin-catalog.html?mode=client&v=2#PG-002",import.meta.url).href);
+  const thumb=v.locator(".gridworks .work .hc-media img.poster-scene").nth(2);
+  await thumb.evaluate(el=>el.scrollIntoView({block:"center"}));
+  const before=await movement(thumb);
+  await v.evaluate(()=>scrollBy(0,window.scrollY>90?-90:90));
+  const after=await movement(thumb);
+  assert.notEqual(before[1],after[1]);assert.equal(after[0],0);
   await v.close();
  }
  assert.deepEqual(errors,[]);

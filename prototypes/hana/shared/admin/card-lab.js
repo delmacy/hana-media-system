@@ -2,8 +2,8 @@
 const labCards=params.get("lab")==="cards";
 const labels=["Na fileira","Painel inferior","Abaixo da fileira","Imersivo","Painel","Na fileira ↓","Híbrido"];
 const numbers=["2.1","2.2","2.3","2.4","2.2B","2.3B","2.5"];
-let model=Number(params.get("card"));
-if(!labels[model-1])model=1;
+let model=labCards?Number(params.get("card")):7;
+if(!labels[model-1])model=7;
 const surface=n=>[0,1,2,3,4,2,3,3][n];
 let variant=surface(model),resumeSheet=null;
 let origin=null, panel=null, track=null, offset=0, originalTop=0, heightStep=1;
@@ -62,7 +62,7 @@ function labCopy(i){
 function showCard(){
  const i=selected(),items=titles(),at=items.indexOf(origin);
  const paging=items.length>1?`<div class="lc-paging">${labButton("prev","back","Obra anterior")}<span>${at+1} / ${items.length}</span>${labButton("next","chevron","Próxima obra")}</div>`:"";
- const head=`<div class="lc-top">${switcher()}${labButton("close","close","Fechar expansão")}</div>`;
+ const head=`<div class="lc-top">${labCards?switcher():""}${labButton("close","close","Fechar expansão")}</div>`;
  const grip=model===7&&variant===2?'<div class="lc-grip"><i></i><button data-lc="lower">↓ Voltar à fileira</button></div>':variant===2?`<div class="lc-grip"><i></i><div>${["Mini","Médio","Completo"].map((s,n)=>`<button data-step="${n}" aria-pressed="${n===heightStep}">${s}</button>`).join("")}</div></div>`:"";
  panel.setAttribute("aria-label",works[i][0]);
  panel.innerHTML=`${grip}${head}<div class="lc-scene"><img src="${img(i,true)}" alt="">${paging}</div>${labCopy(i)}`;
@@ -141,7 +141,7 @@ function restoreSheet(){
   if(tile&&!panel){rail.scrollLeft=left;openCard(tile,true)}
  });
 }
-if(labCards){
+{
  const skin=document.createElement("style");
  skin.textContent=`/* @include shared/admin/card-lab.css */`;
  document.head.append(skin);
