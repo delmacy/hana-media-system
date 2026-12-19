@@ -553,6 +553,11 @@ try{
    assert.equal(await v.locator('[data-p="react"]').count(),0);
    if(viewport.width>viewport.height){
     const bar=v.locator(".video-bottom");
+    await v.touchscreen.tap(Math.round(viewport.width*.20),96);
+    await v.locator(".video-overlay").waitFor({state:"hidden"});
+    assert.equal(await v.locator(".pl-deck").isVisible(),false);
+    await v.touchscreen.tap(Math.round(viewport.width*.20),96);
+    await menu.waitFor();
     await bar.locator("[data-level=volume]").waitFor();
     assert.deepEqual(await bar.locator("button").evaluateAll(items=>items.map(b=>b.dataset.level||b.dataset.p||b.dataset.action)),["volume","pl-light","episodes","player-settings","fullscreen"]);
     for(const key of ["volume","pl-light"]){
