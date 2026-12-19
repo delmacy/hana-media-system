@@ -30,12 +30,6 @@
 #dock[data-menu] .wh-menu button:active{background-color:#574073}
 @media(hover:hover){#dock[data-menu] .wh-menu button:hover{background-color:#433458}}
 
-#v2 .wh-home-open{display:none}
-@media(max-width:800px),(pointer:coarse){
- #v2 .wh-home-open{display:grid;place-items:center;position:absolute;left:var(--in);top:8px;width:44px;height:44px;background:#130e20c9;border:1px solid #ffffff30;border-radius:8px}
- #v2 .vbrand{left:calc(var(--in) + 52px)}
-}
-@media(max-width:360px){#v2 .vbrand{font-size:17px;top:18px}#v2 .vbrand i{font-size:20px}}
 #app dialog.wh-home-drawer{position:fixed;inset:0 auto 0 0;margin:0;border:0;padding:0;width:min(86vw,340px);max-width:100vw;height:100dvh;max-height:100dvh;overflow-y:auto;overscroll-behavior:contain;color:#fff}
 #app dialog.wh-home-drawer::backdrop{background:#08050dbc}
 html:has(.wh-home-drawer[open]){overflow:hidden}
@@ -47,33 +41,36 @@ html:has(.wh-home-drawer[open]){overflow:hidden}
 #dock[data-menu] .wh-tools button[data-action="close-dock"]{margin:0}
 
 
-#app.cinema-shell .wh-open,#app.cinema-shell #edge-handle{display:none}
-#app.cinema-shell .spatial-canvas{margin-left:74px;transform:none;padding-bottom:18px}
-#app.cinema-shell .vnav{font:14px 'HANA Inter',sans-serif}
-#app.cinema-shell .vnav button:hover{background:#af8afa24;color:#d8c8ff}
-#app .vnav{overflow-y:auto;scrollbar-width:none}
-#app .vnav button{flex-shrink:0;min-height:44px}
-#app .vnav [data-v=menu],#app .wh-open,#app .wh-home-open{
- width:44px;height:44px;flex:none;padding:0;justify-content:center;align-items:center;border:1px solid #ffffff30;background:#130e20c9;border-radius:8px;color:#f7f2ff
-}
 #app #dock.wh-home-drawer .wh-menu{padding-left:max(14px,env(safe-area-inset-left));font:14px/1.4 var(--hana-font-text)}
 #app #dock.wh-home-drawer .wh-menu button{flex-shrink:0}
 #app #dock.wh-home-drawer .wh-context{align-items:flex-end}
 #app #dock.wh-home-drawer .wh-links button[aria-current=page]{background:#433459;box-shadow:inset 0 0 0 1px #cdafff75}
-@media(max-width:800px),(pointer:coarse){
- #app.cinema-shell .spatial-canvas{margin-left:0;padding-bottom:calc(78px + env(safe-area-inset-bottom))}
- #app.cinema-shell .spatial-canvas .top{padding-left:clamp(12px,4vw,26px)}
- #app.cinema-shell .wh-open{display:inline-flex}
- #app.cinema-shell #edge-handle{display:block;position:fixed;inset:0 auto 0 0;width:16px;min-width:0;height:100dvh;background:transparent;touch-action:pan-y;z-index:10;padding:0}
- #app .vnav{inset:auto 0 0;width:100%;height:auto;padding:7px 0 calc(7px + env(safe-area-inset-bottom));border-top:1px solid #ffffff16;flex-direction:row;gap:0}
- #app .vnav button,#app .vnav button:last-child{flex:1;flex-direction:column;gap:3px;margin:0;padding:6px 0;font-size:10px}
- #app .vnav [data-v=menu]{display:none}
- #app .vnav:not(.exp) span{display:block}
- #app #v2{margin-left:0}
- #app #v2 .wh-home-open{width:44px}
-}
 @media(max-height:480px){
  #app #dock[data-menu=cinema] .wh-context{min-height:90px}
  #app #dock .wh-menu{gap:10px}
  #app #dock .wh-account{padding-top:6px}
 }
+
+/* The shared shell is a sibling of page content, outside individual page themes. */
+body:has(#app[data-navigation]) .stage,body:has(#app[data-navigation]) #device{
+ width:100%;max-width:none;margin:0;padding:0;border:0;border-radius:0;overflow:visible
+}
+#app[data-navigation]{--nav-inset:max(16px,env(safe-area-inset-left));--nav-width:74px}
+#app[data-navigation] .spatial-canvas{transform:none}
+#app>.vnav{
+ position:fixed;display:flex;align-items:center;z-index:12;background:#100e17;color:#b8b2c4;
+ font:500 14px/1.2 'HANA Inter',sans-serif;scrollbar-width:none
+}
+#app>.vnav button{
+ display:flex;align-items:center;justify-content:center;flex-shrink:0;min-height:44px;min-width:0;
+ color:#b8b2c4;border-radius:12px;cursor:pointer;font:inherit
+}
+#app>.vnav button:is(:hover,[aria-current=page]){color:#d8c8ff;background:#af8afa24}
+#app[data-navigation] .hana-menu-toggle{
+ font:500 14px/1.2 'HANA Inter',sans-serif;display:grid;place-items:center;flex:0 0 44px;padding:0;margin:0;width:44px;height:44px;min-height:44px;
+ border:1px solid #ffffff30;border-radius:8px;color:#f7f2ff;background:#130e20e6;box-shadow:none
+}
+#app[data-navigation] :is(.vnav,.hana-menu-toggle) svg{width:22px;height:22px;flex:none}
+#app[data-navigation] :is(.vnav button,.hana-menu-toggle):focus-visible{outline:2px solid #dbcaff;outline-offset:-2px}
+#app #dock.wh-home-drawer{font:14px/1.4 'HANA Inter',sans-serif;letter-spacing:normal;text-align:left}
+#app #dock .wh-context strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}

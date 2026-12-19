@@ -7,8 +7,7 @@ function updateSideMode(d){
  d.dataset.menu=sideMode;
  for(const b of d.querySelectorAll("[data-side]"))b.setAttribute("aria-pressed",String(b.dataset.side===sideMode));
 }
-const compactMenu=matchMedia("(max-width:800px),(pointer:coarse)");
-const menuTrigger=".wh-home-open,.wh-open,.vnav [data-v=menu],#edge-handle";
+/* @include shared/admin/navigation.js */
 function contextLabel(){
  return ({"PG-001":"VOLTAR AO INÍCIO","PG-002":"VOLTAR AO CATÁLOGO","PG-003":"VOLTAR À OBRA","PG-005":"VOLTAR À BUSCA","PG-006":"VOLTAR À BIBLIOTECA","PG-009":"VOLTAR AO PERFIL","PG-010":"VOLTAR À ASSINATURA","PG-011":"VOLTAR AOS DISPOSITIVOS"})[S.route]||"VOLTAR";
 }
@@ -27,7 +26,7 @@ function sideContent(i){
 
  const links=content.querySelector(".wh-links"),account=content.querySelector(".wh-account");
  links.innerHTML=navRoutes.map(navButton).join("");
- account.innerHTML=["PG-009","PG-010","PG-011"].map(navButton).join("");
+ account.innerHTML=accountRoutes.map(navButton).join("");
  return content;
 }
 
@@ -38,23 +37,10 @@ dockMin=()=>0;
 updateDockMode=()=>{
  root.dataset.desktop=String(!compactMenu.matches);
 };
-compactMenu.addEventListener("change",updateDockMode);
+
 applyDockVisual=()=>{};
 renderBottomNav=()=>document.getElementById("hana-bottom-nav")?.remove();
-bindDock=()=>{
- const canvas=root.querySelector("#spatial-canvas");
- if(!canvas)return;
- bindCanvasScroll(canvas);
- root.classList.add("cinema-shell");
- updateDockMode();
- root.insertAdjacentHTML("beforeend",nav()+'<button id="edge-handle" aria-label="Abrir menu lateral" aria-haspopup="dialog" aria-expanded="false"></button>');
- if(S.route!=="PG-003")mountSideMenu(canvas);
-};
-function mountSideMenu(host){
- const header=host.querySelector(".top");
- header?.insertAdjacentHTML("afterbegin",'<button type="button" class="iconbtn wh-open" aria-label="Abrir menu lateral" aria-expanded="false" aria-haspopup="dialog">'+ico("menu")+'</button>');
- if(showMenuOnce){showMenuOnce=false;openHomeMenu(header?.querySelector(".wh-open"))}
-}
+bindDock=()=>bindCanvasScroll(root.querySelector("#spatial-canvas"));
 function syncMenu(open){
  root.dataset.dock=String(S.dock=open?2:0);
  for(const button of root.querySelectorAll(menuTrigger))button.setAttribute("aria-expanded",String(open));
@@ -75,7 +61,7 @@ function openHomeMenu(button){
   d.remove();
   if(!root.querySelector(".wh-home-drawer[open]")){
    syncMenu(false);
-   if(button?.isConnected)button.focus({preventScroll:true});
+   (button?.isConnected?button:root.querySelector(".hana-menu-toggle"))?.focus({preventScroll:true});
   }
  });
  d.addEventListener("click",e=>{
@@ -104,7 +90,9 @@ function openHomeMenu(button){
   edgeStart=null;
  },{passive:true});
  const skinMenu=document.createElement("style");
- skinMenu.textContent=`/* @include shared/admin/side-menu.css */`;
+ skinMenu.textContent=`/* @include shared/admin/side-menu.css */
+/* @include shared/admin/navigation-desktop.css */
+/* @include shared/admin/navigation-mobile.css */`;
  document.head.append(skinMenu);
  root.addEventListener("click",e=>{
   const trigger=e.target.closest(menuTrigger);

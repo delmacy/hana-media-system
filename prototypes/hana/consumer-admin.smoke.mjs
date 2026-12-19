@@ -5,6 +5,55 @@ const browser=await chromium.launch({headless:true});
 try{
  const p=await browser.newPage({viewport:{width:1280,height:900}}),errors=[];p.setDefaultTimeout(6000);
  p.on('pageerror',e=>errors.push(e.message));
+ for(const [width,height,touch] of [[320,568,true],[390,844,true],[844,390,true],[1366,768,false]]){
+  const v=await browser.newPage({viewport:{width,height},hasTouch:touch,isMobile:touch,reducedMotion:"reduce"});
+  v.setDefaultTimeout(4000);v.on("pageerror",e=>{console.log(e.stack);errors.push(e.message)});
+  const routes=["001","002","005","003","006","009","010","011"];
+  let baseline,barBase;const comparisons=[];
+  for(const [id,lab] of [...routes.map(id=>[id,"pesquisa"]),["003","obra"],["001","cards"],["002","catalogo"]]){
+   await v.goto(new URL("./admin-catalog.html?mode=client&v=2&lab="+lab+"&case="+id+"#PG-"+id,import.meta.url).href);
+   console.log("Testing navigation",width,id,lab);
+   const layout=touch?"mobile":"desktop";
+   await v.locator('#app[data-route="PG-'+id+'"][data-navigation="'+layout+'"]').waitFor();
+   const open=v.locator(".hana-menu-toggle");
+   assert.equal(await open.count(),1);
+   const geometry=await v.evaluate(()=>[...document.querySelectorAll(".vnav [data-action],.hana-menu-toggle")].map(b=>{
+     const r=b.getBoundingClientRect(),s=getComputedStyle(b);
+     return [b.dataset.v,Math.round(r.left),Math.round(r.top),r.width,r.height,s.fontSize,s.fontFamily,s.borderRadius,b.querySelector("svg").innerHTML];
+   }).sort((a,b)=>a[0].localeCompare(b[0])));
+   assert.equal(geometry.length,6);
+   if(!barBase)barBase=geometry;
+   console.log("Checking navigation",width,id,geometry[0].slice(0,6));
+   comparisons.push([geometry,barBase,"Bar "+id+" width "+width]);
+   await open.click();
+   const panel=v.locator("dialog#dock[open][data-menu=cinema]");
+   await panel.waitFor();
+   const info=await panel.evaluate(d=>{
+    const buttons=[...d.querySelectorAll("[data-action^='nav:']")];
+    return [d.offsetWidth,d.offsetHeight,...buttons.map(b=>[b.dataset.action,b.offsetWidth,b.offsetHeight,getComputedStyle(b).fontSize])];
+   });
+   assert.equal(info.length,9);
+   assert.equal(info[1],height);
+   if(!baseline)baseline=info;
+   comparisons.push([info,baseline,"Cinema "+id+" width "+width]);
+   assert.ok(await panel.evaluate(d=>d.scrollWidth<=d.clientWidth+1));
+   if(id==="003")await panel.locator(".wh-tools button").click();
+   else await v.keyboard.press("Escape");
+   await v.locator("dialog#dock").waitFor({state:"detached"});
+   assert.equal(await open.getAttribute("aria-expanded"),"false");
+  }
+  await v.locator('.vnav [data-v="nav:005"]').click();
+  await v.locator(".ds-top input").fill("chuva");
+  if(!touch){
+   await v.setViewportSize({width:700,height:850});
+   await v.locator(".vnav-mobile").waitFor();
+   await v.setViewportSize({width,height});
+   await v.locator(".vnav-desktop").waitFor();
+   assert.equal(await v.locator(".ds-top input").inputValue(),"chuva");
+  }
+  for(const pair of comparisons)assert.deepEqual(...pair);
+  console.log("Cinema navigation passed",width,height,baseline[0]);await v.close();
+ }
  await p.goto(new URL('./admin-catalog.html?mode=admin#PG-002',import.meta.url).href);
  await p.locator('.admin-mode-indicator').waitFor();
  await p.getByRole('link',{name:'Ver como cliente'}).waitFor();
@@ -304,13 +353,19 @@ try{
   await swipe(".lc-panel .lc-scene",110);
   assert.equal(await v.locator(".vlist .lc-model-7 h2").innerText(),title);
   await v.emulateMedia({reducedMotion:"no-preference"});
+  // The fixture can fit at 844px. Use a scrollable viewport for vertical travel.
+  await v.setViewportSize({width:390,height:600});
   await v.goto(new URL("./admin-catalog.html?mode=client&v=2#PG-002",import.meta.url).href);
   const thumb=v.locator(".gridworks .work .hc-media img.poster-scene").nth(2);
   await thumb.evaluate(el=>el.scrollIntoView({block:"center"}));
   const before=await movement(thumb);
-  await v.evaluate(()=>scrollBy(0,window.scrollY>90?-90:90));
+  await v.evaluate(()=>{
+   const max=document.documentElement.scrollHeight-innerHeight;
+   if(max<90)throw Error("Insufficient scroll for vertical travel test: "+max);
+   scrollBy({top:scrollY>max/2?-90:90,behavior:"instant"});
+  });
   const after=await movement(thumb);
-  assert.notEqual(before[1],after[1]);assert.equal(after[0],0);
+  assert.notEqual(before[1],after[1],JSON.stringify(await thumb.evaluate(el=>[scrollY,innerHeight,document.documentElement.scrollHeight,el.getBoundingClientRect()])));assert.equal(after[0],0);
   await v.close();
  }
  // Keep one work hub across editorial layouts.
@@ -374,13 +429,13 @@ try{
   v.setDefaultTimeout(5000);
   v.on("pageerror",e=>errors.push(e.message));
   await v.goto(new URL("./admin-catalog.html?mode=client&v=2#PG-001",import.meta.url).href);
-  await v.locator(".wh-home-open").tap();
+  await v.locator(".hana-menu-toggle").tap();
   await v.locator("dialog[open][data-menu=cinema] .wh-context").waitFor();
   assert.equal(await v.locator("#dock [data-side]").count(),0);
   await v.locator(".wh-tools [data-action=close-dock]").tap();
   await v.locator('.vhero [data-v="hub:0"]').tap();
   await v.waitForURL(/#PG-003$/);
-  await v.locator(".wh-open").tap();
+  await v.locator(".hana-menu-toggle").tap();
   await v.locator("#app[data-dock='2'] #dock[data-menu=cinema] .wh-context").waitFor();
   assert.equal(await v.locator("#dock [data-side]").count(),0);
   await v.locator(".wh-tools [data-action=close-dock]").tap();
@@ -400,7 +455,7 @@ try{
   await drawer.locator(".wh-context").tap();
   await v.locator("#app[data-dock='0']").waitFor();
   await v.locator(".season-select").selectOption("1");
-  await v.locator(".wh-open:visible,#edge-handle:visible").last().tap();
+  await v.locator(".hana-menu-toggle:visible,#edge-handle:visible").last().tap();
   if(await v.locator("#app").getAttribute("data-dock")==="1")await drawer.locator('[data-action="dock-forward"]').tap();
   await drawer.locator('[data-side="grade"]').tap();
   assert.equal(await v.locator(".season-select").inputValue(),"1");
@@ -419,7 +474,7 @@ try{
   const titles=async()=> (await cards.locator("strong").allTextContents()).sort();
   const all=await titles();
   assert.ok(all.length>3);
-  await v.locator(".ct-head .wh-home-open").tap();
+  await v.locator(".ct-head .hana-menu-toggle").tap();
   await v.locator("#dock[data-menu=cinema] .wh-context").tap();
   for(const key of ["generos","lista","cinema","mosaico"]){
    await mode.selectOption(key);
@@ -822,34 +877,6 @@ try{
   await v.emulateMedia({reducedMotion:"reduce"});
   assert.equal(await v.locator(".wh-still").evaluate(el=>getComputedStyle(el).transform),"none");
   await v.close();
- }
- for(const [width,height,touch] of [[390,844,true],[844,390,true],[1366,768,false]]){
-  const v=await browser.newPage({viewport:{width,height},hasTouch:touch,isMobile:touch,reducedMotion:"reduce"});
-  v.setDefaultTimeout(4000);v.on("pageerror",e=>{console.log(e.stack);errors.push(e.message)});
-  const routes=["001","002","005","003","006","009","010","011"];
-  let baseline;
-  for(const id of routes){
-   await v.goto(new URL("./admin-catalog.html?mode=client&v=2&lab=pesquisa#PG-"+id,import.meta.url).href);
-   console.log("Testing navigation",width,id);
-   const open=v.locator(touch?".wh-open:visible,.wh-home-open:visible":".vnav [data-v=menu]");
-   await open.click();
-   const panel=v.locator("dialog#dock[open][data-menu=cinema]");
-   await panel.waitFor();
-   const info=await panel.evaluate(d=>{
-    const buttons=[...d.querySelectorAll("[data-action^='nav:']")];
-    return [d.offsetWidth,d.offsetHeight,...buttons.map(b=>[b.dataset.action,b.offsetWidth,b.offsetHeight,getComputedStyle(b).fontSize])];
-   });
-   assert.equal(info.length,9);
-   assert.equal(info[1],height);
-   if(!baseline)baseline=info;
-   assert.deepEqual(info,baseline,"Cinema "+id+" width "+width);
-   assert.ok(await panel.evaluate(d=>d.scrollWidth<=d.clientWidth+1));
-   if(id==="003")await panel.locator(".wh-tools button").click();
-   else await v.keyboard.press("Escape");
-   await v.locator("dialog#dock").waitFor({state:"detached"});
-   assert.equal(await open.getAttribute("aria-expanded"),"false");
-  }
-  console.log("Cinema navigation passed",width,height,baseline[0]);await v.close();
  }
  assert.deepEqual(errors,[]);
  console.log('Shared customer catalog, compact management entry, work hub controls, reversible archive, thumbnails and episode media passed.');
