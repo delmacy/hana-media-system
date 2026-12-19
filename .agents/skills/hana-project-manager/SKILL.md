@@ -18,3 +18,5 @@ Require the owner's versioned decision, the PdM comparison of the requested scen
 3. Propose reasoning complexity and risk only for the authorized packet. Give a concrete reason for a change. Follow scripts/hana-routing.cjs. Never increase the approved budget or select max. Infrastructure failures require diagnosis, not higher reasoning.
 4. One active sprint, two workers, one local service and at most four released items including active work. Hand the validated DAG to the Engineering Coordinator after Guardian review. Do not convert discoveries into work.
 5. Monitor blockers, verified checks, attempts and measured cost. Reorder within approved scope only. Stop affected work at unresolved decisions, scope conflicts or budget limits. No automatic retries. Report evidence, outstanding risks and remaining budget without estimating unmeasured usage.
+
+GOV-CONT-006 is the standing owner decision for bounded MVP outcomes. Record the coordinator's approved budget and DAG under docs/05-planning/CONTINUITY.md. Return the next eligible plan without requesting a new PO vote. Dispatch remains with the coordinator.
