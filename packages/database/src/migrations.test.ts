@@ -10,7 +10,7 @@ import { authorCatalogSnapshot, authorUniverse, authorWorkEditorialState, author
 import { parseHanaId, type IntegrationEvent } from "@hana/contracts";
 
 test("PostgreSQL rejects unknown, gapped, and checksum-divergent full histories before migration", () => {
-  assert.throws(() => validatePostgresMigrationHistory([{ version: 18, checksum: "unknown" }]), /Unknown PostgreSQL migration version/);
+  assert.throws(() => validatePostgresMigrationHistory([{ version: 19, checksum: "unknown" }]), /Unknown PostgreSQL migration version/);
   assert.throws(() => validatePostgresMigrationHistory([
     { version: 1, checksum: postgresMigrationChecksum(1) },
     { version: 3, checksum: postgresMigrationChecksum(3) },
@@ -52,8 +52,8 @@ test("PostgreSQL disposable database proves fresh, invalid history, v16 failure 
       ], /history gap at 2/);
       await assertRejectedHistoryWithoutWrites([
         { version: 1, checksum: postgresMigrationChecksum(1) },
-        { version: 18, checksum: "unknown-version-checksum" },
-      ], /Unknown PostgreSQL migration version 18/);
+        { version: 19, checksum: "unknown-version-checksum" },
+      ], /Unknown PostgreSQL migration version 19/);
       await assertRejectedHistoryWithoutWrites([{ version: 1, checksum: "deliberately-divergent" }], /checksum mismatch at 1/);
 
       await client.query("DROP TABLE hana_schema_migrations");
@@ -125,8 +125,47 @@ test("PostgreSQL disposable database proves fresh, invalid history, v16 failure 
 
 test("PostgreSQL fresh migration and repeat upgrade are idempotent", { skip: !process.env.DATABASE_URL }, async () => {
   assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!, 1), [1]);
-  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]);
-  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]);
+  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]);
+  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]);
+});
+
+test("PostgreSQL disposable database upgrades from v17, rolls back failed v18, and replays v18 idempotently", { skip: !process.env.DATABASE_URL }, async () => {
+  const admin = new Client({ connectionString: process.env.DATABASE_URL });
+  const databaseName = `hana_s6_02_${randomUUID().replaceAll("-", "")}`;
+  const databaseUrl = new URL(process.env.DATABASE_URL!);
+  databaseUrl.pathname = `/${databaseName}`;
+  let databaseCreated = false;
+  const suffix = randomUUID().replaceAll("-", "");
+  const functionName = `fail_synthetic_v18_${suffix}`;
+  const triggerName = `reject_synthetic_v18_${suffix}`;
+  await admin.connect();
+  try {
+    await admin.query(`CREATE DATABASE ${databaseName}`);
+    databaseCreated = true;
+    const client = new Client({ connectionString: databaseUrl.toString() });
+    await client.connect();
+    try {
+      assert.deepEqual(await migratePostgres(databaseUrl.toString(), 17), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]);
+      await client.query(`CREATE FUNCTION public.${functionName}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.version = 18 THEN RAISE EXCEPTION 'synthetic rollback assertion'; END IF; RETURN NEW; END $$`);
+      await client.query(`CREATE TRIGGER ${triggerName} BEFORE INSERT ON hana_schema_migrations FOR EACH ROW EXECUTE FUNCTION public.${functionName}()`);
+      await assert.rejects(migratePostgres(databaseUrl.toString()), /synthetic rollback assertion/);
+      assert.equal((await client.query("SELECT to_regclass('access.playback_session') AS playback_session")).rows[0].playback_session, null);
+      assert.equal((await client.query("SELECT max(version) AS max_version FROM hana_schema_migrations")).rows[0].max_version, 17);
+
+      await client.query(`DROP TRIGGER ${triggerName} ON hana_schema_migrations`);
+      await client.query(`DROP FUNCTION public.${functionName}()`);
+      assert.deepEqual(await migratePostgres(databaseUrl.toString()), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]);
+      assert.deepEqual(await migratePostgres(databaseUrl.toString()), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]);
+      const recorded = await client.query("SELECT version, checksum FROM hana_schema_migrations WHERE version = 18");
+      assert.deepEqual(recorded.rows, [{ version: 18, checksum: postgresMigrationChecksum(18) }]);
+      assert.equal((await client.query("SELECT to_regclass('access.playback_session') AS playback_session")).rows[0].playback_session, "access.playback_session");
+    } finally {
+      await client.end();
+    }
+  } finally {
+    if (databaseCreated) await admin.query(`DROP DATABASE IF EXISTS ${databaseName}`);
+    await admin.end();
+  }
 });
 
 test("PostgreSQL identity schema enforces verified active links and keeps credentials as digests", { skip: !process.env.DATABASE_URL }, async () => {
