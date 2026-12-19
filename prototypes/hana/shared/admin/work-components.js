@@ -1,8 +1,10 @@
+ const isFilm=i=>i===4||!!adminData[i]?.preview?.film;
  const data=i=>fixtureWork(i);
  const synopsis=i=>adminData[i].synopsis||blurbs[i]||data(i).synopsis;
  const img=(i,wide=false)=>{
   const r=adminData[i],custom=wide?r.wallpaperUrl:r.thumbnailUrl;
   if(custom?.startsWith("data:image/webp;base64,"))return esc(custom);
+  if(r.preview&&!wide)return HANA_MEDIA.work[r.preview.poster%HANA_MEDIA.work.length].path;
   if(i===0&&wide)return art;
   if(wide)return HANA_MEDIA.stage[([0,6,10,3,7,2,11,5,1][i]??i)%HANA_MEDIA.stage.length].path;
   return HANA_MEDIA.work[((posters[i]||i+1)-1)%HANA_MEDIA.work.length].path;
