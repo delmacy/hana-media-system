@@ -52,6 +52,7 @@ export async function authorizeSyntheticEpisodePlayback(
             min(r.valid_to) AS "rightValidUntil"
        FROM catalog_episode_ref e
        JOIN catalog_season_ref s ON s.season_id = e.season_id AND s.tombstoned_at IS NULL
+       JOIN catalog_work_ref w ON w.work_id = s.work_id AND w.tombstoned_at IS NULL
        JOIN catalog_work_universe wu ON wu.work_id = s.work_id AND wu.association_status = 'active'
        JOIN publication_item pi ON pi.episode_id = e.episode_id AND pi.state = 'published'
        JOIN publication_plan pp ON pp.id = pi.plan_id AND pp.work_id = s.work_id AND pp.state IN ('published', 'partial')
