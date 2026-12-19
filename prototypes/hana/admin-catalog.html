@@ -1634,9 +1634,13 @@ if (!adminMode && params.get("v")==="2") {
 #v2 [hidden]{display:none!important}#v2 .vpages [data-v=prev] svg,#v2 .vhead [data-v=left] svg{transform:none}#v2 dialog h2{padding-right:40px}#v2 .vnav button svg{flex-shrink:0}#v2 .vface img{display:block}#v2 .vactions{flex-wrap:wrap}
 #v2 .vepisodes{margin-top:18px}#v2 .vepisodes summary{padding:10px 0;cursor:pointer}#v2 .vepisodes div{display:flex;gap:6px;flex-wrap:wrap}#v2 .vepisodes button{background:#30273f;border-radius:8px;min-width:44px;height:44px}#v2 .vepisodes button:disabled{opacity:.38;cursor:default}#v2 .vhero{touch-action:pan-y pinch-zoom}#v2 dialog{overflow:auto}
 @media(prefers-reduced-motion:no-preference){
- #v2 .vgrid .vface>img,.hana-card.work .hc-media>:is(.poster-scene,.admin-thumb-overlay){transform:translateY(var(--travel,0%)) scale(1.23)}
- #v2 .vtrack:not(.vgrid,.vlist) .vface>img,.shelf .hana-card.work .hc-media>:is(.poster-scene,.admin-thumb-overlay){transform:translateX(var(--travel,0%)) scale(1.23)}
- #v2 .vlist .vface>img{transform:translateY(var(--travel,0%)) scale(1.23);clip-path:inset(0 9.35%)}
+ /* 22% travel plus half a percent of bleed on either side. */
+ #v2 :is(.vgrid,.vlist) .vface>img,.hana-card.work:not(.shelf *) .hc-media>:is(.poster-scene,.admin-thumb-overlay){
+  height:145%;max-height:none;top:-22.5%;bottom:auto;transform:translateY(calc(var(--travel,0%) / 1.45))
+ }
+ #v2 .vtrack:not(.vgrid,.vlist) .vface>img,.shelf .hana-card.work .hc-media>:is(.poster-scene,.admin-thumb-overlay){
+  width:145%;max-width:none;left:-22.5%;right:auto;transform:translateX(calc(var(--travel,0%) / 1.45))
+ }
 }`;
  document.head.append(style);
  const original=render, hidden=new Set(), reduce=matchMedia("(prefers-reduced-motion:reduce)");
@@ -1722,7 +1726,7 @@ function queueArtwork(){
     if(r.right<box.left||r.left>box.right)continue;
     fraction=(box.left+box.right-r.left-r.right)/(box.width+r.width);
    }
-   writes.push([cover,(Math.max(-1,Math.min(1,fraction))*11).toFixed(2)+"%"]);
+   writes.push([cover,(Math.max(-1,Math.min(1,fraction))*22).toFixed(2)+"%"]);
   }
   for(const [image,delta] of writes)image.style.setProperty("--travel",delta);
  });

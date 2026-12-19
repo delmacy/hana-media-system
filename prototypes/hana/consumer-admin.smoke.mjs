@@ -248,12 +248,23 @@ try{
    const m=new DOMMatrixReadOnly(getComputedStyle(el).transform);
    return [m.m41,m.m42];
   });
+  const checkTravel=async (image,horizontal)=>image.evaluate((el,x)=>{
+   const frame=el.parentElement.getBoundingClientRect(),art=el.getBoundingClientRect();
+   const rail=el.closest(".vtrack,.shelf").getBoundingClientRect();
+   const fraction=x?(rail.left+rail.right-frame.left-frame.right)/(rail.width+frame.width):
+    (innerHeight-frame.top-frame.bottom)/(innerHeight+frame.height);
+   const m=new DOMMatrixReadOnly(getComputedStyle(el).transform);
+   const expected=.22*fraction*(x?frame.width:frame.height);
+   if(Math.abs((x?m.m41:m.m42)-expected)>.15)throw Error("Unexpected cover travel "+expected+" vs "+[m.m41,m.m42]);
+   if(x?art.left>frame.left||art.right<frame.right:art.top>frame.top||art.bottom<frame.bottom)throw Error("Cover edge exposed");
+  },horizontal);
   const rail=v.locator(".vtrack:not(.vwide)").first();
   const poster=rail.locator(".vface img").nth(1);
   await rail.scrollIntoViewIfNeeded();
   const x=await movement(poster);
   await rail.evaluate(el=>el.scrollLeft=170);
   const x2=await movement(poster);
+  await checkTravel(poster,true);
   assert.notEqual(x[0],x2[0]);assert.equal(x2[1],0);
   await v.locator('[data-v="mode:list"]').tap();
   const row=v.locator(".vlist .vface img").nth(2);
@@ -261,6 +272,7 @@ try{
   const y=await movement(row);
   await v.evaluate(()=>window.scrollBy(0,-130));
   const y2=await movement(row);
+  await checkTravel(row,false);
   assert.notEqual(y[1],y2[1]);assert.equal(y2[0],0);
   await v.locator('[data-v="mode:grid"]').tap();
   const grid=v.locator(".vgrid .vface img").nth(2);
@@ -268,6 +280,7 @@ try{
   const gy=await movement(grid);
   await v.evaluate(()=>window.scrollBy(0,-120));
   assert.notEqual(gy[1],(await movement(grid))[1]);
+  await checkTravel(grid,false);
   await v.locator('[data-v="mode:list"]').tap();
   await v.emulateMedia({reducedMotion:"reduce"});
   assert.deepEqual(await movement(row),[0,0]);
