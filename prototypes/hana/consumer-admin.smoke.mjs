@@ -772,6 +772,43 @@ try{
   await visit("lab=pesquisa#PG-001");
   await verify(".vhero .vart",true);
   await verify(".vtrack .vface img",true);
+  // Verify both scroll axes on the same carousel card, then leave during a scroll.
+  await v.mouse.move(5,5);
+  await visit("lab=pesquisa#PG-001");
+  const railCard=await v.evaluateHandle(()=>{
+   const rail=[...document.querySelectorAll(".vtrack")].find(r=>r.scrollWidth>r.clientWidth+400);
+   rail.scrollIntoView({block:"center",behavior:"instant"});
+   return rail.querySelectorAll(".vface")[3];
+  });
+  const sample=()=>railCard.evaluate(async el=>{
+   await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())));
+   const image=el.querySelector("img"),m=new DOMMatrixReadOnly(getComputedStyle(image).transform);
+   const rect=el.getBoundingClientRect(),css=getComputedStyle(el);
+   return {x:m.m41,y:m.m42,baseX:parseFloat(css.getPropertyValue("--hana-base-x"))*el.clientWidth/100,
+    baseY:parseFloat(css.getPropertyValue("--hana-base-y"))*el.clientHeight/100,
+    left:rect.left+rect.width*.22,top:rect.top+rect.height*.22};
+  });
+  const first=await sample();
+  await railCard.evaluate(el=>el.closest(".vtrack").scrollBy({left:220,behavior:"instant"}));
+  await v.waitForTimeout(300);
+  const across=await sample();
+  assert.ok(across.x>first.x+3&&Math.abs(across.y-first.y)<.5,JSON.stringify({first,across}));
+  await v.evaluate(()=>window.scrollBy({top:100,behavior:"instant"}));
+  const down=await sample();
+  assert.ok(down.y>across.y+3&&Math.abs(down.x-across.x)<.5,JSON.stringify({across,down}));
+  await v.mouse.move(down.left,down.top);
+  await v.waitForTimeout(270);
+  const hover=await sample();
+  assert.ok(hover.x>down.x+2&&hover.y>down.y+2,JSON.stringify({down,hover}));
+  await v.mouse.move(5,5);
+  await v.evaluate(()=>window.scrollBy({top:-75,behavior:"instant"}));
+  await v.waitForTimeout(170);
+  const mid=await sample();
+  assert.ok(mid.y>mid.baseY+.5&&mid.y-mid.baseY<hover.y-down.y,JSON.stringify({hover,mid}));
+  await v.waitForTimeout(820);
+  const rest=await sample();
+  assert.ok(Math.abs(rest.x-rest.baseX)<.4&&Math.abs(rest.y-rest.baseY)<.4,JSON.stringify(rest));
+  console.log("Parallax-base verified",JSON.stringify({first,across,down,hover,mid,rest}));
   await visit("lab=pesquisa&vista=hibrida#PG-005");
   await verify(".ds-cover img",true);
   await v.locator("#ds-mode").selectOption("explorar");
