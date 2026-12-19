@@ -124,8 +124,9 @@ new MutationObserver(queueArtwork).observe(root,{childList:true,subtree:true});
   `${close}<img src="${img(i,true)}" alt=""><h2 id="vtitle">${esc(works[i][0])}</h2>${meta(i)}<p>${esc(synopsis(i)||"")}</p>${actions(i,true)}${episodeLinks(i)}${historyIds().includes(i)?btn("hide:"+i,"close","Ocultar de Continuar assistindo"," Ocultar de Continuar assistindo",'style="margin-top:18px"'):""}`;
   d.showModal();
  }
- render=()=>{if(panel)closeCard(false);const active=S.route==="PG-001"||inCatalog();document.body.classList.toggle("hv",active);if(active){paint();restoreSheet()}else{
-   original();if(S.route==="PG-003")mountWorkPage();queueArtwork();
+ /* @include shared/admin/player-lab.js */
+ render=()=>{stopReview();document.body.classList.toggle('pl-lab',playerLab&&S.route==='PG-004');if(panel)closeCard(false);const active=S.route==="PG-001"||inCatalog();document.body.classList.toggle("hv",active);if(active){paint();restoreSheet()}else{
+   original();if(playerLab&&S.route==='PG-004')mountPlayerLab();if(S.route==="PG-003")mountWorkPage();queueArtwork();
    if(resumeSheet&&S.route==="PG-003")root.querySelector(".work-mast")?.classList.add("lc-return");
    else if(resumeSheet&&S.route!=="PG-004")resumeSheet=null;
   }};
