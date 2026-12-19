@@ -1,0 +1,58 @@
+#v2.ds-page{color:#f8f5ff;min-height:100svh;padding-bottom:calc(100px + env(safe-area-inset-bottom));background:radial-gradient(ellipse 95% 400px at 75% 0,#302040,transparent),#0d0b13;--tone:#ceb8ff;--line:#ffffff1c;color-scheme:dark}
+#v2.ds-page[data-design=explorar]{--tone:#8ce6d6}
+#v2.ds-page[data-design=cinema]{--tone:#ffd7aa}
+#v2.ds-page .ds-top{position:sticky;top:0;z-index:9;padding:6px var(--in) 12px;background:linear-gradient(155deg,#191322fa,#100e17fa);backdrop-filter:blur(14px)}
+#v2 .ds-line,#v2 .ds-options,#v2 .ds-top form,#v2 .ds-strip{display:flex;align-items:center;gap:8px}
+#v2 .ds-line{margin:14px var(--in) 12px;min-height:34px}
+#v2 .ds-line b{margin-right:auto;color:#d5cde4}
+#v2 .ds-top .ds-line{margin:0 0 7px}
+#v2 .ds-top h1{margin:0 auto 0 0;letter-spacing:-.9px;font:700 clamp(20px,5vw,27px) 'HANA Montserrat',sans-serif}
+#v2 .ds-top .wh-home-open{position:static;width:40px;height:44px;flex:none}
+#v2 .ds-top select,#v2 .ds-options>*{min-width:0;min-height:44px;border:1px solid var(--line);border-radius:9px;padding:0 7px;background:#221c2d;color:#ebe4f9;font:600 12px 'HANA Inter',sans-serif}
+#v2 .ds-top select{max-width:56%;color:var(--tone);background:#2b223b}
+#v2 .ds-top form{background:#ffffff0d;border:1px solid #ffffff29;border-radius:13px;gap:0}
+#v2 .ds-top form:focus-within{border-color:var(--tone)}
+#v2 .ds-top form button{display:grid;place-items:center;width:45px;height:46px;background:transparent;color:var(--tone)}
+#v2 .ds-top input{flex:1;min-width:0;height:46px;background:none;outline:0;border:none;padding:0 10px 0 0;font:400 16px 'HANA Inter',sans-serif;color:white}
+#v2 .ds-top input::placeholder{color:#b8afc7;font-size:14px}
+#v2 .ds-options{margin:4px var(--in) 14px;gap:6px}
+#v2 .ds-options select{flex:1}
+#v2 .ds-options [aria-pressed=true],#v2 .ds-options select:has(option:checked:not(:first-child)){background:#403358;color:white;border-color:var(--tone)}
+#v2 .ds-line [data-ds]{background:none;color:var(--tone);min-height:44px;font-weight:600;font-size:13px}
+#v2 .ds-strip{padding:0 var(--in) 10px;overflow:auto;scrollbar-width:none}
+#v2 .ds-strip button{background:#221d2f;border:1px solid var(--line);border-radius:10px;min-height:44px;flex:none;max-width:90%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 14px}
+#v2 .ds-status{position:absolute;height:1px;width:1px;overflow:hidden;clip-path:inset(50%)}
+#v2 .ds-cover,#v2 .ds-genres{margin:10px var(--in) 18px}
+#v2 .ds-cover button,#v2 .ds-genres button{position:relative;isolation:isolate;overflow:hidden;width:100%;display:flex;align-items:flex-end;text-align:left;background:#281e36;padding:18px;border-radius:16px;border:1px solid var(--line);color:white}
+#v2 .ds-cover button{min-height:clamp(168px,45vw,300px);justify-content:space-between;gap:12px}
+#v2 .ds-cover img,#v2 .ds-genres img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:74% 32%;z-index:-2}
+#v2 .ds-cover button:before,#v2 .ds-genres button:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#100b19fc,transparent 95%),linear-gradient(90deg,#11082488,transparent)}
+#v2 .ds-cover strong{display:block;font:700 clamp(23px,6vw,44px)/1.04 'HANA Montserrat',sans-serif;letter-spacing:-1px;margin:7px 0;overflow-wrap:anywhere}
+#v2 .ds-cover small{color:var(--tone);font-weight:800;font-size:10px;letter-spacing:1.7px}
+#v2 .ds-cover span span{font-size:12px;color:#e6e0f0}
+#v2 .ds-cover svg{flex:none;background:var(--tone);color:#191323;padding:10px;width:40px;height:40px;border-radius:50%}
+#v2[data-design=cinema] .ds-cover button{min-height:clamp(270px,44svh,480px);padding:24px}
+#v2[data-design=cinema] .ds-cover strong{font-size:clamp(32px,8vw,56px);max-width:14ch}
+#v2 .ds-genres{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(43%,190px),1fr));gap:10px}
+#v2 .ds-genres button{min-height:98px;padding:12px;border-radius:12px}
+#v2 .ds-genres [aria-pressed=true]{outline:2px solid var(--tone)}
+#v2 .ds-genres strong{font-size:16px;letter-spacing:-.4px}
+#v2.ds-page .vlist .vface{min-height:112px;padding:14px 8px 14px clamp(116px,33vw,162px);justify-content:center}
+#v2.ds-page .vlist .vface img{width:clamp(104px,29vw,146px)}
+#v2.ds-page .vlist .vbadge{left:6px;top:6px}
+#v2.ds-page .ds-out .vtrack{margin-bottom:0}
+#v2 .ds-empty{margin:22px var(--in);padding:32px 16px;background:#1e1829;text-align:center;border-radius:18px;overflow-wrap:anywhere}
+#v2 .ds-empty p{line-height:1.55;color:#d4ccdf}
+#v2 .ds-request{text-align:center;margin-top:16px;color:var(--tone)}
+#v2 .ds-empty button,#v2 .ds-request button{min-height:46px;background:var(--tone);color:#191324;font-weight:700;border-radius:10px;padding:0 18px}
+@media(min-width:850px){
+ #v2.ds-page{--in:max(4vw,calc((100% - 1120px)/2))}
+ #v2 .ds-top{display:flex;align-items:center;gap:26px;padding-block:16px}
+ #v2 .ds-top .ds-line{gap:16px;margin:0}
+ #v2 .ds-top select{max-width:none}
+ #v2 .ds-top form{flex:1}
+ #v2 .ds-options select{flex:0 1 180px}
+ #v2.ds-page .vlist{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #v2.ds-page .vlist .vface{min-height:148px}
+}
+@media(max-height:480px){#v2.ds-page .ds-top{position:static}}

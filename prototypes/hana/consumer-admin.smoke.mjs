@@ -677,6 +677,41 @@ try{
   }
   console.log("Player profiles passed",width,height);await v.close();
  }
+ for(const width of [320,390,844,1366]){
+  const v=await browser.newPage({viewport:{width,height:width===844?390:800},hasTouch:true});
+  v.setDefaultTimeout(4000);v.on("pageerror",e=>errors.push(e.message));
+  await v.goto(new URL("./admin-catalog.html?mode=client&v=2&lab=pesquisa#PG-005",import.meta.url).href);
+  const mode=v.locator("#ds-mode"),input=v.locator(".ds-top input");
+  await mode.waitFor();
+  const field=await input.elementHandle();
+  for(const key of ["hibrida","cinema","explorar","minimal"]){
+   await mode.selectOption(key);
+   assert.ok(await v.locator(".ds-out .vface").count()>0);
+   assert.ok(await v.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),key+" overflow "+width);
+  }
+  await input.fill("ceu");
+  await input.press("Enter");
+  for(const key of ["explorar","cinema","minimal","hibrida"]){
+   await mode.selectOption(key);
+   assert.ok(await field.evaluate(el=>el===document.querySelector(".ds-top input")&&el.value==="ceu"));
+   assert.ok((await v.locator(".ds-out").innerText()).includes("Céu de Inverno"));
+  }
+  await input.fill("Artista A");assert.ok(await v.locator(".vface").count()>0);
+  await input.fill("");await v.locator("#ds-region").selectOption("China");
+  await mode.selectOption("explorar");assert.equal(await v.locator("#ds-region").inputValue(),"China");
+  await v.locator("#ds-genre").selectOption("Drama");
+  assert.ok(await v.locator(".vface").count()>0);
+  await v.locator("[data-ds=reset]").click();
+  await input.fill("Título inexistente 827");
+  await v.locator("[data-ds=want]").tap();
+  await mode.selectOption("minimal");
+  assert.ok((await v.locator(".ds-request").innerText()).includes("Pedido salvo"));
+  await input.fill("");
+  await v.locator('[data-term="ceu"]').tap();
+  await v.locator(".vface").first().tap();
+  await v.locator(".lc-panel").first().waitFor();
+  console.log("Discovery modes passed",width);await v.close();
+ }
  assert.deepEqual(errors,[]);
  console.log('Shared customer catalog, compact management entry, work hub controls, reversible archive, thumbnails and episode media passed.');
 }finally{await browser.close()}

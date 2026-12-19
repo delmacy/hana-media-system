@@ -66,7 +66,7 @@ function queueArtwork(){
    const rail=cover.closest(".vtrack:not(.vlist,.vgrid),.shelf");
    let fraction=(innerHeight-r.top-r.bottom)/(innerHeight+r.height);
    // Short catalog thumbnails travel fastest at eye level and ease out near the edges.
-   if(inCatalog()&&catView==="lista"&&r.height){
+   if(((inCatalog()&&catView==="lista")||(inSearch()&&cover.closest(".vlist")))&&r.height){
     const offset=innerHeight/2-(r.top+r.bottom)/2;
     // The List uses larger covers on wide screens. Match the phone's 21px response.
     const distance=r.height>=168&&matchMedia("(min-width:960px) and (hover:hover) and (pointer:fine)").matches
@@ -94,7 +94,9 @@ new MutationObserver(queueArtwork).observe(root,{childList:true,subtree:true});
  let slides=[];
  const filterWorks=pool=>pool.filter(i=>(genre==="Todos"||works[i][2]===genre)&&(!only||availableEpisode(i))&&(format==="Todos"||(format==="Filmes"?i===4:i!==4)));
  /* @include shared/admin/catalog-lab.js */
+ /* @include shared/admin/search-lab.js */
  function paint(){
+  if(inSearch()){discovery.mount();return}
   if(inCatalog()){paintCatalog();return}
   const old=[...root.querySelectorAll('.vtrack')].map(el=>el.scrollLeft);
   const all=list(),pool=all.filter(i=>country==="Todos"||works[i][1]===country);
@@ -125,7 +127,7 @@ new MutationObserver(queueArtwork).observe(root,{childList:true,subtree:true});
   d.showModal();
  }
  /* @include shared/admin/player-lab.js */
- render=()=>{stopReview();if(playerLab&&S.route!=='PG-004')restoreEpisode();document.body.classList.toggle('pl-lab',playerLab&&S.route==='PG-004');if(panel)closeCard(false);const active=S.route==="PG-001"||inCatalog();document.body.classList.toggle("hv",active);if(active){paint();restoreSheet()}else{
+ render=()=>{stopReview();if(playerLab&&S.route!=='PG-004')restoreEpisode();document.body.classList.toggle('pl-lab',playerLab&&S.route==='PG-004');if(panel)closeCard(false);const active=S.route==="PG-001"||inCatalog()||inSearch();document.body.classList.toggle("hv",active);if(active){paint();restoreSheet()}else{
    original();if(playerLab&&S.route==='PG-004')mountPlayerLab();if(S.route==="PG-003")mountWorkPage();queueArtwork();
    if(resumeSheet&&S.route==="PG-003")root.querySelector(".work-mast")?.classList.add("lc-return");
    else if(resumeSheet&&S.route!=="PG-004")resumeSheet=null;
