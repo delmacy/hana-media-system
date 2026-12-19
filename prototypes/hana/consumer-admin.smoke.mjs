@@ -550,6 +550,18 @@ try{
      assert.ok(ok,JSON.stringify({viewport,key,sel}));
     }
    }
+   await v.locator('.video-top [data-action="player-lock"]').tap();
+   assert.equal(await menu.isVisible(),false);
+   await v.locator('#unlock button').tap();
+   assert.equal(await menu.isVisible(),true);
+   await setMode("smart");
+   const area=await v.locator("#video-surface").boundingBox();
+   const point=[Math.round(area.x+area.width*.91),Math.round(area.y+90)];
+   await v.touchscreen.tap(...point);
+   await v.touchscreen.tap(...point);
+   await v.waitForFunction(t=>Number(document.querySelector("#seek").value)===Number(t)+10,initial);
+   await v.locator('[data-action="seek:-10"]').tap();
+   assert.equal(await pos(),initial);
    await setMode("social");
    await v.locator(".pl-tray input[aria-label=Comentário]").fill("Cena de teste");
    await v.locator(".pl-tray form button").tap();
@@ -597,6 +609,10 @@ try{
    for(const key of ["social","smart","hybrid","cinema"]){
     await setMode(key);assert.equal(await media.evaluate(el=>el.currentTime),stamp);
    }
+   await v.locator('.video-bottom [data-action="player-settings"]').tap();
+   await v.locator('[data-p="demo"]').tap();
+   assert.ok(Number(await pos())>=Number(initial));
+   assert.ok(await v.locator("#video-art").isVisible());
    console.log("WebM playback, rotation and pause preserved",stamp);
   }
   console.log("Player profiles passed",width,height);await v.close();

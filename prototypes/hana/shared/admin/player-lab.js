@@ -3,6 +3,13 @@ const playerLab=params.get("lab")==="player";
 const profiles=[["cinema","A · Cinema"],["smart","B · Inteligente"],["social","C · Social"],["hybrid","D · Híbrido"]];
 let profileKeyV2=profiles.some(([k])=>k===params.get("modelo"))?params.get("modelo"):"cinema";
 const localNotes=new Map();
+let episodeBookmark=null;
+function restoreEpisode(){
+ if(!episodeBookmark)return;
+ if(S.localURL)URL.revokeObjectURL(S.localURL);
+ Object.assign(S,episodeBookmark,{localURL:null,playing:false,locked:false,controls:true,settings:false});
+ episodeBookmark=null;
+}
 let stopReview=()=>{};
 function mountPlayerLab(){
  const surface=root.querySelector("#video-surface");if(!surface)return;
@@ -13,6 +20,13 @@ function mountPlayerLab(){
  const aborter=new AbortController(),observe=(el,k,f,opts={})=>el.addEventListener(k,f,{...opts,signal:aborter.signal});
  const control=(key,label)=>'<button type="button" data-p="'+key+'">'+label+'</button>';
  const oldList=root.querySelector(".playlist");
+ observe(root.querySelector("#local-file"),"change",e=>{
+  if(!S.localURL&&e.target.files?.length)episodeBookmark={position:S.position,duration:S.duration};
+ });
+ if(S.localURL){
+  observe(video,"error",()=>notice("Não foi possível abrir este vídeo neste navegador."));
+  observe(video,"durationchange",()=>{if(Number.isFinite(video.duration)){S.duration=video.duration;syncPlayer()}});
+ }
  const playlist=oldList||document.createRange().createContextualFragment(episodePlaylist()).firstElementChild;
  const file=root.querySelector("#local-file");
  const top=find(".video-top"),bottom=find(".video-bottom");
@@ -31,6 +45,7 @@ function mountPlayerLab(){
  bottom.querySelector('[data-action="captions"]').remove();
  const tool=find("#player-settings");
  tool.insertAdjacentHTML("beforeend",'<label>Brilho do vídeo<input id="pl-light" aria-label="Brilho do vídeo" type="range" min="0.35" max="1.5" step=".01" value="1"></label>');
+ if(S.localURL)tool.insertAdjacentHTML("beforeend",control("demo","Retomar episódio simulado"));
  if(S.localURL&&document.pictureInPictureEnabled&&video.requestPictureInPicture)tool.insertAdjacentHTML("beforeend",control("pip","Janela flutuante"));
  surface.insertAdjacentHTML("beforeend",`<div class="pl-toast" role="status" hidden></div>
  <div class="pl-deck">
@@ -75,6 +90,7 @@ function mountPlayerLab(){
  }
  function syncSpeed(){find('[data-p="speed"]').textContent=String(S.speed).replace(".",",")+"×"}
  function choose(){
+  clearTimeout(tapTimer);tapTimer=null;gesture=null;
   profileKeyV2=mode.value;
   surface.dataset.profile=profileKeyV2;
   hint.textContent=({cinema:"Toque no vídeo para ocultar os controles.",smart:"Dois toques para ±10 s. Arraste na vertical para brilho à esquerda e volume à direita.",social:"Toque em um comentário para voltar à cena.",hybrid:"Deslize para cima ou use os atalhos para abrir um painel."})[profileKeyV2];
@@ -91,12 +107,13 @@ function mountPlayerLab(){
  observe(form,"submit",e=>{e.preventDefault();const input=form.querySelector("input");if(input.value.trim()){post(input.value.trim());form.reset()}});
  observe(surface,"click",e=>{
   const hit=e.target.closest("button"),cmd=hit?.dataset.p;
-  if(hit?.dataset.action==="player-lock"){showPane("");surface.classList.toggle("pl-locked",!S.locked)}
+  if(hit?.dataset.action==="player-lock"){clearTimeout(tapTimer);tapTimer=null;showPane("");surface.classList.toggle("pl-locked",!S.locked)}
   if(hit?.dataset.action==="player-settings")showPane("");
   if(hit?.dataset.action==="episode:" + S.episode + ":" + S.season){e.stopPropagation();showPane("");return}
   if(blocked())return;
   if(hit?.dataset.moment){seek(+hit.dataset.moment);notice(time(S.position));return}
   if(cmd){
+   if(cmd==="demo"){video.pause();restoreEpisode();render();return}
    if(cmd==="next"){action("episode:"+next+":"+S.season);return}
    e.stopPropagation();
    if(["notes","episodes","more"].includes(cmd))showPane(activePane===cmd?"":cmd);
@@ -147,6 +164,9 @@ function mountPlayerLab(){
  observe(surface,"pointerdown",idle);
  observe(surface,"click",()=>queueMicrotask(idle),{capture:true});
  observe(video,"play",idle);
+ observe(video,"pause",()=>{if(S.route==="PG-004"&&surface.isConnected&&!S.locked){S.controls=true;syncPlayer()}});
+ observe(surface,"keydown",e=>{if(e.key==="Escape"&&S.settings){S.settings=false;syncPlayer()}});
+ observe(overlay,"pointermove",e=>{if(e.pointerType==="mouse")idle()});
  observe(mode,"blur",idle);
  observe(document,"change",e=>{if(e.target.id==="speed")syncSpeed()});
  observe(document,"keydown",e=>{if(e.key==="Escape"&&activePane)showPane("")});
