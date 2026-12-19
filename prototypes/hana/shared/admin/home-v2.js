@@ -65,6 +65,34 @@ if (!adminMode && params.get("v")==="2") {
  ${[["rows","film","Prateleiras"],["grid","grid","Grade"],["list","list","Lista"]].map(([k,ic,l])=>btn("mode:"+k,ic,l,"",'aria-pressed="'+(layout===k)+'"')).join("")}</div></div>`;
  const nav=()=>`<nav class="vnav ${expanded?'exp':''}" aria-label="Principal">${btn("menu","menu","Alternar menu","","aria-expanded="+expanded)}
  ${[["001","house","Início"],["002","grid","Catálogo"],["005","search","Buscar"],["006","library","Biblioteca"],["009","user","Perfil"]].map(([id,ic,l])=>btn("nav:"+id,ic,l,"<span>"+l+"</span>",id==="001"?'aria-current="page"':"")).join("")}</nav>`;
+
+// Only move artwork. The tile, captions and touch targets stay in place.
+let frame=0;
+function queueArtwork(){
+ if(frame||reduce.matches)return;
+ frame=requestAnimationFrame(()=>{
+  frame=0;
+  if(reduce.matches)return;
+  const writes=[];
+  for(const rail of root.querySelectorAll("#v2 .vtrack:not(.vgrid)")){
+   const box=rail.getBoundingClientRect();
+   if(box.bottom<0||box.top>innerHeight)continue;
+   const vertical=rail.classList.contains("vlist");
+   for(const image of rail.querySelectorAll(".vface>img")){
+    const r=image.parentElement.getBoundingClientRect();
+    if(!r.width||r.bottom<0||r.top>innerHeight||r.right<box.left||r.left>box.right)continue;
+    const fraction=vertical?(innerHeight-r.top-r.bottom)/(innerHeight+r.height):
+     (box.left+box.right-r.left-r.right)/(box.width+r.width);
+    writes.push([image,(fraction*9).toFixed(2)+"%"]);
+   }
+  }
+  for(const [image,delta] of writes)image.style.setProperty("--travel",delta);
+ });
+}
+root.addEventListener("scroll",queueArtwork,{capture:true,passive:true});
+window.addEventListener("scroll",queueArtwork,{passive:true});
+window.addEventListener("resize",queueArtwork);
+reduce.addEventListener("change",queueArtwork);
  /* @include shared/admin/card-lab.js */
  let slides=[];
  function paint(){
@@ -81,6 +109,7 @@ if (!adminMode && params.get("v")==="2") {
   root.innerHTML=`<div id="v2" style="--glow:${["#42214388","#12385288","#49334288","#41366088"][featured]}">${nav()}${labCards?switcher():""}${slide(slides[featured],slides.length)}${filters()}${discovery}
    ${!ids.length?'<div class="vempty">Nenhuma obra com estes filtros. '+btn("reset","","Limpar filtros","Limpar filtros")+'</div>':""}
    <dialog aria-labelledby="vtitle"></dialog></div>`;
+  queueArtwork();
   root.querySelectorAll('.vtrack').forEach((el,i)=>{el.scrollLeft=old[i]||0;el.previousElementSibling.querySelectorAll("button").forEach(b=>b.hidden=el.scrollWidth<=el.clientWidth+1)});
  }
  function episodeLinks(i){
@@ -95,7 +124,7 @@ if (!adminMode && params.get("v")==="2") {
   `${close}<img src="${img(i,true)}" alt=""><h2 id="vtitle">${esc(works[i][0])}</h2>${meta(i)}<p>${esc(synopsis(i)||"")}</p>${actions(i,true)}${episodeLinks(i)}${historyIds().includes(i)?btn("hide:"+i,"close","Ocultar de Continuar assistindo"," Ocultar de Continuar assistindo",'style="margin-top:18px"'):""}`;
   d.showModal();
  }
- render=()=>{if(labCards&&panel)closeCard(false);const active=S.route==="PG-001";document.body.classList.toggle("hv",active);if(active)paint();else original()};
+ render=()=>{if(labCards&&panel)closeCard(false);const active=S.route==="PG-001";document.body.classList.toggle("hv",active);if(active){paint();if(labCards)restoreSheet()}else original()};
  root.addEventListener("click",e=>{
   const b=e.target.closest("#v2 [data-v]");if(!b)return;
   const [k,v,ep]=b.dataset.v.split(":"),i=Number(v),d=root.querySelector("dialog");

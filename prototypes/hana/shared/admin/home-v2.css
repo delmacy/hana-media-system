@@ -108,3 +108,7 @@ body.hv {background:#09080d;color:#f7f5fc;overflow-x:hidden}
 @media(prefers-reduced-motion:reduce){#v2 *{animation:none!important;transition:none!important;transform:none!important}}
 #v2 [hidden]{display:none!important}#v2 .vpages [data-v=prev] svg,#v2 .vhead [data-v=left] svg{transform:none}#v2 dialog h2{padding-right:40px}#v2 .vnav button svg{flex-shrink:0}#v2 .vface img{display:block}#v2 .vactions{flex-wrap:wrap}
 #v2 .vepisodes{margin-top:18px}#v2 .vepisodes summary{padding:10px 0;cursor:pointer}#v2 .vepisodes div{display:flex;gap:6px;flex-wrap:wrap}#v2 .vepisodes button{background:#30273f;border-radius:8px;min-width:44px;height:44px}#v2 .vepisodes button:disabled{opacity:.38;cursor:default}#v2 .vhero{touch-action:pan-y pinch-zoom}#v2 dialog{overflow:auto}
+@media(prefers-reduced-motion:no-preference){
+ #v2 .vtrack:not(.vgrid,.vlist) .vface>img{transform:translateX(var(--travel,0%)) scale(1.19)}
+ #v2 .vlist .vface>img{transform:translateY(var(--travel,0%)) scale(1.19);clip-path:inset(0 7.99%)}
+}
