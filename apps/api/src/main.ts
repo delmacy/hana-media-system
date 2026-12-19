@@ -1,11 +1,12 @@
 import "reflect-metadata";
-import { Controller, Get, Module, Res } from "@nestjs/common";
+import { Controller, DynamicModule, Get, Module, Res } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { healthStatus, readinessStatus } from "./health";
 import { ApiErrorFilter } from "./api-error.filter";
 import { loadRuntimeConfig } from "@hana/config";
 import { CatalogController, CatalogReadService } from "./catalog";
 import { MyPassController, MyPassService } from "./http/my-pass";
+import { PlaybackModule, type SyntheticPlaybackRouteConfig } from "./http/playback";
 
 type StatusResponse = { status(code: number): StatusResponse };
 
@@ -26,11 +27,15 @@ class HealthController {
 }
 
 @Module({ controllers: [HealthController, CatalogController, MyPassController], providers: [CatalogReadService, MyPassService] })
-export class AppModule {}
+export class AppModule {
+  static register(playbackConfig?: SyntheticPlaybackRouteConfig): DynamicModule {
+    return { module: AppModule, imports: [PlaybackModule.register(playbackConfig)] };
+  }
+}
 
-export async function createApi() {
+export async function createApi(options: { readonly syntheticPlayback?: SyntheticPlaybackRouteConfig } = {}) {
   // Current API routes are reads; keep GET bodies available for explicit rejection at the route boundary.
-  const app = await NestFactory.create(AppModule, { logger: false, bodyParser: false });
+  const app = await NestFactory.create(AppModule.register(options.syntheticPlayback), { logger: false, bodyParser: false });
   app.useGlobalFilters(new ApiErrorFilter());
   return app;
 }
