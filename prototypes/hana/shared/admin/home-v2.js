@@ -68,7 +68,10 @@ function queueArtwork(){
    // Short catalog thumbnails travel fastest at eye level and ease out near the edges.
    if(inCatalog()&&catView==="lista"&&r.height){
     const offset=innerHeight/2-(r.top+r.bottom)/2;
-    fraction=Math.tanh(offset/Math.max(r.height*.82,innerHeight*.12));
+    // The List uses larger covers on wide screens. Match the phone's 21px response.
+    const distance=r.height>=168&&matchMedia("(min-width:960px) and (hover:hover) and (pointer:fine)").matches
+     ?r.height*.94:Math.max(r.height*.82,innerHeight*.12);
+    fraction=Math.tanh(offset/distance);
    }
    if(rail){
     if(!bounds.has(rail))bounds.set(rail,rail.getBoundingClientRect());
