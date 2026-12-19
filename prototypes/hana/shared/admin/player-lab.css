@@ -145,3 +145,5 @@ body.pl-lab{background:#090810;color:#fff;overflow:hidden}
 .pl-lab #video-surface .video-bottom .pl-level{border:0;box-shadow:none;color:white}
 .pl-lab #video-surface .video-bottom .spacer{flex:1;min-width:0}
 .pl-lab #video-surface .pl-deck .pl-tray [hidden]{display:none!important}
+
+.pl-lab #video-surface :is(video,.video-art,.video-overlay){-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
