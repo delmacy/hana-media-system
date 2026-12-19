@@ -1909,7 +1909,7 @@ if(labCards){
    });
    return;
   }
-  if(a)closeCard();
+  if(a.startsWith("hide:")){e.stopImmediatePropagation();const i=selected();closeCard();hidden.add(i);paint()}
  },true);
  document.addEventListener("keydown",e=>{
   if(!panel||e.target.matches("select,input"))return;
