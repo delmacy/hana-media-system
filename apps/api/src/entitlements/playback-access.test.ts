@@ -11,10 +11,11 @@ const sessionId = randomUUID();
 const episodeId = randomUUID();
 const universeId = randomUUID();
 const principal = { accountId: accountA, sessionId, deviceId: null };
-const config = { validityMs: 60_000, slotLimit: 2, rights: { scope: "synthetic", territory: "ZZ", channel: "test" } };
+const config = { validityMs: 60_000, rights: { scope: "synthetic", territory: "ZZ", channel: "test" } };
 
-function fakePool(options: { session?: "ok" | "missing" | "revoked" | "expired" | "wrong-account"; pass?: "ok" | "missing" | "revoked" | "expired" | "ambiguous" | "other-universe"; media?: "ok" | "unpublished" | "expired-rights" | "unavailable" | "ambiguous" | "slot-limit" } = {}): Pool {
+function fakePool(options: { session?: "ok" | "missing" | "revoked" | "expired" | "wrong-account"; pass?: "ok" | "missing" | "revoked" | "expired" | "ambiguous" | "other-universe"; media?: "ok" | "unpublished" | "expired-rights" | "unavailable" | "ambiguous"; rightValidUntil?: Date | null } = {}): Pool {
   const opts = { session: "ok", pass: "ok", media: "ok", ...options };
+  const rightValidUntil = options.rightValidUntil === undefined ? new Date(at.getTime() + 30_000) : options.rightValidUntil;
   const pool = {
     query: async (sql: string, args: unknown[] = []) => {
       if (sql.includes("FROM identity.sessions")) {
@@ -31,10 +32,9 @@ function fakePool(options: { session?: "ok" | "missing" | "revoked" | "expired" 
           universeId, universeCandidates: opts.pass === "ambiguous" ? 2 : 1 }] };
       }
       if (sql.includes("FROM catalog_episode_ref e")) {
-        const good = opts.media === "ok";
-        return { rowCount: 1, rows: [{ count: good ? 1 : opts.media === "ambiguous" ? 2 : 0, universeId }] };
+        const good = opts.media === "ok" && rightValidUntil instanceof Date && rightValidUntil.getTime() > (args[1] as Date).getTime();
+        return { rowCount: 1, rows: [{ count: good ? 1 : opts.media === "ambiguous" ? 2 : 0, universeId, rightValidUntil: good ? rightValidUntil : null }] };
       }
-      if (sql.includes("FROM access.playback_session")) return { rowCount: 1, rows: [{ count: opts.media === "slot-limit" ? "2" : "0" }] };
       throw new Error(`Unexpected query: ${sql}`);
     },
   };
@@ -45,8 +45,19 @@ const fixedClock = () => new Date(at);
 
 test("authorizes a synthetic active account A and returns only the episode DTO", async () => {
   const result = await authorizeSyntheticEpisodePlayback(fakePool(), principal, episodeId, config, fixedClock);
-  assert.deepEqual(result, { episodeId, expiresAt: new Date(at.getTime() + 60_000).toISOString() });
+  assert.deepEqual(result, { episodeId, expiresAt: new Date(at.getTime() + 30_000).toISOString() });
   assert.deepEqual(Object.keys(result!), ["episodeId", "expiresAt"]);
+});
+
+test("bounds the decision expiry by finite content rights and denies at its exclusive end", async () => {
+  const rightExpiry = new Date(at.getTime() + 12_345);
+  const result = await authorizeSyntheticEpisodePlayback(fakePool({ rightValidUntil: rightExpiry }), principal, episodeId, config, fixedClock);
+  assert.equal(result?.expiresAt, rightExpiry.toISOString());
+  assert.equal(await authorizeSyntheticEpisodePlayback(fakePool({ rightValidUntil: at }), principal, episodeId, config, fixedClock), null);
+});
+
+test("denies applicable rights evidence without a finite validity end", async () => {
+  assert.equal(await authorizeSyntheticEpisodePlayback(fakePool({ rightValidUntil: null }), principal, episodeId, config, fixedClock), null);
 });
 
 test("denies account B isolation and missing, revoked, expired consumer sessions", async () => {
@@ -68,13 +79,9 @@ test("denies unpublished or expired rights, unavailable media, and ambiguous pub
   }
 });
 
-test("denies when the injected synthetic slot limit is already reached", async () => {
-  assert.equal(await authorizeSyntheticEpisodePlayback(fakePool({ media: "slot-limit" }), principal, episodeId, config, fixedClock), null);
-});
-
-test("rejects invalid injected clock and synthetic validity/slot/rights configuration", async () => {
+test("rejects invalid injected clock and synthetic validity/rights configuration", async () => {
   await assert.rejects(authorizeSyntheticEpisodePlayback(fakePool(), principal, episodeId, config, () => new Date(Number.NaN)), /clock/i);
   for (const bad of [
-    { ...config, validityMs: 0 }, { ...config, slotLimit: 0 }, { ...config, rights: { ...config.rights, scope: " " } },
+    { ...config, validityMs: 0 }, { ...config, rights: { ...config.rights, scope: " " } },
   ]) await assert.rejects(authorizeSyntheticEpisodePlayback(fakePool(), principal, episodeId, bad, fixedClock), /configuration/i);
 });
