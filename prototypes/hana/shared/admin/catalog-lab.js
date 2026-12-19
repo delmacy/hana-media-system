@@ -1,5 +1,5 @@
 // PG-002 comparison. Reuse the V2 viewer, card expansion, filters and navigation.
-const catalogLab=params.get("lab")==="catalogo";
+const catalogLab=discoveryPreview;
 const inCatalog=()=>catalogLab&&S.route==="PG-002";
 const catModes=[["mosaico","A · Mosaico"],["generos","B · Prateleiras"],["lista","C · Lista"],["cinema","D · Cinema"]];
 let catView=catModes.some(([v])=>v===params.get("vista"))?params.get("vista"):"mosaico";

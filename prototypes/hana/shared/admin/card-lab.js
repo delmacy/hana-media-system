@@ -55,8 +55,8 @@ function labCopy(i){
  return `<div class="lc-copy"><h2>${esc(works[i][0])}</h2>${meta(i)}
  <p>${esc(synopsis(i)||"")}</p>${actions(i)}
  ${history?`<small>Temporada ${p.season+1} · Episódio ${p.episode} · Restam ${Math.max(0,Math.ceil(45-p.position/60))} min</small>`:""}
- ${model===7&&variant===3?'<button class="lc-rise" data-lc="rise">↑ &nbsp; Mais detalhes</button>':i!==4?episodeLinks(i):""}
- ${model===7&&variant===2?'<div class="lc-cast">'+(adminData[i].created?"Elenco não cadastrado":"Elenco · Artista A, Artista B e Artista C")+'</div><button class="lc-rise" data-lc="rise">↑ &nbsp; Abrir ficha completa</button>':""}
+ ${model===7&&variant===3?'<button class="lc-rise" data-lc="rise">↑ &nbsp; Mais detalhes</button>':!isFilm(i)?episodeLinks(i):""}
+ ${model===7&&variant===2?'<div class="lc-cast">'+(adminData[i].created?"Elenco não cadastrado":"Elenco · "+(adminData[i].cast?esc(adminData[i].cast.join(", ")):"Artista A, Artista B e Artista C"))+'</div><button class="lc-rise" data-lc="rise">↑ &nbsp; Abrir ficha completa</button>':""}
  ${history?'<button class="lc-hide" data-v="hide:'+i+'">Ocultar de Continuar assistindo</button>':""}</div>`;
 }
 function showCard(){

@@ -92,7 +92,7 @@ new MutationObserver(queueArtwork).observe(root,{childList:true,subtree:true});
  /* @include shared/admin/card-lab.js */
  /* @include shared/admin/work-lab.js */
  let slides=[];
- const filterWorks=pool=>pool.filter(i=>(genre==="Todos"||works[i][2]===genre)&&(!only||availableEpisode(i))&&(format==="Todos"||(format==="Filmes"?i===4:i!==4)));
+ const filterWorks=pool=>pool.filter(i=>(genre==="Todos"||works[i][2]===genre)&&(!only||availableEpisode(i))&&(format==="Todos"||(format==="Filmes"?isFilm(i):!isFilm(i))));
  /* @include shared/admin/catalog-lab.js */
  /* @include shared/admin/search-lab.js */
  function paint(){

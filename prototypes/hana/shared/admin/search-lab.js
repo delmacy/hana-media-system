@@ -1,5 +1,5 @@
 // PG-005 · one live search session across four presentation modes.
-const inSearch=()=>params.get("lab")==="pesquisa"&&S.route==="PG-005";
+const inSearch=()=>discoveryPreview&&S.route==="PG-005";
 const searchDiscovery=(()=>{
  const modes={minimal:"A · Minimalista",explorar:"B · Explorador",cinema:"C · Cinematográfica",hibrida:"D · Híbrida"};
  let view=Object.hasOwn(modes,params.get("vista"))?params.get("vista"):"hibrida";
@@ -20,7 +20,7 @@ const searchDiscovery=(()=>{
   recent.unshift(q);recent.splice(6);persist("recent",recent);
  }
  const actors=["Artista A","Artista B","Artista C"];
- const cast=i=>adminData[i].created?[]:actors;
+ const cast=i=>adminData[i].cast||(adminData[i].created?[]:actors);
  const unique=a=>[...new Set(a.filter(Boolean))];
  const button=(k,label,attrs="")=>'<button type="button" data-ds="'+k+'" '+attrs+'>'+label+'</button>';
  const tags=(items,k)=>items.map(x=>button(k,esc(x),'data-term="'+esc(x)+'"')).join("");
@@ -125,7 +125,7 @@ const searchDiscovery=(()=>{
  }
  return {mount};
 })();
-if(params.get("lab")==="pesquisa"){
+if(discoveryPreview){
  const theme=document.createElement("style");
  theme.textContent=`/* @include shared/admin/search-lab.css */`;
  document.head.append(theme);

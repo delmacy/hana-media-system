@@ -1305,6 +1305,7 @@ hero=(i,expanded)=>{
 };
 fixtureWork=i=>{
  const data=viewer.fixtureWork(i),r=adminData[i];
+ if(r.preview)Object.assign(data,r.preview);
  if(r.created)Object.assign(data,{year:null,rating:null,quality:null,views:null,
   status:r.episodes.length?"Demonstração":"Sem episódios",length:r.episodes.length+" eps",available:!!r.episodes.length});
  if(!adminMode&&!availableEpisode(i))Object.assign(data,{status:"Indisponível",available:false});
@@ -1353,6 +1354,9 @@ function syncWork(){
   mast.querySelector(".tag").classList.remove("ok");mast.querySelector(".tag").textContent="Reprodução indisponível";
  }
  if(S.tab==="Sobre"&&(r.created||r.synopsis))root.querySelector("#viewer-content > .card").textContent=r.synopsis||"Sinopse não cadastrada.";
+ if(S.tab==="Elenco"&&r.cast){
+  root.querySelector(".hc-artist-grid").innerHTML=r.cast.map((title,j)=>CardBase("artist",{title,role:j?"Elenco":"Protagonista",country:works[S.work][1],works:works.filter((_,k)=>adminData[k]?.cast?.includes(title)).length+" obras",synopsis:"Perfil fictício.",media:syntheticScene(works[S.work],j),saveAction:"mock:Acompanhar artista",action:"mock:Perfil de artista"})).join("");
+ }
  if(S.tab==="Elenco"&&r.created)root.querySelector(".hc-artist-grid").textContent="Elenco não cadastrado.";
 }
 function decorateCards(){
@@ -1494,6 +1498,63 @@ render=()=>{
 new MutationObserver(decorateCards).observe(root,{childList:true,subtree:true});
 const params=new URLSearchParams(location.search);
 const requested=location.hash.slice(1);
+// Only the two consumer labs get these in-memory records.
+const discoveryPreview=!adminMode&&params.get("v")==="2"&&["catalogo","pesquisa"].includes(params.get("lab"));
+if(discoveryPreview){
+ const talent={
+  Coreia:["Han Yuna","Seo Jiho","Park Nari","Kang Doyun","Lee Sora","Min Taewon","Jin Ara","Oh Sejin","Yu Haneul","Choi Iseul"],
+  China:["Lin Yue","Chen Wei","Su Lan","Luo Ming","Zhou Yan","Guo Qiao","Wen Li","Jiang Tao","Bai Ning","He Rui"],
+  Japão:["Aoi Mori","Ren Takeda","Hana Kurose","Sota Miura","Yui Kanda","Kei Mizuno","Rin Akiyama","Nao Fujita","Emi Shiraishi","Riku Arai"]
+ };
+ // Title, origin, genre, episode counts (empty for films), year, rating, views in thousands, synopsis.
+ const library=[
+ ["Chuva de Abril","Coreia","Romance",[12],2026,4.9,346,"Uma meteorologista promete a um vendedor de guarda-chuvas que vai descobrir por que só chove na rua dele."],
+ ["O Último Trem de Kyoto","Japão","Mistério",[8],2024,4.7,213,"Toda sexta, uma passageira desce numa estação demolida há vinte anos. O novo maquinista decide segui-la."],
+ ["O Jardim de Jade","China","Histórico",[16,12],2023,4.8,286,"A jardineira do palácio encontra uma confissão escondida na disposição das peônias imperiais."],
+ ["Seul às 3 da Manhã","Coreia","Suspense",[10],2025,4.6,152,"Uma operadora da madrugada recebe uma chamada de socorro do próprio apartamento."],
+ ["Receita para Dois","Japão","Comédia",[],2022,4.3,89,"Dois cozinheiros rivais herdam a mesma cozinha de oito metros quadrados em Osaka."],
+ ["Cartas de Xangai","China","Drama",[14],2021,4.5,125,"Uma carteira aposentada procura os destinatários de uma mala de cartas nunca entregues."],
+ ["A Lua que Ficou","Coreia","Fantasia",[8,8],2025,4.8,319,"A lua desaparece dos observatórios e reaparece no espelho de uma pequena oficina de Seul."],
+ ["Maré de Inverno","Japão","Drama",[],2020,4.4,64,"Após a morte do pai, duas irmãs precisam conduzir juntas a última viagem do barco da família."],
+ ["Linha Vermelha","China","Ação",[12],2026,4.7,245,"Uma ciclista cruza a cidade para entregar uma gravação antes que a última ponte seja interditada."],
+ ["Café das Segundas","Coreia","Comédia",[16],2024,4.5,174,"Uma cafeteria que só abre às segundas vira ponto de encontro de gente que pediu demissão."],
+ ["O Som da Chuva","Japão","Musical",[6],2023,4.6,118,"Uma percussionista grava sons de tempestades para terminar o disco abandonado pelo irmão."],
+ ["Nove Portões","China","Fantasia",[18,18],2025,4.9,402,"Um aprendiz de cartógrafo precisa apagar nove portões de um mapa antes que se abram na cidade."],
+ ["A Testemunha do 402","Coreia","Policial",[],2021,4.2,92,"Uma dubladora reconhece na voz de um desconhecido o único indício de um crime sem imagens."],
+ ["Verão em Nara","Japão","Romance",[10],2026,4.7,224,"Dois estudantes reconstroem uma trilha de fotografias para reunir um casal separado há meio século."],
+ ["O Chá das Seis","China","Família",[20],2022,4.3,83,"Três gerações disputam o futuro de uma casa de chá durante os preparativos para um casamento."],
+ ["Minuto Zero","Coreia","Ficção científica",[6],2025,4.8,268,"Uma engenheira recebe dados de um satélite que ainda não foi lançado. Cada pacote antecipa um acidente."],
+ ["As Lanternas de Kyoto","Japão","Histórico",[9],2024,4.5,106,"Uma aprendiz de artesã usa lanternas de papel para guiar famílias fugitivas durante um cerco."],
+ ["Dois Bilhetes para o Norte","China","Romance",[],2023,4.6,160,"Um erro na reserva leva dois desconhecidos ao mesmo assento numa longa viagem de trem."],
+ ["Sob a Neve de Seul","Coreia","Mistério",[12],2020,4.4,111,"Pegadas na neve levam uma repórter a um cinema fechado que ainda vende ingressos."],
+ ["Arquivo 27","Japão","Policial",[8,6],2025,4.7,197,"Um arquivista e uma detetive investigam o único processo que some toda vez que alguém o digitaliza."],
+ ["O Pavilhão das Sombras","China","Suspense",[15],2024,4.6,143,"Durante uma restauração, uma arquiteta descobre que uma das salas do teatro não aparece na planta."],
+ ["Amanhã, às Oito","Coreia","Romance",[],2022,4.5,131,"A cada manhã, uma pianista e um jardineiro têm oito minutos para conversar antes de seus ônibus partirem."],
+ ["Clube dos Dias Livres","Japão","Comédia",[10],2021,4.2,72,"Funcionários de uma loja de conveniência inventam um clube para conseguir folgas no mesmo dia."],
+ ["A Cidade Submersa","China","Ficção científica",[8],2026,4.8,301,"Uma mergulhadora encontra sinais de uma eleição em andamento numa cidade evacuada décadas antes."],
+ ["Ecos do Palácio","Coreia","Histórico",[16],2023,4.7,226,"Uma musicista da corte percebe que os erros da orquestra formam uma mensagem para o rei."],
+ ["Última Volta","Japão","Ação",[],2024,4.4,137,"Uma ex-piloto volta ao circuito para provar que a colisão que encerrou sua carreira foi planejada."],
+ ["Primavera em Pequim","China","Família",[22],2025,4.6,167,"Um avô transforma seu quintal em escola de pipas para reunir os netos antes da mudança."],
+ ["Estação das Estrelas","Coreia","Musical",[12],2026,4.5,45,"Uma banda de rua recebe a missão de reabrir uma estação de rádio com um único microfone."],
+ ["O Jardim das Horas","Japão","Fantasia",[8],2026,4.3,38,"Em um jardim escondido, cada flor devolve uma hora perdida e cobra uma lembrança em troca."],
+ ["Quando o Rio Voltar","China","Drama",[18],2026,4.6,57,"Um fotógrafo retorna à aldeia natal para retratar a primeira cheia desde a construção da barragem."]
+ ];
+ library.forEach(([title,country,genre,counts,year,rating,views,synopsis],n)=>{
+  const i=works.length,film=!counts.length,people=talent[country],lead=Math.floor(n/3);
+  works.push([title,country,genre,"#604974","#211b34"]);
+  seasonFixtures[i]=film?[1]:counts;
+  const r=adminRecord(i);
+  // Exclude previews from the persisted Studio snapshot and cross-tab comparisons.
+  Object.defineProperty(adminData,i,{enumerable:false});
+  r.workId="demo-discovery-"+(n+1);
+  r.synopsis=synopsis;
+  r.cast=[0,3,7].map(offset=>people[(lead+offset)%people.length]);
+  r.preview={film,poster:n,year:String(year),rating:rating.toFixed(1).replace(".",","),views:views+" mil",
+   length:film?["1h 42min","1h 56min","2h 04min"][lead%3]:counts.length>1?counts.length+" temp.":counts[0]+" eps"};
+  if(film)r.episodes[0].title=title;
+  if(n>=27)for(const ep of r.episodes)ep.workId=r.workId;
+ });
+}
 
 S.route=spectatorRoutes.some(r=>r[0]===requested)&&requested!=="PG-103"?requested:adminMode?"PG-002":"PG-001";
 if(adminMode&&S.route==="PG-107"&&params.has("id")){
@@ -1659,11 +1720,13 @@ if (!adminMode && params.get("v")==="2") {
  ];
  let layout="rows",featured=0,genre="Todos",only=false,format="Todos",country="Todos",expanded=false;
  const btn=(k,icon,label,inner="",attrs="")=>`<button type="button" data-v="${k}" aria-label="${esc(label)}" title="${esc(label)}" ${attrs}>${icon?ico(icon):""}${inner}</button>`;
-  const data=i=>fixtureWork(i);
+  const isFilm=i=>i===4||!!adminData[i]?.preview?.film;
+ const data=i=>fixtureWork(i);
  const synopsis=i=>adminData[i].synopsis||blurbs[i]||data(i).synopsis;
  const img=(i,wide=false)=>{
   const r=adminData[i],custom=wide?r.wallpaperUrl:r.thumbnailUrl;
   if(custom?.startsWith("data:image/webp;base64,"))return esc(custom);
+  if(r.preview&&!wide)return HANA_MEDIA.work[r.preview.poster%HANA_MEDIA.work.length].path;
   if(i===0&&wide)return art;
   if(wide)return HANA_MEDIA.stage[([0,6,10,3,7,2,11,5,1][i]??i)%HANA_MEDIA.stage.length].path;
   return HANA_MEDIA.work[((posters[i]||i+1)-1)%HANA_MEDIA.work.length].path;
@@ -1802,8 +1865,8 @@ function labCopy(i){
  return `<div class="lc-copy"><h2>${esc(works[i][0])}</h2>${meta(i)}
  <p>${esc(synopsis(i)||"")}</p>${actions(i)}
  ${history?`<small>Temporada ${p.season+1} · Episódio ${p.episode} · Restam ${Math.max(0,Math.ceil(45-p.position/60))} min</small>`:""}
- ${model===7&&variant===3?'<button class="lc-rise" data-lc="rise">↑ &nbsp; Mais detalhes</button>':i!==4?episodeLinks(i):""}
- ${model===7&&variant===2?'<div class="lc-cast">'+(adminData[i].created?"Elenco não cadastrado":"Elenco · Artista A, Artista B e Artista C")+'</div><button class="lc-rise" data-lc="rise">↑ &nbsp; Abrir ficha completa</button>':""}
+ ${model===7&&variant===3?'<button class="lc-rise" data-lc="rise">↑ &nbsp; Mais detalhes</button>':!isFilm(i)?episodeLinks(i):""}
+ ${model===7&&variant===2?'<div class="lc-cast">'+(adminData[i].created?"Elenco não cadastrado":"Elenco · "+(adminData[i].cast?esc(adminData[i].cast.join(", ")):"Artista A, Artista B e Artista C"))+'</div><button class="lc-rise" data-lc="rise">↑ &nbsp; Abrir ficha completa</button>':""}
  ${history?'<button class="lc-hide" data-v="hide:'+i+'">Ocultar de Continuar assistindo</button>':""}</div>`;
 }
 function showCard(){
@@ -2358,9 +2421,9 @@ function mountWorkPage(){
  });
 }
  let slides=[];
- const filterWorks=pool=>pool.filter(i=>(genre==="Todos"||works[i][2]===genre)&&(!only||availableEpisode(i))&&(format==="Todos"||(format==="Filmes"?i===4:i!==4)));
+ const filterWorks=pool=>pool.filter(i=>(genre==="Todos"||works[i][2]===genre)&&(!only||availableEpisode(i))&&(format==="Todos"||(format==="Filmes"?isFilm(i):!isFilm(i))));
  // PG-002 comparison. Reuse the V2 viewer, card expansion, filters and navigation.
-const catalogLab=params.get("lab")==="catalogo";
+const catalogLab=discoveryPreview;
 const inCatalog=()=>catalogLab&&S.route==="PG-002";
 const catModes=[["mosaico","A · Mosaico"],["generos","B · Prateleiras"],["lista","C · Lista"],["cinema","D · Cinema"]];
 let catView=catModes.some(([v])=>v===params.get("vista"))?params.get("vista"):"mosaico";
@@ -2513,7 +2576,7 @@ if(catalogLab){
  });
 }
  // PG-005 · one live search session across four presentation modes.
-const inSearch=()=>params.get("lab")==="pesquisa"&&S.route==="PG-005";
+const inSearch=()=>discoveryPreview&&S.route==="PG-005";
 const searchDiscovery=(()=>{
  const modes={minimal:"A · Minimalista",explorar:"B · Explorador",cinema:"C · Cinematográfica",hibrida:"D · Híbrida"};
  let view=Object.hasOwn(modes,params.get("vista"))?params.get("vista"):"hibrida";
@@ -2534,7 +2597,7 @@ const searchDiscovery=(()=>{
   recent.unshift(q);recent.splice(6);persist("recent",recent);
  }
  const actors=["Artista A","Artista B","Artista C"];
- const cast=i=>adminData[i].created?[]:actors;
+ const cast=i=>adminData[i].cast||(adminData[i].created?[]:actors);
  const unique=a=>[...new Set(a.filter(Boolean))];
  const button=(k,label,attrs="")=>'<button type="button" data-ds="'+k+'" '+attrs+'>'+label+'</button>';
  const tags=(items,k)=>items.map(x=>button(k,esc(x),'data-term="'+esc(x)+'"')).join("");
@@ -2639,7 +2702,7 @@ const searchDiscovery=(()=>{
  }
  return {mount};
 })();
-if(params.get("lab")==="pesquisa"){
+if(discoveryPreview){
  const theme=document.createElement("style");
  theme.textContent=`#v2.ds-page{color:#f8f5ff;min-height:100svh;padding-bottom:calc(100px + env(safe-area-inset-bottom));background:radial-gradient(ellipse 95% 400px at 75% 0,#302040,transparent),#0d0b13;--tone:#ceb8ff;--line:#ffffff1c;color-scheme:dark}
 #v2.ds-page[data-design=explorar]{--tone:#8ce6d6}

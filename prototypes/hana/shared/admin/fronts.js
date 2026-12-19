@@ -12,6 +12,7 @@ hero=(i,expanded)=>{
 };
 fixtureWork=i=>{
  const data=viewer.fixtureWork(i),r=adminData[i];
+ if(r.preview)Object.assign(data,r.preview);
  if(r.created)Object.assign(data,{year:null,rating:null,quality:null,views:null,
   status:r.episodes.length?"Demonstração":"Sem episódios",length:r.episodes.length+" eps",available:!!r.episodes.length});
  if(!adminMode&&!availableEpisode(i))Object.assign(data,{status:"Indisponível",available:false});
@@ -60,6 +61,9 @@ function syncWork(){
   mast.querySelector(".tag").classList.remove("ok");mast.querySelector(".tag").textContent="Reprodução indisponível";
  }
  if(S.tab==="Sobre"&&(r.created||r.synopsis))root.querySelector("#viewer-content > .card").textContent=r.synopsis||"Sinopse não cadastrada.";
+ if(S.tab==="Elenco"&&r.cast){
+  root.querySelector(".hc-artist-grid").innerHTML=r.cast.map((title,j)=>CardBase("artist",{title,role:j?"Elenco":"Protagonista",country:works[S.work][1],works:works.filter((_,k)=>adminData[k]?.cast?.includes(title)).length+" obras",synopsis:"Perfil fictício.",media:syntheticScene(works[S.work],j),saveAction:"mock:Acompanhar artista",action:"mock:Perfil de artista"})).join("");
+ }
  if(S.tab==="Elenco"&&r.created)root.querySelector(".hc-artist-grid").textContent="Elenco não cadastrado.";
 }
 function decorateCards(){
@@ -103,6 +107,7 @@ render=()=>{
 new MutationObserver(decorateCards).observe(root,{childList:true,subtree:true});
 const params=new URLSearchParams(location.search);
 const requested=location.hash.slice(1);
+/* @include shared/admin/discovery-library.js */
 
 S.route=spectatorRoutes.some(r=>r[0]===requested)&&requested!=="PG-103"?requested:adminMode?"PG-002":"PG-001";
 if(adminMode&&S.route==="PG-107"&&params.has("id")){

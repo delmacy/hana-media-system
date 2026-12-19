@@ -712,6 +712,40 @@ try{
   await v.locator(".lc-panel").first().waitFor();
   console.log("Discovery modes passed",width);await v.close();
  }
+ {
+  const v=await browser.newPage({viewport:{width:390,height:844},hasTouch:true});
+  v.setDefaultTimeout(5000);v.on("pageerror",e=>{console.log(e.stack);errors.push(e.message)});
+  await v.goto(new URL("./admin-catalog.html?mode=client&v=2&lab=pesquisa&vista=minimal#PG-005",import.meta.url).href);
+  const input=v.locator(".ds-top input"),titles=v.locator(".ds-out .vface strong");
+  await input.waitFor();
+  const all=(await titles.allTextContents()).sort();
+  assert.equal(new Set(all).size,39);
+  await input.fill("chuva");assert.equal(await titles.count(),3);
+  await input.fill("Han Yuna");assert.equal(await titles.count(),3);
+  await input.fill("jardim das horas");await v.locator("[data-ds=want]").waitFor();
+  await input.fill("");await v.locator('[data-v="nav:002"]').tap();
+  await v.locator("#ct-mode").waitFor();
+  assert.deepEqual((await v.locator(".ct-results .vface strong").allTextContents()).sort(),all);
+  await v.locator('[data-v="filters"]').tap();
+  await v.locator('dialog select[name="format"]').selectOption("Filmes");
+  await v.locator('[data-v="apply"]').tap();
+  assert.equal(await v.locator(".ct-results .vface").count(),7);
+  await v.locator(".ct-reset").click();
+  await v.locator('[data-v="filters"]').tap();
+  await v.locator('dialog input[type=checkbox]').check();
+  await v.locator('[data-v="apply"]').tap();
+  assert.equal(await v.locator(".ct-results .vface").count(),35);
+  await v.locator(".ct-search input").fill("chuva de abril");
+  await v.locator(".ct-results .vface").tap();
+  await v.locator('.lc-panel [data-v^="hub:"]').first().tap();
+  await v.locator('[data-action="tab:Elenco"]').tap();
+  assert.ok((await v.locator(".hc-artist-grid").innerText()).includes("Han Yuna"));
+  await v.reload();
+  await v.locator(".wh-title").waitFor();
+  assert.ok((await v.locator(".wh-title").innerText()).includes("Chuva de Abril"));
+  assert.ok(await v.evaluate(()=>!localStorage.getItem("hana.consumer-catalog-admin.v1").includes("demo-discovery-")));
+  console.log("Discovery library passed: 39 titles, 7 films, 35 available, shared cast and reload");await v.close();
+ }
  assert.deepEqual(errors,[]);
  console.log('Shared customer catalog, compact management entry, work hub controls, reversible archive, thumbnails and episode media passed.');
 }finally{await browser.close()}
