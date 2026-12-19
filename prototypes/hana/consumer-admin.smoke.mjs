@@ -521,6 +521,102 @@ try{
   assert.equal(await card.locator("img").evaluate(el=>getComputedStyle(el).transform),"none");
   await v.close();
  }
+ // Same decoder, time and episode in portrait and landscape, including playback.
+ for(const [width,height] of [[320,568],[390,844],[412,915],[1366,768]]){
+  const v=await browser.newPage({viewport:{width,height},hasTouch:true,isMobile:width<1000,reducedMotion:"reduce"});
+  v.setDefaultTimeout(5500);
+  v.on("pageerror",e=>errors.push(e.message));
+  await v.goto(new URL("./admin-catalog.html?mode=client&v=2&lab=player#PG-004",import.meta.url).href);
+  const menu=v.locator("#pl-mode"),media=v.locator("#local-video"),play=v.locator("#play-button");
+  const first=await media.elementHandle();
+  const setMode=async key=>{
+   await menu.selectOption(key);
+   assert.equal(await v.locator("#video-surface").getAttribute("data-profile"),key);
+  };
+  const pos=()=>v.locator("#seek").inputValue();
+  const initial=await pos();
+  for(const viewport of [{width,height},{width:height,height:width}]){
+   await v.setViewportSize(viewport);
+   for(const key of ["smart","social","hybrid","cinema"]){
+    await setMode(key);
+    assert.equal(await pos(),initial);
+    assert.ok(await first.evaluate(el=>el===document.querySelector("video")));
+    assert.ok(await v.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    for(const sel of ["#play-button","#pl-mode","#seek",'[data-action="fullscreen"]']){
+     const ok=await v.locator(sel).evaluate(el=>{
+      const r=el.getBoundingClientRect(),at=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+      return r.width>0&&r.height>0&&r.left>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&el.contains(at);
+     });
+     assert.ok(ok,JSON.stringify({viewport,key,sel}));
+    }
+   }
+   await v.locator('.video-top [data-action="player-lock"]').tap();
+   assert.equal(await menu.isVisible(),false);
+   await v.locator('#unlock button').tap();
+   assert.equal(await menu.isVisible(),true);
+   await setMode("smart");
+   const area=await v.locator("#video-surface").boundingBox();
+   const point=[Math.round(area.x+area.width*.91),Math.round(area.y+90)];
+   await v.touchscreen.tap(...point);
+   await v.touchscreen.tap(...point);
+   await v.waitForFunction(t=>Number(document.querySelector("#seek").value)===Number(t)+10,initial);
+   await v.locator('[data-action="seek:-10"]').tap();
+   assert.equal(await pos(),initial);
+   await setMode("social");
+   await v.locator(".pl-tray input[aria-label=Comentário]").fill("Cena de teste");
+   await v.locator(".pl-tray form button").tap();
+   await v.locator(".pl-posts button").first().waitFor();
+   await setMode("hybrid");
+   await v.locator('[data-p="more"]').tap();
+   await v.locator('[data-pane="more"]').waitFor();
+   await v.locator('[data-p="close"]').tap();
+   await v.locator('.video-bottom [data-p="episodes"]').tap();
+   await v.locator(".playlist .season-select").selectOption("1");
+   await v.locator('[data-p="close"]').tap();
+   assert.equal(await pos(),initial);
+  }
+  await setMode("cinema");
+  await play.tap();
+  await v.waitForFunction(t=>Number(document.querySelector("#seek").value)>Number(t),initial);
+  for(const key of ["smart","social","hybrid","cinema"]){
+   await setMode(key);assert.equal(await play.getAttribute("aria-label"),"Pausar");assert.ok(Number(await pos())>Number(initial));
+  }
+  await play.tap();
+  if(width===390){
+   await v.setViewportSize({width,height});
+   await v.evaluate(async()=>{
+    const canvas=document.createElement("canvas");canvas.width=160;canvas.height=90;
+    const ctx=canvas.getContext("2d"),stream=canvas.captureStream(12),recorder=new MediaRecorder(stream,{mimeType:"video/webm"});
+    const chunks=[];recorder.ondataavailable=e=>chunks.push(e.data);
+    const done=new Promise(resolve=>recorder.onstop=resolve);
+    recorder.start();
+    for(let i=0;i<60;i++){ctx.fillStyle=i%2?"#181222":"#473575";ctx.fillRect(0,0,160,90);await new Promise(resolve=>setTimeout(resolve,85))}
+    recorder.stop();await done;stream.getTracks().forEach(t=>t.stop());
+    const input=document.getElementById("local-file"),dt=new DataTransfer();
+    dt.items.add(new File(chunks,"sample.webm",{type:"video/webm"}));input.files=dt.files;input.dispatchEvent(new Event("change",{bubbles:true}));
+   });
+   await v.waitForFunction(()=>document.querySelector("video").readyState>=1);
+   const local=await media.elementHandle();
+   await play.tap();await v.waitForFunction(()=>document.querySelector("video").currentTime>.6);
+   for(const key of ["smart","social","hybrid","cinema"]){
+    await setMode(key);
+    assert.ok(await local.evaluate(el=>el===document.querySelector("video")&&!el.paused&&el.currentTime>.5));
+   }
+   await play.tap();
+   await v.waitForFunction(()=>document.querySelector("video").paused);
+   const stamp=await media.evaluate(el=>el.currentTime);
+   await v.setViewportSize({width:height,height:width});
+   for(const key of ["social","smart","hybrid","cinema"]){
+    await setMode(key);assert.equal(await media.evaluate(el=>el.currentTime),stamp);
+   }
+   await v.locator('.video-bottom [data-action="player-settings"]').tap();
+   await v.locator('[data-p="demo"]').tap();
+   assert.ok(Number(await pos())>=Number(initial));
+   assert.ok(await v.locator("#video-art").isVisible());
+   console.log("WebM playback, rotation and pause preserved",stamp);
+  }
+  console.log("Player profiles passed",width,height);await v.close();
+ }
  assert.deepEqual(errors,[]);
  console.log('Shared customer catalog, compact management entry, work hub controls, reversible archive, thumbnails and episode media passed.');
 }finally{await browser.close()}
