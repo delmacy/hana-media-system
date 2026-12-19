@@ -36,7 +36,13 @@ function mountWorkLab(){
  copy.replaceWith(lead);
  mast.querySelector(".work-heading")?.remove();
  const tabs=body.querySelector(".chips");
- for(const tab of tabs.querySelectorAll("button"))tab.setAttribute("aria-pressed",String(tab.classList.contains("active")));
+ tabs.className="wh-tabs";
+ tabs.setAttribute("role","group");
+ tabs.setAttribute("aria-label","Seções da obra");
+ for(const tab of tabs.querySelectorAll("button")){
+  tab.setAttribute("aria-pressed",String(tab.classList.contains("active")));
+  tab.className="wh-tab";
+ }
  if(S.tab==="Sobre")body.querySelector(".card").textContent=synopsis(i)||"Sinopse não cadastrada.";
  if(S.tab==="OST")body.querySelector(".card").textContent="Ainda não há faixas da trilha sonora disponíveis.";
  const related=body.querySelector(".section");

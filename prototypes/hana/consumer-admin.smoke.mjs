@@ -324,9 +324,20 @@ try{
   await lead.locator('[data-v="save:0"]').tap();
   const state=await lead.locator('[data-v="save:0"]').getAttribute("aria-pressed");
   await v.locator(".season-select").selectOption("1");
+  const nav=v.getByRole("group",{name:"Seções da obra"});
   const node=await lead.elementHandle();
   for(const key of ["episodes","guide","cinema"]){
    await mode.selectOption(key);
+   assert.equal(await nav.locator("button").count(),4);
+   assert.equal(await nav.locator('[aria-pressed="true"]').innerText(),"Episódios");
+   assert.ok(await nav.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&[...el.children].every(b=>{
+    const r=b.getBoundingClientRect();
+    return r.height>=44&&r.width>=44&&getComputedStyle(b,"::before").content==="none";
+   })));
+   assert.ok(await v.locator(".season-heading").evaluate(el=>{
+    const [select,total]=el.children;
+    return select.getBoundingClientRect().height>=44&&select.getBoundingClientRect().right<=total.getBoundingClientRect().left;
+   }));
    assert.ok(await node.evaluate(el=>el===document.querySelector(".wh-lead")));
    assert.equal(await v.locator(".season-select").inputValue(),"1");
    assert.equal(await lead.locator('[data-v="save:0"]').getAttribute("aria-pressed"),state);
@@ -337,6 +348,7 @@ try{
   await v.locator('[data-action="tab:Elenco"]').tap();
   await mode.selectOption("guide");
   await v.locator(".hc-artist-grid").waitFor();
+  assert.equal(await nav.locator('[aria-pressed="true"]').innerText(),"Elenco");
   await v.locator('[data-action="tab:Sobre"]').tap();
   await v.locator('[data-action="tab:OST"]').tap();
   await lead.locator("[data-v=extras]").tap();

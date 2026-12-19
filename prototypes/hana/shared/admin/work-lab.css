@@ -13,12 +13,7 @@
 .wh-lead .vactions button:first-child{flex:1;max-width:340px}
 .wh-lead .vactions svg{width:19px;height:19px;flex:none}
 #app [data-ficha] #viewer-content{padding:0 var(--pad) 108px}
-#app [data-ficha] #viewer-content>.chips{display:flex;gap:0;flex-wrap:nowrap;justify-content:space-between;max-width:580px;overflow:auto;scrollbar-width:none;border-bottom:1px solid #ffffff20;margin:0 0 14px}
-#app [data-ficha] .chips .chip{flex:none;color:#bdb4ce;background:transparent;min-height:46px;border:0;border-radius:0;border-bottom:2px solid transparent;padding:0 5px;font-size:13px}
-#app [data-ficha] .chips .chip.active{color:var(--lav);border-color:currentColor}
-#app [data-ficha] .season-browser{border:0;padding:0;background:transparent}
-[data-ficha] .season-select{min-height:44px;max-width:64%}
-[data-ficha] .season-heading{gap:6px;flex-wrap:wrap}
+/* @include shared/admin/work-navigation.css */
 #wh-extra{margin:24px 0;scroll-margin-top:16px}
 #wh-extra h2{margin-bottom:8px}
 #wh-extra details{border-bottom:1px solid #ffffff19}
@@ -40,7 +35,6 @@
 #app [data-ficha=guide] .work-mast h1{font-size:clamp(25px,7vw,48px)}
 #app [data-ficha=guide] .wh-lead p{display:block;grid-column:1/-1}
 [data-ficha=guide] .vactions{grid-column:1/-1}
-@media(max-width:480px){#app [data-ficha] .chips .chip svg{display:none}}
 @media(min-width:820px){
  #app [data-ficha] .wh-compare,#app [data-ficha] .wh-lead,#app [data-ficha] #viewer-content{padding-left:max(82px,var(--pad))}
  #app [data-ficha] .work-mast:before{background:linear-gradient(90deg,#100d18e3,transparent 85%),linear-gradient(transparent 40%,#100d18)}
