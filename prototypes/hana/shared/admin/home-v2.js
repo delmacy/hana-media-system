@@ -113,7 +113,7 @@ new MutationObserver(queueArtwork).observe(root,{childList:true,subtree:true});
   d.showModal();
  }
  render=()=>{if(panel)closeCard(false);const active=S.route==="PG-001";document.body.classList.toggle("hv",active);if(active){paint();restoreSheet()}else{
-   original();if(workLab&&S.route==="PG-003")mountWorkLab();queueArtwork();
+   original();if(S.route==="PG-003")mountWorkPage();queueArtwork();
    if(resumeSheet&&S.route==="PG-003")root.querySelector(".work-mast")?.classList.add("lc-return");
    else if(resumeSheet&&S.route!=="PG-004")resumeSheet=null;
   }};

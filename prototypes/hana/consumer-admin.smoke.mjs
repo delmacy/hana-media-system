@@ -318,6 +318,11 @@ try{
   const v=await browser.newPage({viewport:{width,height:width===844?390:844},hasTouch:true,isMobile:true,reducedMotion:"reduce"});
   v.setDefaultTimeout(4800);
   v.on("pageerror",e=>errors.push(e.message));
+  await v.goto(new URL("./admin-catalog.html?mode=client&v=2#PG-003",import.meta.url).href);
+  await v.locator('.wh-tabs [data-action="tab:Elenco"]').tap();
+  await v.locator(".hc-artist-grid").waitFor();
+  assert.equal(await v.locator(".wh-tabs button svg").count(),4);
+  assert.equal(await v.locator(".wh-compare").count(),0);
   await v.goto(new URL("./admin-catalog.html?mode=client&v=2&lab=obra#PG-003",import.meta.url).href);
   const mode=v.locator(".wh-compare select"),lead=v.locator(".wh-lead");
   assert.equal(await mode.inputValue(),"cinema");
@@ -332,7 +337,11 @@ try{
    assert.equal(await nav.locator('[aria-pressed="true"]').innerText(),"Episódios");
    assert.ok(await nav.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&[...el.children].every(b=>{
     const r=b.getBoundingClientRect();
-    return r.height>=44&&r.width>=44&&getComputedStyle(b,"::before").content==="none";
+    const icon=b.querySelector("svg").getBoundingClientRect();
+    return r.height>=54&&r.width>=44&&icon.width>=19&&icon.height>=19&&
+     Math.abs(r.width-el.firstElementChild.getBoundingClientRect().width)<1&&
+     b.scrollWidth<=b.clientWidth+1&&getComputedStyle(b).borderRadius==="4px"&&
+     getComputedStyle(b,"::before").content==="none";
    })));
    assert.ok(await v.locator(".season-heading").evaluate(el=>{
     const [select,total]=el.children;
