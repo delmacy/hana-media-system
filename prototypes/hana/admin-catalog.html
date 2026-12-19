@@ -1721,6 +1721,11 @@ function queueArtwork(){
    if(!r.width||r.bottom<0||r.top>innerHeight||r.right<0||r.left>innerWidth)continue;
    const rail=cover.closest(".vtrack:not(.vlist,.vgrid),.shelf");
    let fraction=(innerHeight-r.top-r.bottom)/(innerHeight+r.height);
+   // Short catalog thumbnails travel fastest at eye level and ease out near the edges.
+   if(inCatalog()&&catView==="lista"&&r.height){
+    const offset=innerHeight/2-(r.top+r.bottom)/2;
+    fraction=Math.tanh(offset/Math.max(r.height*.82,innerHeight*.12));
+   }
    if(rail){
     if(!bounds.has(rail))bounds.set(rail,rail.getBoundingClientRect());
     const box=bounds.get(rail);

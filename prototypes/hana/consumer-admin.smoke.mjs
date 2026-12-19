@@ -424,6 +424,24 @@ try{
   for(const key of ["generos","lista","cinema","mosaico"]){
    await mode.selectOption(key);
    assert.deepEqual(await titles(),all);
+   if(key==="lista"){
+    await v.emulateMedia({reducedMotion:"no-preference"});
+    const sample=async center=>cards.nth(3).evaluate(async (el,center)=>{
+     if(center)el.scrollIntoView({block:"center",behavior:"instant"});
+     else window.scrollBy({top:100,behavior:"instant"});
+     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+     const r=el.getBoundingClientRect(),a=el.querySelector("img").getBoundingClientRect();
+     const title=el.querySelector("strong").getBoundingClientRect();
+     return {x:a.left-r.left,y:a.top-r.top,title:title.top-r.top,covered:a.top<=r.top&&a.bottom>=r.bottom};
+    },center);
+    const start=await sample(true),end=await sample(false);
+    console.log("Catalog vertical parallax",width,Math.round(end.y-start.y),"px per 100px");
+    assert.ok(end.y-start.y>16&&start.covered&&end.covered);
+    assert.equal(start.x,end.x);assert.equal(start.title,end.title);
+    await v.emulateMedia({reducedMotion:"reduce"});
+    assert.equal(await cards.nth(3).locator("img").evaluate(el=>getComputedStyle(el).transform),"none");
+    await v.evaluate(()=>scrollTo(0,0));
+   }
    assert.ok(await v.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    await cards.first().tap();
    await v.locator(".lc-model-7 [data-lc=close]").tap();
