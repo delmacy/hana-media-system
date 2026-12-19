@@ -550,6 +550,33 @@ try{
      assert.ok(ok,JSON.stringify({viewport,key,sel}));
     }
    }
+   assert.equal(await v.locator('[data-p="react"]').count(),0);
+   if(viewport.width>viewport.height){
+    const bar=v.locator(".video-bottom");
+    await bar.locator("[data-level=volume]").waitFor();
+    assert.deepEqual(await bar.locator("button").evaluateAll(items=>items.map(b=>b.dataset.level||b.dataset.p||b.dataset.action)),["volume","pl-light","episodes","player-settings","fullscreen"]);
+    for(const key of ["volume","pl-light"]){
+     await bar.locator('[data-level="'+key+'"]').tap();
+     const slider=v.locator("#pl-levels #"+key);
+     await slider.waitFor();
+     await slider.press("ArrowLeft");
+     assert.ok(await slider.evaluate(el=>el.getBoundingClientRect().right<=innerWidth&&el.getBoundingClientRect().bottom<=innerHeight));
+    }
+    await v.locator('[data-p="close"]').tap();
+    await bar.locator('[data-p="episodes"]').tap();
+    const sizes=await v.evaluate(()=>{
+     const box=s=>document.querySelector(s).getBoundingClientRect();
+     const deck=box(".pl-deck"),top=box(".video-top"),foot=box(".video-footer"),cap=box(".pl-cap"),panel=document.querySelector(".pl-deck");
+     return {aligned:deck.top>=top.bottom-1&&deck.bottom<=foot.top+1&&deck.right<=innerWidth&&cap.top>=deck.top&&panel.scrollWidth<=panel.clientWidth+1,
+      height:deck.height,width:deck.width};
+    });
+    console.log("Landscape panel",viewport.width,viewport.height,sizes);
+    assert.ok(sizes.aligned);
+    await v.locator('[data-p="close"]').tap();
+    await bar.locator('[data-action="player-settings"]').tap();
+    assert.ok(await v.locator("#player-settings").evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight&&el.scrollWidth<=el.clientWidth+1));
+    await v.locator('#player-settings [data-action="player-settings"]').tap();
+   }
    await v.locator('.video-top [data-action="player-lock"]').tap();
    assert.equal(await menu.isVisible(),false);
    await v.locator('#unlock button').tap();

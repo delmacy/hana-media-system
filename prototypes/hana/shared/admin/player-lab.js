@@ -51,7 +51,7 @@ function mountPlayerLab(){
  <div class="pl-deck">
  <div class="pl-summary"><div><small>${S.localURL?"VÍDEO LOCAL":"TEMPORADA "+(S.season+1)+"  ·  EPISÓDIO "+S.episode}</small><h1>${S.localURL?"Meu vídeo":esc(works[S.work][0])}</h1></div>
  ${control("file","Vídeo local")}</div>
- <div class="pl-quick">${S.localURL?"":control("episodes","Episódios")}${control("speed","1×")}${control("react","♡ Reagir")}${control("notes","Comentários")}${control("more","Extras")}${control("settings","Ajustes")}</div>
+ <div class="pl-quick">${S.localURL?"":control("episodes","Episódios")}${control("speed","1×")}${control("notes","Comentários")}${control("more","Extras")}${control("settings","Ajustes")}</div>
  <div class="pl-hint"></div>
  <div class="pl-tray" hidden><div class="pl-cap"><strong></strong>${control("close","Fechar")}</div>
  <section data-pane="notes"><p>Comentários locais desta sessão</p><form><input aria-label="Comentário" maxlength="180" placeholder="Comentar neste momento" required><button>Adicionar</button></form><div class="pl-posts"></div></section>
@@ -60,6 +60,35 @@ function mountPlayerLab(){
  deck.append(file);playlist.dataset.pane="episodes";
  playlist.querySelector('[data-action="playlist-toggle"]')?.remove();
  tray.append(playlist);
+ // Keep one instance of each slider as the device rotates.
+ const wide=matchMedia("(orientation:landscape), (min-width:950px)");
+ const quick=document.createElement("section");
+ quick.dataset.pane="levels";
+ const volLabel=find("#volume").closest("label"),lightLabel=find("#pl-light").closest("label");
+ const sound=bottom.querySelector('[data-action="mute"]');
+ const lightIcon='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>';
+ const quickButtons=["volume","pl-light"].map((id,n)=>{
+  const b=document.createElement("button");b.type="button";b.className="iconbtn pl-level";
+  b.dataset.level=id;b.setAttribute("aria-label",n?"Brilho":"Volume");b.setAttribute("aria-controls","pl-levels");
+  b.innerHTML=n?lightIcon:ico("volume");return b;
+ });
+ quick.id="pl-levels";
+ const settingsButton=bottom.querySelector('[data-action="player-settings"]');
+ function alignLevels(){
+  if(wide.matches){
+   bottom.insertBefore(listButton,settingsButton);
+   listButton.before(...quickButtons);
+   quick.append(volLabel,lightLabel,sound);tray.append(quick);
+  }else{
+   quickButtons.forEach(b=>b.remove());
+   settingsButton.before(sound);settingsButton.after(listButton);
+   tool.querySelector(".field:last-of-type")?.after(volLabel,lightLabel);
+   if(quick.contains(volLabel))tool.append(volLabel,lightLabel);
+   quick.remove();
+   if(activePane==="levels")showPane("");
+  }
+  quick.hidden=activePane!=="levels";
+ }
  const next=S.episode+1;
  if(!S.localURL&&next<=episodeCount()&&canWatch(S.work,next,S.season)){
   overlay.insertAdjacentHTML("beforeend",control("next","Próximo episódio"));
@@ -71,6 +100,7 @@ function mountPlayerLab(){
  const form=find(".pl-tray form");
  let hideTimer,flashTimer,tapTimer,lastTap,gesture,activePane="",light=1;
  stopReview=()=>{aborter.abort();clearTimeout(hideTimer);clearTimeout(flashTimer);clearTimeout(tapTimer)};
+ alignLevels();observe(wide,"change",alignLevels);
  function notice(msg){flash.textContent=msg;flash.hidden=false;clearTimeout(flashTimer);flashTimer=setTimeout(()=>flash.hidden=true,1400)}
  function idle(){
   clearTimeout(hideTimer);
@@ -81,7 +111,9 @@ function mountPlayerLab(){
  }
  function showPane(name){
   activePane=name;tray.hidden=!name;surface.classList.toggle("pl-open",!!name);
-  tray.querySelector("strong").textContent=({episodes:"Episódios",notes:"Conversa",more:"Extras"})[name]||"";
+  tray.querySelector("strong").textContent=({levels:"Volume e brilho",episodes:"Episódios",notes:"Conversa",more:"Extras"})[name]||"";
+  if(name&&S.settings){S.settings=false;syncPlayer()}
+  for(const b of quickButtons)b.setAttribute("aria-expanded",String(name==="levels"));
   for(const p of tray.querySelectorAll("[data-pane]"))p.hidden=p.dataset.pane!==name;
   tray.scrollTop=0;deck.scrollTop=0;idle();
  }
@@ -103,6 +135,7 @@ function mountPlayerLab(){
  function blocked(){return S.locked||!surface.isConnected}
  function scrub(delta){seek(S.position+delta);notice(delta<0?"−10 s":"+10 s")}
  observe(mode,"change",()=>{choose();mode.blur()});
+ observe(find("#volume"),"input",e=>{if(S.muted&&Number(e.target.value)>0)action("mute")});
  observe(find("#pl-light"),"input",e=>brightness(+e.target.value));
  observe(form,"submit",e=>{e.preventDefault();const input=form.querySelector("input");if(input.value.trim()){post(input.value.trim());form.reset()}});
  observe(surface,"click",e=>{
@@ -111,6 +144,13 @@ function mountPlayerLab(){
   if(hit?.dataset.action==="player-settings")showPane("");
   if(hit?.dataset.action==="episode:" + S.episode + ":" + S.season){e.stopPropagation();showPane("");return}
   if(blocked())return;
+  if(hit?.dataset.level){
+   e.stopPropagation();
+   const id=hit.dataset.level;
+   if(activePane==="levels"&&quick.dataset.focus===id){showPane("");return}
+   quick.dataset.focus=id;showPane("levels");
+   find("#"+id).focus({preventScroll:true});return;
+  }
   if(hit?.dataset.moment){seek(+hit.dataset.moment);notice(time(S.position));return}
   if(cmd){
    if(cmd==="demo"){video.pause();restoreEpisode();render();return}
@@ -120,7 +160,6 @@ function mountPlayerLab(){
    if(cmd==="close"){showPane("");deck.scrollTop=0}
    if(cmd==="settings"){showPane("");action("player-settings")}
    if(cmd==="file")file.click();
-   if(cmd==="react"){post("♥");notice("♥  "+time(S.position))}
    if(cmd==="speed"){
     const speed=find("#speed");speed.selectedIndex=(speed.selectedIndex+1)%speed.options.length;
     speed.dispatchEvent(new Event("change",{bubbles:true}));syncSpeed();
