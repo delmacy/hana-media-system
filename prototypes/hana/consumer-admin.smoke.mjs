@@ -603,7 +603,14 @@ try{
    await v.touchscreen.tap(...point);
    assert.equal(Number(await pos()),Number(initial)+20);
    assert.equal(await v.locator(".pl-toast").textContent(),"+20 s");
-   for(let n=0;n<2;n++)await v.locator('[data-action="seek:-10"]').tap();
+   const left=[Math.round(area.x+area.width*.09),point[1]];
+   await v.touchscreen.tap(...left);
+   assert.equal(Number(await pos()),Number(initial)+20);
+   await v.touchscreen.tap(...left);
+   assert.equal(Number(await pos()),Number(initial)+10);
+   assert.equal(await v.locator(".pl-toast").textContent(),"−10 s");
+   await v.touchscreen.tap(...left);
+   assert.equal(await v.locator(".pl-toast").textContent(),"−20 s");
    assert.equal(await pos(),initial);
    await v.mouse.move(...point);await v.mouse.down();
    await v.waitForTimeout(480);await v.mouse.up();
