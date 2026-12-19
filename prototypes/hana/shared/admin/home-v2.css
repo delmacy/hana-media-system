@@ -20,13 +20,13 @@ body.hv {background:#09080d;color:#f7f5fc;overflow-x:hidden}
 #v2 .vlabel:before{content:'';width:25px;height:2px;background:var(--vio)}
 #v2 h1{font:normal clamp(40px,5vw,80px)/1.08 Georgia,serif;letter-spacing:-.05em;margin:13px 0 15px;color:#fff;max-width:53vw;overflow-wrap:anywhere}
 #v2 h1 em{font:700 1.1em/1 'HANA Dancing Script',cursive;letter-spacing:-.04em;color:#ffd9eb}
-#v2 .vmeta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;font-weight:500;color:#dfdce5}
-#v2 .vmeta b{color:#ffda8d}
+:is(#v2,.wh-lead) .vmeta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;font-weight:500;color:#dfdce5}
+:is(#v2,.wh-lead) .vmeta b{color:#ffda8d}
 #v2 .vcopy p,#v2 dialog p{font-size:15px;line-height:1.55;max-width:min(435px,43vw);color:#dedbe6;margin:16px 0 23px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-#v2 .vactions,#v2 .vpages,#v2 .vbar,#v2 .vgroup,#v2 .vhead{display:flex;align-items:center;gap:9px}
-#v2 .vactions button,#v2 .vpages button,#v2 .vgroup button,#v2 .vhead button,#v2 .vexit{background:#211d2ccc;border:1px solid #ffffff25;border-radius:50%;height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center}
-#v2 .vactions button:first-child{border-radius:24px;padding:0 22px;background:linear-gradient(120deg,#d8caff,#b696ff);color:#1d1038;font-weight:750;gap:9px;box-shadow:0 4px 30px #a87bff33}
-#v2 .vactions button:hover,#v2 .vpages button:hover,#v2 .vhead button:hover,#v2 .vgroup button:hover{transform:translateY(-2px);filter:brightness(1.22)}
+:is(#v2,.wh-lead) .vactions,#v2 .vpages,#v2 .vbar,#v2 .vgroup,#v2 .vhead{display:flex;align-items:center;gap:9px}
+:is(#v2,.wh-lead) .vactions button,#v2 .vpages button,#v2 .vgroup button,#v2 .vhead button,#v2 .vexit{background:#211d2ccc;border:1px solid #ffffff25;border-radius:50%;height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center}
+:is(#v2,.wh-lead) .vactions button:first-child{border-radius:24px;padding:0 22px;background:linear-gradient(120deg,#d8caff,#b696ff);color:#1d1038;font-weight:750;gap:9px;box-shadow:0 4px 30px #a87bff33}
+:is(#v2,.wh-lead) .vactions button:hover,#v2 .vpages button:hover,#v2 .vhead button:hover,#v2 .vgroup button:hover{transform:translateY(-2px);filter:brightness(1.22)}
 #v2 .vpages{position:absolute;right:var(--in);bottom:42px}
 #v2 .vpages button,#v2 .vhead button{min-width:36px;height:36px}
 #v2 [data-v=prev] svg,#v2 [data-v=left] svg{transform:rotate(180deg)}
@@ -86,7 +86,7 @@ body.hv {background:#09080d;color:#f7f5fc;overflow-x:hidden}
 #v2 .vbrand i{font-size:23px}
 #v2 h1{max-width:92vw;font-size:clamp(33px,9vw,49px);margin:9px 0}
 #v2 .vcopy p{max-width:90vw;font-size:13px;margin:10px 0 16px}
-#v2 .vmeta{font-size:12px;gap:6px}
+:is(#v2,.wh-lead) .vmeta{font-size:12px;gap:6px}
 #v2 .vpages{top:10px;right:4vw;bottom:auto;gap:5px}
 #v2 .vpages span{display:none}
 #v2 .vbar{flex-wrap:wrap;gap:8px}
@@ -101,12 +101,12 @@ body.hv {background:#09080d;color:#f7f5fc;overflow-x:hidden}
 #v2 .vface{padding:12px}
 #v2 .vface strong{font-size:15px}
 #v2 h2{font-size:19px}
-#v2 .vactions button:first-child{font-size:13px;padding:0 13px}
+:is(#v2,.wh-lead) .vactions button:first-child{font-size:13px;padding:0 13px}
 #v2 .vhead{margin-top:20px}
 #v2 dialog{padding:16px}
 }
 @media(prefers-reduced-motion:reduce){#v2 *{animation:none!important;transition:none!important;transform:none!important}}
-#v2 [hidden]{display:none!important}#v2 .vpages [data-v=prev] svg,#v2 .vhead [data-v=left] svg{transform:none}#v2 dialog h2{padding-right:40px}#v2 .vnav button svg{flex-shrink:0}#v2 .vface img{display:block}#v2 .vactions{flex-wrap:wrap}
+#v2 [hidden]{display:none!important}#v2 .vpages [data-v=prev] svg,#v2 .vhead [data-v=left] svg{transform:none}#v2 dialog h2{padding-right:40px}#v2 .vnav button svg{flex-shrink:0}#v2 .vface img{display:block}:is(#v2,.wh-lead) .vactions{flex-wrap:wrap}
 #v2 .vepisodes{margin-top:18px}#v2 .vepisodes summary{padding:10px 0;cursor:pointer}#v2 .vepisodes div{display:flex;gap:6px;flex-wrap:wrap}#v2 .vepisodes button{background:#30273f;border-radius:8px;min-width:44px;height:44px}#v2 .vepisodes button:disabled{opacity:.38;cursor:default}#v2 .vhero{touch-action:pan-y pinch-zoom}#v2 dialog{overflow:auto}
 @media(prefers-reduced-motion:no-preference){
  /* 22% travel plus half a percent of bleed on either side. */

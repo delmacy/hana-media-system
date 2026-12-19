@@ -1,0 +1,47 @@
+[data-ficha]{--pad:clamp(16px,5vw,64px);--lav:#d4baff;--night:#100d18;background:var(--night);color:#faf8ff;font-family:"HANA Inter",sans-serif}
+[data-ficha] .wh-compare{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px var(--pad);background:#181321;border-bottom:1px solid #ffffff15;color:var(--lav);font-size:10px;text-transform:uppercase;letter-spacing:1.4px;font-weight:700}
+[data-ficha] .wh-compare select{height:44px;max-width:63%;border:1px solid #b397fa55;color:white;background:#2b233a;padding:0 12px;border-radius:22px;font-size:14px}
+#app [data-ficha] .work-mast{min-height:clamp(400px,60svh,640px);padding:0 0 18px;gap:18px;--hub-inset:var(--pad);background:var(--night)}
+#app [data-ficha] .work-mast:before{background:linear-gradient(#0c081779,transparent 26%,#100d1855 43%,#100d18e8 76%,var(--night))}
+[data-ficha] .wh-still{width:100%;height:100%;object-fit:cover;object-position:78% center}
+[data-ficha] .wh-lead{display:grid;gap:12px;position:relative;padding:0 var(--pad);max-width:760px;min-width:0}
+#app [data-ficha] .work-mast h1{font:500 clamp(34px,9vw,64px)/1.03 Georgia,serif;letter-spacing:-.045em;margin:0 0 10px;color:#fff}
+[data-ficha] .wh-poster{display:none}
+#app .wh-lead p{color:#e1dce9;line-height:1.5;font-size:14px;max-width:58ch;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin:0}
+.wh-lead .vactions button{color:white;cursor:pointer;padding:0}
+.wh-lead .vactions button[aria-pressed=true]{background:#59417b}
+.wh-lead .vactions button:first-child{flex:1;max-width:340px}
+.wh-lead .vactions svg{width:19px;height:19px;flex:none}
+#app [data-ficha] #viewer-content{padding:0 var(--pad) 108px}
+#app [data-ficha] #viewer-content>.chips{display:flex;gap:0;flex-wrap:nowrap;justify-content:space-between;max-width:580px;overflow:auto;scrollbar-width:none;border-bottom:1px solid #ffffff20;margin:0 0 14px}
+#app [data-ficha] .chips .chip{flex:none;color:#bdb4ce;background:transparent;min-height:46px;border:0;border-radius:0;border-bottom:2px solid transparent;padding:0 5px;font-size:13px}
+#app [data-ficha] .chips .chip.active{color:var(--lav);border-color:currentColor}
+#app [data-ficha] .season-browser{border:0;padding:0;background:transparent}
+[data-ficha] .season-select{min-height:44px;max-width:64%}
+[data-ficha] .season-heading{gap:6px;flex-wrap:wrap}
+#wh-extra{margin:24px 0;scroll-margin-top:16px}
+#wh-extra h2{margin-bottom:8px}
+#wh-extra details{border-bottom:1px solid #ffffff19}
+#wh-extra details details{padding-left:16px}
+#wh-extra summary{cursor:pointer;padding:14px 0;font-size:14px;min-height:44px}
+#wh-extra summary::marker{color:var(--lav)}
+#wh-extra p,#wh-extra small{color:#cec4db;line-height:1.5}
+#app [data-ficha=episodes] .work-mast{min-height:0;gap:12px}
+#app [data-ficha=episodes] .work-mast:before{background:linear-gradient(90deg,#100d18ed,transparent),linear-gradient(transparent,#100d18)}
+#app [data-ficha=episodes] .wh-lead p{display:none}
+#app [data-ficha=episodes] .work-mast h1{font:750 clamp(24px,6.6vw,40px)/1.1 "HANA Montserrat",sans-serif}
+#app [data-ficha=episodes] .hc-episode-grid{display:flex;overflow-x:auto;gap:12px;scroll-snap-type:x proximity;scrollbar-width:thin;padding:5px 3px 12px}
+#app [data-ficha=episodes] .hc-episode-grid>.hana-card{flex:0 0 min(68vw,300px);scroll-snap-align:start}
+#app [data-ficha=guide] .work-mast{min-height:0;gap:22px}
+#app [data-ficha=guide] .work-mast:before{background:linear-gradient(#100d1877,#100d18 78%)}
+[data-ficha=guide] .wh-still{filter:blur(16px);opacity:.55}
+[data-ficha=guide] .wh-lead{grid-template-columns:minmax(80px,31%) minmax(0,1fr);align-items:center;gap:16px}
+[data-ficha=guide] .wh-poster{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:14px;box-shadow:0 10px 28px #0007}
+#app [data-ficha=guide] .work-mast h1{font-size:clamp(25px,7vw,48px)}
+#app [data-ficha=guide] .wh-lead p{display:block;grid-column:1/-1}
+[data-ficha=guide] .vactions{grid-column:1/-1}
+@media(max-width:480px){#app [data-ficha] .chips .chip svg{display:none}}
+@media(min-width:820px){
+ #app [data-ficha] .wh-compare,#app [data-ficha] .wh-lead,#app [data-ficha] #viewer-content{padding-left:max(82px,var(--pad))}
+ #app [data-ficha] .work-mast:before{background:linear-gradient(90deg,#100d18e3,transparent 85%),linear-gradient(transparent 40%,#100d18)}
+}
