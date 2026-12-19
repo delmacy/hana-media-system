@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { request, type IncomingHttpHeaders } from "node:http";
-import { Pool } from "pg";
+import { Pool, type PoolClient } from "pg";
 import {
   applyVerifiedPayment,
   authorEpisodeRights,
@@ -143,8 +143,16 @@ test("playback HTTP reserves atomically in PostgreSQL with account isolation", {
   const tokenB = randomBytes(32).toString("base64url");
   const intentIds: string[] = [];
   let app: Awaited<ReturnType<typeof createApi>> | undefined;
+  let fixtureLock: PoolClient | undefined;
+  let holdsPaymentActivationLock = false;
+  let holdsDoramasPassLock = false;
   const context = fixture.rights;
   try {
+    fixtureLock = await pool.connect();
+    await fixtureLock.query("SELECT pg_advisory_lock(54006, 1)");
+    holdsPaymentActivationLock = true;
+    await fixtureLock.query("SELECT pg_advisory_lock(54006, 5)");
+    holdsDoramasPassLock = true;
     await pool.query("SELECT 1");
     const universe = await pool.query<{ id: string }>("SELECT id FROM catalog_universe WHERE code = 'doramas'");
     assert.equal(universe.rowCount, 1, "the canonical Doramas universe must exist once");
@@ -221,35 +229,48 @@ test("playback HTTP reserves atomically in PostgreSQL with account isolation", {
     assert.equal(count.rows[0]!.count, 2);
     t.diagnostic("Synthetic PostgreSQL entitlement, rights, publication, consumer session and concurrent HTTP reservation exercised; no media locator returned");
   } finally {
-    await app?.close();
-    await pool.query("DELETE FROM access.playback_session WHERE account_id = ANY($1::uuid[])", [[ids.accountA, ids.accountB]]);
-    await pool.query("DELETE FROM commercial.outbox WHERE aggregate_id = ANY($1::uuid[])", [intentIds]);
-    await pool.query("DELETE FROM commercial.payment_audit WHERE target_id = ANY($1::uuid[])", [intentIds]);
-    await pool.query("DELETE FROM commercial.entitlement WHERE subscription_id IN (SELECT id FROM commercial.subscription WHERE checkout_intent_id = ANY($1::uuid[]))", [intentIds]);
-    await pool.query("DELETE FROM commercial.subscription WHERE checkout_intent_id = ANY($1::uuid[])", [intentIds]);
-    await pool.query("DELETE FROM commercial.payment_transaction WHERE checkout_intent_id = ANY($1::uuid[])", [intentIds]);
-    await pool.query("DELETE FROM commercial.payment_inbox WHERE checkout_intent_id = ANY($1::uuid[])", [intentIds]);
-    await pool.query("DELETE FROM commercial.checkout_intent WHERE id = ANY($1::uuid[])", [intentIds]);
-    await pool.query("DELETE FROM commercial.offer_universe_eligibility WHERE offer_version_id = $1", [ids.offer]);
-    await pool.query("DELETE FROM commercial.offer_version WHERE id = $1", [ids.offer]);
-    await pool.query("DELETE FROM commercial.pass_group WHERE id = $1", [ids.passGroup]);
-    await pool.query("DELETE FROM publication_event WHERE plan_id = $1", [ids.plan]);
-    await pool.query("DELETE FROM publication_item WHERE plan_id = $1", [ids.plan]);
-    await pool.query("DELETE FROM publication_plan WHERE id = $1", [ids.plan]);
-    await pool.query("DELETE FROM catalog_admin_audit WHERE actor_id = $1", [ids.actor]);
-    await pool.query("DELETE FROM media_validation WHERE asset_id = $1", [ids.asset]);
-    await pool.query("DELETE FROM content_rights_scope WHERE content_rights_id = $1", [ids.rights]);
-    await pool.query("DELETE FROM content_rights_territory WHERE content_rights_id = $1", [ids.rights]);
-    await pool.query("DELETE FROM content_rights_channel WHERE content_rights_id = $1", [ids.rights]);
-    await pool.query("DELETE FROM content_rights WHERE id = $1", [ids.rights]);
-    await pool.query("DELETE FROM media_asset WHERE id = $1", [ids.asset]);
-    await pool.query("DELETE FROM catalog_work_universe WHERE work_id = $1", [ids.work]);
-    await pool.query("DELETE FROM catalog_episode_ref WHERE episode_id = $1", [ids.episode]);
-    await pool.query("DELETE FROM catalog_season_ref WHERE season_id = $1", [ids.season]);
-    await pool.query("DELETE FROM catalog_work_editorial WHERE work_id = $1", [ids.work]);
-    await pool.query("DELETE FROM catalog_work_ref WHERE work_id = $1", [ids.work]);
-    await pool.query("DELETE FROM identity.sessions WHERE account_id = ANY($1::uuid[])", [[ids.accountA, ids.accountB]]);
-    await pool.query("DELETE FROM identity.accounts WHERE id = ANY($1::uuid[])", [[ids.accountA, ids.accountB]]);
-    await pool.end();
+    try {
+      await app?.close();
+      if (holdsDoramasPassLock) {
+        await pool.query("DELETE FROM access.playback_session WHERE account_id = ANY($1::uuid[])", [[ids.accountA, ids.accountB]]);
+        await pool.query("DELETE FROM commercial.outbox WHERE aggregate_id = ANY($1::uuid[])", [intentIds]);
+        await pool.query("DELETE FROM commercial.payment_audit WHERE target_id = ANY($1::uuid[])", [intentIds]);
+        await pool.query("DELETE FROM commercial.entitlement WHERE subscription_id IN (SELECT id FROM commercial.subscription WHERE checkout_intent_id = ANY($1::uuid[]))", [intentIds]);
+        await pool.query("DELETE FROM commercial.subscription WHERE checkout_intent_id = ANY($1::uuid[])", [intentIds]);
+        await pool.query("DELETE FROM commercial.payment_transaction WHERE checkout_intent_id = ANY($1::uuid[])", [intentIds]);
+        await pool.query("DELETE FROM commercial.payment_inbox WHERE checkout_intent_id = ANY($1::uuid[])", [intentIds]);
+        await pool.query("DELETE FROM commercial.checkout_intent WHERE id = ANY($1::uuid[])", [intentIds]);
+        await pool.query("DELETE FROM commercial.offer_universe_eligibility WHERE offer_version_id = $1", [ids.offer]);
+        await pool.query("DELETE FROM commercial.offer_version WHERE id = $1", [ids.offer]);
+        await pool.query("DELETE FROM commercial.pass_group WHERE id = $1", [ids.passGroup]);
+        await pool.query("DELETE FROM publication_event WHERE plan_id = $1", [ids.plan]);
+        await pool.query("DELETE FROM publication_item WHERE plan_id = $1", [ids.plan]);
+        await pool.query("DELETE FROM publication_plan WHERE id = $1", [ids.plan]);
+        await pool.query("DELETE FROM catalog_admin_audit WHERE actor_id = $1", [ids.actor]);
+        await pool.query("DELETE FROM media_validation WHERE asset_id = $1", [ids.asset]);
+        await pool.query("DELETE FROM content_rights_scope WHERE content_rights_id = $1", [ids.rights]);
+        await pool.query("DELETE FROM content_rights_territory WHERE content_rights_id = $1", [ids.rights]);
+        await pool.query("DELETE FROM content_rights_channel WHERE content_rights_id = $1", [ids.rights]);
+        await pool.query("DELETE FROM content_rights WHERE id = $1", [ids.rights]);
+        await pool.query("DELETE FROM media_asset WHERE id = $1", [ids.asset]);
+        await pool.query("DELETE FROM catalog_work_universe WHERE work_id = $1", [ids.work]);
+        await pool.query("DELETE FROM catalog_episode_ref WHERE episode_id = $1", [ids.episode]);
+        await pool.query("DELETE FROM catalog_season_ref WHERE season_id = $1", [ids.season]);
+        await pool.query("DELETE FROM catalog_work_editorial WHERE work_id = $1", [ids.work]);
+        await pool.query("DELETE FROM catalog_work_ref WHERE work_id = $1", [ids.work]);
+        await pool.query("DELETE FROM identity.sessions WHERE account_id = ANY($1::uuid[])", [[ids.accountA, ids.accountB]]);
+        await pool.query("DELETE FROM identity.accounts WHERE id = ANY($1::uuid[])", [[ids.accountA, ids.accountB]]);
+      }
+    } finally {
+      try {
+        if (holdsDoramasPassLock) await fixtureLock!.query("SELECT pg_advisory_unlock(54006, 5)");
+      } finally {
+        try {
+          if (holdsPaymentActivationLock) await fixtureLock!.query("SELECT pg_advisory_unlock(54006, 1)");
+        } finally {
+          try { fixtureLock?.release(); } finally { await pool.end(); }
+        }
+      }
+    }
   }
 });
