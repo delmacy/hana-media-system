@@ -57,3 +57,15 @@ export function isIntegrationEvent(value: unknown): value is IntegrationEvent {
   if (!Number.isSafeInteger(value.schemaVersion) || (value.schemaVersion as number) < 1) return false;
   return isRecord(value.payload);
 }
+
+export {
+  createSyntheticPlaybackAuthorizationResponse,
+  isPlaybackAuthorizationResponse,
+  parsePlaybackAuthorizationRequest,
+} from "./playback.js";
+export type {
+  PlaybackAuthorizationError,
+  PlaybackAuthorizationRequest,
+  PlaybackAuthorizationResponse,
+  SyntheticPlaybackExpiryConfig,
+} from "./playback.js";
