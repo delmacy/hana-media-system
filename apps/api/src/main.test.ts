@@ -10,6 +10,7 @@ import { activateTestPayment } from "./payment-activation.js";
 import { receiveTestPayment } from "./payment-inbox.js";
 import { IdentityLoginService, type LoginChannelIdentity } from "./identity-login.js";
 import { createApi } from "./main.js";
+import "./http/playback.test.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 
