@@ -188,7 +188,7 @@ try{
   assert.equal(await v.locator('#v2').count(),0);
   await v.close();
  }
- // PG-001 • four card lab modes, no reload and no lost filters.
+ // PG-001 • seven card lab modes, no reload and no lost filters.
  for(const width of [320,390,412,844]){
   const v=await browser.newPage({viewport:{width,height:width===844?390:width===320?568:844},hasTouch:true,isMobile:true,reducedMotion:"reduce"});
   v.setDefaultTimeout(4500);
@@ -201,14 +201,20 @@ try{
   await touch('[data-v="detail:1"]');
   const original=v.locator("#v2");
   const savedRoot=await original.elementHandle();
-  for(const n of [1,2,3,4,1]){
+  for(const n of [1,2,3,4,5,6,7,1]){
    if(await box.locator("select").inputValue()!==String(n))await mode(n);
    assert.equal(await box.count(),1);
    assert.equal(await box.locator("h2").innerText(),"Depois da Chuva");
    assert.equal(await v.locator('[data-v="country:2"]').getAttribute("aria-pressed"),"true");
    assert.ok(await savedRoot.evaluate(el=>el===document.getElementById("v2")));
    assert.ok(await v.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-   if(n===2){
+   if(n===7){
+    await box.locator('[data-lc="rise"]').tap();
+    assert.ok(await box.evaluate(el=>el.open));
+    await box.locator('[data-lc="lower"]').tap();
+    assert.equal(await box.evaluate(el=>el.tagName),"SECTION");
+   }
+   if(n===2||n===5){
     await box.locator('[data-step="0"]').tap();
     assert.equal(await box.getAttribute("data-size"),"0");
     await box.locator('[data-step="2"]').tap();
@@ -226,6 +232,53 @@ try{
   await touch('[data-v="detail:0"]');
   await box.locator('[data-v="play:0"]').tap();
   await v.waitForURL(/#PG-004$/);
+  await v.close();
+ }
+ {
+  const v=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:"no-preference"});
+  v.setDefaultTimeout(5000);
+  v.on("pageerror",e=>errors.push(e.message));
+  await v.goto(new URL("./admin-catalog.html?mode=client&v=2&lab=cards&card=7#PG-001",import.meta.url).href);
+  const movement=async img=>img.evaluate(async el=>{
+   await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())));
+   const m=new DOMMatrixReadOnly(getComputedStyle(el).transform);
+   return [m.m41,m.m42];
+  });
+  const rail=v.locator(".vtrack:not(.vwide)").first();
+  const poster=rail.locator(".vface img").nth(1);
+  await rail.scrollIntoViewIfNeeded();
+  const x=await movement(poster);
+  await rail.evaluate(el=>el.scrollLeft=170);
+  const x2=await movement(poster);
+  assert.notEqual(x[0],x2[0]);assert.equal(x2[1],0);
+  await v.locator('[data-v="mode:list"]').tap();
+  const row=v.locator(".vlist .vface img").nth(2);
+  await row.evaluate(el=>el.scrollIntoView({block:"center"}));
+  const y=await movement(row);
+  await v.evaluate(()=>window.scrollBy(0,-130));
+  const y2=await movement(row);
+  assert.notEqual(y[1],y2[1]);assert.equal(y2[0],0);
+  await v.emulateMedia({reducedMotion:"reduce"});
+  assert.deepEqual(await movement(row),[0,0]);
+  await v.locator(".vlist .vface").nth(2).tap();
+  assert.equal(await v.locator(".vlist .lc-model-7").count(),1);
+  const swipe=async (selector,delta)=>v.locator(selector).evaluate((el,dy)=>{
+   const point=y=>new Touch({identifier:8,target:el,clientX:130,clientY:y});
+   el.dispatchEvent(new TouchEvent("touchstart",{bubbles:true,touches:[point(160)]}));
+   el.dispatchEvent(new TouchEvent("touchend",{bubbles:true,changedTouches:[point(160+dy)]}));
+  },delta);
+  const title=await v.locator(".lc-panel h2").innerText();
+  await swipe(".lc-panel .lc-scene",-110);
+  await v.locator("dialog.lc-model-7").waitFor();
+  await swipe(".lc-panel .lc-scene",-110);
+  await v.waitForURL(/#PG-003$/);
+  await v.waitForFunction(()=>scrollY===0);
+  await swipe(".work-mast.lc-return",110);
+  await v.waitForURL(/#PG-001$/);
+  await v.locator("dialog.lc-model-7").waitFor();
+  assert.equal(await v.locator(".lc-panel h2").innerText(),title);
+  await swipe(".lc-panel .lc-scene",110);
+  assert.equal(await v.locator(".vlist .lc-model-7 h2").innerText(),title);
   await v.close();
  }
  assert.deepEqual(errors,[]);
