@@ -584,6 +584,24 @@ const relationalMigrations = [{
     delivered_at TIMESTAMPTZ
   );
   CREATE INDEX commercial_outbox_pending_idx ON commercial.outbox(created_at, event_id) WHERE delivered_at IS NULL;`,
+}, {
+  version: 18,
+  source: "persist account-scoped playback sessions with atomic slot reservations",
+  sql: `CREATE SCHEMA IF NOT EXISTS access;
+  CREATE TABLE access.playback_session (
+    id UUID PRIMARY KEY,
+    account_id UUID NOT NULL REFERENCES identity.accounts(id) ON DELETE RESTRICT,
+    episode_id UUID NOT NULL REFERENCES catalog_episode_ref(episode_id) ON DELETE RESTRICT,
+    authorized_at TIMESTAMPTZ NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL,
+    revoked_at TIMESTAMPTZ,
+    CHECK (expires_at > authorized_at),
+    CHECK (revoked_at IS NULL OR revoked_at >= authorized_at)
+  );
+  CREATE INDEX playback_session_account_active_idx
+    ON access.playback_session(account_id, expires_at)
+    WHERE revoked_at IS NULL;
+  CREATE INDEX playback_session_episode_idx ON access.playback_session(episode_id);`,
 }];
 
 export type PostgreSqlMigrationRecord = { readonly version: number; readonly checksum: string };
