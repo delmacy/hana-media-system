@@ -105,3 +105,4 @@ body.lc-locked{overflow:hidden}
  #v2 .lc-new.lc-3 .lc-copy{padding:74px 24px 22px}
 }
 @media(prefers-reduced-motion:reduce){#v2 .lc-new.lc-3{animation:none}}
+.work-mast.lc-return{touch-action:pan-x pan-up pinch-zoom}

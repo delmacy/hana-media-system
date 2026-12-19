@@ -262,6 +262,23 @@ try{
   assert.deepEqual(await movement(row),[0,0]);
   await v.locator(".vlist .vface").nth(2).tap();
   assert.equal(await v.locator(".vlist .lc-model-7").count(),1);
+  const swipe=async (selector,delta)=>v.locator(selector).evaluate((el,dy)=>{
+   const point=y=>new Touch({identifier:8,target:el,clientX:130,clientY:y});
+   el.dispatchEvent(new TouchEvent("touchstart",{bubbles:true,touches:[point(160)]}));
+   el.dispatchEvent(new TouchEvent("touchend",{bubbles:true,changedTouches:[point(160+dy)]}));
+  },delta);
+  const title=await v.locator(".lc-panel h2").innerText();
+  await swipe(".lc-panel .lc-scene",-110);
+  await v.locator("dialog.lc-model-7").waitFor();
+  await swipe(".lc-panel .lc-scene",-110);
+  await v.waitForURL(/#PG-003$/);
+  await v.waitForFunction(()=>scrollY===0);
+  await swipe(".work-mast.lc-return",110);
+  await v.waitForURL(/#PG-001$/);
+  await v.locator("dialog.lc-model-7").waitFor();
+  assert.equal(await v.locator(".lc-panel h2").innerText(),title);
+  await swipe(".lc-panel .lc-scene",110);
+  assert.equal(await v.locator(".vlist .lc-model-7 h2").innerText(),title);
   await v.close();
  }
  assert.deepEqual(errors,[]);

@@ -124,7 +124,11 @@ reduce.addEventListener("change",queueArtwork);
   `${close}<img src="${img(i,true)}" alt=""><h2 id="vtitle">${esc(works[i][0])}</h2>${meta(i)}<p>${esc(synopsis(i)||"")}</p>${actions(i,true)}${episodeLinks(i)}${historyIds().includes(i)?btn("hide:"+i,"close","Ocultar de Continuar assistindo"," Ocultar de Continuar assistindo",'style="margin-top:18px"'):""}`;
   d.showModal();
  }
- render=()=>{if(labCards&&panel)closeCard(false);const active=S.route==="PG-001";document.body.classList.toggle("hv",active);if(active){paint();if(labCards)restoreSheet()}else original()};
+ render=()=>{if(labCards&&panel)closeCard(false);const active=S.route==="PG-001";document.body.classList.toggle("hv",active);if(active){paint();if(labCards)restoreSheet()}else{
+   original();
+   if(resumeSheet&&S.route==="PG-003")root.querySelector(".work-mast")?.classList.add("lc-return");
+   else if(resumeSheet&&S.route!=="PG-004")resumeSheet=null;
+  }};
  root.addEventListener("click",e=>{
   const b=e.target.closest("#v2 [data-v]");if(!b)return;
   const [k,v,ep]=b.dataset.v.split(":"),i=Number(v),d=root.querySelector("dialog");

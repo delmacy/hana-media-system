@@ -1,6 +1,6 @@
 // PG-001 / ENG-001. Review-only, shares the viewer's catalog and playback policy.
 const labCards=params.get("lab")==="cards";
-const labels=["Na fileira","Painel inferior","Abaixo da fileira","Imersivo","Painel","Na seção","Híbrido"];
+const labels=["Na fileira","Painel inferior","Abaixo da fileira","Imersivo","Painel","Na fileira ↓","Híbrido"];
 const numbers=["2.1","2.2","2.3","2.4","2.2B","2.3B","2.5"];
 let model=Number(params.get("card"));
 if(!labels[model-1])model=1;
@@ -191,12 +191,19 @@ if(labCards){
   else if(variant===4)e.target.scrollIntoView({block:"nearest"});
   else reveal();
  }},true);
- let start=null;
+ let start=null,backStart=null;
  root.addEventListener("touchstart",e=>{
+  backStart=resumeSheet&&e.touches.length===1&&e.target.closest(".lc-return")&&!e.target.closest("button,a,input,select")&&window.scrollY<2?e.touches[0]:null;
   start=e.touches.length===1&&e.target.closest(".lc-scene,.lc-grip")&&!e.target.closest("button")?e.touches[0]:null;
  },{passive:true});
- root.addEventListener("touchcancel",()=>{start=null});
+ root.addEventListener("touchcancel",()=>{start=null;backStart=null});
  root.addEventListener("touchend",e=>{
+  if(backStart&&resumeSheet&&S.route==="PG-003"){
+   const t=e.changedTouches[0],dy=t.clientY-backStart.clientY,dx=t.clientX-backStart.clientX;
+   backStart=null;
+   if(dy>70&&dy>Math.abs(dx)*1.6)navigate("PG-001");
+   return;
+  }
   if(!panel||!start)return;
   const dx=e.changedTouches[0].clientX-start.clientX,dy=e.changedTouches[0].clientY-start.clientY;
   start=null;
