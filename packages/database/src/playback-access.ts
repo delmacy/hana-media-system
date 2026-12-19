@@ -92,7 +92,7 @@ export async function releasePlaybackSession(pool: Pool, accountId: string, sess
     }
 
     const released = await client.query(
-      `UPDATE access.playback_session SET revoked_at = $3
+      `UPDATE access.playback_session SET revoked_at = GREATEST($3, authorized_at)
        WHERE account_id = $1 AND id = $2 AND revoked_at IS NULL
        RETURNING id`,
       [accountId, sessionId, now],

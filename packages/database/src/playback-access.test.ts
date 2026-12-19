@@ -87,11 +87,13 @@ test("PostgreSQL serializes concurrent playback slots and releases expired or re
       accountId: ids.futureAccount, episodeId: ids.episode, slotLimit: 1, now: futureNow,
       expiresAt: new Date(futureNow.getTime() + 60_000),
     });
-    assert.equal(futureReservation.status, "reserved");
+    if (futureReservation.status !== "reserved") assert.fail("future reservation should be admitted");
+    assert.equal(await releasePlaybackSession(pool, ids.futureAccount, futureReservation.sessionId, now), true,
+      "release before authorized_at clamps revocation to the reservation start");
     assert.equal((await reservePlaybackSession(pool, {
-      accountId: ids.futureAccount, episodeId: ids.episode, slotLimit: 1, now,
-      expiresAt: validExpiry,
-    })).status, "reserved", "future-authorized rows do not consume a slot at an earlier injected clock");
+      accountId: ids.futureAccount, episodeId: ids.episode, slotLimit: 1, now: futureNow,
+      expiresAt: new Date(futureNow.getTime() + 60_000),
+    })).status, "reserved", "released future reservation does not consume a slot at its effective start");
 
     const missing = await reservePlaybackSession(pool, {
       accountId: randomUUID(), episodeId: ids.episode, slotLimit: 1, now, expiresAt: expiry,
