@@ -793,6 +793,7 @@ try{
   let baseline;
   for(const id of routes){
    await v.goto(new URL("./admin-catalog.html?mode=client&v=2&lab=pesquisa#PG-"+id,import.meta.url).href);
+   console.log("Testing navigation",width,id);
    const open=v.locator(touch?".wh-open:visible,.wh-home-open:visible":".vnav [data-v=menu]");
    await open.click();
    const panel=v.locator("dialog#dock[open][data-menu=cinema]");
@@ -808,7 +809,7 @@ try{
    assert.ok(await panel.evaluate(d=>d.scrollWidth<=d.clientWidth+1));
    if(id==="003")await panel.locator(".wh-tools button").click();
    else await v.keyboard.press("Escape");
-   await panel.waitFor({state:"detached"});
+   await v.locator("dialog#dock").waitFor({state:"detached"});
    assert.equal(await open.getAttribute("aria-expanded"),"false");
   }
   console.log("Cinema navigation passed",width,height,baseline[0]);await v.close();

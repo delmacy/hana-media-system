@@ -61,7 +61,7 @@ function syncMenu(open){
 }
 setDock=level=>{
  if(level>0)openHomeMenu(root.querySelector(menuTrigger));
- else root.querySelector("dialog.wh-home-drawer[open]")?.close();
+ else {syncMenu(false);root.querySelector("dialog.wh-home-drawer[open]")?.close()}
 };
 function openHomeMenu(button){
  if(S.route==="PG-004"||document.querySelector("dialog[open]"))return;
@@ -70,6 +70,7 @@ function openHomeMenu(button){
  const content=sideContent(contextWork());
  content.querySelector(".wh-tools").insertAdjacentHTML("beforeend",ib("close","Fechar menu","close-dock"));
  d.append(content);root.append(d);updateSideMode(d);
+ d.addEventListener("cancel",()=>syncMenu(false));
  d.addEventListener("close",()=>{
   d.remove();
   if(!root.querySelector(".wh-home-drawer[open]")){
@@ -79,14 +80,14 @@ function openHomeMenu(button){
  });
  d.addEventListener("click",e=>{
   const hit=e.target.closest("[data-action]");
-  if(hit?.dataset.action==="close-dock"||e.target===d&&e.clientX>=d.getBoundingClientRect().right){e.stopPropagation();d.close()}
+  if(hit?.dataset.action==="close-dock"||e.target===d&&e.clientX>=d.getBoundingClientRect().right){e.stopPropagation();setDock(0)}
   else if(hit?.dataset.action.startsWith("nav:")){syncMenu(false);d.close()}
  });
  let start;
  d.addEventListener("touchstart",e=>{start=e.touches[0]},{passive:true});
  d.addEventListener("touchend",e=>{
   const t=e.changedTouches[0];
-  if(start&&start.clientX-t.clientX>Math.max(58,Math.abs(t.clientY-start.clientY)*1.5))d.close();
+  if(start&&start.clientX-t.clientX>Math.max(58,Math.abs(t.clientY-start.clientY)*1.5))setDock(0);
  },{passive:true});
  syncMenu(true);d.showModal();
  content.querySelector(".wh-tools button").focus({preventScroll:true});
