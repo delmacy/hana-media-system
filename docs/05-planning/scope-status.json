@@ -1,7 +1,7 @@
 {
   "date": "2026-12-19",
-  "base": "286daf4d65d14a1a88f0903bbe35e6e39d3c3dce",
-  "ci": "https://github.com/delmacy/hana-media-system/actions/runs/50472223584",
+  "base": "964c27d1f63893c49843332d4cc721296eb7bb3e",
+  "ci": "https://github.com/delmacy/hana-media-system/actions/runs/50507182551",
   "gates": [
     {
       "id": "GATE-00",
@@ -46,7 +46,7 @@
     {
       "id": "GATE-04",
       "status": "EM_ANDAMENTO",
-      "note": "Intenção, confirmação simulada, ativação e consulta autenticada integradas. Faltam autorização da mídia, progresso, interface conectada, ciclo financeiro e suporte.",
+      "note": "Internal identity, simulated Single Pass flow, and synthetic playback authorization/tombstone/session/reservation checks integrated and tested in disposable CI. Administrative/financial operations, connected UI/progress, real rights policy, CDN/media and production remain missing.",
       "evidence": [
         "docs/05-planning/IMPLEMENTATION_PLAN.md",
         "https://github.com/delmacy/hana-media-system/pull/68",
@@ -55,7 +55,12 @@
         "https://github.com/delmacy/hana-media-system/issues/128",
         "https://github.com/delmacy/hana-media-system/issues/138",
         "apps/api/src/http/my-pass.ts",
-        "apps/api/src/main.test.ts"
+        "apps/api/src/main.test.ts",
+        "apps/api/src/http/playback.test.ts",
+        "apps/api/src/entitlements/playback-access.test.ts",
+        "https://github.com/delmacy/hana-media-system/pull/152",
+        "https://github.com/delmacy/hana-media-system/actions/runs/50507182551",
+        "https://github.com/delmacy/hana-media-system/actions/runs/50507182504"
       ]
     },
     {
@@ -147,13 +152,17 @@
       "scope": "MVP",
       "status": "PARCIAL",
       "expected": "Ficha editorial, episódios, disponibilidade, biblioteca, progresso e reprodução/contratação.",
-      "implemented": "Hub de fixture; API de ficha com disponibilidade SQL implementada.",
-      "gap": "Conectar UI à API, conta, biblioteca e autorização comercial.",
+      "implemented": "Work Hub remains fixture-based; catalog availability API exists; synthetic episode playback-authorization API is integrated and CI-verified.",
+      "gap": "Connect UI, account, library and progress; validate real rights, media and CDN delivery.",
       "wp": "WP-02-02/07, WP-03-03/07, WP-04-05/06",
       "evidence": [
         "apps/web/app/work-hub.test.ts",
         "apps/api/src/catalog.ts",
-        "docs/03-engineering/API_CONTRACTS.md"
+        "docs/03-engineering/API_CONTRACTS.md",
+        "apps/api/src/http/playback.test.ts",
+        "apps/api/src/entitlements/playback-access.test.ts",
+        "https://github.com/delmacy/hana-media-system/pull/152",
+        "https://github.com/delmacy/hana-media-system/actions/runs/50507182551"
       ]
     },
     {
