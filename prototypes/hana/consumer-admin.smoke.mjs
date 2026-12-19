@@ -500,6 +500,25 @@ try{
   await v.waitForFunction(y=>scrollY>=y+99,start.scroll);
   const end=await measure();
   console.log("Desktop list",width,height,"row",start.width,start.height,"image",start.thumb,"hover",Math.round(hover.width),"travel",Math.round(end.top-start.top));
+  assert.ok(start.width<=657&&start.width>=640);
+  assert.equal(start.width,hover.width);assert.equal(start.thumb,140);
+  assert.ok(end.top-start.top>19&&end.top-start.top<23&&start.covered&&end.covered);
+  assert.equal(start.x,end.x);assert.equal(start.y,end.y);
+  assert.ok(await v.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await card.click();
+  const panel=v.locator(".lc-model-7.lc-3");
+  await panel.waitFor();
+  assert.ok(await panel.evaluate(el=>el.querySelector(".lc-copy").getBoundingClientRect().top>=el.querySelector(".lc-scene").getBoundingClientRect().bottom-1));
+  await panel.locator("[data-lc=rise]").click();
+  await v.locator("dialog.lc-model-7 [data-lc=lower]").click();
+  await panel.locator("[data-lc=close]").click();
+  await v.locator(".ct-search input").fill("depois");
+  assert.equal(await v.locator(".vlist .vtile").count(),1);
+  await v.locator(".ct-reset").click();
+  await v.locator("#ct-mode").selectOption("mosaico");
+  await v.locator("#ct-mode").selectOption("lista");
+  await v.emulateMedia({reducedMotion:"reduce"});
+  assert.equal(await card.locator("img").evaluate(el=>getComputedStyle(el).transform),"none");
   await v.close();
  }
  assert.deepEqual(errors,[]);

@@ -1724,7 +1724,10 @@ function queueArtwork(){
    // Short catalog thumbnails travel fastest at eye level and ease out near the edges.
    if(inCatalog()&&catView==="lista"&&r.height){
     const offset=innerHeight/2-(r.top+r.bottom)/2;
-    fraction=Math.tanh(offset/Math.max(r.height*.82,innerHeight*.12));
+    // The List uses larger covers on wide screens. Match the phone's 21px response.
+    const distance=r.height>=168&&matchMedia("(min-width:960px) and (hover:hover) and (pointer:fine)").matches
+     ?r.height*.94:Math.max(r.height*.82,innerHeight*.12);
+    fraction=Math.tanh(offset/distance);
    }
    if(rail){
     if(!bounds.has(rail))bounds.set(rail,rail.getBoundingClientRect());
@@ -2465,6 +2468,35 @@ if(catalogLab){
  #v2 .ct-search button{font-size:12px;padding:0 9px}
  #v2 .ct-search label{padding:0 8px;gap:5px}
  #v2 .ct-search input::placeholder{font-size:13px}
+}
+/* One reading column. Keep the touch layout intact on phones and tablets. */
+@media(min-width:960px) and (hover:hover) and (pointer:fine){
+ #v2.ct-page[data-view=lista]{
+  --in:max(32px,calc((100% - 74px - 656px)/2));
+  background:radial-gradient(ellipse 680px 440px at 50% 0,#39284a85,transparent),#0c0a11
+ }
+ #v2.ct-page[data-view=lista] .ct-head{padding-inline:var(--in)}
+ #v2.ct-page[data-view=lista] .vgroup button{max-width:none}
+ #v2.ct-page[data-view=lista] .vlist{grid-template-columns:minmax(0,1fr);gap:14px}
+ #v2[data-view=lista] .vlist .vtile:is(:hover,:focus-within){transform:none}
+ #v2[data-view=lista] .vlist .vface{
+  min-height:168px;padding:18px 44px 18px 164px;gap:10px;
+  background:#191622;box-shadow:inset 0 0 0 1px #ffffff0b;
+  transition:background-color .18s,box-shadow .18s
+ }
+ #v2[data-view=lista] .vlist .vface img{width:140px}
+ #v2[data-view=lista] .vlist .vface strong{font-size:20px;line-height:1.24}
+ #v2[data-view=lista] .vlist .vface :is(.vhint,.ct-info){font-size:14px}
+ #v2[data-view=lista] .vlist .vface:is(:hover,:focus-visible){
+  background:#231c32;box-shadow:inset 0 0 0 1px #c7abff80;color:#fff
+ }
+ #v2[data-view=lista] .vlist .vface::before{
+  content:"";position:absolute;top:calc(50% - 5px);right:23px;width:9px;height:9px;
+  border:solid #cbb3fc;border-width:2px 2px 0 0;transform:rotate(45deg)
+ }
+ #v2[data-view=lista] .vlist>.lc-new.lc-3{display:block;margin:0}
+ #v2[data-view=lista] .vlist>.lc-new.lc-3 .lc-scene{height:clamp(186px,29vh,300px);min-height:0}
+ #v2[data-view=lista] .vlist>.lc-new.lc-3 .lc-copy{padding:4px 22px 20px}
 }`;
  document.head.append(theme);
  root.addEventListener("input",e=>{
