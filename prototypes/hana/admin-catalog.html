@@ -2450,7 +2450,10 @@ body:has(#app[data-navigation]) .stage,body:has(#app[data-navigation]) #device{
 @media(max-width:360px){
  #app #v2 .vbrand{font-size:17px;top:18px}
  #app #v2 .vbrand i{font-size:20px}
-}`;
+}
+
+#app[data-navigation=mobile] .hana-menu-toggle{align-self:flex-start}
+#app[data-navigation=mobile] .hana-menu-slot:not(.vhero){padding-top:8px}`;
  document.head.append(skinMenu);
  root.addEventListener("click",e=>{
   const trigger=e.target.closest(menuTrigger);

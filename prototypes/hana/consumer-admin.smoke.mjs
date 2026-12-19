@@ -9,7 +9,7 @@ try{
   const v=await browser.newPage({viewport:{width,height},hasTouch:touch,isMobile:touch,reducedMotion:"reduce"});
   v.setDefaultTimeout(4000);v.on("pageerror",e=>{console.log(e.stack);errors.push(e.message)});
   const routes=["001","002","005","003","006","009","010","011"];
-  let baseline,barBase;
+  let baseline,barBase;const comparisons=[];
   for(const id of routes){
    await v.goto(new URL("./admin-catalog.html?mode=client&v=2&lab=pesquisa&case="+id+"#PG-"+id,import.meta.url).href);
    console.log("Testing navigation",width,id);
@@ -24,7 +24,7 @@ try{
    assert.equal(geometry.length,6);
    if(!barBase)barBase=geometry;
    console.log("Checking navigation",width,id,geometry[0].slice(0,6));
-   assert.deepEqual(geometry,barBase,"Bar "+id+" width "+width);
+   comparisons.push([geometry,barBase,"Bar "+id+" width "+width]);
    await open.click();
    const panel=v.locator("dialog#dock[open][data-menu=cinema]");
    await panel.waitFor();
@@ -35,7 +35,7 @@ try{
    assert.equal(info.length,9);
    assert.equal(info[1],height);
    if(!baseline)baseline=info;
-   assert.deepEqual(info,baseline,"Cinema "+id+" width "+width);
+   comparisons.push([info,baseline,"Cinema "+id+" width "+width]);
    assert.ok(await panel.evaluate(d=>d.scrollWidth<=d.clientWidth+1));
    if(id==="003")await panel.locator(".wh-tools button").click();
    else await v.keyboard.press("Escape");
@@ -51,6 +51,7 @@ try{
    await v.locator(".vnav-desktop").waitFor();
    assert.equal(await v.locator(".ds-top input").inputValue(),"chuva");
   }
+  for(const pair of comparisons)assert.deepEqual(...pair);
   console.log("Cinema navigation passed",width,height,baseline[0]);await v.close();
  }
  await p.goto(new URL('./admin-catalog.html?mode=admin#PG-002',import.meta.url).href);
