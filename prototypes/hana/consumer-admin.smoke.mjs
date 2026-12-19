@@ -319,6 +319,7 @@ try{
   v.setDefaultTimeout(4800);
   v.on("pageerror",e=>errors.push(e.message));
   await v.goto(new URL("./admin-catalog.html?mode=client&v=2#PG-003",import.meta.url).href);
+  assert.equal(await v.locator("[data-ficha]").getAttribute("data-ficha"),"cinema");
   await v.locator('.wh-tabs [data-action="tab:Elenco"]').tap();
   await v.locator(".hc-artist-grid").waitFor();
   assert.equal(await v.locator(".wh-tabs button svg").count(),4);
@@ -366,6 +367,32 @@ try{
   await v.locator(".season-select").selectOption("0");
   await lead.locator('[data-v="play:0"]').tap();
   await v.waitForURL(/#PG-004$/);
+  await v.close();
+ }
+ for(const width of [320,390,412,844]){
+  const v=await browser.newPage({viewport:{width,height:width===844?390:width===320?568:844},isMobile:true,hasTouch:true,reducedMotion:"reduce"});
+  v.setDefaultTimeout(5000);
+  v.on("pageerror",e=>errors.push(e.message));
+  await v.goto(new URL("./admin-catalog.html?mode=client&v=2&lab=menu#PG-003",import.meta.url).href);
+  const drawer=v.locator("#dock"),original=await drawer.elementHandle();
+  await drawer.locator(".wh-menu").waitFor();
+  for(const key of ["grade","cinema","lista","cinema"]){
+   await drawer.locator('[data-side="'+key+'"]').tap();
+   assert.equal(await drawer.getAttribute("data-menu"),key);
+   assert.equal(await v.locator("#app").getAttribute("data-dock"),"2");
+   assert.ok(await original.evaluate(el=>el===document.getElementById("dock")));
+   assert.equal(await drawer.locator('[data-action^="nav:"]:visible').count(),7);
+   assert.ok(await drawer.locator(".wh-menu").evaluate(el=>[...el.querySelectorAll("button")].filter(b=>b.offsetHeight).every(b=>b.offsetHeight>=44&&b.scrollWidth<=b.clientWidth+1)));
+  }
+  await drawer.locator(".wh-context").tap();
+  await v.locator("#app[data-dock='0']").waitFor();
+  await v.locator(".season-select").selectOption("1");
+  await v.locator(".wh-open:visible,#edge-handle:visible").last().tap();
+  if(await v.locator("#app").getAttribute("data-dock")==="1")await drawer.locator('[data-action="dock-forward"]').tap();
+  await drawer.locator('[data-side="grade"]').tap();
+  assert.equal(await v.locator(".season-select").inputValue(),"1");
+  await drawer.locator('.wh-links [data-action="nav:PG-002"]').tap();
+  await v.waitForURL(/#PG-002$/);
   await v.close();
  }
  assert.deepEqual(errors,[]);
