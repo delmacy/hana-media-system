@@ -53,13 +53,25 @@ Reject caller-supplied account, universe, time, or status parameters with `400` 
 
 The current package export map exposes only `@hana/contracts` through `src/index.ts`; this slice defines the response type in its own source file and leaves package exports unchanged. A later package export change must be authorized and must not rely on an unsafe deep import.
 
-## 5. Cross-database events
+## 5. Proposed synthetic playback authorization contract (pending policy)
+
+This is a versioned contract proposal for S006-01, pending product, rights, entitlement, security and implementation decisions. It does not implement an endpoint, verify a session, consult rights or entitlements, or grant playback access. Product policy remains outside S006-01. The proposed route is `POST /api/v1/playback/authorizations`; its request body contains only one episode identifier:
+
+```json
+{"episodeId":"4e97a742-44da-4c5a-b4d3-936cd477db64"}
+```
+
+`episodeId` is a canonical HANA UUID string. Malformed JSON, non-object bodies, malformed IDs, and extra request properties are rejected as client errors; account, universe, right, evaluation time, and status cannot be selected by the caller. The route's status mapping and safe error codes remain to be decided with the endpoint implementation. Error bodies follow the shared `ApiErrorEnvelope` contract from section 2, with generic safe messages and no credentials, exception details, or rights data.
+
+The proposed success DTO is `{ "episodeId": "<canonical UUID>", "expiresAt": "<UTC ISO 8601 instant>" }`. `expiresAt` is a response field to validate, not a production TTL promise. Contract fixtures derive it from an injected synthetic clock and explicit test-only validity configuration; no production duration or default is defined. The DTO carries no account selector, rights code, media URL, CDN token, bearer secret, or claim that access was actually granted. Authorization checks, rights evaluation, session behavior, simultaneous playback policy, response caching and media delivery are not defined here. This section and `@hana/contracts` exports remain proposed pending the owning policy decisions and endpoint slice.
+
+## 6. Cross-database events
 
 The minimum event envelope is `eventId`, `aggregateId`, `aggregateType`, positive aggregate `revision`, event `type`, positive `schemaVersion`, and object `payload`. IDs are stable HANA UUID strings. Payload fields are domain-owned and versioned with the event schema. The authority-specific outbox and consumer inbox persist these values transactionally in their own database; delivery is at least once, so consumers deduplicate and apply revisions idempotently.
 
 The envelope follows ARQ-11. It does not make cross-database writes atomic, authorize playback, or define domain payloads before their owning work package. Event names are scoped by domain and versioned by `schemaVersion`; unknown envelope additions are tolerated by consumers where safe.
 
-## 6. Evolution and validation
+## 7. Evolution and validation
 
 Contract changes are additive by default. A breaking field or semantic change requires a new API version or event schema version, compatibility plan, migration/replay strategy where applicable, and approval under GOV-001. The shared package contains client-safe types and small runtime guards only; database drivers, provider adapters, credentials, and server-only domain rules stay outside it.
 
