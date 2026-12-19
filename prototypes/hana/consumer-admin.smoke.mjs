@@ -374,13 +374,13 @@ try{
   v.setDefaultTimeout(5000);
   v.on("pageerror",e=>errors.push(e.message));
   await v.goto(new URL("./admin-catalog.html?mode=client&v=2#PG-001",import.meta.url).href);
-  await v.locator(".wh-home-open").tap();
+  await v.locator(".hana-menu-toggle").tap();
   await v.locator("dialog[open][data-menu=cinema] .wh-context").waitFor();
   assert.equal(await v.locator("#dock [data-side]").count(),0);
   await v.locator(".wh-tools [data-action=close-dock]").tap();
   await v.locator('.vhero [data-v="hub:0"]').tap();
   await v.waitForURL(/#PG-003$/);
-  await v.locator(".wh-open").tap();
+  await v.locator(".hana-menu-toggle").tap();
   await v.locator("#app[data-dock='2'] #dock[data-menu=cinema] .wh-context").waitFor();
   assert.equal(await v.locator("#dock [data-side]").count(),0);
   await v.locator(".wh-tools [data-action=close-dock]").tap();
@@ -400,7 +400,7 @@ try{
   await drawer.locator(".wh-context").tap();
   await v.locator("#app[data-dock='0']").waitFor();
   await v.locator(".season-select").selectOption("1");
-  await v.locator(".wh-open:visible,#edge-handle:visible").last().tap();
+  await v.locator(".hana-menu-toggle:visible,#edge-handle:visible").last().tap();
   if(await v.locator("#app").getAttribute("data-dock")==="1")await drawer.locator('[data-action="dock-forward"]').tap();
   await drawer.locator('[data-side="grade"]').tap();
   assert.equal(await v.locator(".season-select").inputValue(),"1");
@@ -419,7 +419,7 @@ try{
   const titles=async()=> (await cards.locator("strong").allTextContents()).sort();
   const all=await titles();
   assert.ok(all.length>3);
-  await v.locator(".ct-head .wh-home-open").tap();
+  await v.locator(".ct-head .hana-menu-toggle").tap();
   await v.locator("#dock[data-menu=cinema] .wh-context").tap();
   for(const key of ["generos","lista","cinema","mosaico"]){
    await mode.selectOption(key);
@@ -823,15 +823,26 @@ try{
   assert.equal(await v.locator(".wh-still").evaluate(el=>getComputedStyle(el).transform),"none");
   await v.close();
  }
- for(const [width,height,touch] of [[390,844,true],[844,390,true],[1366,768,false]]){
+ for(const [width,height,touch] of [[320,568,true],[390,844,true],[844,390,true],[1366,768,false]]){
   const v=await browser.newPage({viewport:{width,height},hasTouch:touch,isMobile:touch,reducedMotion:"reduce"});
   v.setDefaultTimeout(4000);v.on("pageerror",e=>{console.log(e.stack);errors.push(e.message)});
   const routes=["001","002","005","003","006","009","010","011"];
-  let baseline;
+  let baseline,barBase;
   for(const id of routes){
-   await v.goto(new URL("./admin-catalog.html?mode=client&v=2&lab=pesquisa#PG-"+id,import.meta.url).href);
+   await v.goto(new URL("./admin-catalog.html?mode=client&v=2&lab=pesquisa&case="+id+"#PG-"+id,import.meta.url).href);
    console.log("Testing navigation",width,id);
-   const open=v.locator(touch?".wh-open:visible,.wh-home-open:visible":".vnav [data-v=menu]");
+   const layout=touch?"mobile":"desktop";
+   await v.locator('#app[data-route="PG-'+id+'"][data-navigation="'+layout+'"]').waitFor();
+   const open=v.locator(".hana-menu-toggle");
+   assert.equal(await open.count(),1);
+   const geometry=await v.evaluate(()=>[...document.querySelectorAll(".vnav [data-action],.hana-menu-toggle")].map(b=>{
+     const r=b.getBoundingClientRect(),s=getComputedStyle(b);
+     return [b.dataset.v,Math.round(r.left),Math.round(r.top),r.width,r.height,s.fontSize,s.fontFamily,s.borderRadius,b.querySelector("svg").innerHTML];
+   }).sort((a,b)=>a[0].localeCompare(b[0])));
+   assert.equal(geometry.length,6);
+   if(!barBase)barBase=geometry;
+   console.log("Checking navigation",width,id,geometry[0].slice(0,6));
+   assert.deepEqual(geometry,barBase,"Bar "+id+" width "+width);
    await open.click();
    const panel=v.locator("dialog#dock[open][data-menu=cinema]");
    await panel.waitFor();
@@ -848,6 +859,15 @@ try{
    else await v.keyboard.press("Escape");
    await v.locator("dialog#dock").waitFor({state:"detached"});
    assert.equal(await open.getAttribute("aria-expanded"),"false");
+  }
+  await v.locator('.vnav [data-v="nav:005"]').click();
+  await v.locator(".ds-top input").fill("chuva");
+  if(!touch){
+   await v.setViewportSize({width:700,height:850});
+   await v.locator(".vnav-mobile").waitFor();
+   await v.setViewportSize({width,height});
+   await v.locator(".vnav-desktop").waitFor();
+   assert.equal(await v.locator(".ds-top input").inputValue(),"chuva");
   }
   console.log("Cinema navigation passed",width,height,baseline[0]);await v.close();
  }

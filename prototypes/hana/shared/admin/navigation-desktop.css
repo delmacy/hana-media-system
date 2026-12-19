@@ -1,0 +1,10 @@
+/* Desktop rail. The layout switch lives in navigation.js. */
+#app[data-navigation=desktop]>:is(#v2,.spatial-canvas){margin-left:var(--nav-width)}
+#app>.vnav-desktop{
+ inset:0 auto 0 0;width:var(--nav-width);flex-direction:column;gap:12px;padding:18px 0;
+ border-right:1px solid #ffffff10;overflow-y:auto
+}
+#app>.vnav-desktop button{width:48px;height:48px;padding:0}
+#app>.vnav-desktop button.hana-menu-toggle{margin-bottom:6vh}
+#app>.vnav-desktop button:last-child{margin-top:auto}
+#app>.vnav-desktop span{display:none}

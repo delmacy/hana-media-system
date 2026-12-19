@@ -35,7 +35,6 @@ function mountWorkPage(){
  const mast=root.querySelector(".work-mast"),body=root.querySelector("#viewer-content"),i=S.work;
  if(!mast||!body)return;
  mountWorkNavigation(body);
- mountSideMenu(mast);
  const canvas=mast.parentElement;
  canvas.dataset.ficha=workMode;
  if(workLab)mast.insertAdjacentHTML("beforebegin",workComparison());

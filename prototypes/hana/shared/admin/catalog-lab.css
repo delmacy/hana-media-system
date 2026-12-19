@@ -2,7 +2,6 @@
 #v2 .ct-head,#v2 .ct-search,#v2 .ct-meta,#v2 .ct-search label,#v2 .ct-search button{display:flex;align-items:center;gap:9px}
 #v2 .ct-head{position:sticky;top:0;z-index:9;padding:10px var(--in);background:#100d18f7;border-bottom:1px solid var(--edge)}
 #v2 .ct-head h1{margin:0;font:700 clamp(20px,5.6vw,30px)/1.15 'HANA Montserrat',sans-serif;letter-spacing:-1px}
-#v2 .ct-head .wh-home-open{position:static;width:44px;height:44px;flex:none}
 #v2 .ct-head select,#v2 .ct-meta select{color-scheme:dark;min-width:0;min-height:44px;padding:0 8px;margin-left:auto;font:600 13px 'HANA Inter',sans-serif;color:#e7d9ff;background:#2c233d;border:1px solid #b89cfa44;border-radius:8px}
 #v2 .ct-tools{margin:16px var(--in) 12px}
 #v2 .ct-search label,#v2 .ct-search button{margin:0;padding:0 12px;border:1px solid var(--edge);background:var(--card);border-radius:10px;min-height:46px;color:var(--mist)}

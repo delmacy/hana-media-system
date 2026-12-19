@@ -24,7 +24,7 @@ if (!adminMode && params.get("v")==="2") {
   if(i==null)return '<div class="vempty">Nenhum destaque disponível.</div>';
   const t=works[i][0],title=t==="Quando Floresce"?"Quando <em>Floresce</em>":esc(t);
   return `<section class="vhero" aria-label="Destaques"><img class="vart" src="${img(i,true)}" alt="" fetchpriority="high">
-  <button type="button" class="wh-home-open" aria-label="Abrir menu lateral" aria-expanded="false" aria-haspopup="dialog">${ico("menu")}</button><div class="vbrand">dorama.<i>hana.</i></div>
+  <div class="vbrand">dorama.<i>hana.</i></div>
   <div class="vcopy" aria-live="polite"><div class="vlabel">Em destaque</div><h1>${title}</h1>${meta(i)}<p>${esc(synopsis(i)||"")}</p>${actions(i)}</div>
   ${n>1?'<div class="vpages">'+btn('prev','back','Destaque anterior')+'<span>0'+(featured+1)+' / 0'+n+'</span>'+btn('next','chevron','Próximo destaque')+'</div>':""}</section>`;
  }
@@ -48,8 +48,7 @@ if (!adminMode && params.get("v")==="2") {
  const filters=()=>`<div class="vbar"><div class="vgroup">${countryButtons()}</div>
  <div class="vgroup vmodes">${btn("filters","filter","Filtros avançados","Filtros"+(only||genre!=="Todos"||format!=="Todos"?" •":""))}
  ${[["rows","film","Prateleiras"],["grid","grid","Grade"],["list","list","Lista"]].map(([k,ic,l])=>btn("mode:"+k,ic,l,"",'aria-pressed="'+(layout===k)+'"')).join("")}</div></div>`;
- const nav=()=>`<nav class="vnav" aria-label="Principal">${btn("menu","menu","Abrir menu lateral","","aria-expanded=false aria-haspopup=dialog")}
- ${[["001","house","Início"],["002","grid","Catálogo"],["005","search","Buscar"],["006","library","Biblioteca"],["009","user","Perfil"]].map(([id,ic,l])=>btn("nav:"+id,ic,l,"<span>"+l+"</span>",S.route==="PG-"+id?'aria-current="page"':"")).join("")}</nav>`;
+
 
 // Only move artwork. The tile, captions and touch targets stay in place.
 const finePointer=matchMedia("(hover:hover) and (pointer:fine)");
@@ -138,7 +137,8 @@ new MutationObserver(queueArtwork).observe(root,{childList:true,subtree:true});
  const filterWorks=pool=>pool.filter(i=>(genre==="Todos"||works[i][2]===genre)&&(!only||availableEpisode(i))&&(format==="Todos"||(format==="Filmes"?isFilm(i):!isFilm(i))));
  /* @include shared/admin/catalog-lab.js */
  /* @include shared/admin/search-lab.js */
- function paint(){
+ function paint(){paintPage();mountNavigation()}
+ function paintPage(){
   if(inSearch()){searchDiscovery.mount();return}
   if(inCatalog()){paintCatalog();return}
   const old=[...root.querySelectorAll('.vtrack')].map(el=>el.scrollLeft);
@@ -151,7 +151,7 @@ new MutationObserver(queueArtwork).observe(root,{childList:true,subtree:true});
   const groups={resume:row("Continuar assistindo",resume,"wide"),latest:row("Novidades",latest),popular:popular.length>2?row("Top "+popular.length+" em destaque",popular,"rank"):""};
   const discovery=layout==="rows"?homeOrder().map(k=>groups[k]).join("")+row("Em breve",ids.filter(i=>!availableEpisode(i))):groups.resume+row("Explorar · "+ids.length,ids,layout);
   root.className="app";document.querySelector('#hana-bottom-nav')?.remove();
-  root.innerHTML=`<div id="v2" style="--glow:${["#42214388","#12385288","#49334288","#41366088"][featured]}">${nav()}${labCards?switcher():""}${slide(slides[featured],slides.length)}${filters()}${discovery}
+  root.innerHTML=`<div id="v2" style="--glow:${["#42214388","#12385288","#49334288","#41366088"][featured]}">${labCards?switcher():""}${slide(slides[featured],slides.length)}${filters()}${discovery}
    ${!ids.length?'<div class="vempty">Nenhuma obra com estes filtros. '+btn("reset","","Limpar filtros","Limpar filtros")+'</div>':""}
    <dialog aria-labelledby="vtitle"></dialog></div>`;
   queueArtwork();
@@ -170,13 +170,13 @@ new MutationObserver(queueArtwork).observe(root,{childList:true,subtree:true});
   d.showModal();
  }
  /* @include shared/admin/player-lab.js */
- render=()=>{syncMenu(false);stopReview();if(playerLab&&S.route!=='PG-004')restoreEpisode();document.body.classList.toggle('pl-lab',playerLab&&S.route==='PG-004');if(panel)closeCard(false);const active=S.route==="PG-001"||inCatalog()||inSearch();document.body.classList.toggle("hv",active);if(active){paint();restoreSheet()}else{
-   original();if(playerLab&&S.route==='PG-004')mountPlayerLab();if(S.route==="PG-003")mountWorkPage();queueArtwork();
+ render=()=>{syncMenu(false);delete root.dataset.navigation;delete root.dataset.route;stopReview();if(playerLab&&S.route!=='PG-004')restoreEpisode();document.body.classList.toggle('pl-lab',playerLab&&S.route==='PG-004');if(panel)closeCard(false);const active=S.route==="PG-001"||inCatalog()||inSearch();document.body.classList.toggle("hv",active);if(active){paint();restoreSheet()}else{
+   original();if(playerLab&&S.route==='PG-004')mountPlayerLab();if(S.route==="PG-003")mountWorkPage();mountNavigation();queueArtwork();
    if(resumeSheet&&S.route==="PG-003")root.querySelector(".work-mast")?.classList.add("lc-return");
    else if(resumeSheet&&S.route!=="PG-004")resumeSheet=null;
   }};
  root.addEventListener("click",e=>{
-  const b=e.target.closest("#v2 [data-v],.vnav [data-v]");if(!b)return;
+  const b=e.target.closest("#v2 [data-v]");if(!b)return;
   const [k,v,ep]=b.dataset.v.split(":"),i=Number(v),d=root.querySelector("dialog");
   if(k==="nav"){if(S.route==="PG-"+v)window.scrollTo(0,0);else navigate("PG-"+v);return}
   if(k==="ep"){

@@ -1,0 +1,24 @@
+/* Mobile and touch landscape. No desktop rail is mounted in this layout. */
+#app[data-navigation=mobile]>:is(#v2,.spatial-canvas){margin-left:0;padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+#app>.vnav-mobile{
+ inset:auto 0 0;flex-direction:row;gap:0;padding:7px env(safe-area-inset-right) calc(7px + env(safe-area-inset-bottom)) env(safe-area-inset-left);
+ border-top:1px solid #ffffff16
+}
+#app>.vnav-mobile button{flex:1;flex-direction:column;gap:3px;margin:0;padding:6px 0;font-size:10px}
+#app[data-navigation=mobile] #edge-handle{
+ display:block;position:fixed;inset:0 auto 0 0;width:14px;min-width:0;height:100dvh;background:transparent;touch-action:pan-y;z-index:10;padding:0
+}
+#app[data-navigation=mobile] .hana-menu-slot:not(.vhero){
+ display:flex;align-items:center;min-height:60px;padding-block:8px;padding-left:var(--nav-inset);gap:8px
+}
+#app[data-navigation=mobile] #v2 .ds-top{padding-top:0;padding-left:0}
+#app[data-navigation=mobile] #v2 .ds-top form{margin-left:var(--nav-inset)}
+#app[data-navigation=mobile] #v2 .ds-top .hana-menu-slot{margin:0}
+#app[data-navigation=mobile] #v2 .ct-head.hana-menu-slot{padding-left:var(--nav-inset);padding-block:8px}
+#app[data-navigation=mobile] .spatial-canvas .top.hana-menu-slot{padding-left:var(--nav-inset);padding-block:8px;min-height:60px}
+#app[data-navigation=mobile] .vhero .hana-menu-toggle{position:absolute;top:8px;left:var(--nav-inset)}
+#app[data-navigation=mobile] #v2 .vbrand{left:calc(var(--nav-inset) + 52px)}
+@media(max-width:360px){
+ #app #v2 .vbrand{font-size:17px;top:18px}
+ #app #v2 .vbrand i{font-size:20px}
+}

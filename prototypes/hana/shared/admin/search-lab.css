@@ -7,7 +7,6 @@
 #v2 .ds-line b{margin-right:auto;color:#d5cde4}
 #v2 .ds-top .ds-line{margin:0 0 7px}
 #v2 .ds-top h1{margin:0 auto 0 0;letter-spacing:-.9px;font:700 clamp(20px,5vw,27px) 'HANA Montserrat',sans-serif}
-#v2 .ds-top .wh-home-open{position:static;width:40px;height:44px;flex:none}
 #v2 .ds-top select,#v2 .ds-options>*{min-width:0;min-height:44px;border:1px solid var(--line);border-radius:9px;padding:0 7px;background:#221c2d;color:#ebe4f9;font:600 12px 'HANA Inter',sans-serif}
 #v2 .ds-top select{max-width:56%;color:var(--tone);background:#2b223b}
 #v2 .ds-top form{background:#ffffff0d;border:1px solid #ffffff29;border-radius:13px;gap:0}

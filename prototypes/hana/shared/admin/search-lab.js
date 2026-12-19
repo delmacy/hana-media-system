@@ -85,8 +85,8 @@ const searchDiscovery=(()=>{
  function mount(){
   root.className="app";document.querySelector("#hana-bottom-nav")?.remove();
   const options=xs=>xs.map(x=>'<option>'+esc(x)+'</option>').join("");
-  root.innerHTML='<div id="v2" class="ds-page">'+nav()+
-   '<div class="ds-top"><div class="ds-line"><button class="wh-home-open" aria-label="Abrir menu lateral">'+ico("menu")+'</button><h1>Buscar</h1><select id="ds-mode" aria-label="Modelo de pesquisa">'+Object.entries(modes).map(([k,l])=>'<option value="'+k+'">'+l+'</option>').join("")+'</select></div>'+
+  root.innerHTML='<div id="v2" class="ds-page">'+
+   '<div class="ds-top"><div class="ds-line"><h1>Buscar</h1><select id="ds-mode" aria-label="Modelo de pesquisa">'+Object.entries(modes).map(([k,l])=>'<option value="'+k+'">'+l+'</option>').join("")+'</select></div>'+
    '<form role="search"><button aria-label="Pesquisar">'+ico("search")+'</button><input type="search" maxlength="90" enterkeyhint="search" autocomplete="off" aria-label="Título, artista, gênero ou país" placeholder="Título, artista, gênero ou país"></form></div>'+
    '<div class="ds-options"><select id="ds-region" aria-label="País"><option value="">País</option>'+options(unique(list().map(i=>works[i][1])))+'</select><select id="ds-genre" aria-label="Gênero"><option value="">Gênero</option>'+options(unique(list().map(i=>works[i][2])))+'</select><button id="ds-ready" data-ds="ready" aria-pressed="false">Disponíveis</button></div>'+
    '<span role="status" class="ds-status"></span><div class="ds-out"></div><dialog aria-labelledby="vtitle"></dialog></div>';

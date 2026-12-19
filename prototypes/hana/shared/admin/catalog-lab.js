@@ -52,8 +52,8 @@ function catalogResults(){
 }
 function paintCatalog(){
  root.className="app";document.querySelector("#hana-bottom-nav")?.remove();
- root.innerHTML=`<div id="v2" class="ct-page">${nav()}
- <header class="ct-head"><button class="wh-home-open" aria-label="Abrir menu lateral" aria-haspopup="dialog" aria-expanded="false">${ico("menu")}</button><h1>Catálogo</h1>
+ root.innerHTML=`<div id="v2" class="ct-page">
+ <header class="ct-head"><h1>Catálogo</h1>
  <select aria-label="Modelo do catálogo" id="ct-mode">${catModes.map(([k,l])=>'<option value="'+k+'" '+(catView===k?'selected':'')+'>'+l+'</option>').join("")}</select></header>
  <div class="ct-tools"><div class="ct-search"><label>${ico("search")}<input type="search" placeholder="Buscar por título" aria-label="Buscar por título" value="${esc(catQuery)}"></label>${btn("filters","filter","Filtros avançados","Filtros")}</div>
  <div class="vgroup">${countryButtons()}</div>

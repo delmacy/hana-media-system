@@ -1586,16 +1586,11 @@ if (!adminMode && params.get("v")==="2") {
  const style=document.createElement("style");
  style.textContent=`body.hv {background:#09080d;color:#f7f5fc;overflow-x:hidden}
 .hv .stage,.hv #device,.hv #app {display:block;max-width:none;width:100%;height:auto;min-height:100svh;margin:0;padding:0;border:0;border-radius:0;overflow:visible;background:none;box-shadow:none;transform:none}
-#v2 {--in:4vw;--vio:#c4afff;margin-left:74px;padding-bottom:70px;font:14px 'HANA Inter',sans-serif;background:radial-gradient(ellipse 75% 240px at 74% 570px,var(--glow),transparent)}
+#v2 {--in:4vw;--vio:#c4afff;padding-bottom:70px;font:14px 'HANA Inter',sans-serif;background:radial-gradient(ellipse 75% 240px at 74% 570px,var(--glow),transparent)}
 #v2 button {color:inherit;cursor:pointer;font:inherit;transition:background .2s,transform .22s,color .2s}
 #v2 button:focus-visible,#v2 select:focus-visible{outline:3px solid #dbcaff;outline-offset:2px}
 #v2 button:active{transform:scale(.97)}
-#app .vnav{position:fixed;inset:0 auto 0 0;width:74px;display:flex;align-items:center;flex-direction:column;gap:12px;background:#100e17;border-right:1px solid #ffffff10;z-index:12;padding:18px 0;overflow-y:auto;scrollbar-width:none}
-#app .vnav button{width:calc(100% - 24px);padding:14px;display:flex;align-items:center;gap:17px;color:#b8b2c4;border-radius:15px}
-#app .vnav button:first-child{margin-bottom:6vh}
-#app .vnav button:last-child{margin-top:auto}
-#app .vnav:not(.exp) span{display:none}
-#v2 button:hover,#app .vnav button[aria-current],#v2 button[aria-pressed=true]{color:#d8c8ff;background:#af8afa24}
+#v2 button:hover,#v2 button[aria-pressed=true]{color:#d8c8ff;background:#af8afa24}
 #v2 .vhero{height:clamp(445px,54svh,640px);isolation:isolate;position:relative;display:flex;align-items:flex-end;padding:0 var(--in) 40px;overflow:hidden}
 #v2 .vart{z-index:-2;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:64% 42%;animation:vfade .48s ease-out;transform:translateY(var(--drift,0px))}
 #v2 .vhero:after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#09080df0,#09080d80 38%,transparent 71%),linear-gradient(0deg,#09080d 0%,transparent 45%,transparent 77%,#0a071244)}
@@ -1688,7 +1683,7 @@ if (!adminMode && params.get("v")==="2") {
 #v2 dialog{padding:16px}
 }
 @media(prefers-reduced-motion:reduce){#v2 *{animation:none!important;transition:none!important;transform:none!important}}
-#v2 [hidden]{display:none!important}#v2 .vpages [data-v=prev] svg,#v2 .vhead [data-v=left] svg{transform:none}#v2 dialog h2{padding-right:40px}#app .vnav button svg{flex-shrink:0}#v2 .vface img{display:block}:is(#v2,.wh-lead) .vactions{flex-wrap:wrap}
+#v2 [hidden]{display:none!important}#v2 .vpages [data-v=prev] svg,#v2 .vhead [data-v=left] svg{transform:none}#v2 dialog h2{padding-right:40px}#v2 .vface img{display:block}:is(#v2,.wh-lead) .vactions{flex-wrap:wrap}
 #v2 .vepisodes{margin-top:18px}#v2 .vepisodes summary{padding:10px 0;cursor:pointer}#v2 .vepisodes div{display:flex;gap:6px;flex-wrap:wrap}#v2 .vepisodes button{background:#30273f;border-radius:8px;min-width:44px;height:44px}#v2 .vepisodes button:disabled{opacity:.38;cursor:default}#v2 .vhero{touch-action:pan-y pinch-zoom}#v2 dialog{overflow:auto}
 @media(prefers-reduced-motion:no-preference){
  /* 22% travel plus half a percent of bleed on either side. */
@@ -1775,7 +1770,7 @@ if (!adminMode && params.get("v")==="2") {
   if(i==null)return '<div class="vempty">Nenhum destaque disponível.</div>';
   const t=works[i][0],title=t==="Quando Floresce"?"Quando <em>Floresce</em>":esc(t);
   return `<section class="vhero" aria-label="Destaques"><img class="vart" src="${img(i,true)}" alt="" fetchpriority="high">
-  <button type="button" class="wh-home-open" aria-label="Abrir menu lateral" aria-expanded="false" aria-haspopup="dialog">${ico("menu")}</button><div class="vbrand">dorama.<i>hana.</i></div>
+  <div class="vbrand">dorama.<i>hana.</i></div>
   <div class="vcopy" aria-live="polite"><div class="vlabel">Em destaque</div><h1>${title}</h1>${meta(i)}<p>${esc(synopsis(i)||"")}</p>${actions(i)}</div>
   ${n>1?'<div class="vpages">'+btn('prev','back','Destaque anterior')+'<span>0'+(featured+1)+' / 0'+n+'</span>'+btn('next','chevron','Próximo destaque')+'</div>':""}</section>`;
  }
@@ -1799,8 +1794,7 @@ if (!adminMode && params.get("v")==="2") {
  const filters=()=>`<div class="vbar"><div class="vgroup">${countryButtons()}</div>
  <div class="vgroup vmodes">${btn("filters","filter","Filtros avançados","Filtros"+(only||genre!=="Todos"||format!=="Todos"?" •":""))}
  ${[["rows","film","Prateleiras"],["grid","grid","Grade"],["list","list","Lista"]].map(([k,ic,l])=>btn("mode:"+k,ic,l,"",'aria-pressed="'+(layout===k)+'"')).join("")}</div></div>`;
- const nav=()=>`<nav class="vnav" aria-label="Principal">${btn("menu","menu","Abrir menu lateral","","aria-expanded=false aria-haspopup=dialog")}
- ${[["001","house","Início"],["002","grid","Catálogo"],["005","search","Buscar"],["006","library","Biblioteca"],["009","user","Perfil"]].map(([id,ic,l])=>btn("nav:"+id,ic,l,"<span>"+l+"</span>",S.route==="PG-"+id?'aria-current="page"':"")).join("")}</nav>`;
+
 
 // Only move artwork. The tile, captions and touch targets stay in place.
 const finePointer=matchMedia("(hover:hover) and (pointer:fine)");
@@ -2219,8 +2213,52 @@ function updateSideMode(d){
  d.dataset.menu=sideMode;
  for(const b of d.querySelectorAll("[data-side]"))b.setAttribute("aria-pressed",String(b.dataset.side===sideMode));
 }
+// Shared destinations and trigger. Both layouts and the Cinema drawer use navButton.
+const accountRoutes=["PG-009","PG-010","PG-011"];
 const compactMenu=matchMedia("(max-width:800px),(pointer:coarse)");
-const menuTrigger=".wh-home-open,.wh-open,.vnav [data-v=menu],#edge-handle";
+const menuTrigger=".hana-menu-toggle,#edge-handle";
+function menuButton(){
+ return '<button type="button" class="hana-menu-toggle" data-v="menu" aria-label="Abrir menu lateral" aria-expanded="false" aria-haspopup="dialog">'+ico("menu")+'</button>';
+}
+function primaryBar(layout){
+ const bar=document.createElement("nav");
+ bar.setAttribute("aria-label","Principal");
+ bar.className="vnav vnav-"+layout;
+ bar.innerHTML=[...navRoutes,accountRoutes[0]].map(navButton).join("");
+ for(const item of bar.querySelectorAll("button")){
+  item.dataset.v="nav:"+item.dataset.action.slice(-3);
+  item.title=item.getAttribute("aria-label");
+ }
+ return bar;
+}
+function desktopNavigation(){
+ const bar=primaryBar("desktop");
+ bar.insertAdjacentHTML("afterbegin",menuButton());
+ root.append(bar);
+}
+function mobileNavigation(){
+ const header=root.querySelector(".vhero,.ct-head,.ds-top .ds-line,.spatial-canvas .top");
+ if(header){
+  header.classList.add("hana-menu-slot");
+  header.insertAdjacentHTML("afterbegin",menuButton());
+ }
+ root.append(primaryBar("mobile"));
+ if(root.querySelector("#spatial-canvas"))root.insertAdjacentHTML("beforeend",'<button type="button" id="edge-handle" aria-label="Abrir menu lateral" aria-haspopup="dialog" aria-expanded="false" tabindex="-1"></button>');
+}
+function mountNavigation(){
+ root.querySelectorAll(".vnav,.hana-menu-toggle,#edge-handle").forEach(el=>el.remove());
+ root.querySelector(".hana-menu-slot")?.classList.remove("hana-menu-slot");
+ delete root.dataset.navigation;
+ if(S.route==="PG-004")return;
+ const mobile=compactMenu.matches;
+ root.dataset.navigation=mobile?"mobile":"desktop";
+ root.dataset.route=S.route;
+ root.dataset.desktop=String(!mobile);
+ if(mobile)mobileNavigation();else desktopNavigation();
+ syncMenu(!!root.querySelector("dialog.wh-home-drawer[open]"));
+ if(showMenuOnce){showMenuOnce=false;openHomeMenu(root.querySelector(".hana-menu-toggle"))}
+}
+compactMenu.addEventListener("change",mountNavigation);
 function contextLabel(){
  return ({"PG-001":"VOLTAR AO INÍCIO","PG-002":"VOLTAR AO CATÁLOGO","PG-003":"VOLTAR À OBRA","PG-005":"VOLTAR À BUSCA","PG-006":"VOLTAR À BIBLIOTECA","PG-009":"VOLTAR AO PERFIL","PG-010":"VOLTAR À ASSINATURA","PG-011":"VOLTAR AOS DISPOSITIVOS"})[S.route]||"VOLTAR";
 }
@@ -2239,7 +2277,7 @@ function sideContent(i){
 
  const links=content.querySelector(".wh-links"),account=content.querySelector(".wh-account");
  links.innerHTML=navRoutes.map(navButton).join("");
- account.innerHTML=["PG-009","PG-010","PG-011"].map(navButton).join("");
+ account.innerHTML=accountRoutes.map(navButton).join("");
  return content;
 }
 
@@ -2250,23 +2288,10 @@ dockMin=()=>0;
 updateDockMode=()=>{
  root.dataset.desktop=String(!compactMenu.matches);
 };
-compactMenu.addEventListener("change",updateDockMode);
+
 applyDockVisual=()=>{};
 renderBottomNav=()=>document.getElementById("hana-bottom-nav")?.remove();
-bindDock=()=>{
- const canvas=root.querySelector("#spatial-canvas");
- if(!canvas)return;
- bindCanvasScroll(canvas);
- root.classList.add("cinema-shell");
- updateDockMode();
- root.insertAdjacentHTML("beforeend",nav()+'<button id="edge-handle" aria-label="Abrir menu lateral" aria-haspopup="dialog" aria-expanded="false"></button>');
- if(S.route!=="PG-003")mountSideMenu(canvas);
-};
-function mountSideMenu(host){
- const header=host.querySelector(".top");
- header?.insertAdjacentHTML("afterbegin",'<button type="button" class="iconbtn wh-open" aria-label="Abrir menu lateral" aria-expanded="false" aria-haspopup="dialog">'+ico("menu")+'</button>');
- if(showMenuOnce){showMenuOnce=false;openHomeMenu(header?.querySelector(".wh-open"))}
-}
+bindDock=()=>bindCanvasScroll(root.querySelector("#spatial-canvas"));
 function syncMenu(open){
  root.dataset.dock=String(S.dock=open?2:0);
  for(const button of root.querySelectorAll(menuTrigger))button.setAttribute("aria-expanded",String(open));
@@ -2287,7 +2312,7 @@ function openHomeMenu(button){
   d.remove();
   if(!root.querySelector(".wh-home-drawer[open]")){
    syncMenu(false);
-   if(button?.isConnected)button.focus({preventScroll:true});
+   (button?.isConnected?button:root.querySelector(".hana-menu-toggle"))?.focus({preventScroll:true});
   }
  });
  d.addEventListener("click",e=>{
@@ -2348,12 +2373,6 @@ function openHomeMenu(button){
 #dock[data-menu] .wh-menu button:active{background-color:#574073}
 @media(hover:hover){#dock[data-menu] .wh-menu button:hover{background-color:#433458}}
 
-#v2 .wh-home-open{display:none}
-@media(max-width:800px),(pointer:coarse){
- #v2 .wh-home-open{display:grid;place-items:center;position:absolute;left:var(--in);top:8px;width:44px;height:44px;background:#130e20c9;border:1px solid #ffffff30;border-radius:8px}
- #v2 .vbrand{left:calc(var(--in) + 52px)}
-}
-@media(max-width:360px){#v2 .vbrand{font-size:17px;top:18px}#v2 .vbrand i{font-size:20px}}
 #app dialog.wh-home-drawer{position:fixed;inset:0 auto 0 0;margin:0;border:0;padding:0;width:min(86vw,340px);max-width:100vw;height:100dvh;max-height:100dvh;overflow-y:auto;overscroll-behavior:contain;color:#fff}
 #app dialog.wh-home-drawer::backdrop{background:#08050dbc}
 html:has(.wh-home-drawer[open]){overflow:hidden}
@@ -2365,35 +2384,72 @@ html:has(.wh-home-drawer[open]){overflow:hidden}
 #dock[data-menu] .wh-tools button[data-action="close-dock"]{margin:0}
 
 
-#app.cinema-shell .wh-open,#app.cinema-shell #edge-handle{display:none}
-#app.cinema-shell .spatial-canvas{margin-left:74px;transform:none;padding-bottom:18px}
-#app.cinema-shell .vnav{font:14px 'HANA Inter',sans-serif}
-#app.cinema-shell .vnav button:hover{background:#af8afa24;color:#d8c8ff}
-#app .vnav{overflow-y:auto;scrollbar-width:none}
-#app .vnav button{flex-shrink:0;min-height:44px}
-#app .vnav [data-v=menu],#app .wh-open,#app .wh-home-open{
- width:44px;height:44px;flex:none;padding:0;justify-content:center;align-items:center;border:1px solid #ffffff30;background:#130e20c9;border-radius:8px;color:#f7f2ff
-}
 #app #dock.wh-home-drawer .wh-menu{padding-left:max(14px,env(safe-area-inset-left));font:14px/1.4 var(--hana-font-text)}
 #app #dock.wh-home-drawer .wh-menu button{flex-shrink:0}
 #app #dock.wh-home-drawer .wh-context{align-items:flex-end}
 #app #dock.wh-home-drawer .wh-links button[aria-current=page]{background:#433459;box-shadow:inset 0 0 0 1px #cdafff75}
-@media(max-width:800px),(pointer:coarse){
- #app.cinema-shell .spatial-canvas{margin-left:0;padding-bottom:calc(78px + env(safe-area-inset-bottom))}
- #app.cinema-shell .spatial-canvas .top{padding-left:clamp(12px,4vw,26px)}
- #app.cinema-shell .wh-open{display:inline-flex}
- #app.cinema-shell #edge-handle{display:block;position:fixed;inset:0 auto 0 0;width:16px;min-width:0;height:100dvh;background:transparent;touch-action:pan-y;z-index:10;padding:0}
- #app .vnav{inset:auto 0 0;width:100%;height:auto;padding:7px 0 calc(7px + env(safe-area-inset-bottom));border-top:1px solid #ffffff16;flex-direction:row;gap:0}
- #app .vnav button,#app .vnav button:last-child{flex:1;flex-direction:column;gap:3px;margin:0;padding:6px 0;font-size:10px}
- #app .vnav [data-v=menu]{display:none}
- #app .vnav:not(.exp) span{display:block}
- #app #v2{margin-left:0}
- #app #v2 .wh-home-open{width:44px}
-}
 @media(max-height:480px){
  #app #dock[data-menu=cinema] .wh-context{min-height:90px}
  #app #dock .wh-menu{gap:10px}
  #app #dock .wh-account{padding-top:6px}
+}
+
+/* The shared shell is a sibling of page content, outside individual page themes. */
+body:has(#app[data-navigation]) .stage,body:has(#app[data-navigation]) #device{
+ width:100%;max-width:none;margin:0;padding:0;border:0;border-radius:0;overflow:visible
+}
+#app[data-navigation]{--nav-inset:max(16px,env(safe-area-inset-left));--nav-width:74px}
+#app[data-navigation] .spatial-canvas{transform:none}
+#app>.vnav{
+ position:fixed;display:flex;align-items:center;z-index:12;background:#100e17;color:#b8b2c4;
+ font:500 14px/1.2 'HANA Inter',sans-serif;scrollbar-width:none
+}
+#app>.vnav button{
+ display:flex;align-items:center;justify-content:center;flex-shrink:0;min-height:44px;min-width:0;
+ color:#b8b2c4;border-radius:12px;cursor:pointer;font:inherit
+}
+#app>.vnav button:is(:hover,[aria-current=page]){color:#d8c8ff;background:#af8afa24}
+#app[data-navigation] .hana-menu-toggle{
+ font:500 14px/1.2 'HANA Inter',sans-serif;display:grid;place-items:center;flex:0 0 44px;padding:0;margin:0;width:44px;height:44px;min-height:44px;
+ border:1px solid #ffffff30;border-radius:8px;color:#f7f2ff;background:#130e20e6;box-shadow:none
+}
+#app[data-navigation] :is(.vnav,.hana-menu-toggle) svg{width:22px;height:22px;flex:none}
+#app[data-navigation] :is(.vnav button,.hana-menu-toggle):focus-visible{outline:2px solid #dbcaff;outline-offset:-2px}
+#app #dock.wh-home-drawer{font:14px/1.4 'HANA Inter',sans-serif;letter-spacing:normal;text-align:left}
+#app #dock .wh-context strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+/* Desktop rail. The layout switch lives in navigation.js. */
+#app[data-navigation=desktop]>:is(#v2,.spatial-canvas){margin-left:var(--nav-width)}
+#app>.vnav-desktop{
+ inset:0 auto 0 0;width:var(--nav-width);flex-direction:column;gap:12px;padding:18px 0;
+ border-right:1px solid #ffffff10;overflow-y:auto
+}
+#app>.vnav-desktop button{width:48px;height:48px;padding:0}
+#app>.vnav-desktop button.hana-menu-toggle{margin-bottom:6vh}
+#app>.vnav-desktop button:last-child{margin-top:auto}
+#app>.vnav-desktop span{display:none}
+/* Mobile and touch landscape. No desktop rail is mounted in this layout. */
+#app[data-navigation=mobile]>:is(#v2,.spatial-canvas){margin-left:0;padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+#app>.vnav-mobile{
+ inset:auto 0 0;flex-direction:row;gap:0;padding:7px env(safe-area-inset-right) calc(7px + env(safe-area-inset-bottom)) env(safe-area-inset-left);
+ border-top:1px solid #ffffff16
+}
+#app>.vnav-mobile button{flex:1;flex-direction:column;gap:3px;margin:0;padding:6px 0;font-size:10px}
+#app[data-navigation=mobile] #edge-handle{
+ display:block;position:fixed;inset:0 auto 0 0;width:14px;min-width:0;height:100dvh;background:transparent;touch-action:pan-y;z-index:10;padding:0
+}
+#app[data-navigation=mobile] .hana-menu-slot:not(.vhero){
+ display:flex;align-items:center;min-height:60px;padding-block:8px;padding-left:var(--nav-inset);gap:8px
+}
+#app[data-navigation=mobile] #v2 .ds-top{padding-top:0;padding-left:0}
+#app[data-navigation=mobile] #v2 .ds-top form{margin-left:var(--nav-inset)}
+#app[data-navigation=mobile] #v2 .ds-top .hana-menu-slot{margin:0}
+#app[data-navigation=mobile] #v2 .ct-head.hana-menu-slot{padding-left:var(--nav-inset);padding-block:8px}
+#app[data-navigation=mobile] .spatial-canvas .top.hana-menu-slot{padding-left:var(--nav-inset);padding-block:8px;min-height:60px}
+#app[data-navigation=mobile] .vhero .hana-menu-toggle{position:absolute;top:8px;left:var(--nav-inset)}
+#app[data-navigation=mobile] #v2 .vbrand{left:calc(var(--nav-inset) + 52px)}
+@media(max-width:360px){
+ #app #v2 .vbrand{font-size:17px;top:18px}
+ #app #v2 .vbrand i{font-size:20px}
 }`;
  document.head.append(skinMenu);
  root.addEventListener("click",e=>{
@@ -2520,7 +2576,6 @@ function mountWorkPage(){
  const mast=root.querySelector(".work-mast"),body=root.querySelector("#viewer-content"),i=S.work;
  if(!mast||!body)return;
  mountWorkNavigation(body);
- mountSideMenu(mast);
  const canvas=mast.parentElement;
  canvas.dataset.ficha=workMode;
  if(workLab)mast.insertAdjacentHTML("beforebegin",workComparison());
@@ -2622,8 +2677,8 @@ function catalogResults(){
 }
 function paintCatalog(){
  root.className="app";document.querySelector("#hana-bottom-nav")?.remove();
- root.innerHTML=`<div id="v2" class="ct-page">${nav()}
- <header class="ct-head"><button class="wh-home-open" aria-label="Abrir menu lateral" aria-haspopup="dialog" aria-expanded="false">${ico("menu")}</button><h1>Catálogo</h1>
+ root.innerHTML=`<div id="v2" class="ct-page">
+ <header class="ct-head"><h1>Catálogo</h1>
  <select aria-label="Modelo do catálogo" id="ct-mode">${catModes.map(([k,l])=>'<option value="'+k+'" '+(catView===k?'selected':'')+'>'+l+'</option>').join("")}</select></header>
  <div class="ct-tools"><div class="ct-search"><label>${ico("search")}<input type="search" placeholder="Buscar por título" aria-label="Buscar por título" value="${esc(catQuery)}"></label>${btn("filters","filter","Filtros avançados","Filtros")}</div>
  <div class="vgroup">${countryButtons()}</div>
@@ -2638,7 +2693,6 @@ if(catalogLab){
 #v2 .ct-head,#v2 .ct-search,#v2 .ct-meta,#v2 .ct-search label,#v2 .ct-search button{display:flex;align-items:center;gap:9px}
 #v2 .ct-head{position:sticky;top:0;z-index:9;padding:10px var(--in);background:#100d18f7;border-bottom:1px solid var(--edge)}
 #v2 .ct-head h1{margin:0;font:700 clamp(20px,5.6vw,30px)/1.15 'HANA Montserrat',sans-serif;letter-spacing:-1px}
-#v2 .ct-head .wh-home-open{position:static;width:44px;height:44px;flex:none}
 #v2 .ct-head select,#v2 .ct-meta select{color-scheme:dark;min-width:0;min-height:44px;padding:0 8px;margin-left:auto;font:600 13px 'HANA Inter',sans-serif;color:#e7d9ff;background:#2c233d;border:1px solid #b89cfa44;border-radius:8px}
 #v2 .ct-tools{margin:16px var(--in) 12px}
 #v2 .ct-search label,#v2 .ct-search button{margin:0;padding:0 12px;border:1px solid var(--edge);background:var(--card);border-radius:10px;min-height:46px;color:var(--mist)}
@@ -2808,8 +2862,8 @@ const searchDiscovery=(()=>{
  function mount(){
   root.className="app";document.querySelector("#hana-bottom-nav")?.remove();
   const options=xs=>xs.map(x=>'<option>'+esc(x)+'</option>').join("");
-  root.innerHTML='<div id="v2" class="ds-page">'+nav()+
-   '<div class="ds-top"><div class="ds-line"><button class="wh-home-open" aria-label="Abrir menu lateral">'+ico("menu")+'</button><h1>Buscar</h1><select id="ds-mode" aria-label="Modelo de pesquisa">'+Object.entries(modes).map(([k,l])=>'<option value="'+k+'">'+l+'</option>').join("")+'</select></div>'+
+  root.innerHTML='<div id="v2" class="ds-page">'+
+   '<div class="ds-top"><div class="ds-line"><h1>Buscar</h1><select id="ds-mode" aria-label="Modelo de pesquisa">'+Object.entries(modes).map(([k,l])=>'<option value="'+k+'">'+l+'</option>').join("")+'</select></div>'+
    '<form role="search"><button aria-label="Pesquisar">'+ico("search")+'</button><input type="search" maxlength="90" enterkeyhint="search" autocomplete="off" aria-label="Título, artista, gênero ou país" placeholder="Título, artista, gênero ou país"></form></div>'+
    '<div class="ds-options"><select id="ds-region" aria-label="País"><option value="">País</option>'+options(unique(list().map(i=>works[i][1])))+'</select><select id="ds-genre" aria-label="Gênero"><option value="">Gênero</option>'+options(unique(list().map(i=>works[i][2])))+'</select><button id="ds-ready" data-ds="ready" aria-pressed="false">Disponíveis</button></div>'+
    '<span role="status" class="ds-status"></span><div class="ds-out"></div><dialog aria-labelledby="vtitle"></dialog></div>';
@@ -2859,7 +2913,6 @@ if(discoveryPreview){
 #v2 .ds-line b{margin-right:auto;color:#d5cde4}
 #v2 .ds-top .ds-line{margin:0 0 7px}
 #v2 .ds-top h1{margin:0 auto 0 0;letter-spacing:-.9px;font:700 clamp(20px,5vw,27px) 'HANA Montserrat',sans-serif}
-#v2 .ds-top .wh-home-open{position:static;width:40px;height:44px;flex:none}
 #v2 .ds-top select,#v2 .ds-options>*{min-width:0;min-height:44px;border:1px solid var(--line);border-radius:9px;padding:0 7px;background:#221c2d;color:#ebe4f9;font:600 12px 'HANA Inter',sans-serif}
 #v2 .ds-top select{max-width:56%;color:var(--tone);background:#2b223b}
 #v2 .ds-top form{background:#ffffff0d;border:1px solid #ffffff29;border-radius:13px;gap:0}
@@ -2910,7 +2963,8 @@ if(discoveryPreview){
 @media(max-height:480px){#v2.ds-page .ds-top{position:static}}`;
  document.head.append(theme);
 }
- function paint(){
+ function paint(){paintPage();mountNavigation()}
+ function paintPage(){
   if(inSearch()){searchDiscovery.mount();return}
   if(inCatalog()){paintCatalog();return}
   const old=[...root.querySelectorAll('.vtrack')].map(el=>el.scrollLeft);
@@ -2923,7 +2977,7 @@ if(discoveryPreview){
   const groups={resume:row("Continuar assistindo",resume,"wide"),latest:row("Novidades",latest),popular:popular.length>2?row("Top "+popular.length+" em destaque",popular,"rank"):""};
   const discovery=layout==="rows"?homeOrder().map(k=>groups[k]).join("")+row("Em breve",ids.filter(i=>!availableEpisode(i))):groups.resume+row("Explorar · "+ids.length,ids,layout);
   root.className="app";document.querySelector('#hana-bottom-nav')?.remove();
-  root.innerHTML=`<div id="v2" style="--glow:${["#42214388","#12385288","#49334288","#41366088"][featured]}">${nav()}${labCards?switcher():""}${slide(slides[featured],slides.length)}${filters()}${discovery}
+  root.innerHTML=`<div id="v2" style="--glow:${["#42214388","#12385288","#49334288","#41366088"][featured]}">${labCards?switcher():""}${slide(slides[featured],slides.length)}${filters()}${discovery}
    ${!ids.length?'<div class="vempty">Nenhuma obra com estes filtros. '+btn("reset","","Limpar filtros","Limpar filtros")+'</div>':""}
    <dialog aria-labelledby="vtitle"></dialog></div>`;
   queueArtwork();
@@ -3372,13 +3426,13 @@ if(playerLab){
 .pl-lab #video-surface :is(video,.video-art,.video-overlay){-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}`;
  document.head.append(theme);
 }
- render=()=>{syncMenu(false);stopReview();if(playerLab&&S.route!=='PG-004')restoreEpisode();document.body.classList.toggle('pl-lab',playerLab&&S.route==='PG-004');if(panel)closeCard(false);const active=S.route==="PG-001"||inCatalog()||inSearch();document.body.classList.toggle("hv",active);if(active){paint();restoreSheet()}else{
-   original();if(playerLab&&S.route==='PG-004')mountPlayerLab();if(S.route==="PG-003")mountWorkPage();queueArtwork();
+ render=()=>{syncMenu(false);delete root.dataset.navigation;delete root.dataset.route;stopReview();if(playerLab&&S.route!=='PG-004')restoreEpisode();document.body.classList.toggle('pl-lab',playerLab&&S.route==='PG-004');if(panel)closeCard(false);const active=S.route==="PG-001"||inCatalog()||inSearch();document.body.classList.toggle("hv",active);if(active){paint();restoreSheet()}else{
+   original();if(playerLab&&S.route==='PG-004')mountPlayerLab();if(S.route==="PG-003")mountWorkPage();mountNavigation();queueArtwork();
    if(resumeSheet&&S.route==="PG-003")root.querySelector(".work-mast")?.classList.add("lc-return");
    else if(resumeSheet&&S.route!=="PG-004")resumeSheet=null;
   }};
  root.addEventListener("click",e=>{
-  const b=e.target.closest("#v2 [data-v],.vnav [data-v]");if(!b)return;
+  const b=e.target.closest("#v2 [data-v]");if(!b)return;
   const [k,v,ep]=b.dataset.v.split(":"),i=Number(v),d=root.querySelector("dialog");
   if(k==="nav"){if(S.route==="PG-"+v)window.scrollTo(0,0);else navigate("PG-"+v);return}
   if(k==="ep"){
