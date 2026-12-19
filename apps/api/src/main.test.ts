@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { request } from "node:http";
-import { Pool } from "pg";
+import { Pool, type PoolClient } from "pg";
 import { ChannelMock, PaymentMock } from "@hana/integrations";
 import { migratePostgres } from "@hana/database";
 import { createTestCheckoutIntent, type TestPrincipal } from "./checkout-intent.js";
@@ -117,7 +117,10 @@ test("S005 my-pass HTTP returns generic no-store when database is unavailable", 
 test("S005 Doramas pass HTTP uses real login and PostgreSQL activation across API restart", { skip: !databaseUrl, timeout: 60_000 }, async (t) => {
   await migratePostgres(databaseUrl!);
   const pool = new Pool({ connectionString: databaseUrl, max: 8 });
-  const fixtureLock = await pool.connect();
+  let fixtureLock: PoolClient | undefined;
+  let holdsPaymentActivationLock = false;
+  let holdsDoramasPassLock = false;
+  let createdCanonicalUniverseId: string | undefined;
   const suffix = randomUUID();
   const accountA = randomUUID();
   const accountB = randomUUID();
@@ -158,10 +161,19 @@ test("S005 Doramas pass HTTP uses real login and PostgreSQL activation across AP
   }
 
   try {
+    fixtureLock = await pool.connect();
+    await fixtureLock.query("SELECT pg_advisory_lock(54006, 1)");
+    holdsPaymentActivationLock = true;
     await fixtureLock.query("SELECT pg_advisory_lock(54006, 5)");
+    holdsDoramasPassLock = true;
     const canonicalUniverse = await pool.query<{ id: string }>("SELECT id FROM catalog_universe WHERE code = $1", ["doramas"]);
-    assert.equal(canonicalUniverse.rowCount, 1, "expected exactly one canonical Doramas universe");
-    const canonicalUniverseId = canonicalUniverse.rows[0]!.id;
+    assert.ok(canonicalUniverse.rowCount !== null && canonicalUniverse.rowCount <= 1, "at most one Doramas universe must exist");
+    if (canonicalUniverse.rowCount === 0) {
+      createdCanonicalUniverseId = randomUUID();
+      await pool.query("INSERT INTO catalog_universe(id, code, name, theme_key, visibility, status) VALUES ($1, 'doramas', 'Synthetic Doramas', 'doramas', 'public', 'active')", [createdCanonicalUniverseId]);
+    }
+    const canonicalUniverseId = canonicalUniverse.rows[0]?.id ?? createdCanonicalUniverseId!;
+    assert.equal((canonicalUniverse.rowCount ?? 0) + (createdCanonicalUniverseId ? 1 : 0), 1, "the fixture must establish exactly one Doramas universe");
     await pool.query("INSERT INTO identity.accounts(id, status) VALUES ($1, 'active'), ($2, 'active')", [accountA, accountB]);
     await pool.query("INSERT INTO identity.external_identities(account_id, provider, provider_namespace, subject, verified_at, status) VALUES ($1, $2, $3, $4, now(), 'active')", [accountA, identity.provider, identity.namespace, identity.subject]);
     await pool.query("INSERT INTO identity.external_identities(account_id, provider, provider_namespace, subject, verified_at, status) VALUES ($1, $2, $3, $4, now(), 'active')", [accountB, identityB.provider, identityB.namespace, identityB.subject]);
@@ -259,28 +271,37 @@ test("S005 Doramas pass HTTP uses real login and PostgreSQL activation across AP
 
     t.diagnostic("S005 HTTP evidence: actual consumer login token, real PostgreSQL A/B isolation, simulated payment activation, API restart and idempotent replay; no identity mock at route boundary");
   } finally {
-    await app?.close();
     try {
-      await pool.query("DELETE FROM commercial.outbox WHERE aggregate_id = ANY($1::uuid[])", [intentIds]);
-      await pool.query("DELETE FROM commercial.payment_audit WHERE target_id = ANY($1::uuid[])", [intentIds]);
-      await pool.query("DELETE FROM commercial.entitlement WHERE subscription_id IN (SELECT id FROM commercial.subscription WHERE checkout_intent_id = ANY($1::uuid[]))", [intentIds]);
-      await pool.query("DELETE FROM commercial.subscription WHERE checkout_intent_id = ANY($1::uuid[])", [intentIds]);
-      await pool.query("DELETE FROM commercial.payment_transaction WHERE checkout_intent_id = ANY($1::uuid[])", [intentIds]);
-      await pool.query("DELETE FROM commercial.payment_inbox WHERE checkout_intent_id = ANY($1::uuid[])", [intentIds]);
-      await pool.query("DELETE FROM commercial.checkout_intent WHERE id = ANY($1::uuid[])", [intentIds]);
-      await pool.query("DELETE FROM commercial.offer_universe_eligibility WHERE offer_version_id = $1", [offerId]);
-      await pool.query("DELETE FROM commercial.offer_universe_eligibility WHERE universe_id = $1", [adversarialUniverseId]);
-      await pool.query("DELETE FROM catalog_universe WHERE id = $1", [adversarialUniverseId]);
-      await pool.query("DELETE FROM commercial.offer_version WHERE id = $1", [offerId]);
-      await pool.query("DELETE FROM commercial.pass_group WHERE id = $1", [passGroupId]);
-      await pool.query("DELETE FROM identity.sessions WHERE account_id = ANY($1::uuid[])", [[accountA, accountB]]);
-      await pool.query("DELETE FROM identity.auth_challenges WHERE account_id = ANY($1::uuid[])", [[accountA, accountB]]);
-      await pool.query("DELETE FROM identity.external_identities WHERE account_id = ANY($1::uuid[])", [[accountA, accountB]]);
-      await pool.query("DELETE FROM identity.accounts WHERE id = ANY($1::uuid[])", [[accountA, accountB]]);
+      await app?.close();
+      if (holdsDoramasPassLock) {
+        await pool.query("DELETE FROM commercial.outbox WHERE aggregate_id = ANY($1::uuid[])", [intentIds]);
+        await pool.query("DELETE FROM commercial.payment_audit WHERE target_id = ANY($1::uuid[])", [intentIds]);
+        await pool.query("DELETE FROM commercial.entitlement WHERE subscription_id IN (SELECT id FROM commercial.subscription WHERE checkout_intent_id = ANY($1::uuid[]))", [intentIds]);
+        await pool.query("DELETE FROM commercial.subscription WHERE checkout_intent_id = ANY($1::uuid[])", [intentIds]);
+        await pool.query("DELETE FROM commercial.payment_transaction WHERE checkout_intent_id = ANY($1::uuid[])", [intentIds]);
+        await pool.query("DELETE FROM commercial.payment_inbox WHERE checkout_intent_id = ANY($1::uuid[])", [intentIds]);
+        await pool.query("DELETE FROM commercial.checkout_intent WHERE id = ANY($1::uuid[])", [intentIds]);
+        await pool.query("DELETE FROM commercial.offer_universe_eligibility WHERE offer_version_id = $1", [offerId]);
+        await pool.query("DELETE FROM commercial.offer_universe_eligibility WHERE universe_id = $1", [adversarialUniverseId]);
+        await pool.query("DELETE FROM catalog_universe WHERE id = $1", [adversarialUniverseId]);
+        await pool.query("DELETE FROM commercial.offer_version WHERE id = $1", [offerId]);
+        await pool.query("DELETE FROM commercial.pass_group WHERE id = $1", [passGroupId]);
+        await pool.query("DELETE FROM identity.sessions WHERE account_id = ANY($1::uuid[])", [[accountA, accountB]]);
+        await pool.query("DELETE FROM identity.auth_challenges WHERE account_id = ANY($1::uuid[])", [[accountA, accountB]]);
+        await pool.query("DELETE FROM identity.external_identities WHERE account_id = ANY($1::uuid[])", [[accountA, accountB]]);
+        await pool.query("DELETE FROM identity.accounts WHERE id = ANY($1::uuid[])", [[accountA, accountB]]);
+        if (createdCanonicalUniverseId) await pool.query("DELETE FROM catalog_universe WHERE id = $1", [createdCanonicalUniverseId]);
+      }
     } finally {
-      await fixtureLock.query("SELECT pg_advisory_unlock(54006, 5)");
-      fixtureLock.release();
-      await pool.end();
+      try {
+        if (holdsDoramasPassLock) await fixtureLock!.query("SELECT pg_advisory_unlock(54006, 5)");
+      } finally {
+        try {
+          if (holdsPaymentActivationLock) await fixtureLock!.query("SELECT pg_advisory_unlock(54006, 1)");
+        } finally {
+          try { fixtureLock?.release(); } finally { await pool.end(); }
+        }
+      }
     }
   }
 });

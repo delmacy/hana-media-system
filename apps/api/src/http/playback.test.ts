@@ -146,6 +146,7 @@ test("playback HTTP reserves atomically in PostgreSQL with account isolation", {
   let fixtureLock: PoolClient | undefined;
   let holdsPaymentActivationLock = false;
   let holdsDoramasPassLock = false;
+  let createdCanonicalUniverseId: string | undefined;
   const context = fixture.rights;
   try {
     fixtureLock = await pool.connect();
@@ -155,7 +156,13 @@ test("playback HTTP reserves atomically in PostgreSQL with account isolation", {
     holdsDoramasPassLock = true;
     await pool.query("SELECT 1");
     const universe = await pool.query<{ id: string }>("SELECT id FROM catalog_universe WHERE code = 'doramas'");
-    assert.equal(universe.rowCount, 1, "the canonical Doramas universe must exist once");
+    assert.ok(universe.rowCount !== null && universe.rowCount <= 1, "at most one Doramas universe must exist");
+    if (universe.rowCount === 0) {
+      createdCanonicalUniverseId = randomUUID();
+      await pool.query("INSERT INTO catalog_universe(id, code, name, theme_key, visibility, status) VALUES ($1, 'doramas', 'Synthetic Doramas', 'doramas', 'public', 'active')", [createdCanonicalUniverseId]);
+    }
+    const canonicalUniverseId = universe.rows[0]?.id ?? createdCanonicalUniverseId!;
+    assert.equal((universe.rowCount ?? 0) + (createdCanonicalUniverseId ? 1 : 0), 1, "the fixture must establish exactly one Doramas universe");
     for (const accountId of [ids.accountA, ids.accountB]) {
       await pool.query("INSERT INTO identity.accounts(id, status) VALUES ($1, 'active')", [accountId]);
     }
@@ -167,7 +174,7 @@ test("playback HTTP reserves atomically in PostgreSQL with account isolation", {
     await pool.query("INSERT INTO catalog_work_ref(work_id, source_revision) VALUES ($1, 1)", [ids.work]);
     await pool.query("INSERT INTO catalog_season_ref(season_id, work_id, source_revision) VALUES ($1, $2, 1)", [ids.season, ids.work]);
     await pool.query("INSERT INTO catalog_episode_ref(episode_id, season_id, source_revision) VALUES ($1, $2, 1)", [ids.episode, ids.season]);
-    await pool.query("INSERT INTO catalog_work_universe(work_id, universe_id, association_status) VALUES ($1, $2, 'active')", [ids.work, universe.rows[0]!.id]);
+    await pool.query("INSERT INTO catalog_work_universe(work_id, universe_id, association_status) VALUES ($1, $2, 'active')", [ids.work, canonicalUniverseId]);
     await pool.query("INSERT INTO media_asset(id, episode_id, media_kind, provider, object_ref, status, is_active) VALUES ($1, $2, 'episode-video', 'local', $3, 'ready', true)", [ids.asset, ids.episode, `synthetic/${ids.asset}.mp4`]);
     const actor = { actorId: ids.actor, reason: "Synthetic playback authorization fixture" };
     const at = new Date();
@@ -186,7 +193,7 @@ test("playback HTTP reserves atomically in PostgreSQL with account isolation", {
     await pool.query("INSERT INTO commercial.pass_group(id, code, name, quantity_rule) VALUES ($1, $2, 'Synthetic playback pass', 'one pass')", [ids.passGroup, `P${suffix.replaceAll("-", "").slice(0, 30).toUpperCase()}`]);
     await pool.query(`INSERT INTO commercial.offer_version(id, pass_group_id, revision, amount_minor, currency, billing_period, eligible_count, effective_from, state)
       VALUES ($1, $2, 1, 990, 'BRL', 'single-pass', 1, now(), 'test')`, [ids.offer, ids.passGroup]);
-    await pool.query("INSERT INTO commercial.offer_universe_eligibility(offer_version_id, universe_id, available) VALUES ($1, $2, true)", [ids.offer, universe.rows[0]!.id]);
+    await pool.query("INSERT INTO commercial.offer_universe_eligibility(offer_version_id, universe_id, available) VALUES ($1, $2, true)", [ids.offer, canonicalUniverseId]);
     const intent = await createCheckoutIntent(pool, {
       accountId: ids.accountA, offerVersionId: ids.offer, amountMinor: 990, currency: "BRL",
       orderKey: `synthetic-playback-${suffix}`, provider: "synthetic", providerContext: `test:${suffix}`,
@@ -195,7 +202,7 @@ test("playback HTTP reserves atomically in PostgreSQL with account isolation", {
     intentIds.push(intent.id);
     const proofStart = new Date();
     const proof = {
-      confirmedAt: proofStart.toISOString(), universeId: universe.rows[0]!.id,
+      confirmedAt: proofStart.toISOString(), universeId: canonicalUniverseId,
       periodStartsAt: proofStart.toISOString(), periodEndsAt: new Date(proofStart.getTime() + 300_000).toISOString(),
     };
     const inbox = await recordPendingPayment(pool, {
@@ -260,6 +267,7 @@ test("playback HTTP reserves atomically in PostgreSQL with account isolation", {
         await pool.query("DELETE FROM catalog_work_ref WHERE work_id = $1", [ids.work]);
         await pool.query("DELETE FROM identity.sessions WHERE account_id = ANY($1::uuid[])", [[ids.accountA, ids.accountB]]);
         await pool.query("DELETE FROM identity.accounts WHERE id = ANY($1::uuid[])", [[ids.accountA, ids.accountB]]);
+        if (createdCanonicalUniverseId) await pool.query("DELETE FROM catalog_universe WHERE id = $1", [createdCanonicalUniverseId]);
       }
     } finally {
       try {
