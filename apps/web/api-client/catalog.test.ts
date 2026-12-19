@@ -89,6 +89,52 @@ test("non-2xx responses become safe errors without reading response details", as
   assert.ok(!error.message.includes("secret query"));
 });
 
+test("valid API error envelopes preserve only the typed safe fields", async () => {
+  const error = await searchCatalog({
+    baseUrl: "https://catalog.example", context, q: "orbit",
+    fetcher: async () => jsonResponse({
+      code: "INVALID_QUERY", message: "Search query is invalid", correlationId: "request-42",
+      fieldErrors: { q: ["Enter a valid query"] }, internal: "must be ignored"
+    }, 400)
+  }).then(() => undefined, rejected => rejected);
+  assert.ok(error instanceof CatalogApiError);
+  assert.equal(error.status, 400);
+  assert.equal(error.kind, "http");
+  assert.equal(error.code, "INVALID_QUERY");
+  assert.equal(error.message, "Search query is invalid");
+  assert.equal(error.correlationId, "request-42");
+  assert.deepEqual(error.fieldErrors, { q: ["Enter a valid query"] });
+});
+
+test("malformed API error envelopes fall back without exposing their contents", async () => {
+  const bodies = [
+    { code: "INVALID", message: "Sensitive upstream text", correlationId: "request-43", fieldErrors: { q: ["safe", 7] } },
+    { code: "INVALID", message: "Sensitive upstream text", correlationId: " " },
+    { code: "INVALID", message: "Sensitive upstream text", correlationId: "request-44", fieldErrors: "invalid" }
+  ];
+  for (const body of bodies) {
+    const error = await searchCatalog({
+      baseUrl: "https://catalog.example", context, q: "private query",
+      fetcher: async () => jsonResponse(body, 422)
+    }).then(() => undefined, rejected => rejected);
+    assert.ok(error instanceof CatalogApiError);
+    assert.equal(error.status, 422);
+    assert.equal(error.message, "Catalog request failed");
+    assert.equal(error.code, undefined);
+    assert.equal(error.correlationId, undefined);
+    assert.equal(error.fieldErrors, undefined);
+    assert.ok(!error.message.includes("Sensitive upstream text"));
+    assert.ok(!error.message.includes("private query"));
+  }
+  const unreadable = await searchCatalog({
+    baseUrl: "https://catalog.example", context, q: "orbit",
+    fetcher: async () => new Response("secret body", { status: 500 })
+  }).then(() => undefined, rejected => rejected);
+  assert.ok(unreadable instanceof CatalogApiError);
+  assert.equal(unreadable.message, "Catalog request failed");
+  assert.equal(unreadable.code, undefined);
+});
+
 test("malformed JSON and malformed contract shapes become safe errors", async () => {
   await assert.rejects(
     getCatalogWork({ baseUrl: "https://catalog.example", context, id: "work-1", fetcher: async () => new Response("not-json") }),

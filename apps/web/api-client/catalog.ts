@@ -33,17 +33,36 @@ export type CatalogWorkDetail = CatalogWorkSummary & Readonly<{
   seasons: readonly CatalogSeason[];
 }>;
 
+export type CatalogApiFieldErrors = Readonly<Record<string, readonly string[]>>;
+
 export class CatalogApiError extends Error {
   readonly status: number | undefined;
   readonly kind: "http" | "network" | "malformed-response";
+  readonly code: string | undefined;
+  readonly correlationId: string | undefined;
+  readonly fieldErrors: CatalogApiFieldErrors | undefined;
 
-  constructor(kind: "http" | "network" | "malformed-response", status?: number) {
-    super(kind === "http" || kind === "network" ? "Catalog request failed" : "Catalog response was invalid");
+  constructor(
+    kind: "http" | "network" | "malformed-response",
+    status?: number,
+    envelope?: CatalogApiErrorEnvelope
+  ) {
+    super(envelope?.message ?? (kind === "http" || kind === "network" ? "Catalog request failed" : "Catalog response was invalid"));
     this.name = "CatalogApiError";
     this.kind = kind;
     this.status = status;
+    this.code = envelope?.code;
+    this.correlationId = envelope?.correlationId;
+    this.fieldErrors = envelope?.fieldErrors;
   }
 }
+
+type CatalogApiErrorEnvelope = Readonly<{
+  code: string;
+  message: string;
+  correlationId: string;
+  fieldErrors?: CatalogApiFieldErrors;
+}>;
 
 type RequestOptions = Readonly<{
   baseUrl: string;
@@ -136,12 +155,35 @@ async function requestJson(url: URL, options: RequestOptions): Promise<unknown> 
     }
     throw new CatalogApiError("network");
   }
-  if (!response.ok) throw new CatalogApiError("http", response.status);
+  if (!response.ok) {
+    const errorPayload = await response.json().catch(() => undefined) as unknown;
+    const envelope = parseApiErrorEnvelope(errorPayload);
+    throw new CatalogApiError("http", response.status, envelope);
+  }
   try {
     return await response.json() as unknown;
   } catch {
     throw new CatalogApiError("malformed-response", response.status);
   }
+}
+
+function parseApiErrorEnvelope(value: unknown): CatalogApiErrorEnvelope | undefined {
+  if (!isRecord(value) || !isNonEmptyString(value.code) || !isNonEmptyString(value.message) || !isNonEmptyString(value.correlationId)) {
+    return undefined;
+  }
+  let fieldErrors: CatalogApiFieldErrors | undefined;
+  if (value.fieldErrors !== undefined) {
+    if (!isRecord(value.fieldErrors)) return undefined;
+    const entries = Object.entries(value.fieldErrors);
+    if (!entries.every(([, messages]) => Array.isArray(messages) && messages.every(isString))) return undefined;
+    fieldErrors = Object.fromEntries(entries.map(([field, messages]) => [field, [...messages as string[]]]));
+  }
+  return {
+    code: value.code,
+    message: value.message,
+    correlationId: value.correlationId,
+    ...(fieldErrors === undefined ? {} : { fieldErrors })
+  };
 }
 
 function parseSearchResult(value: unknown): CatalogSearchResult {
@@ -182,6 +224,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isString(value: unknown): value is string {
   return typeof value === "string";
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return isString(value) && value.trim().length > 0;
 }
 
 function isNullableString(value: unknown): value is string | null {
