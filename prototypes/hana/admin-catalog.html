@@ -1699,27 +1699,40 @@ if (!adminMode && params.get("v")==="2") {
   width:145%;max-width:none;left:-22.5%;right:auto;transform:translateX(calc(var(--travel,0%) / 1.45))
  }
 }
-@property --hana-pointer-pan{syntax:"<percentage>";inherits:true;initial-value:0%}
+/* The hover layer settles independently, so scrolling never waits for its return. */
+@property --hana-hover-x{syntax:"<percentage>";inherits:true;initial-value:0%}
+@property --hana-hover-y{syntax:"<percentage>";inherits:true;initial-value:0%}
 @media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
- /* Limit travel to the extra image area. Never move the button or its text. */
- #v2 .vface,.hana-card .hc-media,#v2 .ds-genres button{
-  --pan:clamp(-15.2%,calc((var(--travel,0%) + var(--hana-pointer-pan,0%)) / 1.45),15.2%)
+ #v2 .vface,#v2 .ds-genres button,#v2 .ds-cover button,.hana-card .hc-media,#v2 .vhero,#app .work-mast{
+  --hana-hover-x:0%;--hana-hover-y:0%;
+  --pan-x:calc(var(--hana-base-x,0%) + var(--hana-hover-x) * .055);
+  --pan-y:calc(var(--hana-base-y,0%) + var(--hana-hover-y) * .055);
+  transition:--hana-hover-x .85s cubic-bezier(.22,.65,.3,1),--hana-hover-y .85s cubic-bezier(.22,.65,.3,1)
  }
+ #app [data-art-hover][data-art-hover]{transition-duration:.12s}
  #v2 :is(.vgrid,.vlist) .vface>img,
  .hana-card:not(.shelf *):not([data-ficha=episodes] .hc-episode-grid *) .hc-media>:is(.poster-scene,.admin-thumb-overlay),
  #v2 .ds-genres button img{
-  height:145%;max-height:none;top:-22.5%;bottom:auto;transform:translateY(var(--pan))
+  height:145%;max-height:none;top:-22.5%;bottom:auto;
+  transform:translate(calc(var(--pan-x) / 1.12),calc(var(--pan-y) / 1.45))
+ }
+ #v2 .vgrid .vface>img,#v2 .ds-genres button img,
+ .hana-card:not(.shelf *):not([data-ficha=episodes] .hc-episode-grid *) .hc-media>:is(.poster-scene,.admin-thumb-overlay){
+  width:112%;max-width:none;left:-6%;right:auto
+ }
+ /* Keep the thumbnail boundary fixed beside the title in narrow list rows. */
+ #v2 .vlist .vface>img{
+  transform:translateY(calc(var(--pan-y) / 1.45));
+  object-position:calc(50% - var(--hana-hover-x) * .2) center!important
  }
  #v2 .vtrack:not(.vgrid,.vlist) .vface>img,
  :is(.shelf,[data-ficha=episodes] .hc-episode-grid) .hana-card .hc-media>:is(.poster-scene,.admin-thumb-overlay){
-  width:145%;max-width:none;left:-22.5%;right:auto;transform:translateX(var(--pan))
+  width:145%;max-width:none;left:-22.5%;right:auto;height:132%;max-height:none;top:-16%;bottom:auto;
+  transform:translate(calc(var(--pan-x) / 1.45),calc(var(--pan-y) / 1.32))
  }
  #v2 .vart,#v2 .ds-cover button img,#app .work-mast .hero-illustration .wh-still{
   position:absolute;inset:-12% auto auto -4%;width:108%;height:124%;max-height:none;max-width:none;
-  transform:translate(calc(var(--hana-pointer-pan,0%) * .36),calc(var(--travel,0%) * .42))
- }
- #v2 .vface,#v2 .ds-genres button,#v2 .ds-cover button,.hana-card .hc-media,#v2 .vhero,#app .work-mast{
-  transition:--hana-pointer-pan .13s ease-out
+  transform:translate(calc(var(--hana-hover-x) * .032),calc(var(--hana-base-y,0%) * .4 + var(--hana-hover-y) * .032))
  }
 }`;
  document.head.append(style);
@@ -1796,7 +1809,9 @@ const rails=".vtrack:not(.vlist,.vgrid),.shelf,[data-ficha=episodes] .hc-episode
 let pointed=null,mouseFrame=0,mouseX=0,mouseY=0;
 function leaveArt(){
  if(pointed){
-  pointed.style.removeProperty("--hana-pointer-pan");
+  pointed.removeAttribute("data-art-hover");
+  pointed.style.removeProperty("--hana-hover-x");
+  pointed.style.removeProperty("--hana-hover-y");
   pointed=null;
  }
 }
@@ -1811,12 +1826,18 @@ root.addEventListener("pointermove",e=>{
   mouseFrame=0;
   if(!pointed||!pointed.isConnected)return;
   const r=pointed.getBoundingClientRect();
-  const x=pointed.closest(rails)||pointed.matches(".vhero,.work-mast,.ds-cover button");
-  const t=x?(mouseX-r.left)/r.width:(mouseY-r.top)/r.height;
-  pointed.style.setProperty("--hana-pointer-pan",(Math.max(-1,Math.min(1,1-2*t))*9).toFixed(2)+"%");
+  if(!r.width||!r.height)return;
+  const axis=t=>(Math.max(-1,Math.min(1,1-2*t))*100).toFixed(2)+"%";
+  pointed.setAttribute("data-art-hover","");
+  pointed.style.setProperty("--hana-hover-x",axis((mouseX-r.left)/r.width));
+  pointed.style.setProperty("--hana-hover-y",axis((mouseY-r.top)/r.height));
  });
 },{passive:true});
+root.addEventListener("pointerout",e=>{
+ if(pointed&&(!e.relatedTarget||!pointed.contains(e.relatedTarget)))leaveArt();
+});
 root.addEventListener("pointerleave",leaveArt);
+root.addEventListener("pointercancel",leaveArt);
 window.addEventListener("blur",leaveArt);
 finePointer.addEventListener("change",()=>{leaveArt();queueArtwork()});
 reduce.addEventListener("change",leaveArt);
@@ -1833,29 +1854,28 @@ function queueArtwork(){
    const r=cover.getBoundingClientRect();
    if(!r.width||r.bottom<0||r.top>innerHeight||r.right<0||r.left>innerWidth)continue;
    const rail=cover.closest(desktop?rails:".vtrack:not(.vlist,.vgrid),.shelf");
-   let fraction=(innerHeight-r.top-r.bottom)/(innerHeight+r.height);
-   // Short catalog thumbnails travel fastest at eye level and ease out near the edges.
-   if(((inCatalog()&&catView==="lista")||(inSearch()&&cover.closest(".vlist")))&&r.height){
-    const offset=innerHeight/2-(r.top+r.bottom)/2;
-    // The List uses larger covers on wide screens. Match the phone's 21px response.
-    const distance=r.height>=168&&matchMedia("(min-width:960px) and (hover:hover) and (pointer:fine)").matches
-     ?r.height*.94:Math.max(r.height*.82,innerHeight*.12);
-    fraction=Math.tanh(offset/distance);
-   }
-   if(desktop&&!rail&&!cover.closest(".vlist")){
-    const offset=innerHeight/2-(r.top+r.bottom)/2;
-    fraction=Math.tanh(offset/Math.max(r.height*.95,innerHeight*.15));
+   const offset=(innerHeight-r.top-r.bottom)/2;
+   const list=cover.closest(".vlist");
+   let vertical=offset*2/(innerHeight+r.height),horizontal=0;
+   if(desktop){
+    vertical=Math.tanh(offset/(list?r.height*.60:Math.max(r.height*.95,innerHeight*.15)));
+   }else if((inCatalog()&&catView==="lista")||(inSearch()&&list)){
+    vertical=Math.tanh(offset/Math.max(r.height*.82,innerHeight*.12));
    }
    if(rail){
     if(!bounds.has(rail))bounds.set(rail,rail.getBoundingClientRect());
     const box=bounds.get(rail);
     if(r.right<box.left||r.left>box.right)continue;
-    fraction=(box.left+box.right-r.left-r.right)/(box.width+r.width);
-    if(desktop)fraction=Math.tanh(fraction*2.1);
+    horizontal=(box.left+box.right-r.left-r.right)/(box.width+r.width);
+    if(desktop)horizontal=Math.tanh(horizontal*2.1);
    }
-   writes.push([cover,(Math.max(-1,Math.min(1,fraction))*22).toFixed(2)+"%"]);
+   if(desktop){
+    // Parallax-base: viewport motion and rail motion are independent.
+    writes.push([cover,"--hana-base-y",(vertical*(rail?10:list?16:15)).toFixed(2)+"%"]);
+    writes.push([cover,"--hana-base-x",(horizontal*16).toFixed(2)+"%"]);
+   }else writes.push([cover,"--travel",((rail?horizontal:vertical)*22).toFixed(2)+"%"]);
   }
-  for(const [image,delta] of writes)image.style.setProperty("--travel",delta);
+  for(const [image,key,delta] of writes)if(image.style.getPropertyValue(key)!==delta)image.style.setProperty(key,delta);
  });
 }
 root.addEventListener("scroll",queueArtwork,{capture:true,passive:true});
@@ -3400,7 +3420,7 @@ if(playerLab){
   const t=e.changedTouches[0],dx=t.clientX-swipe.clientX,dy=t.clientY-swipe.clientY;swipe=null;
   if(Math.abs(dx)>64&&Math.abs(dx)>Math.abs(dy)*2)root.querySelector(dx>0?'[data-v="prev"]':'[data-v="next"]')?.click();
  },{passive:true});
- window.addEventListener("scroll",()=>{if(!reduce.matches)root.querySelector("#v2 .vart")?.style.setProperty("--drift",Math.min(55,scrollY*.14)+"px")},{passive:true});
+ window.addEventListener("scroll",()=>{if(!reduce.matches&&!finePointer.matches)root.querySelector("#v2 .vart")?.style.setProperty("--drift",Math.min(55,scrollY*.14)+"px")},{passive:true});
 }
 render();
 if(adminMode){document.addEventListener("click",e=>{const b=e.target.closest("[data-admin]");if(!b)return;if(b.dataset.admin==="create"){adminWorkForm();return}const i=Number(b.dataset.work),r=adminRecord(i),kind=b.dataset.admin;if(kind==="manage"){e.preventDefault();e.stopImmediatePropagation();openWork(i)}else if(kind==="edit")adminWorkForm(i);else if(["thumbnail","wallpaper"].includes(kind))adminWorkPicker(i,kind);else if(kind==="upload")adminMediaForm(i,"extra");else if(kind==="episode-media")adminAttachEpisode(i,b.dataset.episode,Number(b.dataset.episodeNumber));else if(kind==="visibility"){if(r.deleted||r.suspended)return;r.visible=!r.visible;adminSave();render();toast(r.visible?"Ficha visível na demonstração":"Ficha oculta")}else if(kind==="suspend"){r.suspended=!r.suspended;adminSave();render()}else if(kind==="archive"){const d=adminDialog("Arquivar obra",'<p>A obra será ocultada no catálogo e poderá ser restaurada depois.</p><p><strong>'+adminEsc(works[i][0])+'</strong></p>',"Arquivar obra");d.showModal();d.querySelector("form").onsubmit=event=>{event.preventDefault();r.deleted=true;r.visible=false;adminSave();d.close();render()}}else if(kind==="restore"){r.deleted=false;r.visible=false;adminSave();render()}});}

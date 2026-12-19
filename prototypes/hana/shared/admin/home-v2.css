@@ -113,26 +113,39 @@ body.hv {background:#09080d;color:#f7f5fc;overflow-x:hidden}
   width:145%;max-width:none;left:-22.5%;right:auto;transform:translateX(calc(var(--travel,0%) / 1.45))
  }
 }
-@property --hana-pointer-pan{syntax:"<percentage>";inherits:true;initial-value:0%}
+/* The hover layer settles independently, so scrolling never waits for its return. */
+@property --hana-hover-x{syntax:"<percentage>";inherits:true;initial-value:0%}
+@property --hana-hover-y{syntax:"<percentage>";inherits:true;initial-value:0%}
 @media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
- /* Limit travel to the extra image area. Never move the button or its text. */
- #v2 .vface,.hana-card .hc-media,#v2 .ds-genres button{
-  --pan:clamp(-15.2%,calc((var(--travel,0%) + var(--hana-pointer-pan,0%)) / 1.45),15.2%)
+ #v2 .vface,#v2 .ds-genres button,#v2 .ds-cover button,.hana-card .hc-media,#v2 .vhero,#app .work-mast{
+  --hana-hover-x:0%;--hana-hover-y:0%;
+  --pan-x:calc(var(--hana-base-x,0%) + var(--hana-hover-x) * .055);
+  --pan-y:calc(var(--hana-base-y,0%) + var(--hana-hover-y) * .055);
+  transition:--hana-hover-x .85s cubic-bezier(.22,.65,.3,1),--hana-hover-y .85s cubic-bezier(.22,.65,.3,1)
  }
+ #app [data-art-hover][data-art-hover]{transition-duration:.12s}
  #v2 :is(.vgrid,.vlist) .vface>img,
  .hana-card:not(.shelf *):not([data-ficha=episodes] .hc-episode-grid *) .hc-media>:is(.poster-scene,.admin-thumb-overlay),
  #v2 .ds-genres button img{
-  height:145%;max-height:none;top:-22.5%;bottom:auto;transform:translateY(var(--pan))
+  height:145%;max-height:none;top:-22.5%;bottom:auto;
+  transform:translate(calc(var(--pan-x) / 1.12),calc(var(--pan-y) / 1.45))
+ }
+ #v2 .vgrid .vface>img,#v2 .ds-genres button img,
+ .hana-card:not(.shelf *):not([data-ficha=episodes] .hc-episode-grid *) .hc-media>:is(.poster-scene,.admin-thumb-overlay){
+  width:112%;max-width:none;left:-6%;right:auto
+ }
+ /* Keep the thumbnail boundary fixed beside the title in narrow list rows. */
+ #v2 .vlist .vface>img{
+  transform:translateY(calc(var(--pan-y) / 1.45));
+  object-position:calc(50% - var(--hana-hover-x) * .2) center!important
  }
  #v2 .vtrack:not(.vgrid,.vlist) .vface>img,
  :is(.shelf,[data-ficha=episodes] .hc-episode-grid) .hana-card .hc-media>:is(.poster-scene,.admin-thumb-overlay){
-  width:145%;max-width:none;left:-22.5%;right:auto;transform:translateX(var(--pan))
+  width:145%;max-width:none;left:-22.5%;right:auto;height:132%;max-height:none;top:-16%;bottom:auto;
+  transform:translate(calc(var(--pan-x) / 1.45),calc(var(--pan-y) / 1.32))
  }
  #v2 .vart,#v2 .ds-cover button img,#app .work-mast .hero-illustration .wh-still{
   position:absolute;inset:-12% auto auto -4%;width:108%;height:124%;max-height:none;max-width:none;
-  transform:translate(calc(var(--hana-pointer-pan,0%) * .36),calc(var(--travel,0%) * .42))
- }
- #v2 .vface,#v2 .ds-genres button,#v2 .ds-cover button,.hana-card .hc-media,#v2 .vhero,#app .work-mast{
-  transition:--hana-pointer-pan .13s ease-out
+  transform:translate(calc(var(--hana-hover-x) * .032),calc(var(--hana-base-y,0%) * .4 + var(--hana-hover-y) * .032))
  }
 }

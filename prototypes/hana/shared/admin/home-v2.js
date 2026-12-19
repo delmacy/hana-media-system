@@ -58,7 +58,9 @@ const rails=".vtrack:not(.vlist,.vgrid),.shelf,[data-ficha=episodes] .hc-episode
 let pointed=null,mouseFrame=0,mouseX=0,mouseY=0;
 function leaveArt(){
  if(pointed){
-  pointed.style.removeProperty("--hana-pointer-pan");
+  pointed.removeAttribute("data-art-hover");
+  pointed.style.removeProperty("--hana-hover-x");
+  pointed.style.removeProperty("--hana-hover-y");
   pointed=null;
  }
 }
@@ -73,12 +75,18 @@ root.addEventListener("pointermove",e=>{
   mouseFrame=0;
   if(!pointed||!pointed.isConnected)return;
   const r=pointed.getBoundingClientRect();
-  const x=pointed.closest(rails)||pointed.matches(".vhero,.work-mast,.ds-cover button");
-  const t=x?(mouseX-r.left)/r.width:(mouseY-r.top)/r.height;
-  pointed.style.setProperty("--hana-pointer-pan",(Math.max(-1,Math.min(1,1-2*t))*9).toFixed(2)+"%");
+  if(!r.width||!r.height)return;
+  const axis=t=>(Math.max(-1,Math.min(1,1-2*t))*100).toFixed(2)+"%";
+  pointed.setAttribute("data-art-hover","");
+  pointed.style.setProperty("--hana-hover-x",axis((mouseX-r.left)/r.width));
+  pointed.style.setProperty("--hana-hover-y",axis((mouseY-r.top)/r.height));
  });
 },{passive:true});
+root.addEventListener("pointerout",e=>{
+ if(pointed&&(!e.relatedTarget||!pointed.contains(e.relatedTarget)))leaveArt();
+});
 root.addEventListener("pointerleave",leaveArt);
+root.addEventListener("pointercancel",leaveArt);
 window.addEventListener("blur",leaveArt);
 finePointer.addEventListener("change",()=>{leaveArt();queueArtwork()});
 reduce.addEventListener("change",leaveArt);
@@ -95,29 +103,28 @@ function queueArtwork(){
    const r=cover.getBoundingClientRect();
    if(!r.width||r.bottom<0||r.top>innerHeight||r.right<0||r.left>innerWidth)continue;
    const rail=cover.closest(desktop?rails:".vtrack:not(.vlist,.vgrid),.shelf");
-   let fraction=(innerHeight-r.top-r.bottom)/(innerHeight+r.height);
-   // Short catalog thumbnails travel fastest at eye level and ease out near the edges.
-   if(((inCatalog()&&catView==="lista")||(inSearch()&&cover.closest(".vlist")))&&r.height){
-    const offset=innerHeight/2-(r.top+r.bottom)/2;
-    // The List uses larger covers on wide screens. Match the phone's 21px response.
-    const distance=r.height>=168&&matchMedia("(min-width:960px) and (hover:hover) and (pointer:fine)").matches
-     ?r.height*.94:Math.max(r.height*.82,innerHeight*.12);
-    fraction=Math.tanh(offset/distance);
-   }
-   if(desktop&&!rail&&!cover.closest(".vlist")){
-    const offset=innerHeight/2-(r.top+r.bottom)/2;
-    fraction=Math.tanh(offset/Math.max(r.height*.95,innerHeight*.15));
+   const offset=(innerHeight-r.top-r.bottom)/2;
+   const list=cover.closest(".vlist");
+   let vertical=offset*2/(innerHeight+r.height),horizontal=0;
+   if(desktop){
+    vertical=Math.tanh(offset/(list?r.height*.60:Math.max(r.height*.95,innerHeight*.15)));
+   }else if((inCatalog()&&catView==="lista")||(inSearch()&&list)){
+    vertical=Math.tanh(offset/Math.max(r.height*.82,innerHeight*.12));
    }
    if(rail){
     if(!bounds.has(rail))bounds.set(rail,rail.getBoundingClientRect());
     const box=bounds.get(rail);
     if(r.right<box.left||r.left>box.right)continue;
-    fraction=(box.left+box.right-r.left-r.right)/(box.width+r.width);
-    if(desktop)fraction=Math.tanh(fraction*2.1);
+    horizontal=(box.left+box.right-r.left-r.right)/(box.width+r.width);
+    if(desktop)horizontal=Math.tanh(horizontal*2.1);
    }
-   writes.push([cover,(Math.max(-1,Math.min(1,fraction))*22).toFixed(2)+"%"]);
+   if(desktop){
+    // Parallax-base: viewport motion and rail motion are independent.
+    writes.push([cover,"--hana-base-y",(vertical*(rail?10:list?16:15)).toFixed(2)+"%"]);
+    writes.push([cover,"--hana-base-x",(horizontal*16).toFixed(2)+"%"]);
+   }else writes.push([cover,"--travel",((rail?horizontal:vertical)*22).toFixed(2)+"%"]);
   }
-  for(const [image,delta] of writes)image.style.setProperty("--travel",delta);
+  for(const [image,key,delta] of writes)if(image.style.getPropertyValue(key)!==delta)image.style.setProperty(key,delta);
  });
 }
 root.addEventListener("scroll",queueArtwork,{capture:true,passive:true});
@@ -211,5 +218,5 @@ new MutationObserver(queueArtwork).observe(root,{childList:true,subtree:true});
   const t=e.changedTouches[0],dx=t.clientX-swipe.clientX,dy=t.clientY-swipe.clientY;swipe=null;
   if(Math.abs(dx)>64&&Math.abs(dx)>Math.abs(dy)*2)root.querySelector(dx>0?'[data-v="prev"]':'[data-v="next"]')?.click();
  },{passive:true});
- window.addEventListener("scroll",()=>{if(!reduce.matches)root.querySelector("#v2 .vart")?.style.setProperty("--drift",Math.min(55,scrollY*.14)+"px")},{passive:true});
+ window.addEventListener("scroll",()=>{if(!reduce.matches&&!finePointer.matches)root.querySelector("#v2 .vart")?.style.setProperty("--drift",Math.min(55,scrollY*.14)+"px")},{passive:true});
 }
