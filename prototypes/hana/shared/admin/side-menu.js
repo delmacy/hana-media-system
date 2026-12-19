@@ -15,7 +15,7 @@ function sideContent(i,home=false){
  content.className="wh-menu";
  content.innerHTML='<div class="wh-tools"><b>hana.</b></div>'+
  (compareMenu?'<div class="wh-variants" role="group" aria-label="Modelo do menu">'+sideModes.map(([key,name])=>'<button type="button" data-side="'+key+'">'+name+'</button>').join("")+'</div>':"")+
- '<button type="button" class="wh-context" data-action="close-dock"><img src="'+img(i,true)+'" alt=""><span><small>'+(home?"VOLTAR AO INÍCIO":"VOLTAR À OBRA")+'</small><strong>'+esc(works[i][0])+'</strong></span>'+ico("chevron")+'</button>'+
+ '<button type="button" class="wh-context" data-action="close-dock"><img src="'+img(i,true)+'" alt=""><span><small>'+(home?(inCatalog()?"VOLTAR AO CATÁLOGO":"VOLTAR AO INÍCIO"):"VOLTAR À OBRA")+'</small><strong>'+esc(works[i][0])+'</strong></span>'+ico("chevron")+'</button>'+
  '<div class="wh-links"></div><div class="wh-account"></div>';
 
  const links=content.querySelector(".wh-links"),account=content.querySelector(".wh-account");
@@ -38,7 +38,7 @@ function mountSideMenu(mast){
 function openHomeMenu(button){
  const d=document.createElement("dialog");
  d.id="dock";d.className="expanded wh-home-drawer";d.setAttribute("aria-label","Menu lateral");
- const content=sideContent(slides[featured]??0,true);
+ const content=sideContent(inCatalog()?(catFirst??list()[0]??0):(slides[featured]??0),true);
  content.querySelector(".wh-tools").insertAdjacentHTML("beforeend",ib("close","Fechar menu","close-dock"));
  d.append(content);root.append(d);updateSideMode(d);
  d.addEventListener("close",()=>{d.remove();button.setAttribute("aria-expanded","false")});

@@ -49,3 +49,6 @@ html:has(.wh-home-drawer[open]){overflow:hidden}
 #dock[data-menu] .wh-tools{position:sticky;top:0;background:#120f1c;z-index:2;padding-bottom:4px}
 #dock[data-menu] .wh-menu button[aria-current=page]{color:#e4d3ff;background:#382b50}
 #dock[data-menu] .wh-tools button[data-action="close-dock"]{margin:0}
+
+/* Keep the gesture strip clear of the 48px work-header back button. */
+#app.work-hub-menu[data-desktop="false"][data-dock="0"] #edge-handle{width:18px;min-width:0}

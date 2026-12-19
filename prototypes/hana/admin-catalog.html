@@ -1684,11 +1684,11 @@ if (!adminMode && params.get("v")==="2") {
   <div class="vcopy" aria-live="polite"><div class="vlabel">Em destaque</div><h1>${title}</h1>${meta(i)}<p>${esc(synopsis(i)||"")}</p>${actions(i)}</div>
   ${n>1?'<div class="vpages">'+btn('prev','back','Destaque anterior')+'<span>0'+(featured+1)+' / 0'+n+'</span>'+btn('next','chevron','Próximo destaque')+'</div>':""}</section>`;
  }
- function tile(i,wide,rank){
+ function tile(i,wide,rank,scenic=false){
   const d=data(i),p=resumePoint(i),name=esc(d.title);
   const pct=Math.min(100,Math.round(p.position/27));
   return `<div class="vtile"><button class="vface" data-v="${wide?"play":"detail"}:${i}" aria-label="${wide?"Retomar ":"Explorar "}${name}">
-   <img alt="" loading="lazy" src="${i===0?art:img(i,wide)}" style="object-position:${i===0?"81%":"center"}">
+   <img alt="" loading="lazy" src="${i===0?art:img(i,wide||scenic)}" style="object-position:${i===0?"81%":"center"}">
    ${wide?'<span class="vplay">'+ico("play")+'</span>':'<span class="vbadge">'+esc(d.available?d.country:"Em breve")+'</span>'}
    ${rank?'<b class="vrank">'+rank+'</b>':''}
    <strong>${name}</strong>
@@ -1700,11 +1700,12 @@ if (!adminMode && params.get("v")==="2") {
  const list=()=>works.map((_,i)=>i).filter(listed);
  const historyIds=()=>list().filter(i=>{const p=resumePoint(i);return !hidden.has(i)&&p.position>0&&canWatch(i,p.episode,p.season)});
  const countries=["Todos","Coreia","China","Japão"];
- const filters=()=>`<div class="vbar"><div class="vgroup">${countries.map((v,j)=>btn("country:"+j,"",v,v,'aria-pressed="'+(v===country)+'"')).join("")}</div>
+ const countryButtons=()=>countries.map((v,j)=>btn("country:"+j,"",v,v,'aria-pressed="'+(v===country)+'"')).join("");
+ const filters=()=>`<div class="vbar"><div class="vgroup">${countryButtons()}</div>
  <div class="vgroup vmodes">${btn("filters","filter","Filtros avançados","Filtros"+(only||genre!=="Todos"||format!=="Todos"?" •":""))}
  ${[["rows","film","Prateleiras"],["grid","grid","Grade"],["list","list","Lista"]].map(([k,ic,l])=>btn("mode:"+k,ic,l,"",'aria-pressed="'+(layout===k)+'"')).join("")}</div></div>`;
  const nav=()=>`<nav class="vnav ${expanded?'exp':''}" aria-label="Principal">${btn("menu","menu","Alternar menu","","aria-expanded="+expanded)}
- ${[["001","house","Início"],["002","grid","Catálogo"],["005","search","Buscar"],["006","library","Biblioteca"],["009","user","Perfil"]].map(([id,ic,l])=>btn("nav:"+id,ic,l,"<span>"+l+"</span>",id==="001"?'aria-current="page"':"")).join("")}</nav>`;
+ ${[["001","house","Início"],["002","grid","Catálogo"],["005","search","Buscar"],["006","library","Biblioteca"],["009","user","Perfil"]].map(([id,ic,l])=>btn("nav:"+id,ic,l,"<span>"+l+"</span>",S.route==="PG-"+id?'aria-current="page"':"")).join("")}</nav>`;
 
 // Only move artwork. The tile, captions and touch targets stay in place.
 let frame=0;
@@ -2048,7 +2049,7 @@ function restoreSheet(){
   if(backStart&&resumeSheet&&S.route==="PG-003"){
    const t=e.changedTouches[0],dy=t.clientY-backStart.clientY,dx=t.clientX-backStart.clientX;
    backStart=null;
-   if(dy>70&&dy>Math.abs(dx)*1.6)navigate("PG-001");
+   if(dy>70&&dy>Math.abs(dx)*1.6)navigate(S.returnRoute||"PG-001");
    return;
   }
   if(!panel||!start)return;
@@ -2080,7 +2081,7 @@ function sideContent(i,home=false){
  content.className="wh-menu";
  content.innerHTML='<div class="wh-tools"><b>hana.</b></div>'+
  (compareMenu?'<div class="wh-variants" role="group" aria-label="Modelo do menu">'+sideModes.map(([key,name])=>'<button type="button" data-side="'+key+'">'+name+'</button>').join("")+'</div>':"")+
- '<button type="button" class="wh-context" data-action="close-dock"><img src="'+img(i,true)+'" alt=""><span><small>'+(home?"VOLTAR AO INÍCIO":"VOLTAR À OBRA")+'</small><strong>'+esc(works[i][0])+'</strong></span>'+ico("chevron")+'</button>'+
+ '<button type="button" class="wh-context" data-action="close-dock"><img src="'+img(i,true)+'" alt=""><span><small>'+(home?(inCatalog()?"VOLTAR AO CATÁLOGO":"VOLTAR AO INÍCIO"):"VOLTAR À OBRA")+'</small><strong>'+esc(works[i][0])+'</strong></span>'+ico("chevron")+'</button>'+
  '<div class="wh-links"></div><div class="wh-account"></div>';
 
  const links=content.querySelector(".wh-links"),account=content.querySelector(".wh-account");
@@ -2103,7 +2104,7 @@ function mountSideMenu(mast){
 function openHomeMenu(button){
  const d=document.createElement("dialog");
  d.id="dock";d.className="expanded wh-home-drawer";d.setAttribute("aria-label","Menu lateral");
- const content=sideContent(slides[featured]??0,true);
+ const content=sideContent(inCatalog()?(catFirst??list()[0]??0):(slides[featured]??0),true);
  content.querySelector(".wh-tools").insertAdjacentHTML("beforeend",ib("close","Fechar menu","close-dock"));
  d.append(content);root.append(d);updateSideMode(d);
  d.addEventListener("close",()=>{d.remove();button.setAttribute("aria-expanded","false")});
@@ -2172,7 +2173,10 @@ html:has(.wh-home-drawer[open]){overflow:hidden}
 #dock.wh-home-drawer:not([data-menu=cinema]) .wh-context{display:none}
 #dock[data-menu] .wh-tools{position:sticky;top:0;background:#120f1c;z-index:2;padding-bottom:4px}
 #dock[data-menu] .wh-menu button[aria-current=page]{color:#e4d3ff;background:#382b50}
-#dock[data-menu] .wh-tools button[data-action="close-dock"]{margin:0}`;
+#dock[data-menu] .wh-tools button[data-action="close-dock"]{margin:0}
+
+/* Keep the gesture strip clear of the 48px work-header back button. */
+#app.work-hub-menu[data-desktop="false"][data-dock="0"] #edge-handle{width:18px;min-width:0}`;
  document.head.append(skinMenu);
  root.addEventListener("click",e=>{
   const homeButton=e.target.closest(".wh-home-open");
@@ -2346,13 +2350,139 @@ function mountWorkPage(){
  });
 }
  let slides=[];
+ const filterWorks=pool=>pool.filter(i=>(genre==="Todos"||works[i][2]===genre)&&(!only||availableEpisode(i))&&(format==="Todos"||(format==="Filmes"?i===4:i!==4)));
+ // PG-002 comparison. Reuse the V2 viewer, card expansion, filters and navigation.
+const catalogLab=params.get("lab")==="catalogo";
+const inCatalog=()=>catalogLab&&S.route==="PG-002";
+const catModes=[["mosaico","A · Mosaico"],["generos","B · Prateleiras"],["lista","C · Lista"],["cinema","D · Cinema"]];
+let catView=catModes.some(([v])=>v===params.get("vista"))?params.get("vista"):"mosaico";
+let catQuery="",catOrder="default",catFirst=null;
+const foldTitle=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("pt-BR").trim();
+function catalogResults(){
+ const page=root.querySelector(".ct-page");
+ if(!page)return;
+ if(panel)closeCard(false);
+ const q=foldTitle(catQuery);
+ const ids=filterWorks(list().filter(i=>(country==="Todos"||works[i][1]===country)&&foldTitle(works[i][0]).includes(q)));
+ if(catOrder==="az")ids.sort((a,b)=>works[a][0].localeCompare(works[b][0],"pt-BR"));
+ if(catOrder==="rating")ids.sort((a,b)=>parseFloat(String(data(b).rating).replace(",","."))-parseFloat(String(data(a).rating).replace(",",".")));
+ catFirst=ids[0]??null;
+ page.dataset.view=catView;
+ page.querySelector(".ct-count").textContent=ids.length+(ids.length===1?" obra":" obras");
+ page.querySelectorAll("[data-v^='country:']").forEach((b,i)=>b.setAttribute("aria-pressed",String(countries[i]===country)));
+ const restrictions=[genre,format].filter(v=>v!=="Todos");
+ if(only)restrictions.push("Disponíveis");
+ page.querySelector(".ct-restrict").textContent=restrictions.join(" · ");
+ page.querySelector(".ct-reset").hidden=!(restrictions.length||country!=="Todos"||catQuery);
+ const target=page.querySelector(".ct-results");
+ if(!ids.length){target.innerHTML='<div class="vempty">Nenhuma obra encontrada. '+btn("reset","","Limpar busca e filtros","Limpar busca e filtros")+'</div>';return}
+ if(catView==="generos"){
+  const groups=new Map();
+  for(const i of ids){
+   const g=works[i][2]||"Outros";
+   if(!groups.has(g))groups.set(g,[]);
+   groups.get(g).push(i);
+  }
+  target.innerHTML=[...groups].map(([g,items])=>row(esc(g),items)).join("");
+ }else{
+  target.innerHTML='<div class="vtrack '+(catView==="lista"?"vlist":"vgrid")+'">'+ids.map((i,j)=>{
+   const scenic=catView==="cinema"||(catView==="mosaico"&&j===0);
+   return tile(i,false,0,scenic);
+  }).join("")+'</div>';
+  if(catView!=="mosaico"){
+   target.querySelectorAll(".vface").forEach((b,j)=>{
+    const i=ids[j],d=data(i),info=document.createElement("small");
+    info.className="ct-info";info.textContent=[d.rating?"★ "+d.rating:"",d.year].filter(Boolean).join("  ·  ");
+    b.append(info);
+    if(catView==="cinema"){
+     const story=document.createElement("span");story.className="ct-story";story.textContent=synopsis(i)||"";b.append(story);
+    }
+   });
+  }
+ }
+ for(const rail of target.querySelectorAll(".vtrack:not(.vgrid,.vlist)"))rail.previousElementSibling.querySelectorAll("button").forEach(b=>b.hidden=rail.scrollWidth<=rail.clientWidth+1);
+ queueArtwork();
+}
+function paintCatalog(){
+ root.className="app";document.querySelector("#hana-bottom-nav")?.remove();
+ root.innerHTML=`<div id="v2" class="ct-page">${nav()}
+ <header class="ct-head"><button class="wh-home-open" aria-label="Abrir menu lateral" aria-haspopup="dialog" aria-expanded="false">${ico("menu")}</button><h1>Catálogo</h1>
+ <select aria-label="Modelo do catálogo" id="ct-mode">${catModes.map(([k,l])=>'<option value="'+k+'" '+(catView===k?'selected':'')+'>'+l+'</option>').join("")}</select></header>
+ <div class="ct-tools"><div class="ct-search"><label>${ico("search")}<input type="search" placeholder="Buscar por título" aria-label="Buscar por título" value="${esc(catQuery)}"></label>${btn("filters","filter","Filtros avançados","Filtros")}</div>
+ <div class="vgroup">${countryButtons()}</div>
+ <div class="ct-meta"><span class="ct-count" role="status"></span><button class="ct-reset" data-v="reset">Limpar</button><select id="ct-sort" aria-label="Ordenar obras"><option value="default">Destaques</option><option value="rating">Maior nota</option><option value="az">Título A–Z</option></select></div><div class="ct-restrict"></div></div>
+ <div class="ct-results"></div><dialog aria-labelledby="vtitle"></dialog></div>`;
+ root.querySelector("#ct-sort").value=catOrder;
+ catalogResults();
+}
+if(catalogLab){
+ const theme=document.createElement("style");
+ theme.textContent=`#v2.ct-page{--ink:#f8f5ff;--mist:#c9bfdb;--card:#1c1827;--edge:#ffffff17;min-height:100svh;background:radial-gradient(ellipse 95% 320px at 86% 0,#39284a85,transparent),#0c0a11;color:var(--ink)}
+#v2 .ct-head,#v2 .ct-search,#v2 .ct-meta,#v2 .ct-search label,#v2 .ct-search button{display:flex;align-items:center;gap:9px}
+#v2 .ct-head{position:sticky;top:0;z-index:9;padding:10px var(--in);background:#100d18f7;border-bottom:1px solid var(--edge)}
+#v2 .ct-head h1{margin:0;font:700 clamp(20px,5.6vw,30px)/1.15 'HANA Montserrat',sans-serif;letter-spacing:-1px}
+#v2 .ct-head .wh-home-open{position:static;width:44px;height:44px;flex:none}
+#v2 .ct-head select,#v2 .ct-meta select{color-scheme:dark;min-width:0;min-height:44px;padding:0 8px;margin-left:auto;font:600 13px 'HANA Inter',sans-serif;color:#e7d9ff;background:#2c233d;border:1px solid #b89cfa44;border-radius:8px}
+#v2 .ct-tools{margin:16px var(--in) 12px}
+#v2 .ct-search label,#v2 .ct-search button{margin:0;padding:0 12px;border:1px solid var(--edge);background:var(--card);border-radius:10px;min-height:46px;color:var(--mist)}
+#v2 .ct-search label{min-width:0;flex:1}
+#v2 .ct-search label:focus-within{border-color:var(--vio)}
+#v2 .ct-search svg{width:18px;flex:none}
+#v2 .ct-search input{border:0;outline:0;background:none;padding:0;min-width:0;width:100%;height:44px;font:400 16px 'HANA Inter',sans-serif;color:white}
+#v2 .ct-search input::placeholder{color:#ada4ba;font-size:14px}
+#v2.ct-page .vgroup{display:flex;gap:5px;overflow:auto;scrollbar-width:none;margin-top:12px}
+#v2.ct-page .vgroup button{min-height:44px;border-radius:7px;flex:1;padding:0 7px;max-width:130px}
+#v2 .ct-meta{margin-top:6px;color:var(--mist);font-size:13px}
+#v2 .ct-meta select{background:transparent;color:var(--ink);border:0;padding:0}
+#v2 .ct-meta option{background:var(--card)}
+#v2 .ct-meta .ct-reset{color:var(--vio);height:44px;padding:0 6px}
+#v2 .ct-restrict{font-size:13px;color:var(--vio)}
+#v2 .ct-results .vhead{margin-top:16px}
+#v2 .ct-results .vtrack{gap:12px}
+#v2 .ct-results .vface strong{font-size:clamp(15px,4vw,20px)}
+#v2 .ct-results .vface:after{background:linear-gradient(transparent 32%,#090612ef 100%)}
+#v2[data-view=mosaico] .vtile:first-child{grid-column:1/-1}
+#v2[data-view=mosaico] .vtile:first-child .vface{aspect-ratio:2.05;max-height:345px}
+#v2[data-view=mosaico] .vtile:first-child strong{font:500 clamp(24px,6.6vw,46px)/1.05 Georgia,serif}
+#v2[data-view=mosaico] .vtile:first-child .vhint,#v2[data-view=cinema] .vhint{display:block}
+#v2[data-view=lista] .vface{padding:14px 10px 14px 120px;min-height:136px;justify-content:center;gap:8px}
+#v2[data-view=lista] .vface img{width:104px}
+#v2 .ct-results .ct-info{color:#f1d39d;font-size:12px;white-space:pre-wrap}
+#v2[data-view=cinema] .vgrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:22px}
+#v2[data-view=cinema] .vface{aspect-ratio:1.12;max-height:440px;min-height:275px;padding:18px;gap:8px}
+#v2[data-view=cinema] .vface:after{background:linear-gradient(transparent 14%,#0c0813ce 65%,#16111f 100%)}
+#v2[data-view=cinema] .vface strong{font:500 clamp(27px,7vw,40px)/1 Georgia,serif}
+#v2[data-view=cinema] .ct-info{position:absolute;top:13px;right:12px;border-radius:7px;background:#0a0715c9;padding:5px 7px}
+#v2 .ct-story{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;color:#ede8f6;font-size:14px;line-height:1.45}
+@media(max-width:359px){
+ #v2 .ct-head{gap:5px}
+ #v2 .ct-head select{font-size:12px;padding:0 4px}
+ #v2 .ct-search button{font-size:12px;padding:0 9px}
+ #v2 .ct-search label{padding:0 8px;gap:5px}
+ #v2 .ct-search input::placeholder{font-size:13px}
+}`;
+ document.head.append(theme);
+ root.addEventListener("input",e=>{
+  if(!e.target.matches(".ct-search input"))return;
+  catQuery=e.target.value;catalogResults();
+ });
+ root.addEventListener("change",e=>{
+  if(e.target.id==="ct-mode"){
+   catView=e.target.value;
+   const url=new URL(location.href);url.searchParams.set("vista",catView);history.replaceState(history.state,"",url);
+   catalogResults();window.scrollTo(0,0);
+  }
+  if(e.target.id==="ct-sort"){catOrder=e.target.value;catalogResults()}
+ });
+}
  function paint(){
+  if(inCatalog()){paintCatalog();return}
   const old=[...root.querySelectorAll('.vtrack')].map(el=>el.scrollLeft);
   const all=list(),pool=all.filter(i=>country==="Todos"||works[i][1]===country);
   const top=pool.find(i=>adminData[i].workId===adminData.home?.featured)??pool[0];
   slides=[...new Set([top,...pool.filter(i=>i===1||i===2),...pool])].filter(i=>i!=null).slice(0,4);
   if(featured>=slides.length)featured=0;
-  const ids=pool.filter(i=>(genre==="Todos"||works[i][2]===genre)&&(!only||availableEpisode(i))&&(format==="Todos"||(format==="Filmes"?i===4:i!==4)));
+  const ids=filterWorks(pool);
   const resume=historyIds(),latest=ids.filter(i=>!resume.includes(i)&&availableEpisode(i)),popular=ids.filter(i=>availableEpisode(i)&&data(i).views).sort((a,b)=>parseInt(data(b).views)-parseInt(data(a).views)).slice(0,5);
   const groups={resume:row("Continuar assistindo",resume,"wide"),latest:row("Novidades",latest),popular:popular.length>2?row("Top "+popular.length+" em destaque",popular,"rank"):""};
   const discovery=layout==="rows"?homeOrder().map(k=>groups[k]).join("")+row("Em breve",ids.filter(i=>!availableEpisode(i))):groups.resume+row("Explorar · "+ids.length,ids,layout);
@@ -2375,7 +2505,7 @@ function mountWorkPage(){
   `${close}<img src="${img(i,true)}" alt=""><h2 id="vtitle">${esc(works[i][0])}</h2>${meta(i)}<p>${esc(synopsis(i)||"")}</p>${actions(i,true)}${episodeLinks(i)}${historyIds().includes(i)?btn("hide:"+i,"close","Ocultar de Continuar assistindo"," Ocultar de Continuar assistindo",'style="margin-top:18px"'):""}`;
   d.showModal();
  }
- render=()=>{if(panel)closeCard(false);const active=S.route==="PG-001";document.body.classList.toggle("hv",active);if(active){paint();restoreSheet()}else{
+ render=()=>{if(panel)closeCard(false);const active=S.route==="PG-001"||inCatalog();document.body.classList.toggle("hv",active);if(active){paint();restoreSheet()}else{
    original();if(S.route==="PG-003")mountWorkPage();queueArtwork();
    if(resumeSheet&&S.route==="PG-003")root.querySelector(".work-mast")?.classList.add("lc-return");
    else if(resumeSheet&&S.route!=="PG-004")resumeSheet=null;
@@ -2384,11 +2514,11 @@ function mountWorkPage(){
   const b=e.target.closest("#v2 [data-v]");if(!b)return;
   const [k,v,ep]=b.dataset.v.split(":"),i=Number(v),d=root.querySelector("dialog");
   if(k==="menu"){expanded=!expanded;b.parentElement.classList.toggle("exp",expanded);b.setAttribute("aria-expanded",expanded);return}
-  if(k==="nav"){if(v==="001")window.scrollTo(0,0);else navigate("PG-"+v);return}
+  if(k==="nav"){if(S.route==="PG-"+v)window.scrollTo(0,0);else navigate("PG-"+v);return}
   if(k==="ep"){
    const p=resumePoint(i);
    if(!canWatch(i,+ep,p.season))return;
-   chooseSeason(i,p.season);S.returnRoute="PG-001";
+   chooseSeason(i,p.season);S.returnRoute=S.route;
    if(S.episode===+ep)navigate("PG-004");else action("episode:"+ep+":"+p.season);
    return;
   }
@@ -2410,6 +2540,11 @@ function mountWorkPage(){
   if(k==="country"){country=countries[i];featured=0}
   if(k==="mode")layout=v;
   if(k==="prev"||k==="next")featured=(featured+(k==="next"?1:-1)+slides.length)%slides.length;
+  if(inCatalog()&&["country","apply","reset"].includes(k)){
+   if(d.open)d.close();
+   if(k==="reset"){catQuery="";root.querySelector(".ct-search input").value=""}
+   catalogResults();return;
+  }
   paint();root.querySelector('[data-v="'+b.dataset.v+'"]')?.focus({preventScroll:true});
  });
  let swipe;
