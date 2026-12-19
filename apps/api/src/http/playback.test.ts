@@ -119,7 +119,7 @@ test("playback route is disabled in production", { concurrency: false }, async (
   const app = await createApi({ syntheticPlayback: fixture });
   try {
     const port = await listen(app);
-    const result = await httpPost(port, randomBytes(32).toString("base64url"), { episodeId });
+    const result = await httpPost(port, randomBytes(32).toString("base64url"), { episodeId, accountId: randomUUID() });
     assert.equal(result.status, 404);
     assert.equal(result.headers["cache-control"], "private, no-store");
     assert.equal(JSON.parse(result.body).code, "NOT_FOUND");

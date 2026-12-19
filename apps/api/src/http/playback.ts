@@ -119,6 +119,7 @@ export class PlaybackAuthorizationController {
     const correlationId = safeCorrelationId(request);
     response.setHeader("x-correlation-id", correlationId);
     try {
+      if (process.env.NODE_ENV === "production") throw new NotFoundException();
       let authorizationCount = 0;
       const seenHeaders = new Set<string>();
       let duplicateHeader = false;
