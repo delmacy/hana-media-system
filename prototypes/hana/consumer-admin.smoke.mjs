@@ -746,6 +746,46 @@ try{
   assert.ok(await v.evaluate(()=>!localStorage.getItem("hana.consumer-catalog-admin.v1").includes("demo-discovery-")));
   console.log("Discovery library passed: 39 titles, 7 films, 35 available, shared cast and reload");await v.close();
  }
+ // Compare the rendered image transform independently of the hover scale of its tile.
+ {
+  const v=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:"no-preference"});
+  v.setDefaultTimeout(4500);v.on("pageerror",e=>errors.push(e.message));
+  const visit=async path=>v.goto(new URL("./admin-catalog.html?mode=client&v=2&"+path,import.meta.url).href);
+  async function verify(selector,horizontal){
+   const image=v.locator(selector).first();
+   await image.waitFor();
+   await image.evaluate(el=>el.closest(".vface,.vhero,.work-mast,.hc-media,button").scrollIntoView({block:"center",inline:"center",behavior:"instant"}));
+   const rect=await image.evaluate(el=>{const r=el.closest(".vface,.vhero,.work-mast,.hc-media,button").getBoundingClientRect();return [r.left,r.top,r.width,r.height]});
+   const [x,y,w,h]=rect;
+   async function at(t){
+    await v.mouse.move(x+w*(horizontal?t:.5),y+h*(horizontal?.5:t));
+    await v.waitForTimeout(290);
+    return image.evaluate((el,x)=>{
+     const m=new DOMMatrixReadOnly(getComputedStyle(el).transform);
+     return x?m.m41:m.m42;
+    },horizontal);
+   }
+   const delta=Math.abs(await at(.22)-await at(.78));
+   console.log("Desktop parallax",selector,Math.round(delta));
+   assert.ok(delta>3,selector+" motion "+delta);
+  }
+  await visit("lab=pesquisa#PG-001");
+  await verify(".vhero .vart",true);
+  await verify(".vtrack .vface img",true);
+  await visit("lab=pesquisa&vista=hibrida#PG-005");
+  await verify(".ds-cover img",true);
+  await v.locator("#ds-mode").selectOption("explorar");
+  await verify(".ds-genres img",false);
+  await verify(".vgrid .vface img",false);
+  await visit("lab=catalogo&vista=lista#PG-002");
+  await verify(".vlist .vface img",false);
+  await visit("lab=obra#PG-003");
+  await verify(".wh-still",true);
+  await verify(".hc-episode-grid .hc-media img.hana-media-photo",false);
+  await v.emulateMedia({reducedMotion:"reduce"});
+  assert.equal(await v.locator(".wh-still").evaluate(el=>getComputedStyle(el).transform),"none");
+  await v.close();
+ }
  assert.deepEqual(errors,[]);
  console.log('Shared customer catalog, compact management entry, work hub controls, reversible archive, thumbnails and episode media passed.');
 }finally{await browser.close()}

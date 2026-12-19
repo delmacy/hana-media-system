@@ -1702,6 +1702,29 @@ if (!adminMode && params.get("v")==="2") {
  #v2 .vtrack:not(.vgrid,.vlist) .vface>img,.shelf .hana-card.work .hc-media>:is(.poster-scene,.admin-thumb-overlay){
   width:145%;max-width:none;left:-22.5%;right:auto;transform:translateX(calc(var(--travel,0%) / 1.45))
  }
+}
+@property --hana-pointer-pan{syntax:"<percentage>";inherits:true;initial-value:0%}
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+ /* Limit travel to the extra image area. Never move the button or its text. */
+ #v2 .vface,.hana-card .hc-media,#v2 .ds-genres button{
+  --pan:clamp(-15.2%,calc((var(--travel,0%) + var(--hana-pointer-pan,0%)) / 1.45),15.2%)
+ }
+ #v2 :is(.vgrid,.vlist) .vface>img,
+ .hana-card:not(.shelf *):not([data-ficha=episodes] .hc-episode-grid *) .hc-media>:is(.poster-scene,.admin-thumb-overlay),
+ #v2 .ds-genres button img{
+  height:145%;max-height:none;top:-22.5%;bottom:auto;transform:translateY(var(--pan))
+ }
+ #v2 .vtrack:not(.vgrid,.vlist) .vface>img,
+ :is(.shelf,[data-ficha=episodes] .hc-episode-grid) .hana-card .hc-media>:is(.poster-scene,.admin-thumb-overlay){
+  width:145%;max-width:none;left:-22.5%;right:auto;transform:translateX(var(--pan))
+ }
+ #v2 .vart,#v2 .ds-cover button img,#app .work-mast .hero-illustration .wh-still{
+  position:absolute;inset:-12% auto auto -4%;width:108%;height:124%;max-height:none;max-width:none;
+  transform:translate(calc(var(--hana-pointer-pan,0%) * .36),calc(var(--travel,0%) * .42))
+ }
+ #v2 .vface,#v2 .ds-genres button,#v2 .ds-cover button,.hana-card .hc-media,#v2 .vhero,#app .work-mast{
+  transition:--hana-pointer-pan .13s ease-out
+ }
 }`;
  document.head.append(style);
  const original=render, hidden=new Set(), reduce=matchMedia("(prefers-reduced-motion:reduce)");
@@ -1771,6 +1794,36 @@ if (!adminMode && params.get("v")==="2") {
  ${[["001","house","Início"],["002","grid","Catálogo"],["005","search","Buscar"],["006","library","Biblioteca"],["009","user","Perfil"]].map(([id,ic,l])=>btn("nav:"+id,ic,l,"<span>"+l+"</span>",S.route==="PG-"+id?'aria-current="page"':"")).join("")}</nav>`;
 
 // Only move artwork. The tile, captions and touch targets stay in place.
+const finePointer=matchMedia("(hover:hover) and (pointer:fine)");
+const artTargets="#v2 .vface,.hana-card .hc-media,#v2 .ds-cover button,#v2 .ds-genres button,#v2 .vhero,.work-mast";
+const rails=".vtrack:not(.vlist,.vgrid),.shelf,[data-ficha=episodes] .hc-episode-grid";
+let pointed=null,mouseFrame=0,mouseX=0,mouseY=0;
+function leaveArt(){
+ if(pointed){
+  pointed.style.removeProperty("--hana-pointer-pan");
+  pointed=null;
+ }
+}
+root.addEventListener("pointermove",e=>{
+ if(e.pointerType!=="mouse"||!finePointer.matches||reduce.matches||S.route==="PG-004")return;
+ const target=e.target.closest(artTargets);
+ if(target!==pointed){leaveArt();pointed=target}
+ if(!target||target.matches(".vface")&&e.buttons)return;
+ mouseX=e.clientX;mouseY=e.clientY;
+ if(mouseFrame)return;
+ mouseFrame=requestAnimationFrame(()=>{
+  mouseFrame=0;
+  if(!pointed||!pointed.isConnected)return;
+  const r=pointed.getBoundingClientRect();
+  const x=pointed.closest(rails)||pointed.matches(".vhero,.work-mast,.ds-cover button");
+  const t=x?(mouseX-r.left)/r.width:(mouseY-r.top)/r.height;
+  pointed.style.setProperty("--hana-pointer-pan",(Math.max(-1,Math.min(1,1-2*t))*9).toFixed(2)+"%");
+ });
+},{passive:true});
+root.addEventListener("pointerleave",leaveArt);
+window.addEventListener("blur",leaveArt);
+finePointer.addEventListener("change",()=>{leaveArt();queueArtwork()});
+reduce.addEventListener("change",leaveArt);
 let frame=0;
 function queueArtwork(){
  if(frame||reduce.matches)return;
@@ -1779,10 +1832,11 @@ function queueArtwork(){
   if(reduce.matches)return;
   const writes=[];
   const bounds=new Map();
-  for(const cover of root.querySelectorAll("#v2 .vface,.hana-card.work .hc-media")){
+  const desktop=finePointer.matches;
+  for(const cover of root.querySelectorAll(desktop?artTargets:"#v2 .vface,.hana-card.work .hc-media")){
    const r=cover.getBoundingClientRect();
    if(!r.width||r.bottom<0||r.top>innerHeight||r.right<0||r.left>innerWidth)continue;
-   const rail=cover.closest(".vtrack:not(.vlist,.vgrid),.shelf");
+   const rail=cover.closest(desktop?rails:".vtrack:not(.vlist,.vgrid),.shelf");
    let fraction=(innerHeight-r.top-r.bottom)/(innerHeight+r.height);
    // Short catalog thumbnails travel fastest at eye level and ease out near the edges.
    if(((inCatalog()&&catView==="lista")||(inSearch()&&cover.closest(".vlist")))&&r.height){
@@ -1792,11 +1846,16 @@ function queueArtwork(){
      ?r.height*.94:Math.max(r.height*.82,innerHeight*.12);
     fraction=Math.tanh(offset/distance);
    }
+   if(desktop&&!rail&&!cover.closest(".vlist")){
+    const offset=innerHeight/2-(r.top+r.bottom)/2;
+    fraction=Math.tanh(offset/Math.max(r.height*.95,innerHeight*.15));
+   }
    if(rail){
     if(!bounds.has(rail))bounds.set(rail,rail.getBoundingClientRect());
     const box=bounds.get(rail);
     if(r.right<box.left||r.left>box.right)continue;
     fraction=(box.left+box.right-r.left-r.right)/(box.width+r.width);
+    if(desktop)fraction=Math.tanh(fraction*2.1);
    }
    writes.push([cover,(Math.max(-1,Math.min(1,fraction))*22).toFixed(2)+"%"]);
   }
