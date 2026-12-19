@@ -74,17 +74,19 @@ function queueArtwork(){
   frame=0;
   if(reduce.matches)return;
   const writes=[];
-  for(const rail of root.querySelectorAll("#v2 .vtrack:not(.vgrid)")){
-   const box=rail.getBoundingClientRect();
-   if(box.bottom<0||box.top>innerHeight)continue;
-   const vertical=rail.classList.contains("vlist");
-   for(const image of rail.querySelectorAll(".vface>img")){
-    const r=image.parentElement.getBoundingClientRect();
-    if(!r.width||r.bottom<0||r.top>innerHeight||r.right<box.left||r.left>box.right)continue;
-    const fraction=vertical?(innerHeight-r.top-r.bottom)/(innerHeight+r.height):
-     (box.left+box.right-r.left-r.right)/(box.width+r.width);
-    writes.push([image,(fraction*9).toFixed(2)+"%"]);
+  const bounds=new Map();
+  for(const cover of root.querySelectorAll("#v2 .vface,.hana-card.work .hc-media")){
+   const r=cover.getBoundingClientRect();
+   if(!r.width||r.bottom<0||r.top>innerHeight||r.right<0||r.left>innerWidth)continue;
+   const rail=cover.closest(".vtrack:not(.vlist,.vgrid),.shelf");
+   let fraction=(innerHeight-r.top-r.bottom)/(innerHeight+r.height);
+   if(rail){
+    if(!bounds.has(rail))bounds.set(rail,rail.getBoundingClientRect());
+    const box=bounds.get(rail);
+    if(r.right<box.left||r.left>box.right)continue;
+    fraction=(box.left+box.right-r.left-r.right)/(box.width+r.width);
    }
+   writes.push([cover,(Math.max(-1,Math.min(1,fraction))*11).toFixed(2)+"%"]);
   }
   for(const [image,delta] of writes)image.style.setProperty("--travel",delta);
  });
@@ -93,6 +95,7 @@ root.addEventListener("scroll",queueArtwork,{capture:true,passive:true});
 window.addEventListener("scroll",queueArtwork,{passive:true});
 window.addEventListener("resize",queueArtwork);
 reduce.addEventListener("change",queueArtwork);
+new MutationObserver(queueArtwork).observe(root,{childList:true,subtree:true});
  /* @include shared/admin/card-lab.js */
  let slides=[];
  function paint(){
@@ -124,8 +127,8 @@ reduce.addEventListener("change",queueArtwork);
   `${close}<img src="${img(i,true)}" alt=""><h2 id="vtitle">${esc(works[i][0])}</h2>${meta(i)}<p>${esc(synopsis(i)||"")}</p>${actions(i,true)}${episodeLinks(i)}${historyIds().includes(i)?btn("hide:"+i,"close","Ocultar de Continuar assistindo"," Ocultar de Continuar assistindo",'style="margin-top:18px"'):""}`;
   d.showModal();
  }
- render=()=>{if(labCards&&panel)closeCard(false);const active=S.route==="PG-001";document.body.classList.toggle("hv",active);if(active){paint();if(labCards)restoreSheet()}else{
-   original();
+ render=()=>{if(panel)closeCard(false);const active=S.route==="PG-001";document.body.classList.toggle("hv",active);if(active){paint();restoreSheet()}else{
+   original();queueArtwork();
    if(resumeSheet&&S.route==="PG-003")root.querySelector(".work-mast")?.classList.add("lc-return");
    else if(resumeSheet&&S.route!=="PG-004")resumeSheet=null;
   }};

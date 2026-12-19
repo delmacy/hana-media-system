@@ -106,3 +106,5 @@ body.lc-locked{overflow:hidden}
 }
 @media(prefers-reduced-motion:reduce){#v2 .lc-new.lc-3{animation:none}}
 .work-mast.lc-return{touch-action:pan-x pan-up pinch-zoom}
+#v2 .lc-top>.lc-icon:only-child{margin-left:auto}
+#v2>.lc-model-7 .lc-grip+.lc-top:has(>.lc-icon:only-child){position:absolute;top:10px;left:auto;right:12px;z-index:5;padding:0}
