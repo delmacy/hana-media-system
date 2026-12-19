@@ -479,6 +479,29 @@ try{
   await mode.waitFor();
   await v.close();
  }
+ // Mouse and wheel behavior of the full desktop catalog.
+ for(const [width,height] of [[1024,768],[1366,768],[1440,900],[1920,1080],[2560,1440]]){
+  const v=await browser.newPage({viewport:{width,height},hasTouch:false,isMobile:false,reducedMotion:"no-preference"});
+  v.setDefaultTimeout(5500);
+  v.on("pageerror",e=>errors.push(e.message));
+  await v.goto(new URL("./admin-catalog.html?mode=client&v=2&lab=catalogo&vista=lista#PG-002",import.meta.url).href);
+  const card=v.locator(".vlist .vface").nth(3);
+  const measure=()=>card.evaluate(async el=>{
+   await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())));
+   const r=el.getBoundingClientRect(),img=el.querySelector("img").getBoundingClientRect(),title=el.querySelector("strong").getBoundingClientRect();
+   return {width:r.width,height:r.height,thumb:img.width,top:img.top-r.top,x:img.left-r.left,y:title.top-r.top,covered:img.top<=r.top&&img.bottom>=r.bottom,scroll:scrollY};
+  });
+  await card.evaluate(el=>el.scrollIntoView({block:"center",behavior:"instant"}));
+  const start=await measure();
+  await card.hover();
+  await v.waitForFunction(()=>!document.querySelector(".vlist .vtile:hover")?.getAnimations().some(a=>a.playState==="running"));
+  const hover=await measure();
+  await v.mouse.wheel(0,100);
+  await v.waitForFunction(y=>scrollY>=y+99,start.scroll);
+  const end=await measure();
+  console.log("Desktop list",width,height,"row",start.width,start.height,"image",start.thumb,"hover",Math.round(hover.width),"travel",Math.round(end.top-start.top));
+  await v.close();
+ }
  assert.deepEqual(errors,[]);
  console.log('Shared customer catalog, compact management entry, work hub controls, reversible archive, thumbnails and episode media passed.');
 }finally{await browser.close()}
