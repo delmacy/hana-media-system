@@ -167,6 +167,27 @@ try{
  await row.locator('[data-open-work]').click();
  await p.getByRole('heading',{name:'Primavera de teste'}).waitFor();
  await publicationFlow(p);
+ // PG-001: clean contexts isolate the review from the preceding admin fixtures.
+ for(const width of [390,1366]){
+  const v=await browser.newPage({viewport:{width,height:844},reducedMotion:'reduce'});
+  v.setDefaultTimeout(6000);
+  v.on('pageerror',e=>errors.push(e.message));
+  await v.goto(new URL('./admin-catalog.html?mode=client&v=2#PG-001',import.meta.url).href);
+  const title=v.locator('#v2 .vhero h1');
+  assert.equal(await title.textContent(),'Quando Floresce');
+  await v.locator('[data-v="next"]').click();
+  assert.notEqual(await title.textContent(),'Quando Floresce');
+  await v.locator('[data-v="prev"]').click();
+  await v.locator('[data-v="country:2"]').click();
+  assert.match(await v.locator('.vhero .vmeta').innerText(),/China/);
+  await v.locator('[data-v="country:0"]').click();
+  await v.locator('#v2 .vhero [data-v="play:0"]').click();
+  await v.waitForURL(/#PG-004$/);
+  await v.goto(new URL('./admin-catalog.html?mode=client#PG-001',import.meta.url).href);
+  await v.locator('.hero').first().waitFor();
+  assert.equal(await v.locator('#v2').count(),0);
+  await v.close();
+ }
  assert.deepEqual(errors,[]);
  console.log('Shared customer catalog, compact management entry, work hub controls, reversible archive, thumbnails and episode media passed.');
 }finally{await browser.close()}

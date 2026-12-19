@@ -129,4 +129,5 @@ navigate=id=>{
  else url.searchParams.delete("id");
  history.replaceState(null,"",url);
 };
+/* @include shared/admin/home-v2.js */
 render();
