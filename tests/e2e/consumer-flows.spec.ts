@@ -52,5 +52,10 @@ test("local player exposes working media controls and disables unavailable auto-
   await page.getByLabel("Velocidade").selectOption("1.5");
   await expect(video).toHaveJSProperty("playbackRate", 1.5);
   await expect(page.getByLabel("Próximo episódio")).toBeDisabled();
+  await page.getByLabel("Amostra de vídeo", { exact: true }).selectOption("sintel");
+  const licensedVideo = page.getByLabel("Sintel — curta de animação (15 min)");
+  await expect(licensedVideo.locator("source")).toHaveAttribute("src", "/api/dev/player-fixture?asset=sintel");
+  await expect(page.getByText(/Sintel © Blender Foundation · CC BY 3\.0/)).toBeVisible();
+  await expect(page.getByLabel("Legendas em português")).toBeDisabled();
   expect(pageErrors).toEqual([]);
 });
