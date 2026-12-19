@@ -9,6 +9,8 @@ try {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(new URL('../docs/05-planning/SCOPE_DASHBOARD.html', import.meta.url).href);
+  assert.equal(await page.locator('.exec div').count(), 8);
+  for (const v of Object.values(snapshot.executive)) assert.ok((await page.locator('.exec').first().innerText()).includes(v));
   const visible = () => page.locator('article:visible').count();
   assert.equal(await visible(), 33);
   await page.locator('#group').selectOption('FO');

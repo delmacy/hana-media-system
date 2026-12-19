@@ -38,3 +38,6 @@ No production credentials, customer data, private media or secrets in Git, promp
 
 ## Handoff
 Report: task ID and status; base/head commit and PR if present; files changed; actual tests and CI results; unresolved decisions, risks and blockers; next action. A task is done only when its agreed acceptance criteria and required checks are met and integration is authorized. Staging and release are separate states. See GOV-001 and QA-001 for full details.
+
+## GOV-CONT-006 · 2026-12-19
+The owner authorizes continuous HANA MVP delivery from S006 under [continuity rules](docs/05-planning/CONTINUITY.md). This supersedes the S005 stop and routine approval requests for in-scope planning, execution, corrections and CI-gated PR merges. Use the latest integrated rules even in older orchestration workspaces.

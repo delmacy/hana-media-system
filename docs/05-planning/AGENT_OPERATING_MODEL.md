@@ -87,3 +87,6 @@ Follow [WORKTREE_POLICY.md](WORKTREE_POLICY.md) for host capacity, reservation, 
 ## Planejamento e evidências
 
 [Índice de planejamento](DOCUMENTATION_INDEX.md). O PdM propõe prioridades. O PjM registra o plano e as dependências. O coordenador valida e despacha. A gestão documental mantém a rastreabilidade e o Guardian realiza a conferência independente, somente em leitura. Preparar uma sprint não autoriza sua execução.
+
+## Continuidade desde a S006
+Aplicar [GOV-CONT-006](CONTINUITY.md) em todas as retomadas. A decisão permanente do PO cobre a transição entre sprints do MVP. Os registros da S005 são históricos.
