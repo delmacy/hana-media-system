@@ -86,7 +86,7 @@ function queueArtwork(){
     if(r.right<box.left||r.left>box.right)continue;
     fraction=(box.left+box.right-r.left-r.right)/(box.width+r.width);
    }
-   writes.push([cover,(Math.max(-1,Math.min(1,fraction))*11).toFixed(2)+"%"]);
+   writes.push([cover,(Math.max(-1,Math.min(1,fraction))*22).toFixed(2)+"%"]);
   }
   for(const [image,delta] of writes)image.style.setProperty("--travel",delta);
  });
