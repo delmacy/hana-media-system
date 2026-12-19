@@ -17,7 +17,7 @@ if (!adminMode && params.get("v")==="2") {
  "Uma jovem artesã atravessa o império para salvar o nome de sua família.",
  "Dois vizinhos descobrem que a distância entre suas casas esconde anos de desencontros."
  ];
- let layout="rows",featured=0,genre="Todos",only=false,format="Todos",country="Todos",expanded=false;
+ let layout="rows",featured=0,genre="Todos",only=false,format="Todos",country="Todos";
  const btn=(k,icon,label,inner="",attrs="")=>`<button type="button" data-v="${k}" aria-label="${esc(label)}" title="${esc(label)}" ${attrs}>${icon?ico(icon):""}${inner}</button>`;
  /* @include shared/admin/work-components.js */
  function slide(i,n){
@@ -48,7 +48,7 @@ if (!adminMode && params.get("v")==="2") {
  const filters=()=>`<div class="vbar"><div class="vgroup">${countryButtons()}</div>
  <div class="vgroup vmodes">${btn("filters","filter","Filtros avançados","Filtros"+(only||genre!=="Todos"||format!=="Todos"?" •":""))}
  ${[["rows","film","Prateleiras"],["grid","grid","Grade"],["list","list","Lista"]].map(([k,ic,l])=>btn("mode:"+k,ic,l,"",'aria-pressed="'+(layout===k)+'"')).join("")}</div></div>`;
- const nav=()=>`<nav class="vnav ${expanded?'exp':''}" aria-label="Principal">${btn("menu","menu","Alternar menu","","aria-expanded="+expanded)}
+ const nav=()=>`<nav class="vnav" aria-label="Principal">${btn("menu","menu","Abrir menu lateral","","aria-expanded=false aria-haspopup=dialog")}
  ${[["001","house","Início"],["002","grid","Catálogo"],["005","search","Buscar"],["006","library","Biblioteca"],["009","user","Perfil"]].map(([id,ic,l])=>btn("nav:"+id,ic,l,"<span>"+l+"</span>",S.route==="PG-"+id?'aria-current="page"':"")).join("")}</nav>`;
 
 // Only move artwork. The tile, captions and touch targets stay in place.
@@ -163,15 +163,14 @@ new MutationObserver(queueArtwork).observe(root,{childList:true,subtree:true});
   d.showModal();
  }
  /* @include shared/admin/player-lab.js */
- render=()=>{stopReview();if(playerLab&&S.route!=='PG-004')restoreEpisode();document.body.classList.toggle('pl-lab',playerLab&&S.route==='PG-004');if(panel)closeCard(false);const active=S.route==="PG-001"||inCatalog()||inSearch();document.body.classList.toggle("hv",active);if(active){paint();restoreSheet()}else{
+ render=()=>{syncMenu(false);stopReview();if(playerLab&&S.route!=='PG-004')restoreEpisode();document.body.classList.toggle('pl-lab',playerLab&&S.route==='PG-004');if(panel)closeCard(false);const active=S.route==="PG-001"||inCatalog()||inSearch();document.body.classList.toggle("hv",active);if(active){paint();restoreSheet()}else{
    original();if(playerLab&&S.route==='PG-004')mountPlayerLab();if(S.route==="PG-003")mountWorkPage();queueArtwork();
    if(resumeSheet&&S.route==="PG-003")root.querySelector(".work-mast")?.classList.add("lc-return");
    else if(resumeSheet&&S.route!=="PG-004")resumeSheet=null;
   }};
  root.addEventListener("click",e=>{
-  const b=e.target.closest("#v2 [data-v]");if(!b)return;
+  const b=e.target.closest("#v2 [data-v],.vnav [data-v]");if(!b)return;
   const [k,v,ep]=b.dataset.v.split(":"),i=Number(v),d=root.querySelector("dialog");
-  if(k==="menu"){expanded=!expanded;b.parentElement.classList.toggle("exp",expanded);b.setAttribute("aria-expanded",expanded);return}
   if(k==="nav"){if(S.route==="PG-"+v)window.scrollTo(0,0);else navigate("PG-"+v);return}
   if(k==="ep"){
    const p=resumePoint(i);
