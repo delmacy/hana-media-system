@@ -289,6 +289,27 @@ test("playback HTTP reserves atomically in PostgreSQL with account isolation", {
     assert.equal(unauthorizedAccount.status, 403, "an authenticated account without the grant is denied");
     assert.equal(unauthorizedAccount.headers["cache-control"], "private, no-store");
 
+    const tombstoneAt = new Date(proofStart.getTime() + 1_000);
+    assert.ok(tombstoneAt < new Date(proof.periodEndsAt), "tombstone denial is checked before the synthetic pass expires");
+    clockTime = tombstoneAt;
+    const tombstone = await pool.query(
+      "UPDATE catalog_work_ref SET tombstoned_at = $2 WHERE work_id = $1 AND tombstoned_at IS NULL",
+      [ids.work, tombstoneAt],
+    );
+    assert.equal(tombstone.rowCount, 1, "only the active fixture-owned work reference is tombstoned");
+    try {
+      const tombstonedWork = await httpPost(port, tokenA, { episodeId: ids.episode });
+      assert.equal(tombstonedWork.status, 403, "an active session and pass cannot authorize a tombstoned work");
+      assert.equal(tombstonedWork.headers["cache-control"], "private, no-store");
+      const tombstoneEnvelope = JSON.parse(tombstonedWork.body) as Record<string, unknown>;
+      assert.equal(tombstoneEnvelope.code, "REQUEST_FAILED");
+      assert.equal(tombstoneEnvelope.message, "The request could not be completed.");
+      assert.equal(typeof tombstoneEnvelope.correlationId, "string");
+      assert.equal(tombstonedWork.body.includes(ids.work), false);
+    } finally {
+      await pool.query("UPDATE catalog_work_ref SET tombstoned_at = NULL WHERE work_id = $1", [ids.work]);
+    }
+
     const simultaneous = await Promise.all([
       httpPost(port, tokenA, { episodeId: ids.episode }),
       httpPost(port, tokenA, { episodeId: ids.episode }),
@@ -306,7 +327,6 @@ test("playback HTTP reserves atomically in PostgreSQL with account isolation", {
     const afterPassExpiry = await httpPost(port, tokenA, { episodeId: ids.episode });
     assert.equal(afterPassExpiry.status, 403, "a subsequent HTTP request is denied after pass expiry");
     assert.equal(afterPassExpiry.headers["cache-control"], "private, no-store");
-    t.diagnostic("BLOCKED/NOT_TESTED: tombstoned-work route denial needs an entitlement-path guard outside this packet's allowed paths");
     t.diagnostic("Synthetic PostgreSQL entitlement, rights, publication, consumer session and concurrent HTTP reservation exercised; no media locator returned");
   } finally {
     try {
