@@ -24,7 +24,7 @@ if (!adminMode && params.get("v")==="2") {
   if(i==null)return '<div class="vempty">Nenhum destaque disponível.</div>';
   const t=works[i][0],title=t==="Quando Floresce"?"Quando <em>Floresce</em>":esc(t);
   return `<section class="vhero" aria-label="Destaques"><img class="vart" src="${img(i,true)}" alt="" fetchpriority="high">
-  <div class="vbrand">dorama.<i>hana.</i></div>
+  <button type="button" class="wh-home-open" aria-label="Abrir menu lateral" aria-expanded="false" aria-haspopup="dialog">${ico("menu")}</button><div class="vbrand">dorama.<i>hana.</i></div>
   <div class="vcopy" aria-live="polite"><div class="vlabel">Em destaque</div><h1>${title}</h1>${meta(i)}<p>${esc(synopsis(i)||"")}</p>${actions(i)}</div>
   ${n>1?'<div class="vpages">'+btn('prev','back','Destaque anterior')+'<span>0'+(featured+1)+' / 0'+n+'</span>'+btn('next','chevron','Próximo destaque')+'</div>':""}</section>`;
  }

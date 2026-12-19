@@ -1680,7 +1680,7 @@ if (!adminMode && params.get("v")==="2") {
   if(i==null)return '<div class="vempty">Nenhum destaque disponível.</div>';
   const t=works[i][0],title=t==="Quando Floresce"?"Quando <em>Floresce</em>":esc(t);
   return `<section class="vhero" aria-label="Destaques"><img class="vart" src="${img(i,true)}" alt="" fetchpriority="high">
-  <div class="vbrand">dorama.<i>hana.</i></div>
+  <button type="button" class="wh-home-open" aria-label="Abrir menu lateral" aria-expanded="false" aria-haspopup="dialog">${ico("menu")}</button><div class="vbrand">dorama.<i>hana.</i></div>
   <div class="vcopy" aria-live="polite"><div class="vlabel">Em destaque</div><h1>${title}</h1>${meta(i)}<p>${esc(synopsis(i)||"")}</p>${actions(i)}</div>
   ${n>1?'<div class="vpages">'+btn('prev','back','Destaque anterior')+'<span>0'+(featured+1)+' / 0'+n+'</span>'+btn('next','chevron','Próximo destaque')+'</div>':""}</section>`;
  }
@@ -2066,35 +2066,61 @@ function restoreSheet(){
 // PG-003 menu comparison. Keep the shell's original drawer, route buttons and drag handlers.
 const compareMenu=params.get("lab")==="menu";
 const sideModes=[["lista","Lista"],["grade","Grade"],["cinema","Cinema"]];
-let sideMode=sideModes.some(([k])=>params.get("menu")===k)?params.get("menu"):"lista";
+let sideMode=sideModes.some(([k])=>params.get("menu")===k)?params.get("menu"):"cinema";
 let showMenuOnce=compareMenu&&S.route==="PG-003";
 function updateSideMode(d){
  d.dataset.menu=sideMode;
  for(const b of d.querySelectorAll("[data-side]"))b.setAttribute("aria-pressed",String(b.dataset.side===sideMode));
 }
-function mountSideMenu(mast){
- const d=root.querySelector("#dock"),rail=d.querySelector(".rail-inner");
- const close=rail.querySelector('[data-action="close-dock"]'),back=rail.querySelector('[data-action="dock-back"]');
- mast.querySelector(".top .spacer").insertAdjacentHTML("afterend",'<button type="button" class="iconbtn wh-open" aria-label="Abrir navegação" aria-controls="dock">'+ico("menu")+'</button>');
+// Use the same destinations and style switch on the V2 Home and work page.
+const baseDrawer=directDrawer;
+directDrawer=()=>S.route==="PG-003"||baseDrawer();
+function sideContent(i,home=false){
  const content=document.createElement("div");
  content.className="wh-menu";
  content.innerHTML='<div class="wh-tools"><b>hana.</b></div>'+
  '<div class="wh-variants" role="group" aria-label="Modelo do menu">'+sideModes.map(([key,name])=>'<button type="button" data-side="'+key+'">'+name+'</button>').join("")+'</div>'+
- '<button type="button" class="wh-context" data-action="close-dock"><img src="'+img(S.work,true)+'" alt=""><span><small>VOLTAR À OBRA</small><strong>'+esc(works[S.work][0])+'</strong></span>'+ico("chevron")+'</button>'+
+ '<button type="button" class="wh-context" data-action="close-dock"><img src="'+img(i,true)+'" alt=""><span><small>'+(home?"VOLTAR AO INÍCIO":"VOLTAR À OBRA")+'</small><strong>'+esc(works[i][0])+'</strong></span>'+ico("chevron")+'</button>'+
  '<div class="wh-links"></div><div class="wh-account"></div>';
- const tools=content.querySelector(".wh-tools");
- tools.prepend(back);tools.append(close);
+
  const links=content.querySelector(".wh-links"),account=content.querySelector(".wh-account");
- for(const id of navRoutes)links.append(rail.querySelector('[data-action="nav:'+id+'"]'));
- account.insertAdjacentHTML("beforeend",navButton("PG-009"));
- account.append(...rail.querySelectorAll('.dock-foot [data-action^="nav:"]'));
- rail.querySelector(".dock-foot").remove();
- rail.querySelectorAll(".dock-title,.dock-divider,.dock-help").forEach(el=>el.remove());
- rail.append(content);
- updateSideMode(d);
- if(showMenuOnce){showMenuOnce=false;setDock(2)}
+ links.innerHTML=navRoutes.map(navButton).join("");
+ account.innerHTML=["PG-009","PG-010","PG-011"].map(navButton).join("");
+ return content;
 }
-if(compareMenu){
+function mountSideMenu(mast){
+ const d=root.querySelector("#dock"),rail=d.querySelector(".rail-inner");
+ const close=rail.querySelector('[data-action="close-dock"]'),back=rail.querySelector('[data-action="dock-back"]');
+ mast.querySelector(".top .spacer").insertAdjacentHTML("afterend",'<button type="button" class="iconbtn wh-open" aria-label="Abrir navegação" aria-controls="dock">'+ico("menu")+'</button>');
+ const content=sideContent(S.work);
+ const tools=content.querySelector(".wh-tools");
+ tools.append(close);
+ back.hidden=true;back.style.display="none";
+ rail.replaceChildren(rail.querySelector('[data-action="dock-forward"]'),back,content);
+ updateSideMode(d);
+ if(showMenuOnce){showMenuOnce=false;setDock(2);close.focus({preventScroll:true})}
+}
+function openHomeMenu(button){
+ const d=document.createElement("dialog");
+ d.id="dock";d.className="expanded wh-home-drawer";d.setAttribute("aria-label","Menu lateral");
+ const content=sideContent(slides[featured]??0,true);
+ content.querySelector(".wh-tools").insertAdjacentHTML("beforeend",ib("close","Fechar menu","close-dock"));
+ d.append(content);root.append(d);updateSideMode(d);
+ d.addEventListener("close",()=>{d.remove();button.setAttribute("aria-expanded","false")});
+ d.addEventListener("click",e=>{
+  const hit=e.target.closest("[data-action]");
+  if(hit?.dataset.action==="close-dock"||e.target===d&&e.clientX>d.getBoundingClientRect().right){e.stopPropagation();d.close()}
+  else if(hit?.dataset.action.startsWith("nav:"))d.close();
+ });
+ let start;
+ d.addEventListener("touchstart",e=>{start=e.touches[0]},{passive:true});
+ d.addEventListener("touchend",e=>{
+  const t=e.changedTouches[0];
+  if(start&&start.clientX-t.clientX>Math.max(58,Math.abs(t.clientY-start.clientY)*1.5))d.close();
+ },{passive:true});
+ button.setAttribute("aria-expanded","true");d.showModal();
+}
+{
  const skinMenu=document.createElement("style");
  skinMenu.textContent=`/* The host still owns edge swipes, compact mode, focus and dimensions. */
 #app #dock[data-menu]>.hana-bottom-nav,#app #dock[data-menu] .dock-meter,
@@ -2130,10 +2156,28 @@ if(compareMenu){
 #dock[data-menu=cinema] .wh-links svg{width:17px}
 #dock[data-menu] .wh-menu button:focus-visible{outline:2px solid #ceafff;outline-offset:-2px}
 #dock[data-menu] .wh-menu button:active{background-color:#574073}
-@media(hover:hover){#dock[data-menu] .wh-menu button:hover{background-color:#433458}}`;
+@media(hover:hover){#dock[data-menu] .wh-menu button:hover{background-color:#433458}}
+
+#v2 .wh-home-open{display:none}
+@media(max-width:1023px),(pointer:coarse){
+ #v2 .wh-home-open{display:grid;place-items:center;position:absolute;left:var(--in);top:8px;width:44px;height:44px;background:#130e20c9;border:1px solid #ffffff30;border-radius:8px}
+ #v2 .vbrand{left:calc(var(--in) + 52px)}
+}
+@media(max-width:360px){#v2 .vbrand{font-size:17px;top:18px}#v2 .vbrand i{font-size:20px}}
+#app dialog.wh-home-drawer{position:fixed;inset:0 auto 0 0;margin:0;border:0;padding:0;width:min(86vw,340px);max-width:100vw;height:100dvh;max-height:100dvh;overflow-y:auto;overscroll-behavior:contain;color:#fff}
+#app dialog.wh-home-drawer::backdrop{background:#08050dbc}
+html:has(.wh-home-drawer[open]){overflow:hidden}
+#dock.wh-home-drawer .wh-menu button{display:flex;align-items:center;width:100%}
+#dock.wh-home-drawer .wh-tools button{width:44px}
+#dock.wh-home-drawer:not([data-menu=cinema]) .wh-context{display:none}
+#dock[data-menu] .wh-tools{position:sticky;top:0;background:#120f1c;z-index:2;padding-bottom:4px}
+#dock[data-menu] .wh-menu button[aria-current=page]{color:#e4d3ff;background:#382b50}
+#dock[data-menu] .wh-tools button[data-action="close-dock"]{margin:0}`;
  document.head.append(skinMenu);
  root.addEventListener("click",e=>{
-  if(e.target.closest(".wh-open")){setDock(2);return}
+  const homeButton=e.target.closest(".wh-home-open");
+  if(homeButton){openHomeMenu(homeButton);return}
+  if(e.target.closest(".wh-open")){setDock(2);root.querySelector(".wh-tools button").focus({preventScroll:true});return}
   const b=e.target.closest("[data-side]");if(!b)return;
   sideMode=b.dataset.side;updateSideMode(b.closest("#dock"));
   const url=new URL(location.href);url.searchParams.set("menu",sideMode);
@@ -2255,7 +2299,7 @@ function mountWorkPage(){
  const mast=root.querySelector(".work-mast"),body=root.querySelector("#viewer-content"),i=S.work;
  if(!mast||!body)return;
  mountWorkNavigation(body);
- if(compareMenu)mountSideMenu(mast);
+ mountSideMenu(mast);
  const canvas=mast.parentElement;
  canvas.dataset.ficha=workMode;
  if(workLab)mast.insertAdjacentHTML("beforebegin",workComparison());
