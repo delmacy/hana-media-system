@@ -1,6 +1,6 @@
 // PG-005 · one live search session across four presentation modes.
 const inSearch=()=>params.get("lab")==="pesquisa"&&S.route==="PG-005";
-const discovery=(()=>{
+const searchDiscovery=(()=>{
  const modes={minimal:"A · Minimalista",explorar:"B · Explorador",cinema:"C · Cinematográfica",hibrida:"D · Híbrida"};
  let view=Object.hasOwn(modes,params.get("vista"))?params.get("vista"):"hibrida";
  let query="",region="",category="",ready=false;

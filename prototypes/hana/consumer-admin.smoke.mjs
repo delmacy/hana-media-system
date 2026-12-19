@@ -679,7 +679,7 @@ try{
  }
  for(const width of [320,390,844,1366]){
   const v=await browser.newPage({viewport:{width,height:width===844?390:800},hasTouch:true});
-  v.setDefaultTimeout(4000);v.on("pageerror",e=>errors.push(e.message));
+  v.setDefaultTimeout(4000);v.on("pageerror",e=>{console.log(e.stack);errors.push(e.message)});
   await v.goto(new URL("./admin-catalog.html?mode=client&v=2&lab=pesquisa#PG-005",import.meta.url).href);
   const mode=v.locator("#ds-mode"),input=v.locator(".ds-top input");
   await mode.waitFor();

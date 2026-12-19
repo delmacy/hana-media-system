@@ -96,7 +96,7 @@ new MutationObserver(queueArtwork).observe(root,{childList:true,subtree:true});
  /* @include shared/admin/catalog-lab.js */
  /* @include shared/admin/search-lab.js */
  function paint(){
-  if(inSearch()){discovery.mount();return}
+  if(inSearch()){searchDiscovery.mount();return}
   if(inCatalog()){paintCatalog();return}
   const old=[...root.querySelectorAll('.vtrack')].map(el=>el.scrollLeft);
   const all=list(),pool=all.filter(i=>country==="Todos"||works[i][1]===country);
