@@ -1590,13 +1590,12 @@ if (!adminMode && params.get("v")==="2") {
 #v2 button {color:inherit;cursor:pointer;font:inherit;transition:background .2s,transform .22s,color .2s}
 #v2 button:focus-visible,#v2 select:focus-visible{outline:3px solid #dbcaff;outline-offset:2px}
 #v2 button:active{transform:scale(.97)}
-#v2 .vnav{position:fixed;inset:0 auto 0 0;width:74px;display:flex;align-items:center;flex-direction:column;gap:12px;background:#100e17;border-right:1px solid #ffffff10;z-index:12;padding:18px 0;overflow:hidden;transition:width .25s}
-#v2 .vnav.exp{width:210px;box-shadow:20px 0 55px #0007}
-#v2 .vnav button{width:calc(100% - 24px);padding:14px;display:flex;align-items:center;gap:17px;color:#b8b2c4;border-radius:15px}
-#v2 .vnav button:first-child{margin-bottom:6vh}
-#v2 .vnav button:last-child{margin-top:auto}
-#v2 .vnav:not(.exp) span{display:none}
-#v2 button:hover,#v2 .vnav button[aria-current],#v2 button[aria-pressed=true]{color:#d8c8ff;background:#af8afa24}
+#app .vnav{position:fixed;inset:0 auto 0 0;width:74px;display:flex;align-items:center;flex-direction:column;gap:12px;background:#100e17;border-right:1px solid #ffffff10;z-index:12;padding:18px 0;overflow-y:auto;scrollbar-width:none}
+#app .vnav button{width:calc(100% - 24px);padding:14px;display:flex;align-items:center;gap:17px;color:#b8b2c4;border-radius:15px}
+#app .vnav button:first-child{margin-bottom:6vh}
+#app .vnav button:last-child{margin-top:auto}
+#app .vnav:not(.exp) span{display:none}
+#v2 button:hover,#app .vnav button[aria-current],#v2 button[aria-pressed=true]{color:#d8c8ff;background:#af8afa24}
 #v2 .vhero{height:clamp(445px,54svh,640px);isolation:isolate;position:relative;display:flex;align-items:flex-end;padding:0 var(--in) 40px;overflow:hidden}
 #v2 .vart{z-index:-2;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:64% 42%;animation:vfade .48s ease-out;transform:translateY(var(--drift,0px))}
 #v2 .vhero:after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#09080df0,#09080d80 38%,transparent 71%),linear-gradient(0deg,#09080d 0%,transparent 45%,transparent 77%,#0a071244)}
@@ -1661,10 +1660,7 @@ if (!adminMode && params.get("v")==="2") {
 @keyframes vfade{from{opacity:.45}to{opacity:1}}
 @media(max-width:800px){
 #v2{margin:0;--in:5vw;padding-bottom:105px}
-#v2 .vnav,#v2 .vnav.exp{inset:auto 0 0;width:100%;height:auto;padding:7px 0 calc(7px + env(safe-area-inset-bottom));border-top:1px solid #ffffff16;flex-direction:row;gap:0}
-#v2 .vnav button,#v2 .vnav button:last-child{flex:1;flex-direction:column;gap:3px;margin:0;padding:6px 0;font-size:10px}
-#v2 .vnav button:first-child,#v2 .vhead button{display:none}
-#v2 .vnav:not(.exp) span{display:block}
+#v2 .vhead button{display:none}
 #v2 .vhero{height:clamp(460px,61svh,560px);padding-bottom:22px}
 #v2 .vart{height:75%;object-position:94% 35%}
 #v2 .vhero:after{background:linear-gradient(0deg,#09080d 26%,#09080dba 45%,transparent 73%,#09080d66)}
@@ -1692,7 +1688,7 @@ if (!adminMode && params.get("v")==="2") {
 #v2 dialog{padding:16px}
 }
 @media(prefers-reduced-motion:reduce){#v2 *{animation:none!important;transition:none!important;transform:none!important}}
-#v2 [hidden]{display:none!important}#v2 .vpages [data-v=prev] svg,#v2 .vhead [data-v=left] svg{transform:none}#v2 dialog h2{padding-right:40px}#v2 .vnav button svg{flex-shrink:0}#v2 .vface img{display:block}:is(#v2,.wh-lead) .vactions{flex-wrap:wrap}
+#v2 [hidden]{display:none!important}#v2 .vpages [data-v=prev] svg,#v2 .vhead [data-v=left] svg{transform:none}#v2 dialog h2{padding-right:40px}#app .vnav button svg{flex-shrink:0}#v2 .vface img{display:block}:is(#v2,.wh-lead) .vactions{flex-wrap:wrap}
 #v2 .vepisodes{margin-top:18px}#v2 .vepisodes summary{padding:10px 0;cursor:pointer}#v2 .vepisodes div{display:flex;gap:6px;flex-wrap:wrap}#v2 .vepisodes button{background:#30273f;border-radius:8px;min-width:44px;height:44px}#v2 .vepisodes button:disabled{opacity:.38;cursor:default}#v2 .vhero{touch-action:pan-y pinch-zoom}#v2 dialog{overflow:auto}
 @media(prefers-reduced-motion:no-preference){
  /* 22% travel plus half a percent of bleed on either side. */
@@ -1741,7 +1737,7 @@ if (!adminMode && params.get("v")==="2") {
  "Uma jovem artesã atravessa o império para salvar o nome de sua família.",
  "Dois vizinhos descobrem que a distância entre suas casas esconde anos de desencontros."
  ];
- let layout="rows",featured=0,genre="Todos",only=false,format="Todos",country="Todos",expanded=false;
+ let layout="rows",featured=0,genre="Todos",only=false,format="Todos",country="Todos";
  const btn=(k,icon,label,inner="",attrs="")=>`<button type="button" data-v="${k}" aria-label="${esc(label)}" title="${esc(label)}" ${attrs}>${icon?ico(icon):""}${inner}</button>`;
   const isFilm=i=>i===4||!!adminData[i]?.preview?.film;
  const data=i=>fixtureWork(i);
@@ -1790,7 +1786,7 @@ if (!adminMode && params.get("v")==="2") {
  const filters=()=>`<div class="vbar"><div class="vgroup">${countryButtons()}</div>
  <div class="vgroup vmodes">${btn("filters","filter","Filtros avançados","Filtros"+(only||genre!=="Todos"||format!=="Todos"?" •":""))}
  ${[["rows","film","Prateleiras"],["grid","grid","Grade"],["list","list","Lista"]].map(([k,ic,l])=>btn("mode:"+k,ic,l,"",'aria-pressed="'+(layout===k)+'"')).join("")}</div></div>`;
- const nav=()=>`<nav class="vnav ${expanded?'exp':''}" aria-label="Principal">${btn("menu","menu","Alternar menu","","aria-expanded="+expanded)}
+ const nav=()=>`<nav class="vnav" aria-label="Principal">${btn("menu","menu","Abrir menu lateral","","aria-expanded=false aria-haspopup=dialog")}
  ${[["001","house","Início"],["002","grid","Catálogo"],["005","search","Buscar"],["006","library","Biblioteca"],["009","user","Perfil"]].map(([id,ic,l])=>btn("nav:"+id,ic,l,"<span>"+l+"</span>",S.route==="PG-"+id?'aria-current="page"':"")).join("")}</nav>`;
 
 // Only move artwork. The tile, captions and touch targets stay in place.
@@ -2194,7 +2190,7 @@ function restoreSheet(){
  },{passive:true});
 }
  // PG-003. Keep the existing hub, navigation, episode gates and CardBase instances.
-// PG-003 menu comparison. Keep the shell's original drawer, route buttons and drag handlers.
+// One navigation drawer for all V2 consumer routes outside playback.
 const compareMenu=params.get("lab")==="menu";
 const sideModes=[["lista","Lista"],["grade","Grade"],["cinema","Cinema"]];
 let sideMode=compareMenu&&sideModes.some(([k])=>params.get("menu")===k)?params.get("menu"):"cinema";
@@ -2203,15 +2199,22 @@ function updateSideMode(d){
  d.dataset.menu=sideMode;
  for(const b of d.querySelectorAll("[data-side]"))b.setAttribute("aria-pressed",String(b.dataset.side===sideMode));
 }
-// Use the same destinations and style switch on the V2 Home and work page.
-const baseDrawer=directDrawer;
-directDrawer=()=>S.route==="PG-003"||baseDrawer();
-function sideContent(i,home=false){
+const compactMenu=matchMedia("(max-width:800px),(pointer:coarse)");
+const menuTrigger=".wh-home-open,.wh-open,.vnav [data-v=menu],#edge-handle";
+function contextLabel(){
+ return ({"PG-001":"VOLTAR AO INÍCIO","PG-002":"VOLTAR AO CATÁLOGO","PG-003":"VOLTAR À OBRA","PG-005":"VOLTAR À BUSCA","PG-006":"VOLTAR À BIBLIOTECA","PG-009":"VOLTAR AO PERFIL","PG-010":"VOLTAR À ASSINATURA","PG-011":"VOLTAR AOS DISPOSITIVOS"})[S.route]||"VOLTAR";
+}
+function contextWork(){
+ const first=root.querySelector(".ds-cover [data-index],.ds-out .vface");
+ const index=S.route==="PG-003"?S.work:inCatalog()?catFirst:inSearch()?Number(first?.dataset.index??first?.dataset.v?.split(":")[1]):S.route==="PG-001"?slides[featured]:S.work;
+ return listed(index)?index:list()[0];
+}
+function sideContent(i){
  const content=document.createElement("div");
  content.className="wh-menu";
  content.innerHTML='<div class="wh-tools"><b>hana.</b></div>'+
  (compareMenu?'<div class="wh-variants" role="group" aria-label="Modelo do menu">'+sideModes.map(([key,name])=>'<button type="button" data-side="'+key+'">'+name+'</button>').join("")+'</div>':"")+
- '<button type="button" class="wh-context" data-action="close-dock"><img src="'+img(i,true)+'" alt=""><span><small>'+(home?(inCatalog()?"VOLTAR AO CATÁLOGO":"VOLTAR AO INÍCIO"):"VOLTAR À OBRA")+'</small><strong>'+esc(works[i][0])+'</strong></span>'+ico("chevron")+'</button>'+
+ (i==null?"":'<button type="button" class="wh-context" data-action="close-dock"><img src="'+img(i,true)+'" alt=""><span><small>'+contextLabel()+'</small><strong>'+esc(works[i][0])+'</strong></span>'+ico("chevron")+'</button>')+
  '<div class="wh-links"></div><div class="wh-account"></div>';
 
  const links=content.querySelector(".wh-links"),account=content.querySelector(".wh-account");
@@ -2219,50 +2222,86 @@ function sideContent(i,home=false){
  account.innerHTML=["PG-009","PG-010","PG-011"].map(navButton).join("");
  return content;
 }
-function mountSideMenu(mast){
- const d=root.querySelector("#dock"),rail=d.querySelector(".rail-inner");
- const close=rail.querySelector('[data-action="close-dock"]'),back=rail.querySelector('[data-action="dock-back"]');
- mast.querySelector(".top .spacer").insertAdjacentHTML("afterend",'<button type="button" class="iconbtn wh-open" aria-label="Abrir navegação" aria-controls="dock">'+ico("menu")+'</button>');
- const content=sideContent(S.work);
- const tools=content.querySelector(".wh-tools");
- tools.append(close);
- back.hidden=true;back.style.display="none";
- rail.replaceChildren(rail.querySelector('[data-action="dock-forward"]'),back,content);
- updateSideMode(d);
- if(showMenuOnce){showMenuOnce=false;setDock(2);close.focus({preventScroll:true})}
+
+// The V2 shell replaces the progressive dock and retains its canvas swipe gestures.
+dock=()=>"";
+directDrawer=()=>true;
+dockMin=()=>0;
+updateDockMode=()=>{
+ root.dataset.desktop=String(!compactMenu.matches);
+};
+compactMenu.addEventListener("change",updateDockMode);
+applyDockVisual=()=>{};
+renderBottomNav=()=>document.getElementById("hana-bottom-nav")?.remove();
+bindDock=()=>{
+ const canvas=root.querySelector("#spatial-canvas");
+ if(!canvas)return;
+ bindCanvasScroll(canvas);
+ root.classList.add("cinema-shell");
+ updateDockMode();
+ root.insertAdjacentHTML("beforeend",nav()+'<button id="edge-handle" aria-label="Abrir menu lateral" aria-haspopup="dialog" aria-expanded="false"></button>');
+ if(S.route!=="PG-003")mountSideMenu(canvas);
+};
+function mountSideMenu(host){
+ const header=host.querySelector(".top");
+ header?.insertAdjacentHTML("afterbegin",'<button type="button" class="iconbtn wh-open" aria-label="Abrir menu lateral" aria-expanded="false" aria-haspopup="dialog">'+ico("menu")+'</button>');
+ if(showMenuOnce){showMenuOnce=false;openHomeMenu(header?.querySelector(".wh-open"))}
 }
+function syncMenu(open){
+ root.dataset.dock=String(S.dock=open?2:0);
+ for(const button of root.querySelectorAll(menuTrigger))button.setAttribute("aria-expanded",String(open));
+}
+setDock=level=>{
+ if(level>0)openHomeMenu(root.querySelector(menuTrigger));
+ else {syncMenu(false);root.querySelector("dialog.wh-home-drawer[open]")?.close()}
+};
 function openHomeMenu(button){
+ if(S.route==="PG-004"||document.querySelector("dialog[open]"))return;
  const d=document.createElement("dialog");
  d.id="dock";d.className="expanded wh-home-drawer";d.setAttribute("aria-label","Menu lateral");
- const content=sideContent(inCatalog()?(catFirst??list()[0]??0):(slides[featured]??0),true);
+ const content=sideContent(contextWork());
  content.querySelector(".wh-tools").insertAdjacentHTML("beforeend",ib("close","Fechar menu","close-dock"));
  d.append(content);root.append(d);updateSideMode(d);
- d.addEventListener("close",()=>{d.remove();button.setAttribute("aria-expanded","false")});
+ d.addEventListener("cancel",()=>syncMenu(false));
+ d.addEventListener("close",()=>{
+  d.remove();
+  if(!root.querySelector(".wh-home-drawer[open]")){
+   syncMenu(false);
+   if(button?.isConnected)button.focus({preventScroll:true});
+  }
+ });
  d.addEventListener("click",e=>{
   const hit=e.target.closest("[data-action]");
-  if(hit?.dataset.action==="close-dock"||e.target===d&&e.clientX>d.getBoundingClientRect().right){e.stopPropagation();d.close()}
-  else if(hit?.dataset.action.startsWith("nav:"))d.close();
+  if(hit?.dataset.action==="close-dock"||e.target===d&&e.clientX>=d.getBoundingClientRect().right){e.stopPropagation();setDock(0)}
+  else if(hit?.dataset.action.startsWith("nav:")){syncMenu(false);d.close()}
  });
  let start;
  d.addEventListener("touchstart",e=>{start=e.touches[0]},{passive:true});
  d.addEventListener("touchend",e=>{
   const t=e.changedTouches[0];
-  if(start&&start.clientX-t.clientX>Math.max(58,Math.abs(t.clientY-start.clientY)*1.5))d.close();
+  if(start&&start.clientX-t.clientX>Math.max(58,Math.abs(t.clientY-start.clientY)*1.5))setDock(0);
  },{passive:true});
- button.setAttribute("aria-expanded","true");d.showModal();
+ syncMenu(true);d.showModal();
+ content.querySelector(".wh-tools button").focus({preventScroll:true});
 }
 {
+ let edgeStart;
+ root.addEventListener("touchstart",e=>{
+  const t=e.touches[0];
+  edgeStart=e.touches.length===1&&t.clientX<=18&&!document.querySelector("dialog[open]")&&!e.target.closest("#spatial-canvas,.video-surface")?t:null;
+ },{passive:true});
+ root.addEventListener("touchend",e=>{
+  const t=e.changedTouches[0];
+  if(edgeStart&&t.clientX-edgeStart.clientX>Math.max(54,Math.abs(t.clientY-edgeStart.clientY)*1.5))setDock(2);
+  edgeStart=null;
+ },{passive:true});
  const skinMenu=document.createElement("style");
- skinMenu.textContent=`/* The host still owns edge swipes, compact mode, focus and dimensions. */
-#app #dock[data-menu]>.hana-bottom-nav,#app #dock[data-menu] .dock-meter,
-#app #dock[data-menu]:not(.expanded) .wh-menu,#app #dock[data-menu].expanded .rail-inner>[data-action="dock-forward"]{display:none}
-#app[data-desktop="true"] .wh-open{display:none}
+ skinMenu.textContent=`/* One Cinema panel across the viewer, independent of page layout. */
 #app #dock[data-menu].expanded{background:#120f1c;border-right:1px solid #ffffff1c;box-shadow:8px 0 40px #0007}
-#app #dock[data-menu].expanded .rail-inner{padding:0;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
 #dock[data-menu] .wh-menu{display:flex;flex-direction:column;gap:16px;padding:0 14px calc(14px + env(safe-area-inset-bottom));min-height:100%;flex:none}
 #dock[data-menu] .wh-menu button{border:0;background:transparent;color:#eeeaf7;gap:12px;border-radius:6px;font:550 14px/1.2 var(--hana-font-text);letter-spacing:-.01em;min-width:0;min-height:48px;padding:8px 12px;cursor:pointer;white-space:normal}
 #dock[data-menu] .wh-menu svg{width:21px;height:21px;flex:none;color:#d2baff}
-#dock[data-menu] .wh-tools{display:flex;align-items:center;justify-content:space-between;padding-top:6px}
+#dock[data-menu] .wh-tools{display:flex;align-items:center;justify-content:space-between;padding-top:max(6px,env(safe-area-inset-top))}
 #dock[data-menu] .wh-tools button{width:44px;min-height:44px;padding:0;justify-content:center;background:#ffffff08}
 #dock[data-menu] .wh-tools button span{display:none}
 .wh-tools b{font:750 26px/1 var(--hana-font-display);letter-spacing:-1.6px;color:#e6d7ff}
@@ -2290,7 +2329,7 @@ function openHomeMenu(button){
 @media(hover:hover){#dock[data-menu] .wh-menu button:hover{background-color:#433458}}
 
 #v2 .wh-home-open{display:none}
-@media(max-width:1023px),(pointer:coarse){
+@media(max-width:800px),(pointer:coarse){
  #v2 .wh-home-open{display:grid;place-items:center;position:absolute;left:var(--in);top:8px;width:44px;height:44px;background:#130e20c9;border:1px solid #ffffff30;border-radius:8px}
  #v2 .vbrand{left:calc(var(--in) + 52px)}
 }
@@ -2305,13 +2344,41 @@ html:has(.wh-home-drawer[open]){overflow:hidden}
 #dock[data-menu] .wh-menu button[aria-current=page]{color:#e4d3ff;background:#382b50}
 #dock[data-menu] .wh-tools button[data-action="close-dock"]{margin:0}
 
-/* Keep the gesture strip clear of the 48px work-header back button. */
-#app.work-hub-menu[data-desktop="false"][data-dock="0"] #edge-handle{width:18px;min-width:0}`;
+
+#app.cinema-shell .wh-open,#app.cinema-shell #edge-handle{display:none}
+#app.cinema-shell .spatial-canvas{margin-left:74px;transform:none;padding-bottom:18px}
+#app.cinema-shell .vnav{font:14px 'HANA Inter',sans-serif}
+#app.cinema-shell .vnav button:hover{background:#af8afa24;color:#d8c8ff}
+#app .vnav{overflow-y:auto;scrollbar-width:none}
+#app .vnav button{flex-shrink:0;min-height:44px}
+#app .vnav [data-v=menu],#app .wh-open,#app .wh-home-open{
+ width:44px;height:44px;flex:none;padding:0;justify-content:center;align-items:center;border:1px solid #ffffff30;background:#130e20c9;border-radius:8px;color:#f7f2ff
+}
+#app #dock.wh-home-drawer .wh-menu{padding-left:max(14px,env(safe-area-inset-left));font:14px/1.4 var(--hana-font-text)}
+#app #dock.wh-home-drawer .wh-menu button{flex-shrink:0}
+#app #dock.wh-home-drawer .wh-context{align-items:flex-end}
+#app #dock.wh-home-drawer .wh-links button[aria-current=page]{background:#433459;box-shadow:inset 0 0 0 1px #cdafff75}
+@media(max-width:800px),(pointer:coarse){
+ #app.cinema-shell .spatial-canvas{margin-left:0;padding-bottom:calc(78px + env(safe-area-inset-bottom))}
+ #app.cinema-shell .spatial-canvas .top{padding-left:clamp(12px,4vw,26px)}
+ #app.cinema-shell .wh-open{display:inline-flex}
+ #app.cinema-shell #edge-handle{display:block;position:fixed;inset:0 auto 0 0;width:16px;min-width:0;height:100dvh;background:transparent;touch-action:pan-y;z-index:10;padding:0}
+ #app .vnav{inset:auto 0 0;width:100%;height:auto;padding:7px 0 calc(7px + env(safe-area-inset-bottom));border-top:1px solid #ffffff16;flex-direction:row;gap:0}
+ #app .vnav button,#app .vnav button:last-child{flex:1;flex-direction:column;gap:3px;margin:0;padding:6px 0;font-size:10px}
+ #app .vnav [data-v=menu]{display:none}
+ #app .vnav:not(.exp) span{display:block}
+ #app #v2{margin-left:0}
+ #app #v2 .wh-home-open{width:44px}
+}
+@media(max-height:480px){
+ #app #dock[data-menu=cinema] .wh-context{min-height:90px}
+ #app #dock .wh-menu{gap:10px}
+ #app #dock .wh-account{padding-top:6px}
+}`;
  document.head.append(skinMenu);
  root.addEventListener("click",e=>{
-  const homeButton=e.target.closest(".wh-home-open");
-  if(homeButton){openHomeMenu(homeButton);return}
-  if(e.target.closest(".wh-open")){setDock(2);root.querySelector(".wh-tools button").focus({preventScroll:true});return}
+  const trigger=e.target.closest(menuTrigger);
+  if(trigger){e.stopImmediatePropagation();openHomeMenu(trigger);return}
   const b=e.target.closest("[data-side]");if(!b)return;
   sideMode=b.dataset.side;updateSideMode(b.closest("#dock"));
   const url=new URL(location.href);url.searchParams.set("menu",sideMode);
@@ -3285,15 +3352,14 @@ if(playerLab){
 .pl-lab #video-surface :is(video,.video-art,.video-overlay){-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}`;
  document.head.append(theme);
 }
- render=()=>{stopReview();if(playerLab&&S.route!=='PG-004')restoreEpisode();document.body.classList.toggle('pl-lab',playerLab&&S.route==='PG-004');if(panel)closeCard(false);const active=S.route==="PG-001"||inCatalog()||inSearch();document.body.classList.toggle("hv",active);if(active){paint();restoreSheet()}else{
+ render=()=>{syncMenu(false);stopReview();if(playerLab&&S.route!=='PG-004')restoreEpisode();document.body.classList.toggle('pl-lab',playerLab&&S.route==='PG-004');if(panel)closeCard(false);const active=S.route==="PG-001"||inCatalog()||inSearch();document.body.classList.toggle("hv",active);if(active){paint();restoreSheet()}else{
    original();if(playerLab&&S.route==='PG-004')mountPlayerLab();if(S.route==="PG-003")mountWorkPage();queueArtwork();
    if(resumeSheet&&S.route==="PG-003")root.querySelector(".work-mast")?.classList.add("lc-return");
    else if(resumeSheet&&S.route!=="PG-004")resumeSheet=null;
   }};
  root.addEventListener("click",e=>{
-  const b=e.target.closest("#v2 [data-v]");if(!b)return;
+  const b=e.target.closest("#v2 [data-v],.vnav [data-v]");if(!b)return;
   const [k,v,ep]=b.dataset.v.split(":"),i=Number(v),d=root.querySelector("dialog");
-  if(k==="menu"){expanded=!expanded;b.parentElement.classList.toggle("exp",expanded);b.setAttribute("aria-expanded",expanded);return}
   if(k==="nav"){if(S.route==="PG-"+v)window.scrollTo(0,0);else navigate("PG-"+v);return}
   if(k==="ep"){
    const p=resumePoint(i);
