@@ -25,6 +25,8 @@ import { resolveConsumerSession } from "../session-consumer.js";
 export type SyntheticPlaybackRouteConfig = SyntheticPlaybackDecisionConfig & {
   /** Explicit fixture-only limit; never configured by the production bootstrap. */
   readonly slotLimit: number;
+  /** Optional deterministic clock for synthetic acceptance fixtures; production uses the system clock. */
+  readonly now?: () => Date;
 };
 
 export const SYNTHETIC_PLAYBACK_CONFIG = Symbol("SYNTHETIC_PLAYBACK_CONFIG");
@@ -86,11 +88,13 @@ export class PlaybackAuthorizationService implements OnModuleDestroy {
     }
   }
 
-  async authorize(token: string, episodeId: string, at: Date) {
+  async authorize(token: string, episodeId: string) {
     if (process.env.NODE_ENV === "production") throw new NotFoundException();
     if (!this.config || !Number.isSafeInteger(this.config.slotLimit) || this.config.slotLimit < 1 || !this.pool) {
       throw new PlaybackHttpError(503);
     }
+    const at = this.config.now?.() ?? new Date();
+    if (!(at instanceof Date) || !Number.isFinite(at.getTime())) throw new TypeError("Playback clock must return a valid Date");
     const principal = await resolveConsumerSession(this.pool, token, at);
     if (!principal) throw new UnauthorizedException();
     const decision = await authorizeSyntheticEpisodePlayback(this.pool, principal, episodeId, this.config, () => at);
@@ -141,8 +145,7 @@ export class PlaybackAuthorizationController {
         if (error instanceof BadRequestException) throw error;
         throw new BadRequestException();
       }
-      const at = new Date();
-      const result = await this.playback.authorize(match[1]!, body.episodeId, at);
+      const result = await this.playback.authorize(match[1]!, body.episodeId);
       response.status(200).json(result);
     } catch (error) {
       const status = error instanceof BadRequestException ? 400

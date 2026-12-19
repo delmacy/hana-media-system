@@ -24,13 +24,13 @@ const fixture: SyntheticPlaybackRouteConfig = {
   slotLimit: 2,
 };
 
-function httpPost(port: number, token: string, body: unknown, extraHeaders: Record<string, string> = {}) {
+function httpPost(port: number, token: string | null, body: unknown, extraHeaders: Record<string, string> = {}) {
   const serialized = typeof body === "string" ? body : JSON.stringify(body);
   return new Promise<{ status: number; headers: IncomingHttpHeaders; body: string }>((resolve, reject) => {
     const req = request({
       host: "127.0.0.1", port, path: route, method: "POST",
       headers: {
-        authorization: `Bearer ${token}`,
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
         "content-type": "application/json",
         "content-length": Buffer.byteLength(serialized),
         ...extraHeaders,
@@ -130,6 +130,46 @@ test("playback route is disabled in production", { concurrency: false }, async (
   }
 });
 
+test("playback HTTP reports a loopback PostgreSQL refusal without leaking credentials", { concurrency: false, timeout: 15_000 }, async (t) => {
+  const previousDatabaseUrl = process.env.DATABASE_URL;
+  const syntheticCredential = "synthetic-db-password-acceptance-only";
+  const stdout: string[] = [];
+  const stderr: string[] = [];
+  const originalStdoutWrite = process.stdout.write;
+  const originalStderrWrite = process.stderr.write;
+  const capture = (target: string[]) => ((chunk: string | Uint8Array) => {
+    target.push(typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8"));
+    return true;
+  }) as typeof process.stdout.write;
+  let app: Awaited<ReturnType<typeof createApi>> | undefined;
+  try {
+    process.env.DATABASE_URL = `postgres://synthetic:${syntheticCredential}@127.0.0.1:1/synthetic?sslmode=disable`;
+    process.stdout.write = capture(stdout);
+    process.stderr.write = capture(stderr);
+    app = await createApi({ syntheticPlayback: fixture });
+    const port = await listen(app);
+    const correlationId = randomUUID();
+    const result = await httpPost(port, randomBytes(32).toString("base64url"), { episodeId }, { "x-correlation-id": correlationId });
+    assert.equal(result.status, 503);
+    assert.equal(result.headers["cache-control"], "private, no-store");
+    assert.equal(result.headers["x-correlation-id"], correlationId);
+    const envelope = JSON.parse(result.body) as Record<string, unknown>;
+    assert.equal(envelope.code, "INTERNAL_ERROR");
+    assert.equal(envelope.message, "An internal error occurred.");
+    assert.equal(envelope.correlationId, correlationId);
+    assert.equal(result.body.includes(syntheticCredential), false);
+    assert.equal(`${stdout.join("")}\n${stderr.join("")}`.includes(syntheticCredential), false);
+    t.diagnostic("Loopback connection refusal returned a generic 503 without credential disclosure");
+  } finally {
+    try { await app?.close(); } finally {
+      process.stdout.write = originalStdoutWrite;
+      process.stderr.write = originalStderrWrite;
+      if (previousDatabaseUrl === undefined) delete process.env.DATABASE_URL;
+      else process.env.DATABASE_URL = previousDatabaseUrl;
+    }
+  }
+});
+
 test("playback HTTP reserves atomically in PostgreSQL with account isolation", { skip: !databaseUrl, timeout: 60_000 }, async (t) => {
   await migratePostgres(databaseUrl!);
   const pool = new Pool({ connectionString: databaseUrl, max: 8 });
@@ -141,6 +181,8 @@ test("playback HTTP reserves atomically in PostgreSQL with account isolation", {
   };
   const tokenA = randomBytes(32).toString("base64url");
   const tokenB = randomBytes(32).toString("base64url");
+  const expiredToken = randomBytes(32).toString("base64url");
+  const revokedToken = randomBytes(32).toString("base64url");
   const intentIds: string[] = [];
   let app: Awaited<ReturnType<typeof createApi>> | undefined;
   let fixtureLock: PoolClient | undefined;
@@ -170,6 +212,10 @@ test("playback HTTP reserves atomically in PostgreSQL with account isolation", {
       await pool.query(`INSERT INTO identity.sessions(account_id, token_digest, session_kind, created_at, expires_at)
         VALUES ($1, $2, 'consumer', now(), now() + interval '1 hour')`, [accountId, createHash("sha256").update(token).digest()]);
     }
+    await pool.query(`INSERT INTO identity.sessions(account_id, token_digest, session_kind, created_at, expires_at)
+      VALUES ($1, $2, 'consumer', now() - interval '1 hour', now() - interval '1 second')`, [ids.accountA, createHash("sha256").update(expiredToken).digest()]);
+    await pool.query(`INSERT INTO identity.sessions(account_id, token_digest, session_kind, created_at, expires_at, revoked_at)
+      VALUES ($1, $2, 'consumer', now(), now() + interval '1 hour', now())`, [ids.accountA, createHash("sha256").update(revokedToken).digest()]);
 
     await pool.query("INSERT INTO catalog_work_ref(work_id, source_revision) VALUES ($1, 1)", [ids.work]);
     await pool.query("INSERT INTO catalog_season_ref(season_id, work_id, source_revision) VALUES ($1, $2, 1)", [ids.season, ids.work]);
@@ -177,7 +223,8 @@ test("playback HTTP reserves atomically in PostgreSQL with account isolation", {
     await pool.query("INSERT INTO catalog_work_universe(work_id, universe_id, association_status) VALUES ($1, $2, 'active')", [ids.work, canonicalUniverseId]);
     await pool.query("INSERT INTO media_asset(id, episode_id, media_kind, provider, object_ref, status, is_active) VALUES ($1, $2, 'episode-video', 'local', $3, 'ready', true)", [ids.asset, ids.episode, `synthetic/${ids.asset}.mp4`]);
     const actor = { actorId: ids.actor, reason: "Synthetic playback authorization fixture" };
-    const at = new Date();
+    let clockTime = new Date();
+    const at = clockTime;
     const validFrom = new Date(at.getTime() - 60_000);
     const validTo = new Date(at.getTime() + 300_000);
     await authorEpisodeRights(pool, {
@@ -200,7 +247,7 @@ test("playback HTTP reserves atomically in PostgreSQL with account isolation", {
       providerIntentRef: `intent-${suffix}`,
     });
     intentIds.push(intent.id);
-    const proofStart = new Date();
+    const proofStart = clockTime;
     const proof = {
       confirmedAt: proofStart.toISOString(), universeId: canonicalUniverseId,
       periodStartsAt: proofStart.toISOString(), periodEndsAt: new Date(proofStart.getTime() + 300_000).toISOString(),
@@ -211,8 +258,24 @@ test("playback HTTP reserves atomically in PostgreSQL with account isolation", {
     });
     await applyVerifiedPayment(pool, { checkoutIntentId: intent.id, inboxEventId: inbox.id }, () => true);
 
-    app = await createApi({ syntheticPlayback: { ...fixture, slotLimit: 2 } });
+    app = await createApi({ syntheticPlayback: { ...fixture, slotLimit: 2, now: () => new Date(clockTime) } });
     const port = await listen(app);
+
+    for (const [label, token] of [
+      ["missing", null],
+      ["unrecognized", randomBytes(32).toString("base64url")],
+      ["expired", expiredToken],
+      ["revoked", revokedToken],
+    ] as const) {
+      const rejected = await httpPost(port, token, { episodeId: ids.episode });
+      assert.equal(rejected.status, 401, `${label} consumer session is denied`);
+      assert.equal(rejected.headers["cache-control"], "private, no-store");
+      const envelope = JSON.parse(rejected.body) as Record<string, unknown>;
+      assert.equal(envelope.code, "REQUEST_FAILED");
+      assert.equal(envelope.message, "The request could not be completed.");
+      assert.equal(typeof envelope.correlationId, "string");
+    }
+
     const success = await httpPost(port, tokenA, { episodeId: ids.episode });
     assert.equal(success.status, 200, success.body);
     assert.equal(success.headers["cache-control"], "private, no-store");
@@ -234,6 +297,16 @@ test("playback HTTP reserves atomically in PostgreSQL with account isolation", {
     assert.ok(simultaneous.every((result) => result.headers["cache-control"] === "private, no-store"));
     const count = await pool.query<{ count: number }>("SELECT count(*)::int AS count FROM access.playback_session WHERE account_id = $1 AND revoked_at IS NULL", [ids.accountA]);
     assert.equal(count.rows[0]!.count, 2);
+
+    clockTime = new Date(proof.periodEndsAt);
+    const atPassEnd = await httpPost(port, tokenA, { episodeId: ids.episode });
+    assert.equal(atPassEnd.status, 403, "Single Pass validity is exclusive at the exact end instant");
+    assert.equal(atPassEnd.headers["cache-control"], "private, no-store");
+    clockTime = new Date(clockTime.getTime() + 1);
+    const afterPassExpiry = await httpPost(port, tokenA, { episodeId: ids.episode });
+    assert.equal(afterPassExpiry.status, 403, "a subsequent HTTP request is denied after pass expiry");
+    assert.equal(afterPassExpiry.headers["cache-control"], "private, no-store");
+    t.diagnostic("BLOCKED/NOT_TESTED: tombstoned-work route denial needs an entitlement-path guard outside this packet's allowed paths");
     t.diagnostic("Synthetic PostgreSQL entitlement, rights, publication, consumer session and concurrent HTTP reservation exercised; no media locator returned");
   } finally {
     try {
