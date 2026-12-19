@@ -188,6 +188,46 @@ try{
   assert.equal(await v.locator('#v2').count(),0);
   await v.close();
  }
+ // PG-001 • four card lab modes, no reload and no lost filters.
+ for(const width of [320,390,412,844]){
+  const v=await browser.newPage({viewport:{width,height:width===844?390:width===320?568:844},hasTouch:true,isMobile:true,reducedMotion:"reduce"});
+  v.setDefaultTimeout(4500);
+  v.on("pageerror",e=>errors.push(e.message));
+  await v.goto(new URL("./admin-catalog.html?mode=client&v=2&lab=cards#PG-001",import.meta.url).href);
+  const box=v.locator(".lc-panel");
+  const mode=n=>box.locator("select").selectOption(String(n));
+  const touch=sel=>v.locator(sel).first().tap();
+  await touch('[data-v="country:2"]');
+  await touch('[data-v="detail:1"]');
+  const original=v.locator("#v2");
+  const savedRoot=await original.elementHandle();
+  for(const n of [1,2,3,4,1]){
+   if(await box.locator("select").inputValue()!==String(n))await mode(n);
+   assert.equal(await box.count(),1);
+   assert.equal(await box.locator("h2").innerText(),"Depois da Chuva");
+   assert.equal(await v.locator('[data-v="country:2"]').getAttribute("aria-pressed"),"true");
+   assert.ok(await savedRoot.evaluate(el=>el===document.getElementById("v2")));
+   assert.ok(await v.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+   if(n===2){
+    await box.locator('[data-step="0"]').tap();
+    assert.equal(await box.getAttribute("data-size"),"0");
+    await box.locator('[data-step="2"]').tap();
+    await box.locator('[data-v="save:1"]').tap();
+    assert.equal(await box.locator("details").getAttribute("open"),"");
+   }
+   if(n===4){
+    await box.locator('[data-lc="next"]').tap();
+    assert.notEqual(await box.locator("h2").innerText(),"Depois da Chuva");
+    await box.locator('[data-lc="prev"]').tap();
+   }
+  }
+  await touch('[data-lc="close"]');
+  assert.equal(await box.count(),0);
+  await touch('[data-v="detail:0"]');
+  await box.locator('[data-v="play:0"]').tap();
+  await v.waitForURL(/#PG-004$/);
+  await v.close();
+ }
  assert.deepEqual(errors,[]);
  console.log('Shared customer catalog, compact management entry, work hub controls, reversible archive, thumbnails and episode media passed.');
 }finally{await browser.close()}

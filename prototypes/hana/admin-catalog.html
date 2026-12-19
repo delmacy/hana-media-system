@@ -1696,6 +1696,247 @@ if (!adminMode && params.get("v")==="2") {
  ${[["rows","film","Prateleiras"],["grid","grid","Grade"],["list","list","Lista"]].map(([k,ic,l])=>btn("mode:"+k,ic,l,"",'aria-pressed="'+(layout===k)+'"')).join("")}</div></div>`;
  const nav=()=>`<nav class="vnav ${expanded?'exp':''}" aria-label="Principal">${btn("menu","menu","Alternar menu","","aria-expanded="+expanded)}
  ${[["001","house","Início"],["002","grid","Catálogo"],["005","search","Buscar"],["006","library","Biblioteca"],["009","user","Perfil"]].map(([id,ic,l])=>btn("nav:"+id,ic,l,"<span>"+l+"</span>",id==="001"?'aria-current="page"':"")).join("")}</nav>`;
+ // PG-001 / ENG-001. Review-only, shares the viewer's catalog and playback policy.
+const labCards=params.get("lab")==="cards";
+const labels=["Na fileira","Painel inferior","Abaixo da fileira","Imersivo"];
+let variant=Number(params.get("card"));
+if(![1,2,3,4].includes(variant))variant=1;
+let origin=null, panel=null, track=null, offset=0, originalTop=0, heightStep=1;
+const switcher=()=>`<div class="lc-switch"><span>Cards</span><select aria-label="Modelo de expansão" data-lab-mode>${labels.map((name,n)=>`<option value="${n+1}" ${variant===n+1?"selected":""}>V2.${n+1} · ${name}</option>`).join("")}</select>${ico("down")}</div>`;
+const labButton=(cmd,icon,name)=>`<button type="button" class="lc-icon" data-lc="${cmd}" aria-label="${name}">${ico(icon)}</button>`;
+const titles=()=>[...track.querySelectorAll('.vtile [data-v^="detail:"]')];
+const selected=()=>Number(origin.dataset.v.split(":")[1]);
+const host=()=>origin.closest(".vtile");
+function restoreAnchor(){
+ if(!origin?.isConnected)return;
+ track.scrollLeft=offset;
+ window.scrollBy(0,host().getBoundingClientRect().top-originalTop);
+}
+function closeCard(restore=true){
+ if(!panel)return;
+ if(panel.open)panel.close();
+ panel.remove();
+ panel=null;
+ if(origin?.isConnected){
+  origin.setAttribute("aria-expanded","false");
+  host().classList.remove("lc-open","lc-active");
+  if(restore){restoreAnchor();origin.focus({preventScroll:true})}
+ }
+ document.body.classList.remove("lc-locked");
+}
+function chooseVersion(n){
+ if(n===variant)return;
+ const target=panel&&origin;
+ closeCard();
+ variant=n;
+ const u=new URL(location.href);
+ u.searchParams.set("card",n);
+ history.replaceState(history.state,"",u);
+ root.querySelectorAll("[data-lab-mode]").forEach(el=>el.value=String(n));
+ if(target)openCard(target);
+}
+function sizeSheet(step){
+ heightStep=Math.max(0,Math.min(step,2));
+ panel.dataset.size=heightStep;
+ const episodes=panel.querySelector(".vepisodes");if(episodes)episodes.open=heightStep===2;
+ panel.querySelectorAll("[data-step]").forEach(x=>x.setAttribute("aria-pressed",String(Number(x.dataset.step)===heightStep)));
+ panel.scrollTop=0;
+}
+function labCopy(i){
+ const p=resumePoint(i);
+ const history=historyIds().includes(i);
+ return `<div class="lc-copy"><h2>${esc(works[i][0])}</h2>${meta(i)}
+ <p>${esc(synopsis(i)||"")}</p>${actions(i)}
+ ${history?`<small>Temporada ${p.season+1} · Episódio ${p.episode} · Restam ${Math.max(0,Math.ceil(45-p.position/60))} min</small>`:""}
+ ${i!==4?episodeLinks(i):""}
+ ${history?'<button class="lc-hide" data-v="hide:'+i+'">Ocultar de Continuar assistindo</button>':""}</div>`;
+}
+function showCard(){
+ const i=selected(),items=titles(),at=items.indexOf(origin);
+ const paging=items.length>1?`<div class="lc-paging">${labButton("prev","back","Obra anterior")}<span>${at+1} / ${items.length}</span>${labButton("next","chevron","Próxima obra")}</div>`:"";
+ const head=`<div class="lc-top">${switcher()}${labButton("close","close","Fechar expansão")}</div>`;
+ const grip=variant===2?`<div class="lc-grip"><i></i><div>${["Mini","Médio","Completo"].map((s,n)=>`<button data-step="${n}" aria-pressed="${n===heightStep}">${s}</button>`).join("")}</div></div>`:"";
+ panel.setAttribute("aria-label",works[i][0]);
+ panel.innerHTML=`${grip}${head}<div class="lc-scene"><img src="${img(i,true)}" alt="">${paging}</div>${labCopy(i)}`;
+ panel.scrollTop=0;
+}
+function reveal(){
+ if(!panel||panel.open)return;
+ const rect=panel.getBoundingClientRect(),safe=innerHeight-(matchMedia("(max-width:800px)").matches?88:16);
+ const top=variant===3?Math.max(62,Math.min(100,safe-rect.height-12)):62;
+ if(rect.bottom>safe||rect.top<60)window.scrollBy(0,rect.top-top);
+}
+function openCard(target){
+ if(panel&&origin===target){closeCard();return}
+ closeCard(false);
+ origin=target;
+ track=target.closest(".vtrack");
+ offset=track.scrollLeft;
+ originalTop=host().getBoundingClientRect().top;
+ origin.setAttribute("aria-expanded","true");
+ host().classList.add("lc-active");
+ const overlay=variant===2||variant===4;
+ panel=document.createElement(overlay?"dialog":"section");
+ panel.className="lc-panel lc-"+variant;
+ panel.tabIndex=-1;
+ showCard();
+ if(overlay){
+  root.querySelector("#v2").append(panel);
+  panel.addEventListener("cancel",e=>{e.preventDefault();closeCard()});
+  if(variant===2)sizeSheet(1);
+  document.body.classList.add("lc-locked");
+  panel.showModal();
+ }else if(variant===1){
+  host().classList.add("lc-open");
+  host().append(panel);
+  track.scrollLeft+=host().getBoundingClientRect().left-track.getBoundingClientRect().left-parseFloat(getComputedStyle(track).paddingLeft);
+ }else track.after(panel);
+ panel.focus({preventScroll:true});
+ reveal();
+}
+function walk(direction){
+ const items=titles();
+ if(items.length<2)return;
+ const target=items[(items.indexOf(origin)+direction+items.length)%items.length];
+ if(variant===1){closeCard(false);openCard(target);return}
+ origin.setAttribute("aria-expanded","false");host().classList.remove("lc-active");
+ origin=target;host().classList.add("lc-active");origin.setAttribute("aria-expanded","true");
+ showCard();
+ if(variant===3)track.scrollLeft+=host().getBoundingClientRect().left-track.getBoundingClientRect().left-parseFloat(getComputedStyle(track).paddingLeft);
+ panel.focus({preventScroll:true});
+}
+if(labCards){
+ const skin=document.createElement("style");
+ skin.textContent=`body.lc-locked{overflow:hidden}
+#v2 .lc-switch{display:flex;align-items:center;gap:10px;position:relative;max-width:100%;min-width:0}
+#v2>.lc-switch{position:sticky;top:0;z-index:10;background:#110e19f7;padding:6px var(--in);border-bottom:1px solid #ffffff18;justify-content:center}
+#v2 .lc-switch span{color:#cbb6ff;font:700 10px 'HANA Inter',sans-serif;text-transform:uppercase;letter-spacing:1.5px}
+#v2 .lc-switch select{margin:0;appearance:none;width:auto;max-width:100%;min-width:0;height:44px;background:#282035;color:#f7f5ff;border:1px solid #b397fa66;padding:0 32px 0 13px;font:600 14px 'HANA Inter',sans-serif;border-radius:24px}
+#v2 .lc-switch svg{margin-left:-39px;margin-right:11px;pointer-events:none;width:18px;color:#cbb6ff}
+#v2 .lc-panel .lc-switch span{display:none}
+#v2 .lc-panel{box-sizing:border-box;position:relative;isolation:isolate;border:1px solid #bda5fe55;background:#16121f;color:white;border-radius:20px;overflow:hidden;padding:0;animation:lcIn .26s ease-out;outline:none;scrollbar-width:thin}
+#v2 .lc-top,#v2 .lc-paging{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#v2 .lc-top{position:absolute;top:8px;left:10px;right:10px;z-index:3}
+#v2 .lc-icon{display:grid;place-items:center;background:#0c081bc9;flex:none;width:44px;height:44px;border-radius:50%;border:1px solid #ffffff44}
+#v2 .lc-panel .lc-scene{position:relative;height:clamp(185px,26svh,275px);overflow:hidden;background:#261d34}
+#v2 .lc-panel .lc-scene img{position:absolute;inset:0;border-radius:0;width:100%;height:100%;margin:0;object-fit:cover;object-position:80% center;animation:lcIn .25s ease}
+#v2 .lc-scene:after{position:absolute;inset:0;content:"";background:linear-gradient(#0b081960,transparent 44%,#16121f 100%);pointer-events:none}
+#v2 .lc-paging{position:absolute;z-index:1;bottom:9px;left:10px;right:10px;font-size:12px;letter-spacing:2px}
+#v2 .lc-copy{padding:4px 16px 18px;min-width:0}
+#v2 .lc-panel h2{padding:0;margin:0 0 8px;font:700 24px/1.14 'HANA Montserrat',sans-serif;letter-spacing:-.9px;overflow-wrap:anywhere}
+#v2 .lc-panel p{line-height:1.48;font-size:14px;max-width:52ch;color:#ded9e9;margin:12px 0 16px;overflow-wrap:anywhere}
+#v2 .lc-copy small{display:block;margin-top:12px;color:#cdc7d9}
+#v2 .lc-panel .vepisodes{margin-top:10px}
+#v2 .lc-hide{min-height:44px;font-size:12px;color:#d8cce9;padding:4px 0}
+#v2 .lc-panel .vactions button:first-child{padding:0 13px;font-size:13px}
+#v2 .lc-panel .vactions{gap:6px}
+#v2 .lc-panel .vactions button[aria-pressed=true]{background:#564077}
+#v2 .lc-active>.vface{outline:2px solid #c5a5ff;outline-offset:2px}
+#v2 .vtile.lc-active{transform:none;z-index:auto}
+#v2 .vtrack:has(.lc-open){align-items:flex-start;scroll-snap-type:none}
+#v2 .vtrack .vtile.lc-open{flex:0 0 min(90vw,540px);grid-column:1/-1}
+#v2 .lc-open>.vface,#v2 .lc-open>.vmore{display:none}
+#v2 .lc-1 .lc-scene{height:clamp(155px,23svh,210px)}
+#v2 .lc-1 .lc-copy{padding:0 12px 12px}
+#v2 .lc-1 h2{font-size:21px}
+#v2 .lc-1 p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#v2 dialog.lc-panel{position:fixed;inset:auto 0 0;margin:auto;width:min(100vw,650px);max-width:100vw;max-height:100dvh;overflow:auto;overscroll-behavior:contain;padding-bottom:env(safe-area-inset-bottom,0px)}
+#v2 .lc-panel::backdrop{background:#05040bb0;backdrop-filter:blur(3px)}
+#v2 dialog.lc-2{border-radius:25px 25px 0 0;transition:height .24s ease;animation:lcUp .27s ease-out}
+#v2 .lc-2[data-size="0"]{height:max(32dvh,245px)}
+#v2 .lc-2[data-size="1"]{height:max(64dvh,435px)}
+#v2 .lc-2[data-size="2"]{height:93dvh}
+#v2 .lc-2 .lc-top{position:relative;inset:auto;padding:0 12px 7px}
+#v2 .lc-grip{padding:9px 0 3px;text-align:center;touch-action:none}
+#v2 .lc-grip i{display:block;margin:auto;width:46px;height:4px;background:#8f859e;border-radius:3px}
+#v2 .lc-grip button{min-height:40px;padding:0 13px;color:#bbb4c8;font-size:13px;border-radius:18px}
+#v2 .lc-grip button[aria-pressed=true]{color:#dbc7ff;background:none;font-weight:bold}
+#v2 .lc-2 .lc-scene{height:clamp(140px,22dvh,260px);touch-action:none}
+#v2 .lc-2[data-size="0"] :is(.lc-scene,.vmeta,p,small,.vepisodes,.lc-hide){display:none}
+#v2 .lc-2[data-size="0"] h2{font-size:19px}
+#v2 .lc-2[data-size="2"] .lc-scene{height:34dvh}
+#v2 .lc-3{margin:16px var(--in) 0;background:linear-gradient(120deg,#24192e,#16121f)}
+#v2 .lc-3 .lc-scene{height:clamp(174px,24svh,315px)}
+#v2 dialog.lc-4{inset:0;width:100%;height:100dvh;border:0;border-radius:0;background:#100d16}
+#v2 .lc-4 .lc-top{top:max(12px,env(safe-area-inset-top));left:5%;right:5%}
+#v2 .lc-4 .lc-scene{height:55dvh;min-height:240px;touch-action:none}
+#v2 .lc-4 .lc-scene:after{background:linear-gradient(#0b081977,transparent 40%,#100d16)}
+#v2 .lc-4 .lc-copy{width:min(100%,780px);margin:auto;padding:5px 6% 35px}
+#v2 .lc-4 h2{font:normal clamp(30px,6vw,54px)/1.1 Georgia,serif}
+#v2 .lc-4 .lc-paging{left:5%;right:5%}
+#v2 .lc-4 .lc-paging span:before{content:"Deslize · "}
+@media(min-width:810px){
+ #v2 .lc-3{display:grid;grid-template-columns:1fr 1fr}
+ #v2 .lc-3 .lc-scene{height:100%;min-height:320px}
+ #v2 .lc-3 .lc-copy{padding:72px 28px 24px}
+}
+@media(max-width:365px){
+ #v2 .lc-panel .vactions button:first-child{padding:0 9px;font-size:12px}
+ #v2 .lc-panel .lc-switch select{font-size:12px}
+}
+@keyframes lcIn{from{opacity:.5;transform:translateY(6px)}}
+@keyframes lcUp{from{transform:translateY(80%)}}
+@media(prefers-reduced-motion:reduce){#v2 .lc-panel,#v2 .lc-panel *{animation:none!important;transition:none!important}}`;
+ document.head.append(skin);
+ root.addEventListener("change",e=>{if(e.target.matches("[data-lab-mode]"))chooseVersion(Number(e.target.value))});
+ root.addEventListener("click",e=>{
+  const b=e.target.closest("button"),a=b?.dataset.v||"";
+  if(a.startsWith("detail:")&&b.closest(".vtile")){
+   e.stopImmediatePropagation();openCard(b);return;
+  }
+  if(!panel)return;
+  if(e.target===panel&&panel.open){
+   const r=panel.getBoundingClientRect();
+   if(e.clientY<r.top||e.clientX<r.left||e.clientX>r.right){closeCard();return}
+  }
+  if(!panel.contains(e.target)){
+   if(!e.target.closest(".lc-switch"))closeCard(false);
+   return;
+  }
+  if(!b)return;
+  if(b.dataset.step!==undefined){sizeSheet(Number(b.dataset.step));return}
+  const cmd=b.dataset.lc;
+  if(cmd==="close"){closeCard();return}
+  if(cmd==="next"||cmd==="prev"){walk(cmd==="next"?1:-1);return}
+  if(a.startsWith("save:")){
+   e.stopImmediatePropagation();
+   const i=selected(),on=!S.saved.has(i);
+   if(on)S.saved.add(i);else S.saved.delete(i);
+   root.querySelectorAll('[data-v="save:'+i+'"]').forEach(x=>{
+    x.setAttribute("aria-pressed",String(on));
+    x.title=on?"Remover da lista":"Salvar obra";x.setAttribute("aria-label",x.title);
+    x.innerHTML=availableEpisode(i)?ico(on?"check":"bookmark"):ico("heart")+(on?"Na minha lista":"Quero assistir");
+   });
+   return;
+  }
+  if(a)closeCard();
+ },true);
+ document.addEventListener("keydown",e=>{
+  if(!panel||e.target.matches("select,input"))return;
+  if(e.key==="Escape"){e.preventDefault();closeCard()}
+  else if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();walk(e.key==="ArrowLeft"?-1:1)}
+ });
+ root.addEventListener("toggle",e=>{if(panel&&e.target.matches(".vepisodes")&&panel.contains(e.target)&&e.target.open){
+  if(variant===2)sizeSheet(2);
+  else if(variant===4)e.target.scrollIntoView({block:"nearest"});
+  else reveal();
+ }},true);
+ let start=null;
+ root.addEventListener("touchstart",e=>{
+  start=e.touches.length===1&&e.target.closest(".lc-scene,.lc-grip")&&!e.target.closest("button")?e.touches[0]:null;
+ },{passive:true});
+ root.addEventListener("touchcancel",()=>{start=null});
+ root.addEventListener("touchend",e=>{
+  if(!panel||!start)return;
+  const dx=e.changedTouches[0].clientX-start.clientX,dy=e.changedTouches[0].clientY-start.clientY;
+  start=null;
+  if(Math.abs(dx)>54&&Math.abs(dx)>1.5*Math.abs(dy)&&[2,4].includes(variant))walk(dx<0?1:-1);
+  else if(Math.abs(dy)>55&&Math.abs(dy)>1.5*Math.abs(dx)){
+   if(variant===2){if(heightStep===0&&dy>0)closeCard();else sizeSheet(heightStep+(dy>0?-1:1))}
+   if(variant===4){if(dy>0)closeCard();else{const i=selected();closeCard();openWork(i)}}
+  }
+ },{passive:true});
+}
  let slides=[];
  function paint(){
   const old=[...root.querySelectorAll('.vtrack')].map(el=>el.scrollLeft);
@@ -1708,7 +1949,7 @@ if (!adminMode && params.get("v")==="2") {
   const groups={resume:row("Continuar assistindo",resume,"wide"),latest:row("Novidades",latest),popular:popular.length>2?row("Top "+popular.length+" em destaque",popular,"rank"):""};
   const discovery=layout==="rows"?homeOrder().map(k=>groups[k]).join("")+row("Em breve",ids.filter(i=>!availableEpisode(i))):groups.resume+row("Explorar · "+ids.length,ids,layout);
   root.className="app";document.querySelector('#hana-bottom-nav')?.remove();
-  root.innerHTML=`<div id="v2" style="--glow:${["#42214388","#12385288","#49334288","#41366088"][featured]}">${nav()}${slide(slides[featured],slides.length)}${filters()}${discovery}
+  root.innerHTML=`<div id="v2" style="--glow:${["#42214388","#12385288","#49334288","#41366088"][featured]}">${nav()}${labCards?switcher():""}${slide(slides[featured],slides.length)}${filters()}${discovery}
    ${!ids.length?'<div class="vempty">Nenhuma obra com estes filtros. '+btn("reset","","Limpar filtros","Limpar filtros")+'</div>':""}
    <dialog aria-labelledby="vtitle"></dialog></div>`;
   root.querySelectorAll('.vtrack').forEach((el,i)=>{el.scrollLeft=old[i]||0;el.previousElementSibling.querySelectorAll("button").forEach(b=>b.hidden=el.scrollWidth<=el.clientWidth+1)});
@@ -1725,7 +1966,7 @@ if (!adminMode && params.get("v")==="2") {
   `${close}<img src="${img(i,true)}" alt=""><h2 id="vtitle">${esc(works[i][0])}</h2>${meta(i)}<p>${esc(synopsis(i)||"")}</p>${actions(i,true)}${episodeLinks(i)}${historyIds().includes(i)?btn("hide:"+i,"close","Ocultar de Continuar assistindo"," Ocultar de Continuar assistindo",'style="margin-top:18px"'):""}`;
   d.showModal();
  }
- render=()=>{const active=S.route==="PG-001";document.body.classList.toggle("hv",active);if(active)paint();else original()};
+ render=()=>{if(labCards&&panel)closeCard(false);const active=S.route==="PG-001";document.body.classList.toggle("hv",active);if(active)paint();else original()};
  root.addEventListener("click",e=>{
   const b=e.target.closest("#v2 [data-v]");if(!b)return;
   const [k,v,ep]=b.dataset.v.split(":"),i=Number(v),d=root.querySelector("dialog");
