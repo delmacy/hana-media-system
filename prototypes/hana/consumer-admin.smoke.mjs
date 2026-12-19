@@ -600,7 +600,13 @@ try{
    await v.touchscreen.tap(...point);
    await v.touchscreen.tap(...point);
    await v.waitForFunction(t=>Number(document.querySelector("#seek").value)===Number(t)+10,initial);
-   await v.locator('[data-action="seek:-10"]').tap();
+   await v.touchscreen.tap(...point);
+   assert.equal(Number(await pos()),Number(initial)+20);
+   assert.equal(await v.locator(".pl-toast").textContent(),"+20 s");
+   for(let n=0;n<2;n++)await v.locator('[data-action="seek:-10"]').tap();
+   assert.equal(await pos(),initial);
+   await v.mouse.move(...point);await v.mouse.down();
+   await v.waitForTimeout(480);await v.mouse.up();
    assert.equal(await pos(),initial);
    await setMode("social");
    await v.locator(".pl-tray input[aria-label=Comentário]").fill("Cena de teste");
@@ -637,7 +643,14 @@ try{
    });
    await v.waitForFunction(()=>document.querySelector("video").readyState>=1);
    const local=await media.elementHandle();
+   await setMode("cinema");
    await play.tap();await v.waitForFunction(()=>document.querySelector("video").currentTime>.6);
+   const originalRate=await media.evaluate(el=>el.playbackRate);
+   await v.mouse.move(Math.round(width*.91),90);await v.mouse.down();
+   await v.waitForFunction(()=>document.querySelector("video").playbackRate===2,null,{timeout:1600});
+   await v.mouse.up();
+   assert.equal(await media.evaluate(el=>el.playbackRate),originalRate);
+   console.log("Hold 2x and release passed");
    for(const key of ["smart","social","hybrid","cinema"]){
     await setMode(key);
     assert.ok(await local.evaluate(el=>el===document.querySelector("video")&&!el.paused&&el.currentTime>.5));

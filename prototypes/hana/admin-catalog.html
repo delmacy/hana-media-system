@@ -2643,7 +2643,7 @@ function mountPlayerLab(){
  }
  const form=find(".pl-tray form");
  let hideTimer,flashTimer,tapTimer,lastTap,gesture,activePane="",light=1;
- stopReview=()=>{aborter.abort();clearTimeout(hideTimer);clearTimeout(flashTimer);clearTimeout(tapTimer)};
+ stopReview=()=>{resetGestures();aborter.abort();clearTimeout(hideTimer);clearTimeout(flashTimer);clearTimeout(tapTimer)};
  alignLevels();observe(wide,"change",alignLevels);
  function notice(msg){flash.textContent=msg;flash.hidden=false;clearTimeout(flashTimer);flashTimer=setTimeout(()=>flash.hidden=true,1400)}
  function idle(){
@@ -2666,6 +2666,7 @@ function mountPlayerLab(){
  }
  function syncSpeed(){find('[data-p="speed"]').textContent=String(S.speed).replace(".",",")+"×"}
  function choose(){
+  resetGestures();
   clearTimeout(tapTimer);tapTimer=null;gesture=null;
   profileKeyV2=mode.value;
   surface.dataset.profile=profileKeyV2;
@@ -2677,14 +2678,79 @@ function mountPlayerLab(){
  function post(text){notes.unshift({at:Math.floor(S.position),text});showNotes()}
  function brightness(value){light=Math.max(.35,Math.min(1.5,value));find("#pl-light").value=light;surface.style.setProperty("--pl-light",light)}
  function blocked(){return S.locked||!surface.isConnected}
- function scrub(delta){seek(S.position+delta);notice(delta<0?"−10 s":"+10 s")}
+ const ui="button,input,select,label,.player-settings,.pl-deck";
+ let press,skipClick=false,burst=0,burstTimer;
+ function resetTaps(){
+  clearTimeout(tapTimer);tapTimer=null;
+  clearTimeout(burstTimer);burst=0;
+ }
+ function finishPress(){
+  if(!press)return;
+  clearTimeout(press.timer);
+  if(press.fast){
+   if(press.demo)S.speed=press.rate;
+   else video.playbackRate=press.rate;
+   if(flash.textContent==="2× ▶▶")flash.hidden=true;
+  }
+  press=null;
+ }
+ function resetGestures(){finishPress();resetTaps();gesture=null}
+ function onRight(x){
+  const rect=surface.getBoundingClientRect();
+  return x>rect.left+rect.width*.62;
+ }
+ function canGesture(){
+  return !blocked()&&!S.settings&&(!activePane||deck.clientWidth>=surface.clientWidth-1);
+ }
+ observe(surface,"pointerdown",e=>{
+  finishPress();skipClick=false;
+  if(!e.isPrimary||e.button!==0||e.target.closest(ui)||!canGesture()){
+   resetTaps();return;
+  }
+  if(!onRight(e.clientX)){
+   if(lastTap===10)resetTaps();return;
+  }
+  const p=press={id:e.pointerId,x:e.clientX,y:e.clientY};
+  p.timer=setTimeout(()=>{
+   if(!canGesture())return;
+   resetTaps();skipClick=true;gesture=null;
+   if(!S.playing)return;
+   p.demo=!S.localURL;p.rate=p.demo?S.speed:video.playbackRate;p.fast=true;
+   if(p.demo)S.speed=2;else video.playbackRate=2;
+   notice("2× ▶▶");clearTimeout(flashTimer);
+  },400);
+ });
+ observe(window,"pointermove",e=>{
+  if(press&&press.id===e.pointerId&&!press.fast&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>12){
+   skipClick=true;finishPress();resetTaps();
+  }
+ });
+ observe(window,"pointerup",e=>{if(press?.id===e.pointerId)finishPress()},{capture:true});
+ observe(window,"pointercancel",resetGestures);
+ observe(window,"blur",resetGestures);
+ observe(document,"visibilitychange",resetGestures);
+ observe(video,"pause",finishPress);
+ observe(surface,"contextmenu",e=>{if(press&&!e.target.closest(ui))e.preventDefault()});
+ observe(surface,"dragstart",e=>{if(press)e.preventDefault()});
+ function forwardTap(){
+  if(burst||tapTimer&&lastTap===10){
+   clearTimeout(tapTimer);tapTimer=null;
+   burst+=10;
+   seek((S.localURL?video.currentTime:S.position)+10);
+   notice("+"+burst+" s");
+   clearTimeout(burstTimer);burstTimer=setTimeout(()=>burst=0,600);
+  }else{
+   resetTaps();lastTap=10;
+   tapTimer=setTimeout(()=>{tapTimer=null;S.controls=!S.controls;syncPlayer()},300);
+  }
+ }
  observe(mode,"change",()=>{choose();mode.blur()});
  observe(find("#volume"),"input",e=>{if(S.muted&&Number(e.target.value)>0)action("mute")});
  observe(find("#pl-light"),"input",e=>brightness(+e.target.value));
  observe(form,"submit",e=>{e.preventDefault();const input=form.querySelector("input");if(input.value.trim()){post(input.value.trim());form.reset()}});
  observe(surface,"click",e=>{
   const hit=e.target.closest("button"),cmd=hit?.dataset.p;
-  if(hit?.dataset.action==="player-lock"){clearTimeout(tapTimer);tapTimer=null;showPane("");surface.classList.toggle("pl-locked",!S.locked)}
+  if(hit?.dataset.action==="player-lock"){resetGestures();clearTimeout(tapTimer);tapTimer=null;showPane("");surface.classList.toggle("pl-locked",!S.locked)}
   if(hit?.dataset.action==="player-settings")showPane("");
   if(hit?.dataset.action==="episode:" + S.episode + ":" + S.season){e.stopPropagation();showPane("");return}
   if(blocked())return;
@@ -2715,11 +2781,13 @@ function mountPlayerLab(){
   if(e.target.closest("button,input,select,label,.player-settings,.pl-deck"))return;
   e.stopPropagation();
   if(S.settings){S.settings=false;syncPlayer();return}
+  if(skipClick){skipClick=false;return}
+  if(canGesture()&&onRight(e.clientX)){forwardTap();return}
   if(activePane){showPane("");return}
   const rect=surface.getBoundingClientRect(),side=(e.clientX-rect.left)/rect.width;
-  if(profileKeyV2==="smart"&&(side<.38||side>.62)){
+  if(profileKeyV2==="smart"&&side<.38){
    const dir=side<.38?-10:10;
-   if(tapTimer&&lastTap===dir){clearTimeout(tapTimer);tapTimer=null;scrub(dir);return}
+   if(tapTimer&&lastTap===dir){clearTimeout(tapTimer);tapTimer=null;seek(S.position+dir);notice("−10 s");return}
    lastTap=dir;clearTimeout(tapTimer);tapTimer=setTimeout(()=>{tapTimer=null;S.controls=!S.controls;syncPlayer()},290);
   }else{S.controls=!S.controls;syncPlayer()}
  });
@@ -2903,7 +2971,9 @@ if(playerLab){
 .pl-lab #video-surface #pl-levels label:focus-within,.pl-lab #video-surface .pl-level[aria-expanded=true]{background:#493363;color:#fff}
 .pl-lab #video-surface .video-bottom .pl-level{border:0;box-shadow:none;color:white}
 .pl-lab #video-surface .video-bottom .spacer{flex:1;min-width:0}
-.pl-lab #video-surface .pl-deck .pl-tray [hidden]{display:none!important}`;
+.pl-lab #video-surface .pl-deck .pl-tray [hidden]{display:none!important}
+
+.pl-lab #video-surface :is(video,.video-art,.video-overlay){-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}`;
  document.head.append(theme);
 }
  render=()=>{stopReview();if(playerLab&&S.route!=='PG-004')restoreEpisode();document.body.classList.toggle('pl-lab',playerLab&&S.route==='PG-004');if(panel)closeCard(false);const active=S.route==="PG-001"||inCatalog();document.body.classList.toggle("hv",active);if(active){paint();restoreSheet()}else{
