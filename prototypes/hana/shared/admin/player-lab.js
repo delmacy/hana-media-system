@@ -151,9 +151,10 @@ function mountPlayerLab(){
   press=null;
  }
  function resetGestures(){finishPress();resetTaps();gesture=null}
- function onRight(x){
+ function tapStep(x){
   const rect=surface.getBoundingClientRect();
-  return x>rect.left+rect.width*.62;
+  const side=(x-rect.left)/rect.width;
+  return side<.38?-10:side>.62?10:0;
  }
  function canGesture(){
   return !blocked()&&!S.settings&&(!activePane||deck.clientWidth>=surface.clientWidth-1);
@@ -163,9 +164,9 @@ function mountPlayerLab(){
   if(!e.isPrimary||e.button!==0||e.target.closest(ui)||!canGesture()){
    resetTaps();return;
   }
-  if(!onRight(e.clientX)){
-   if(lastTap===10)resetTaps();return;
-  }
+  const step=tapStep(e.clientX);
+  if(step!==lastTap)resetTaps();
+  if(step<=0)return;
   const p=press={id:e.pointerId,x:e.clientX,y:e.clientY};
   p.timer=setTimeout(()=>{
    if(!canGesture())return;
@@ -188,15 +189,15 @@ function mountPlayerLab(){
  observe(video,"pause",finishPress);
  observe(surface,"contextmenu",e=>{if(press&&!e.target.closest(ui))e.preventDefault()});
  observe(surface,"dragstart",e=>{if(press)e.preventDefault()});
- function forwardTap(){
-  if(burst||tapTimer&&lastTap===10){
+ function skipTap(step){
+  if(lastTap===step&&(burst||tapTimer)){
    clearTimeout(tapTimer);tapTimer=null;
-   burst+=10;
-   seek((S.localURL?video.currentTime:S.position)+10);
-   notice("+"+burst+" s");
+   burst+=Math.abs(step);
+   seek((S.localURL?video.currentTime:S.position)+step);
+   notice((step<0?"−":"+")+burst+" s");
    clearTimeout(burstTimer);burstTimer=setTimeout(()=>burst=0,600);
   }else{
-   resetTaps();lastTap=10;
+   resetTaps();lastTap=step;
    tapTimer=setTimeout(()=>{tapTimer=null;S.controls=!S.controls;syncPlayer()},300);
   }
  }
@@ -238,14 +239,10 @@ function mountPlayerLab(){
   e.stopPropagation();
   if(S.settings){S.settings=false;syncPlayer();return}
   if(skipClick){skipClick=false;return}
-  if(canGesture()&&onRight(e.clientX)){forwardTap();return}
+  const step=tapStep(e.clientX);
+  if(step&&canGesture()){skipTap(step);return}
   if(activePane){showPane("");return}
-  const rect=surface.getBoundingClientRect(),side=(e.clientX-rect.left)/rect.width;
-  if(profileKeyV2==="smart"&&side<.38){
-   const dir=side<.38?-10:10;
-   if(tapTimer&&lastTap===dir){clearTimeout(tapTimer);tapTimer=null;seek(S.position+dir);notice("−10 s");return}
-   lastTap=dir;clearTimeout(tapTimer);tapTimer=setTimeout(()=>{tapTimer=null;S.controls=!S.controls;syncPlayer()},290);
-  }else{S.controls=!S.controls;syncPlayer()}
+  S.controls=!S.controls;syncPlayer()
  });
  observe(surface,"touchstart",e=>{
   gesture=null;
