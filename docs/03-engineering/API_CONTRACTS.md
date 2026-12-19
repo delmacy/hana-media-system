@@ -55,7 +55,7 @@ The current package export map exposes only `@hana/contracts` through `src/index
 
 ## 5. Proposed synthetic playback authorization contract (pending policy)
 
-This is a versioned contract proposal for S006-01, pending product, rights, entitlement, security and implementation decisions. It does not implement an endpoint, verify a session, consult rights or entitlements, or grant playback access. Product policy remains outside S006-01. The proposed route is `POST /api/v1/playback/authorizations`; its request body contains only one episode identifier:
+This is a versioned contract proposal for S006-01, pending product, rights, entitlement and security decisions. A synthetic-only endpoint now exists for fixture-backed acceptance; product playback rights, production TTL, media/CDN delivery and production authorization remain pending and out of scope. Product policy remains outside S006-01. The route is `POST /api/v1/playback/authorizations`; its request body contains only one episode identifier:
 
 ```json
 {"episodeId":"4e97a742-44da-4c5a-b4d3-936cd477db64"}
