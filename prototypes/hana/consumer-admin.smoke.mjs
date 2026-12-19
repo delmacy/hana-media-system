@@ -567,6 +567,14 @@ try{
      await slider.press("ArrowLeft");
      assert.ok(await slider.evaluate(el=>el.getBoundingClientRect().right<=innerWidth&&el.getBoundingClientRect().bottom<=innerHeight));
     }
+    const levels=await v.locator("#pl-levels").evaluate(el=>{
+     const [a,b]=[...el.querySelectorAll("input")].map(i=>i.getBoundingClientRect());
+     const panel=el.closest(".pl-deck").getBoundingClientRect();
+     return {aligned:a.left===b.left&&a.right===b.right&&a.height===b.height&&a.bottom<b.top,
+      visible:a.top>=panel.top&&b.bottom<=panel.bottom,width:a.width,height:a.height};
+    });
+    console.log("Slider geometry",viewport.width,viewport.height,JSON.stringify(levels));
+    assert.ok(levels.aligned&&levels.visible&&levels.width>=140&&levels.height>=44);
     await v.locator('[data-p="close"]').tap();
     await bar.locator('[data-p="episodes"]').tap();
     const sizes=await v.evaluate(()=>{
