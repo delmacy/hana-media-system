@@ -21,7 +21,7 @@ function read<T,>(key:string,fallback:T):T {
 export function useViewer(screen:Screen,editor?:Editor) {
   const [viewer,setViewer]=useState(initial);
   const ref=useRef(initial);
-  const [works,setWorks]=useState(screen.works);
+  const [works,setWorks]=useState<Work[] | null>(null);
   const [edition,publish]=useState({cents:990,universe:"Doramas",rows:defaultRows});
   const [ready,setReady]=useState(!screen.demo);
   const [notice,message]=useState("");
@@ -57,12 +57,12 @@ export function useViewer(screen:Screen,editor?:Editor) {
     try { localStorage.setItem(storageKey,JSON.stringify(v)); }
     catch { message("Sem espaço para salvar neste navegador."); }
   }
-  function watch(w:Work,episode?:string) {
+  function watch(w:Work,episode?:string,autoplay=false) {
     const target=pathFor(4,w,episode || viewer.history[w.id]?.episode);
     if(!screen.demo) {message("Reprodução indisponível sem autorização do serviço.");return;}
     if(!viewer.signed) router.push("/login?voltar="+encodeURIComponent(target));
     else if(viewer.pass!=="active") router.push("/conta/regularizar?voltar="+encodeURIComponent(target));
-    else router.push(target);
+    else router.push(target+(autoplay?"&auto=1":""));
   }
   function save(w:Work) {
     if(!screen.demo) return;
@@ -71,7 +71,7 @@ export function useViewer(screen:Screen,editor?:Editor) {
     update({saved:remove?viewer.saved.filter(i=>i!==w.id):[w.id,...viewer.saved]});
     message(remove?"Removido da lista":"Adicionado à lista");
   }
-  return {edition,viewer,update,ready,notice,message,watch,save,screen,works:editor?screen.works:works,editor,router};
+  return {edition,viewer,update,ready,notice,message,watch,save,screen,works:editor?screen.works:works??screen.works,editor,router};
 }
 export type Editor = { href:(w:Work)=>string; tools:(w:Work)=>ReactNode; menu:ReactNode };
 export const Context=createContext<ReturnType<typeof useViewer>|null>(null);

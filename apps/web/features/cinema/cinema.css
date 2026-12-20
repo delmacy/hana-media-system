@@ -242,3 +242,11 @@
 .studioNav span{margin-left:auto;color:#c8afff}.studioNav a,.studioNav button{min-height:44px;display:flex;align-items:center}
 .studio .cinema.modalHost{padding:0;min-height:0}
 .studio .member .m-box{margin-bottom:14px}
+
+#v2 dialog.panel{padding:0;background:linear-gradient(125deg,#2e233d,#15111c);color:#fff}
+#v2 .studioNav button,#v2 .vactions button:last-child:nth-child(3):not([aria-pressed]),#v2 .vactions button:nth-child(4){padding:0 16px;border-radius:15px}
+
+.cinema .extras{margin-top:14px;background:#17151d;border-radius:16px}
+.cinema .extras details{padding:12px 16px;border-bottom:1px solid #ffffff10}
+.cinema .extras summary{font-weight:600;line-height:2}.cinema .extras p{color:#d3c9df}
+.cinema .theater header span{flex:1}

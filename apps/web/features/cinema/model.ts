@@ -36,7 +36,7 @@ export type Work = {
   year?: number; rating?: string; seasons: readonly Season[];
 };
 export type Screen = {
-  id: PageId; demo: boolean; works: Work[]; slug?: string; episode?: string;
+  id: PageId; demo: boolean; auto?:boolean; works: Work[]; slug?: string; episode?: string;
   query?: string; error?: string; destination?: string; cursor?: string | null;
 };
 export function pathFor(id: PageId, work?: Work, episode?: string) {

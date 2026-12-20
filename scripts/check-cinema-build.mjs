@@ -34,6 +34,8 @@ try {
     assert.doesNotMatch(html,/Quando Floresce|Central editorial|Editar obra|Simular aprovação|<video|123456/,path);
     if(path.startsWith("/buscar")||path.startsWith("/obra")) assert.ok(html.includes(item.title),path);
     if(path==="/") {
+      assert.ok(html.includes("<title>HANA Media System</title>"));
+      assert.ok(html.includes('<h1 id="home-title">Doramas</h1>'));
       assert.ok(html.includes("Obras publicadas aparecerão aqui"));
       const scripts=[...html.matchAll(/<script[^>]* src="([^"]+)"/g)];
       assert.ok(scripts.length);

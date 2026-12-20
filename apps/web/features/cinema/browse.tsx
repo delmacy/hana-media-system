@@ -97,10 +97,18 @@ function Expansion({work,close,children}:{work:Work;close:()=>void;children:Reac
 }
 function Hero({items}:{items:Work[]}) {
   const [index,go]=useState(0);
+  const swipe=useRef<{x:number;y:number}|null>(null);
   const n=Math.min(4,items.length);
   const w=items[index%n];
   if(!w) return null;
-  return <section className="vhero" aria-label="Destaques">
+  return <section className="vhero" aria-label="Destaques"
+    onTouchStart={e=>{swipe.current=e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null;}}
+    onTouchEnd={e=>{
+      const p=swipe.current;swipe.current=null;
+      if(!p)return;
+      const dx=e.changedTouches[0].clientX-p.x;
+      if(Math.abs(dx)>64 && Math.abs(dx)>2*Math.abs(e.changedTouches[0].clientY-p.y))go((index+n+(dx>0?-1:1))%n);
+    }}>
     {w.art && <img className="vart" key={w.art} src={w.art} alt="" fetchPriority="high"/>}
     <div className="vbrand">dorama.<i>hana.</i></div>
     <div className="vcopy" aria-live="polite"><div className="vlabel">Em destaque</div>
@@ -135,7 +143,7 @@ export function Browse() {
   const top=results.filter(available).slice(0,5);
   return <div id="v2">
     {home && <Hero items={pool}/>}
-    {(!home || !pool.length) && <div className="heading"><h1>{home?edition.universe:screen.id===5?"Pesquisa e descoberta":"Catálogo"}</h1></div>}
+    {(!home || !pool.length) && <div className="heading">{home?<h1 id="home-title">Doramas</h1>:<h1>{screen.id===5?"Pesquisa e descoberta":"Catálogo"}</h1>}</div>}
     {(!home || !screen.demo) && <form className="filters" action="/buscar" onSubmit={e=>{if(screen.demo)e.preventDefault();}}>
       <input type="search" name="q" maxLength={120} aria-label="Busca" placeholder={screen.demo?"Título, elenco ou gênero":"Buscar por título"} value={q} onChange={e=>search(e.target.value)}/>
       <button className="pill">Buscar</button></form>}

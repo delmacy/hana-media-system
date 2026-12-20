@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ChevronDown, Check, Play, Layers } from "lucide-react";
 import { type Work, available } from "./model";
 import { Actions, Meta, Dialog } from "./ui";
+import { Extras } from "./extras";
 import { Shelf } from "./browse";
 import { useCinema } from "./state";
 
@@ -44,6 +45,7 @@ export function Hub({work:w}:{work:Work}) {
       {tab==="Episódios"?<Episodes work={w}/>:tab==="Sobre"?<p>{w.summary || "Sem sinopse."}</p>:
         tab==="Elenco"?<p>{w.cast?.join(" · ") || "Elenco indisponível."}</p>:<p>Trilha sonora indisponível.</p>}
     </div>
+    <section className="inset"><h2>Por dentro da obra</h2><Extras work={w}/></section>
     <Shelf title="Você também pode gostar" items={works.filter(item=>item.id!==w.id)}/>
   </div>;
 }
