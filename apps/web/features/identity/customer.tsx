@@ -13,6 +13,30 @@ async function call(data:object,write=false):Promise<Result>{
 function money(item:Item){return (Number(item.amount)/100).toLocaleString("pt-BR",{style:"currency",currency:item.currency});}
 const state:Record<string,string>={open:"Em atendimento",closed:"Encerrado",pending:"Aguardando confirmação",paid:"Pago",failed:"Recusado",cancelled:"Cancelado"};
 const names:Record<string,string>={support:"Atendimento",erasure:"Exclusão de conta","renewal-stop":"Cancelar renovação","renewal-start":"Retomar renovação"};
+export function RenewalRequest(){
+  const [message,notify]=useState("");
+  const [busy,wait]=useState(false);
+  return <form className="m-box m-pad" onSubmit={async e=>{
+    e.preventDefault();if(busy)return;
+    wait(true);
+    const kind=String(new FormData(e.currentTarget).get("kind"));
+    try{
+      const result=await call({kind,value:"confirm"},true);
+      notify("Solicitação em análise · "+result.protocol);
+    }catch(err){
+      notify(err===409?"Confira seu passe e as solicitações em aberto.":"Não foi possível registrar a solicitação.");
+    }finally{wait(false);}
+  }}>
+    <h2>Renovação</h2>
+    <label>Solicitar alteração<select name="kind" required defaultValue="">
+      <option disabled value="">Selecione</option><option value="renewal-stop">Cancelar renovação</option>
+      <option value="renewal-start">Retomar renovação</option></select></label>
+    <label><input type="checkbox" required/> Entendo que a cobrança só muda após a confirmação do provedor.</label>
+    <button className="m-cta" disabled={busy}>Enviar ao atendimento</button>
+    {message&&<p role="status">{message}</p>}
+    <Link className="m-line" href="/ajuda/relatar">Acompanhar solicitações</Link>
+  </form>;
+}
 export function CustomerService({id}:{id:PageId}){
   const view=id===20||id===8?"profile":id===23?"offers":id===28||id===31?"tickets":"orders";
   const [items,show]=useState<Item[]>();

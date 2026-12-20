@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { RenewalRequest } from "./customer";
 import { Dialog } from "../cinema/ui";
 import { pages, type Screen } from "../cinema/model";
 
@@ -165,6 +166,7 @@ export function Account({screen}:{screen:Screen}){
     </div>
     {pass && <div className="m-pass"><span className="m-label">Doramas</span><h2>Single Pass</h2>
       <p>{data.active && data.validUntil?"Vigente até "+date(data.validUntil):"Sem passe vigente"}</p></div>}
+    {id===10&&data.active&&<RenewalRequest/>}
     {id===11 && <div className="m-box m-pad"><h2>Sessões ativas</h2>
       {sessions.map((s,i)=><div className="m-pad" key={s.id}>
         <b>{s.current?"Este navegador":"Outra sessão "+i}</b>{s.label&&<p>{s.label}</p>}

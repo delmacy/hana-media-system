@@ -201,6 +201,7 @@ try{
   assert.equal((await call(outsider,"service",{view:"orders"})).data.items.length,0);
   await page.goto(origin+"/conta/assinatura/retorno?status=paid");
   await page.getByText(/Aguardando confirmação/).waitFor();
+  assert.equal((await call(page,"serviceChange",{kind:"renewal-stop",value:"confirm"})).status,409);
   console.log("Checkout: amount, owner, retry, pending return and no entitlement passed");
   console.log("Customer: profile conflict, device, scoped tickets, erasure request and orders passed");
   await page.goto(origin+"/conta/assinatura");
@@ -222,6 +223,9 @@ try{
   await outsider.getByRole("heading",{name:"Clientes"}).waitFor();
   await btn(outsider,"Abrir atendimento").first().waitFor();
   assert.equal(await btn(outsider,"Financeiro").count(),0);
+  await outsider.getByLabel("Filtrar clientes").selectOption("pending");
+  await btn(outsider,"Pesquisar").click();
+  await outsider.getByText(account,{exact:true}).first().waitFor();
   await btn(outsider,"Pendências").click();
   await outsider.getByText("Solicitações abertas").waitFor();
   assert.equal(await outsider.getByText("Divergências financeiras").count(),0);

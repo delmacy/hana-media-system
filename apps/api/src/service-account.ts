@@ -109,6 +109,24 @@ export async function serveAccount(pool:Pool,actor:ConsumerSessionPrincipal,acti
   }
   if(kind!=="support"&&kind!=="erasure"&&kind!=="renewal-stop"&&kind!=="renewal-start")throw new BadRequestException();
   if(kind!=="support"&&value!=="confirm")throw new BadRequestException();
+  if(kind==="renewal-stop"||kind==="renewal-start"){
+    const c=await pool.connect();
+    try{
+      await c.query("BEGIN");
+      await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))",["renewal:"+id]);
+      const active=await c.query(`SELECT s.id FROM commercial.subscription s JOIN catalog_universe u ON u.id=s.universe_id
+        WHERE s.account_id=$1 AND s.state='active' AND s.period_starts_at<=now() AND s.period_ends_at>now()
+        AND u.code='doramas' FOR SHARE OF s`,[id]);
+      if(active.rowCount!==1)throw new ConflictException();
+      const prior=(await c.query(`SELECT id,kind,description FROM operations.request WHERE account_id=$1 AND status='open'
+        AND kind IN ('renewal-stop','renewal-start') FOR UPDATE`,[id])).rows[0];
+      if(prior&&(prior.kind!==kind||prior.description!==active.rows[0].id))throw new ConflictException();
+      const protocol=prior?.id??(await c.query("INSERT INTO operations.request(account_id,kind,description) VALUES($1,$2,$3) RETURNING id",
+        [id,kind,active.rows[0].id])).rows[0].id;
+      await c.query("COMMIT");
+      return {ok:true,protocol};
+    }catch(err){await c.query("ROLLBACK");throw err;}finally{c.release();}
+  }
   const r=await pool.query(`INSERT INTO operations.request(account_id,kind,description) VALUES($1,$2,$3)
     ON CONFLICT(account_id,kind,description) WHERE status='open' DO UPDATE SET description=excluded.description RETURNING id`,
     [id,kind,kind==="support"?value:kind]);

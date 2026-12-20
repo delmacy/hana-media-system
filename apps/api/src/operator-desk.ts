@@ -103,6 +103,8 @@ export async function handleDesk(pool:Pool,c:PoolClient,op:string,input:Input,ac
     return {rows:(await c.query(query+" LIMIT 25 OFFSET $1",[offset])).rows};
   }
   if(op==="customers"){
+    const filter=input.filter??"";
+    if(typeof filter!=="string"||!["","active","inactive","expiring","tickets","pending"].includes(filter))throw new BadRequestException();
     const rows=await c.query(`SELECT a.id,a.status,p.display_name,
       (SELECT count(*) FROM identity.sessions s WHERE s.account_id=a.id AND session_kind='consumer'
         AND revoked_at IS NULL AND expires_at>now() AND COALESCE(last_seen_at,created_at)>now()-interval '90 days' AND created_at>now()-interval '180 days') AS sessions,
@@ -110,9 +112,15 @@ export async function handleDesk(pool:Pool,c:PoolClient,op:string,input:Input,ac
         AND e.period_starts_at<=now() AND e.period_ends_at>now()) AS entitlement
       FROM identity.accounts a LEFT JOIN operations.profile p ON p.account_id=a.id
       WHERE ($1='' OR a.id::text=$1 OR strpos(lower(p.display_name),lower($1))>0 OR
-        EXISTS(SELECT FROM identity.external_identities x WHERE x.account_id=a.id AND x.verified_at IS NOT NULL AND x.subject=$1)
+        EXISTS(SELECT FROM identity.external_identities x WHERE x.account_id=a.id AND x.verified_at IS NOT NULL AND x.status='active' AND x.subject=$1)
         OR EXISTS(SELECT FROM commercial.subscription t WHERE t.account_id=a.id AND (t.id::text=$1 OR t.payment_transaction_id::text=$1)))
-      ORDER BY a.created_at DESC,a.id LIMIT 25 OFFSET $2`,[q,offset]);
+      AND ($3='' OR ($3='tickets' AND EXISTS(SELECT FROM operations.request r WHERE r.account_id=a.id AND r.status='open'))
+        OR ($3='pending' AND EXISTS(SELECT FROM commercial.checkout_intent o WHERE o.account_id=a.id AND o.status='pending'))
+        OR ($3='expiring' AND EXISTS(SELECT FROM commercial.entitlement e WHERE e.account_id=a.id AND e.state='active'
+          AND e.period_starts_at<=now() AND e.period_ends_at>now() AND e.period_ends_at<=now()+interval '7 days'))
+        OR ($3 IN ('active','inactive') AND ($3='active')=EXISTS(SELECT FROM commercial.entitlement e WHERE e.account_id=a.id
+          AND e.state='active' AND e.period_starts_at<=now() AND e.period_ends_at>now())))
+      ORDER BY a.created_at DESC,a.id LIMIT 25 OFFSET $2`,[q,offset,filter]);
     return {rows:rows.rows};
   }
   if(op==="customer"){
@@ -121,7 +129,8 @@ export async function handleDesk(pool:Pool,c:PoolClient,op:string,input:Input,ac
       AND revoked_at IS NULL AND expires_at>now() AND COALESCE(last_seen_at,created_at)>now()-interval '90 days' AND created_at>now()-interval '180 days' ORDER BY created_at DESC LIMIT 50`,[id]);
     const links=await c.query("SELECT provider,status,verified_at FROM identity.external_identities WHERE account_id=$1 AND verified_at IS NOT NULL",[id]);
     const passes=await c.query("SELECT state,period_starts_at,period_ends_at FROM commercial.entitlement WHERE account_id=$1 ORDER BY period_ends_at DESC LIMIT 20",[id]);
-    return {rows:[...sessions.rows,...links.rows,...passes.rows]};
+    const tickets=await c.query("SELECT id AS protocol,kind,status,created_at FROM operations.request WHERE account_id=$1 ORDER BY created_at DESC LIMIT 25",[id]);
+    return {rows:[...sessions.rows,...links.rows,...passes.rows,...tickets.rows]};
   }
   if(op==="revoke"){
     const session=input.session===undefined?null:uuid(input.session);

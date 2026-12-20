@@ -118,6 +118,9 @@ class WebIdentityController implements OnModuleDestroy {
       this.playback.configured && auth ? async episodeId=>{
         try{await this.playback.authorize(auth[1],episodeId);}
         catch{throw new ForbiddenException();}
+      }:undefined,this.playback.configured && auth ? async episodeId=>{
+        try{return await this.playback.revalidate(auth[1],episodeId);}
+        catch{throw new ForbiddenException();}
       }:undefined);
     fields(input,...(action==="revoke"?["sessionId"]:[]));
     if(action==="session")return {kind:"consumer",permissions:consumerGrants};

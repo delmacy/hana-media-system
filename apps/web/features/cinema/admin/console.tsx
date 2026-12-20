@@ -13,7 +13,7 @@ const sections=[
 ];
 const routes=["","universes","works","tree","tree","queue","stage","offers","subscriptions","payments","customers","audit"];
 const labels:Record<string,string>={
-  name:"Nome",visibility:"Visibilidade",checked_at:"Consultado em",episodeId:"Código do episódio",plan_id:"Plano de publicação",count:"Número de episódios a confirmar",
+  protocol:"Protocolo",name:"Nome",visibility:"Visibilidade",checked_at:"Consultado em",episodeId:"Código do episódio",plan_id:"Plano de publicação",count:"Número de episódios a confirmar",
   validFrom:"Início da licença",validTo:"Fim da licença",scheduledAt:"Data programada",
   licenseRef:"Referência da licença",evidenceRef:"Referência da documentação",
   works:"Obras em ordem, separadas por vírgula",code:"Identificador",shelf_kind:"Tipo de prateleira",provider_namespace:"Fonte",external_id:"Referência externa",
@@ -29,6 +29,7 @@ const labels:Record<string,string>={
   effective_from:"Vigente desde",effective_to:"Vigente até",offer_version_id:"Oferta",checkout_intent_id:"Pedido"
 };
 const status:Record<string,string>={active:"Ativo",pending:"Pendente",open:"Aberto",closed:"Encerrado",failed:"Falha",
+  "renewal-stop":"Cancelar renovação","renewal-start":"Retomar renovação",draft:"Rascunho",scheduled:"Agendado",published:"Publicado",suspended:"Suspenso",
   paused:"Pausado",queued:"Na fila",hidden:"Oculto",support:"Atendimento",erasure:"Solicitação de exclusão",revoked:"Revogado",
   review:"Em revisão",processing:"Processando",complete:"Concluído",expired:"Expirado"};
 function display(key:string,v:Row[string]){
@@ -59,6 +60,7 @@ export function OperationsConsole({index,selection}:{index:number;selection?:str
   const [rows,show]=useState<Row[]>([]);
   const [offset,page]=useState(0);
   const [q,query]=useState("");
+  const [filter,setFilter]=useState("");
   const [pending,busy]=useState(false);
   const [notice,notify]=useState("");
   const [intent,ask]=useState<Intent>();
@@ -67,11 +69,11 @@ export function OperationsConsole({index,selection}:{index:number;selection?:str
   activeGrants.current=grants;
   function clear(){authorize(undefined);show([]);ask(undefined);setParent("");query("");select("");}
   function error(err:unknown){if(err===401)clear();notify(reason(err));}
-  async function list(op:string,id="",skip=0,search=""){
+  async function list(op:string,id="",skip=0,search="",facet=""){
     const current=++serial.current;
-    busy(true);notify("");show([]);select(op);page(skip);setParent(id);query(search);
+    busy(true);notify("");show([]);select(op);page(skip);setFilter(facet);setParent(id);query(search);
     try{
-      const r=await call({op,offset:skip,q:search,...(id?{id}:{})});
+      const r=await call({op,offset:skip,q:search,filter:facet,...(id?{id}:{})});
       if(current===serial.current)show(r.rows??[]);
     }catch(err){if(current===serial.current)error(err);}
     finally{if(current===serial.current)busy(false);}
@@ -109,7 +111,7 @@ export function OperationsConsole({index,selection}:{index:number;selection?:str
     busy(true);notify("");
     try{
       await call({...values,op:intent.op});
-      ask(undefined);await list(tab,parent,offset,q);
+      ask(undefined);await list(tab,parent,offset,q,filter);
     }catch(err){ask(undefined);error(err);}finally{busy(false);}
   }
   const can=(scope:string)=>grants?.includes(scope+":write");
@@ -135,12 +137,17 @@ export function OperationsConsole({index,selection}:{index:number;selection?:str
         {sections.filter(s=>grants.includes(s[2]+":read")).map(([op,label])=>
           <button key={op} disabled={pending} aria-pressed={tab===op} onClick={()=>void list(op)}>{label}</button>)}
       </nav>
-      <div className="m-meta"><h1>{heading}</h1>{tab&&<button className="pill" disabled={pending} onClick={()=>void list(tab,parent,offset,q)}>Atualizar</button>}</div>
+      <div className="m-meta"><h1>{heading}</h1>{tab&&<button className="pill" disabled={pending} onClick={()=>void list(tab,parent,offset,q,filter)}>Atualizar</button>}</div>
       {parent&&<p>{parent}</p>}
       {q==="pending"&&<button className="pill" disabled={pending} onClick={()=>void list(tab)}>Remover filtro de pendências</button>}
       {["works","customers","audit"].includes(tab)&&<form key={tab} onSubmit={e=>{
-        e.preventDefault();void list(tab,"",0,String(new FormData(e.currentTarget).get("q")||""));
+        e.preventDefault();const data=new FormData(e.currentTarget);
+        void list(tab,"",0,String(data.get("q")||""),String(data.get("filter")||""));
       }}><label>{tab==="audit"?"Operador, alvo, ação ou dia UTC (AAAA-MM-DD)":"Pesquisar por nome ou código"}<input name="q" maxLength={100} defaultValue={q}/></label>
+        {tab==="customers"&&<label>Filtrar clientes<select name="filter" defaultValue={filter}>
+          <option value="">Todos</option><option value="active">Passe vigente</option><option value="inactive">Sem passe vigente</option>
+          <option value="expiring">Vencimento em 7 dias</option><option value="tickets">Solicitação aberta</option>
+          <option value="pending">Pagamento pendente</option></select></label>}
         <button className="pill" disabled={pending}>Pesquisar</button></form>}
       {tab==="works"&&can("catalog")&&action("Nova obra","work",{id:crypto.randomUUID(),revision:0},["title","slug"])}
       {tab==="tree"&&can("curation")&&action("Preparar publicação integral","plan",{id:crypto.randomUUID(),workId:parent,mode:"integral"},["count"])}
@@ -186,8 +193,8 @@ export function OperationsConsole({index,selection}:{index:number;selection?:str
           action(row.status==="queued"?"Pausar":row.status==="failed"?"Reprocessar":"Retomar",
             row.status==="queued"?"pause":row.status==="failed"?"retry":"resume",{id:row.id,revision:row.revision})}
       </article>)}</div>
-      {more&&<div className="m-meta"><button className="pill" disabled={!offset||pending} onClick={()=>void list(tab,parent,offset-25,q)}>Anterior</button>
-        <span>Página {1+offset/25}</span><button className="pill" disabled={rows.length<25||pending} onClick={()=>void list(tab,parent,offset+25,q)}>Próxima</button></div>}
+      {more&&<div className="m-meta"><button className="pill" disabled={!offset||pending} onClick={()=>void list(tab,parent,offset-25,q,filter)}>Anterior</button>
+        <span>Página {1+offset/25}</span><button className="pill" disabled={rows.length<25||pending} onClick={()=>void list(tab,parent,offset+25,q,filter)}>Próxima</button></div>}
     </>}
     {notice&&<p role="alert">{notice}</p>}
     {intent&&<Dialog label={intent.title} close={()=>ask(undefined)}>
