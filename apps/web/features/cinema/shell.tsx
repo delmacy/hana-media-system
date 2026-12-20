@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { House, Grid2X2, Search, Library, Menu, X, CircleUserRound } from "lucide-react";
 import { pages, type PageId, type Screen } from "./model";
-import { Context, useViewer, useCinema, type Editor } from "./state";
+import { Context, useViewer, useCinema } from "./state";
 import { ConnectedPlayer } from "../account-library/playback";
 import { AccountLibrary } from "../account-library/screens";
 import { Browse, LibraryPage } from "./browse";
@@ -14,7 +14,7 @@ import { Dialog } from "./ui";
 
 function Navigation() {
   const [open,toggle]=useState(false);
-  const {screen,editor}=useCinema();
+  const {screen}=useCinema();
   const start=useRef(0);
   const links=[1,2,5,6,9] as const;
   const icons=[House,Grid2X2,Search,Library,CircleUserRound];
@@ -35,7 +35,7 @@ function Navigation() {
   </>;
 }
 function Body() {
-  const {screen,works,notice,message,ready,editor}=useCinema();
+  const {screen,works,notice,message,ready}=useCinema();
   const {id}=screen;
   const work=works.find(w=>w.slug===screen.slug);
   useEffect(()=>{
@@ -45,7 +45,6 @@ function Body() {
   },[notice,message]);
   return <div className={"cinema"+(id===4?" immersive":"")} data-page={"PG-"+String(id).padStart(3,"0")} data-ready={ready}>
     {id!==4 && <Navigation/>}
-    {editor?.menu}
     <main>
       {screen.error && <p className="inset" role="alert">{screen.error}</p>}
       {id===3 || id===4 ? !work ? <section className="inset"><h1>Obra indisponível</h1><Link href="/buscar">Voltar à busca</Link></section>
@@ -55,7 +54,7 @@ function Body() {
     {notice && <button role="status" className="toast" onClick={()=>message("")}>{notice}<X size={15}/></button>}
   </div>;
 }
-export function Cinema({screen,editor}:{screen:Screen;editor?:Editor}) {
-  const value=useViewer(screen,editor);
+export function Cinema({screen}:{screen:Screen}) {
+  const value=useViewer(screen);
   return <Context.Provider value={value}><Body/></Context.Provider>;
 }

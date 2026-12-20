@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, useRef, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { pathFor, type Work, type Screen } from "./model";
 
@@ -18,8 +18,8 @@ export const publishedKey="hana.preview.catalog.v2";
 function read<T,>(key:string,fallback:T):T {
   try { return JSON.parse(localStorage.getItem(key) || "null") ?? fallback; } catch { return fallback; }
 }
-export function useViewer(screen:Screen,editor?:Editor) {
-  const storageKey=viewerKey+(editor?".editor":".member");
+export function useViewer(screen:Screen) {
+  const storageKey=viewerKey+".member";
   const [viewer,setViewer]=useState(initial);
   const ref=useRef(initial);
   const [works,setWorks]=useState<Work[] | null>(null);
@@ -36,20 +36,18 @@ export function useViewer(screen:Screen,editor?:Editor) {
       const v=read<Viewer>(storageKey,seed);
       ref.current=v;
       setViewer(v);
-      if(!editor) {
-        const snapshot=read<Preview|null>(publishedKey,null);
-        if(snapshot && Array.isArray(snapshot.entries)){
-          setWorks(visible(snapshot.entries,Date.now()));
-          publish({cents:effectivePrice(snapshot.prices,Date.now()).cents,universe:snapshot.universe,rows:snapshot.rows});
-        } else setWorks(screen.works);
-      }
+      const snapshot=read<Preview|null>(publishedKey,null);
+      if(snapshot && Array.isArray(snapshot.entries)){
+        setWorks(visible(snapshot.entries,Date.now()));
+        publish({cents:effectivePrice(snapshot.prices,Date.now()).cents,universe:snapshot.universe,rows:snapshot.rows});
+      } else setWorks(screen.works);
       setReady(true);
     };
     refresh();
     window.addEventListener("storage",refresh);
     window.addEventListener("pageshow",refresh);
     return ()=>{window.removeEventListener("storage",refresh);window.removeEventListener("pageshow",refresh);};
-  },[screen,editor,storageKey]);
+  },[screen,storageKey]);
   function update(patch:Partial<Viewer>) {
     if(!screen.demo) return;
     const v={...ref.current,...patch};
@@ -74,9 +72,8 @@ export function useViewer(screen:Screen,editor?:Editor) {
     update({saved:remove?viewer.saved.filter(i=>i!==w.id):[w.id,...viewer.saved]});
     message(remove?"Removido da lista":"Adicionado à lista");
   }
-  return {edition,viewer,update,ready,notice,message,watch,save,screen,works:editor?screen.works:works??screen.works,editor,router};
+  return {edition,viewer,update,ready,notice,message,watch,save,screen,works:works??screen.works,router};
 }
-export type Editor = { href:(w:Work)=>string; tools:(w:Work)=>ReactNode; menu:ReactNode };
 export const Context=createContext<ReturnType<typeof useViewer>|null>(null);
 export function useCinema(){
   const state=useContext(Context);

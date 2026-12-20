@@ -11,7 +11,7 @@ Base web [PR 185](https://github.com/delmacy/hana-media-system/pull/185) em 75d3
 | 3 | PG-003/004, CARD-002, BLK-009 a 018 | Ficha, episódios e temporadas comuns ao player. Player Cinema com gestos, configurações, bloqueio, recuperação e continuidade. Nenhuma URL de mídia privada inventada. |
 | 4 | PG-006 a 011, 019 a 026 | Biblioteca, conta, preferências, dispositivos, login, verificação, assinatura e pagamentos. Single de Doramas no lançamento. Preservar destino após autenticação e regularização. |
 | 5 | PG-027 a 033 | Ajuda, relato, privacidade, termos, exclusão, mapa e rota ausente. Estados vazios, mensagens de falha e confirmação de ações. |
-| 6 | PG-101 a 112 | Administrador reutiliza catálogo e ficha com controles adicionais. Obras, temporadas, ingestão, publicação, operações comerciais e suporte. Operações de teste isoladas da produção. |
+| 6 | PG-101 a 112 | Administrador usa o Acervo e compartilha o cabeçalho da ficha. Obras, temporadas, ingestão, publicação, operações comerciais e suporte. Operações de teste isoladas da produção. |
 | 7 | QA-001 | Manter regressões anteriores. Testar contratos, componentes e jornadas integradas em 320, 390, 412, 844 e 1366 px. Checar a aplicação compilada com dados de teste desativados e separação das edições. |
 
 ## Escopo de transição
@@ -24,7 +24,7 @@ Submeter por PR com os testes da aplicação e os novos testes de aceitação. C
 
 ## Rotas e componentes
 
-A implementação está em `apps/web/features/cinema`. A rota de servidor resolve os destinos públicos por lista permitida. O admin possui uma entrada separada e injeta seus comandos na mesma composição React da obra e do catálogo. O cliente recebe apenas a projeção do catálogo da prévia. Estado de edição, motivo e log ficam no módulo administrativo. A separação de código é verificada no build. As duas entradas usam a mesma aplicação Next.js. O armazenamento do navegador é compartilhado pela origem e não oferece isolamento de contas ou autorização.
+A implementação está em `apps/web/features/cinema`. A rota de servidor resolve os destinos públicos por lista permitida. A entrada administrativa usa o Acervo para selecionar uma obra. A ficha compartilha WorkHeader e Meta com o cliente. Cada entrada compõe seus próprios comandos. O cliente recebe apenas a projeção do catálogo da prévia. Estado de edição, motivo e log ficam no módulo administrativo. A separação de código é verificada no build. As duas entradas usam a mesma aplicação Next.js. O armazenamento do navegador é compartilhado pela origem e não oferece isolamento de contas ou autorização.
 
 | Páginas | URLs | Componentes e comportamentos |
 |---|---|---|
@@ -35,7 +35,7 @@ A implementação está em `apps/web/features/cinema`. A rota de servidor resolv
 | PG-009, 020, 021, 031 | `/conta`, `/conta/perfil`, `/conta/configuracoes`, `/conta/excluir` | Nome, legendas, continuidade automática, saída e pedido de exclusão simulado. |
 | PG-010, 019, 022–025 | `/conta/assinatura`, `/conta/assinatura/retorno`, `/conta/passes`, `/conta/planos`, `/conta/pagamentos`, `/conta/regularizar` | Subscription. Oferta única, comparativo de planos, pendência, recusa, reenvio, ativação e cancelamento de renovação. |
 | PG-027–030, 032, 033 | `/ajuda`, `/ajuda/relatar`, `/privacidade`, `/termos`, `/mapa` e fallback | Help, Links e NotFound. Relato local e textos provisórios. |
-| PG-101–105 | `/admin`, `/admin/universos`, `/admin/obras`, `/admin/obras/[slug]`, `/admin/obras/[slug]/episodios` | Studio, EditorForm e Seasons. Edição, imagens, publicação e licenciamento por janela, estreia progressiva e lote de arquivos por nome. |
+| PG-101–105 | `/admin`, `/admin/universos`, `/admin/obras`, `/admin/obras/[slug]`, `/admin/obras/[slug]/episodios` | Studio, Inventory, EditorForm e Seasons. Edição, imagens, publicação e licenciamento por janela, estreia progressiva e lote de arquivos por nome. |
 | PG-106–112 | `/admin/ingestao`, `/admin/curadoria`, `/admin/comercial`, `/admin/assinaturas`, `/admin/financeiro`, `/admin/usuarios`, `/admin/operacao` | Operations. Fila simulada, destaque e ordem, vigência de preço, renovação, conferência, suporte, retomada e auditoria local. |
 
 ## Execução e verificação
@@ -45,3 +45,11 @@ A implementação está em `apps/web/features/cinema`. A rota de servidor resolv
 - Executar `npm run lint`, `npm run typecheck`, `npm run build`, `node scripts/check-cinema-build.mjs`, `npm test`, `npm run test:components` e `npm run typecheck:e2e`. O teste do build copia os ativos públicos e estáticos para o pacote standalone e sobe o servidor gerado pelo Next.js com um serviço HTTP local efêmero, valida o contrato de leitura e bloqueia a regressão de rotas administrativas e arquivos de demonstração.
 - Executar em sequência `npm run test:e2e` e `npx playwright test --config playwright.cinema.config.ts`. A suíte anterior ativa a prévia clássica em desenvolvimento. A segunda usa as rotas canônicas. As duas integram o job obrigatório de navegador. Cada alteração deve incluir a regressão do comportamento e dos consumidores afetados.
 - Ainda dependem de integração os destaques, identidade e sessões reais, direitos, entrega autorizada do vídeo, progresso remoto, atendimento, cobrança e mutações administrativas. Sem esses contratos a versão de produção recusa operações e retorna 404 para o admin. Finalizar textos legais, revisão visual comparativa e homologação física antes da liberação.
+
+## Seleção de obra no ADMIN · PG-101, PG-103 a PG-105
+
+A Central editorial leva ao Acervo em `/admin/obras`. A escolha explícita de uma linha abre a ficha. A gestão de episódios mantém a obra escolhida. Preservar endereços diretos das fichas e o retorno ao Acervo. A Central não escolhe automaticamente a primeira obra. A curadoria pode ordenar a prateleira de retomada do assinante, sem usar o histórico para editar obras.
+
+O Acervo lista também rascunhos, obras ocultas, arquivadas e sem episódios. A busca cobre título, código, elenco e ano. Filtros de publicação, país, gênero e formato são combináveis. A ordenação por título ou ano e a paginação de 25 itens não alteram a ordem de destaque. A ficha administrativa e a lista ficam fora do estado do espectador. Favoritos, progresso, recomendações e reprodução pertencem à experiência do assinante.
+
+QA-001 cobre retorno com histórico antigo, isolamento das ações, seleção de obra diferente da primeira, telas estreitas, homônimos, filtros, paginação e publicação de um rascunho. A área editorial continua restrita à prévia local, sem ativar escrita em produção.

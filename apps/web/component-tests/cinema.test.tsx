@@ -1,5 +1,7 @@
 import { describe,it,expect } from "vitest";
 import { render, screen } from "@testing-library/react";
+import { fireEvent } from "@testing-library/react";
+import { Inventory } from "../features/cinema/admin/inventory";
 import { Meta } from "../features/cinema/ui";
 import { demoWorks } from "../features/cinema/demo";
 import { ids, matches, safeDestination, resolve, pathFor, artworkOffset } from "../features/cinema/model";
@@ -64,5 +66,38 @@ describe("Cinema",()=>{
     expect(effectivePrice(prices,99).cents).toBe(990);
     expect(effectivePrice(prices,100).cents).toBe(1190);
     expect(prices[0].start).toBe(100);
+  });
+});
+
+describe("Acervo editorial",()=>{
+  it("inclui todos os estados, filtra por código e ordena sem mudar a curadoria",()=>{
+    const {items}=seed(works.slice(0,4));
+    items[1].state="Oculta";items[2].state="Arquivada";items[3].state="Rascunho";
+    const order=items.map(r=>r.work.slug);
+    const view=render(<Inventory items={items}/>);
+    const links=()=>view.getAllByRole("link").map(a=>a.getAttribute("href"));
+    expect(links()).toHaveLength(4);
+    fireEvent.change(view.getByLabelText("Ordenar por"),{target:{value:"year"}});
+    expect(links()[0]).toBe("/admin/obras/quando-floresce");
+    expect(items.map(r=>r.work.slug)).toEqual(order);
+    for(const item of items){
+      fireEvent.change(view.getByLabelText("Publicação"),{target:{value:item.state}});
+      expect(links()).toEqual(["/admin/obras/"+item.work.slug]);
+    }
+    fireEvent.click(view.getByText("Limpar filtros"));
+    fireEvent.change(view.getByLabelText("Buscar obra"),{target:{value:"ceu-de-inverno YUKI 2024"}});
+    expect(links()).toEqual(["/admin/obras/ceu-de-inverno"]);
+    view.unmount();
+  });
+  it("pagina homônimos e volta à página inicial ao refinar a busca",()=>{
+    const {items}=seed(Array.from({length:26},(_,n)=>({...works[0],id:"id-"+n,slug:"obra-"+n,film:n===0})));
+    const view=render(<Inventory items={items}/>);
+    expect(view.getAllByRole("link")).toHaveLength(25);
+    fireEvent.click(view.getByText("Próxima"));
+    expect(view.getByRole("link").getAttribute("href")).toBe("/admin/obras/obra-25");
+    fireEvent.change(view.getByLabelText("Formato"),{target:{value:"Filme"}});
+    expect(view.getByRole("link").getAttribute("href")).toBe("/admin/obras/obra-0");
+    expect(view.queryByText("Próxima")).toBeNull();
+    view.unmount();
   });
 });

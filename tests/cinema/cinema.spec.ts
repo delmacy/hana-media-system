@@ -28,7 +28,7 @@ test("12 destinos editoriais e componentes compartilhados",async({page})=>{
   for(const [i,path] of admin.entries()){
     await page.goto("/admin"+path);
     await expect(page.locator('[data-admin-page="PG-'+(101+i)+'"]')).toBeVisible();
-    if(i===2)await expect(page.locator(".vtile")).toHaveCount(9);
+    if(i===2)await expect(page.getByRole("list",{name:"Lista de obras"}).getByRole("link")).toHaveCount(9);
     if(i===3)await expect(button(page,"Editar obra")).toBeVisible();
   }
 });
@@ -150,11 +150,16 @@ test("admin cria rascunho, adiciona temporada e publica",async({page})=>{
   await page.getByLabel("Título").fill("Obra sintética");
   await button(page,"Salvar obra").click();await confirm();
   await open(page,"/buscar");await expect(button(page,"Obra sintética")).toHaveCount(0);
-  await page.goto("/admin/obras");await button(page,"Obra sintética").click();
-  await button(page,"Ver ficha").click();
+  await page.goto("/admin/obras");
+  await page.getByLabel("Publicação").selectOption("Rascunho");
+  await expect(page.locator(".inventory").getByRole("status")).toHaveText("1 de 10 obras");
+  await page.getByRole("link",{name:/Obra sintética/}).click();
+  await expect(page.locator(".vhero h1")).toHaveText("Obra sintética");
   await page.getByRole("link",{name:"Gerir episódios"}).click();
   await page.getByLabel("Quantidade de episódios").fill("3");await button(page,"Salvar temporada").click();await confirm();
-  await page.goto("/admin/obras");await button(page,"Obra sintética").click();
+  await page.goto("/admin/obras");
+  await page.getByRole("link",{name:/Obra sintética/}).click();
+  await expect(page.getByText("Temporada 1 · 3 episódios")).toBeVisible();
   await button(page,"Editar obra").click();await page.getByLabel("Publicação").selectOption("Publicada");
   await button(page,"Salvar obra").click();await confirm();
   await open(page,"/buscar");await button(page,"Obra sintética").click();await button(page,"Ver ficha").click();
@@ -206,4 +211,48 @@ test("comentários, extras e controle de mídia com a janela estreita",async({pa
   await button(page,"Fechar").click();
   await button(page,"Voltar 10 segundos").click();
   await expect.poll(()=>page.locator("video").evaluate((v:HTMLVideoElement)=>v.currentTime)).toBe(0);
+});
+
+test("gestão exclusiva pelo acervo, mesmo com histórico antigo no navegador",async({page})=>{
+  await page.addInitScript(()=>{
+    const history={"quando-floresce":{episode:"t1e1",percent:32,at:1}};
+    localStorage.setItem("hana.preview.viewer.v1.editor",JSON.stringify({history,saved:["quando-floresce"]}));
+  });
+  await page.goto("/admin");
+  await expect(page.getByRole("heading",{name:"Central"})).toBeVisible();
+  await expect(page.locator('a[href^="/admin/obras/"]')).toHaveCount(0);
+  await page.getByRole("navigation",{name:"Navegação editorial"}).getByRole("link",{name:"Acervo"}).click();
+  const list=page.getByRole("list",{name:"Lista de obras"});
+  await expect(list.getByRole("link")).toHaveCount(9);
+  const noViewing=async()=>{
+    await expect(page.locator('a:not([href^="/admin"]),video,.shelf,.vline,progress')).toHaveCount(0);
+    await expect(page.getByRole("button",{name:/Continuar|Minha lista|Assistir|Remover da lista/})).toHaveCount(0);
+    await expect(page.getByText("Continuar assistindo")).toHaveCount(0);
+  };
+  await noViewing();
+  await expect(button(page,"Editar obra")).toHaveCount(0);
+  await page.getByLabel("Buscar obra").fill("ceu inverno");
+  await page.getByLabel("País").selectOption("Coreia");
+  await expect(page.getByText("Nenhuma obra encontrada.")).toBeVisible();
+  await page.getByLabel("País").selectOption("Japão");
+  await page.getByLabel("Gênero").selectOption("Romance");
+  await expect(list.getByRole("link")).toHaveCount(1);
+  await page.setViewportSize({width:320,height:680});
+  await expect(list.getByRole("link")).toBeVisible();
+  expect(await list.evaluate(el=>el.scrollWidth<=el.clientWidth && el.getBoundingClientRect().right<=innerWidth)).toBe(true);
+  await list.getByRole("link",{name:/Céu de Inverno/}).click();
+  await expect(page.locator(".vhero h1")).toHaveText("Céu de Inverno");
+  await expect(button(page,"Editar obra")).toBeVisible();
+  await noViewing();
+  await page.getByRole("link",{name:"Gerir episódios"}).click();
+  await expect(page).toHaveURL(/\/admin\/obras\/ceu-de-inverno\/episodios$/);
+  await expect(page.getByRole("heading",{name:"Céu de Inverno"})).toBeVisible();
+  await page.getByRole("link",{name:"Voltar à ficha"}).click();
+  await expect(page.locator(".vhero h1")).toHaveText("Céu de Inverno");
+  await open(page,"/");
+  const resume=page.getByRole("region",{name:"Continuar assistindo"});
+  await resume.getByRole("button",{name:"Quando Floresce"}).click();
+  await expect(page.getByRole("dialog").getByRole("button",{name:"Continuar",exact:true})).toBeVisible();
+  await expect(button(page,"Editar obra")).toHaveCount(0);
+  await expect(page.locator('a[href^="/admin"]')).toHaveCount(0);
 });

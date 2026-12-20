@@ -5,7 +5,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ChevronDown, Check, Play, Layers } from "lucide-react";
 import { type Work, available } from "./model";
-import { Actions, Meta, Dialog } from "./ui";
+import { Actions, WorkHeader, Dialog } from "./ui";
 import { Extras } from "./extras";
 import { Shelf } from "./browse";
 import { useCinema } from "./state";
@@ -37,11 +37,9 @@ export function Hub({work:w}:{work:Work}) {
   const watches=useResource<WorkState>("workstate",{workId:w.id},!screen.demo);
   const [tab,select]=useState("Episódios");
   return <div id="v2">
-    <section className="vhero">
-      {w.art && <img className="vart" src={w.art} alt=""/>}
-      <Link className="vbrand" href="/catalogo/doramas">‹ Catálogo</Link>
-      <div className="vcopy"><h1>{w.title}</h1><Meta w={w}/><p>{w.summary}</p>{screen.demo?<Actions w={w} detail/>:<WorkActions work={w} watches={watches}/>}</div>
-    </section>
+    <WorkHeader work={w} back={<Link className="vbrand" href="/catalogo/doramas">‹ Catálogo</Link>}>
+      {screen.demo?<Actions w={w} detail/>:<WorkActions work={w} watches={watches}/>}
+    </WorkHeader>
     <div className="inset">
       {!screen.demo && <p>A reprodução depende do passe e da disponibilidade de cada episódio.</p>}
       <div className="tabs">{["Episódios","Elenco","Sobre","OST"].map(t=>

@@ -42,7 +42,7 @@ function useMotion(vertical:boolean,latest:boolean) {
 export function Shelf({title,items,mode="",latest=false,history=false}:{
   title:string;items:Work[];mode?:string;latest?:boolean;history?:boolean;
 }) {
-  const {viewer,update,screen,editor,router}=useCinema();
+  const {viewer,update,screen,router}=useCinema();
   const [selected,select]=useState<Work>();
   const [remove,confirm]=useState<Work>();
   const grid=["grade","lista","mosaico"].includes(mode);
@@ -68,7 +68,7 @@ export function Shelf({title,items,mode="",latest=false,history=false}:{
               const box=e.currentTarget.getBoundingClientRect();
               e.currentTarget.style.setProperty("--hover",((.5-(e.clientX-box.left)/box.width)*18)+"px");
             }}} onPointerLeave={e=>e.currentTarget.style.removeProperty("--hover")}
-            onClick={()=>screen.demo?select(w.id===active?.id?undefined:w):router.push(editor?.href(w)||pathFor(3,w))}>
+            onClick={()=>screen.demo?select(w.id===active?.id?undefined:w):router.push(pathFor(3,w))}>
             {w.poster && <img alt="" src={mode==="cinema"?w.art:w.poster} loading="lazy"/>}
             {mode==="rank" && <b className="vrank">{i+1}</b>}
             {progress && <><span className="vplay"><Play size={15}/></span><span className="vline"><i style={{width:progress.percent+"%"}}/></span></>}

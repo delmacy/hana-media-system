@@ -1,10 +1,11 @@
 import type { Work } from "../model";
 import { defaultRows, type Preview } from "../publication";
 
-export type RecordItem = { work:Work; state:"Rascunho"|"Publicada"|"Oculta"|"Arquivada";
+export const publicationStates=["Rascunho","Publicada","Oculta","Arquivada"] as const;
+export type RecordItem = { work:Work; state:typeof publicationStates[number];
   from?:number;until?:number;intervalDays?:number };
 export const sections=["","universos","obras","ficha","episodios","ingestao","curadoria","comercial","assinaturas","financeiro","usuarios","operacao"];
-export const labels=["Central","Universos","Obras","Ficha editorial","Episódios","Ingestão","Curadoria","Comercial","Assinaturas","Financeiro","Usuários","Operação"];
+export const labels=["Central","Universos","Acervo","Ficha editorial","Episódios","Ingestão","Curadoria","Comercial","Assinaturas","Financeiro","Usuários","Operação"];
 export function section(path:string[]) {
   if(path[0]==="obras" && path[1]) return path.length===2?3:path.length===3&&path[2]==="episodios"?4:-1;
   if(path.length>1)return -1;

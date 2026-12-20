@@ -1,17 +1,16 @@
 "use client";
 import Link from "next/link";
 import { useState, useEffect, type ReactNode } from "react";
-import { Cinema } from "../shell";
-import { Dialog } from "../ui";
+import { Inventory, workLink } from "./inventory";
+import { Dialog, WorkHeader } from "../ui";
 import { publishedKey } from "../state";
 import { season, type Work } from "../model";
-import { labels, project, sections, seed, validWindow, type Desk, type RecordItem, type Job } from "./desk";
+import { labels, project, publicationStates, sections, seed, validWindow, type Desk, type RecordItem, type Job } from "./desk";
 import { Operations } from "./operations";
 
 const key="hana.preview.studio.v2";
 type Change={ action:string; patch:Partial<Desk> };
 export type Propose=(action:string,patch:Partial<Desk>)=>void;
-function link(w:Work){return "/admin/obras/"+encodeURIComponent(w.slug);}
 function localDate(value?:number) {
   if(!value)return "";
   return new Date(value-new Date(value).getTimezoneOffset()*60000).toISOString().slice(0,16);
@@ -40,7 +39,8 @@ function EditorForm({item,save}:{item?:RecordItem;save:(r:RecordItem)=>void}){
       const art=form.get("art") as File;
       const poster=form.get("poster") as File;
       const work:Work={...w,id:w?.id||slug,slug,title:get("title"),genre:get("genre"),country:get("country"),
-        summary:get("summary"),cast:get("cast").split(",").map(s=>s.trim()).filter(Boolean),
+        summary:get("summary"),film:get("format")==="Filme",year:get("year")?Number(get("year")):undefined,
+        cast:get("cast").split(",").map(s=>s.trim()).filter(Boolean),
         poster:poster.size?await image(poster):w?.poster,art:art.size?await image(art):w?.art,
         seasons:w?.seasons||[]};
       const next:RecordItem={work,state:get("state") as RecordItem["state"],from:date("from"),until:date("until"),intervalDays:Number(get("days"))};
@@ -50,13 +50,17 @@ function EditorForm({item,save}:{item?:RecordItem;save:(r:RecordItem)=>void}){
   }}>
     <label>Título<input name="title" defaultValue={w?.title} required maxLength={100}/></label>
     <label>Sinopse<textarea name="summary" defaultValue={w?.summary} maxLength={900}/></label>
+    <label>Formato<select name="format" defaultValue={w?.film?"Filme":"Série"}>
+      <option>Série</option><option>Filme</option>
+    </select></label>
+    <label>Ano de lançamento<input type="number" name="year" min="1888" max="9999" defaultValue={w?.year}/></label>
     <label>País<input name="country" defaultValue={w?.country}/></label>
     <label>Gênero<input name="genre" defaultValue={w?.genre}/></label>
     <label>Elenco separado por vírgulas<input name="cast" defaultValue={w?.cast?.join(", ")}/></label>
     <label>Capa<input type="file" accept="image/png,image/jpeg,image/webp" name="poster"/></label>
     <label>Fundo<input type="file" accept="image/png,image/jpeg,image/webp" name="art"/></label>
     <label>Publicação<select name="state" defaultValue={item?.state || "Rascunho"}>
-      {["Rascunho","Publicada","Oculta","Arquivada"].map(s=><option key={s}>{s}</option>)}</select></label>
+      {publicationStates.map(s=><option key={s}>{s}</option>)}</select></label>
     <label>Início dos direitos<input type="datetime-local" name="from" defaultValue={localDate(item?.from)}/></label>
     <label>Fim exclusivo<input type="datetime-local" name="until" defaultValue={localDate(item?.until)}/></label>
     <label>Dias entre episódios · 0 libera todos<input type="number" name="days" min="0" max="365" defaultValue={item?.intervalDays||0}/></label>
@@ -121,26 +125,48 @@ export function Studio({works,index,slug}:{works:Work[];index:number;slug?:strin
     }catch{fail("Sem espaço no navegador. Reduza as imagens.");ask(undefined);}
   }
   const current=data.items.find(r=>r.work.slug===slug);
-  const menu=<div className="studioNav"><Link href="/admin">Central editorial</Link>
-    <Link href="/admin/obras">Obras</Link>
-    {index===2 && <button onClick={()=>edit("new")}>Nova obra</button>}
-    {current && <Link href={link(current.work)+"/episodios"}>Gerir episódios</Link>}
-    <span>Prévia local</span></div>;
+  const menu=<nav className="studioNav" aria-label="Navegação editorial">
+    <Link href="/admin">Central editorial</Link>
+    <Link href="/admin/obras" aria-current={index===2?"page":undefined}>Acervo</Link>
+    {index===2 && <button className="pill" onClick={()=>edit("new")}>Nova obra</button>}
+    {index===4 && current && <Link href={workLink(current.work)}>Voltar à ficha</Link>}
+    <span>Prévia local</span>
+  </nav>;
   function save(item:RecordItem,jobs:Job[]=[]){
     const items=data.items.some(r=>r.work.id===item.work.id)?data.items.map(r=>r.work.id===item.work.id?item:r):[...data.items,item];
     propose(item.work.title+" · "+item.state,{items,queue:[...jobs,...data.queue]});
   }
-  const editor={href:link,menu,tools:(w:Work)=><button onClick={()=>edit(data.items.find(r=>r.work.id===w.id))}>Editar obra</button>};
   const page=(body:ReactNode)=><div className="cinema inset">{menu}<div className="member">
     <h1>{labels[index]}</h1>{body}</div></div>;
   if(!ready)return <p>{error||"Carregando…"}</p>;
   return <div className="studio" data-admin-page={"PG-"+(101+index)}>
-    {index===2 || index===3 && current ? <Cinema screen={{id:index===2?2:3,demo:true,works:data.items.map(r=>r.work),slug}} editor={editor}/> :
-      page(index===4 && current?<><h2>{current.work.title}</h2><Seasons key={data.log.length} item={current} save={save}/></>:slug?<p>Obra não encontrada.</p>:
-        index===0?<div className="m-grid">{labels.map((label,i)=>{
-          const w=data.items[0]?.work;
-          return i>0 && <Link key={i} className="m-cta" href={i===3||i===4?link(w)+(i===4?"/episodios":""):"/admin/"+sections[i]}>{label}</Link>;
-        })}</div>:<Operations data={data} index={index} propose={propose}/>)}
+    {index===3 && current ? <div className="cinema editorialDetail">
+      {menu}
+      <main id="v2">
+        <WorkHeader work={current.work} back={<Link className="vbrand" href="/admin/obras">‹ Acervo</Link>}>
+          <div className="vactions">
+            <button onClick={()=>edit(current)}>Editar obra</button>
+            <Link className="pill" href={workLink(current.work)+"/episodios"}>Gerir episódios</Link>
+          </div>
+        </WorkHeader>
+        <div className="inset"><div className="member">
+          <div className="m-meta"><span className="m-tag">{current.state}</span><small>{current.work.slug}</small></div>
+          <h2>Sinopse</h2><p>{current.work.summary||"Sem sinopse."}</p>
+          <h2>Elenco</h2><p>{current.work.cast?.join(" · ")||"Elenco não informado."}</p>
+          <h2>Temporadas e episódios</h2>
+          {!current.work.seasons.length && <p>Sem episódios cadastrados.</p>}
+          {current.work.seasons.map(s=><details key={s.number}>
+            <summary>Temporada {s.number} · {s.episodes.length} episódios</summary>
+            <ol>{s.episodes.map(ep=><li key={ep.id}>{ep.title||"Episódio "+ep.number}</li>)}</ol>
+          </details>)}
+        </div></div>
+      </main>
+    </div> : page(index===2?<Inventory items={data.items}/>:
+      index===4 && current?<><h2>{current.work.title}</h2><Seasons key={data.log.length} item={current} save={save}/></>:
+      slug?<p>Obra não encontrada.</p>:
+      index===0?<div className="m-grid">{labels.map((label,i)=>
+        i>0 && i!==3 && i!==4 && <Link key={i} className="m-cta" href={"/admin/"+sections[i]}>{label}</Link>
+      )}</div>:<Operations data={data} index={index} propose={propose}/>)}
     <div className="cinema modalHost">
       {editing && !pending && <Dialog label="Ficha editorial" close={()=>edit(undefined)}><div className="member">
         <EditorForm item={editing==="new"?undefined:editing} save={save}/></div></Dialog>}
