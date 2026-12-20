@@ -32,40 +32,8 @@ body.hv {background:#09080d;color:#f7f5fc;overflow-x:hidden}
 #v2 .vmodes button{padding:0;min-width:38px;border:0;background:transparent}
 #v2 .vmodes button:first-child{padding:0 14px;border:1px solid #ffffff26}
 #v2 .vmodes svg,#v2 .vhead svg{width:18px}
-#v2 .vhead{margin-top:27px;margin-bottom:13px}
-#v2 h2{margin:0 auto 0 0;font:700 21px 'HANA Montserrat',sans-serif;letter-spacing:-.65px}
-#v2 .vtrack{display:flex;gap:16px;overflow:auto;scrollbar-width:none;scroll-snap-type:x proximity;scroll-padding:var(--in);padding:8px var(--in) 12px;margin:-8px 0 -12px}
-#v2 .vtrack::-webkit-scrollbar{display:none}
-#v2 .vtile{position:relative;flex:0 0 clamp(156px,14.3vw,255px);min-width:0;scroll-snap-align:start;transition:transform .23s}
-#v2 .vface{position:relative;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;width:100%;aspect-ratio:2/3;text-align:left;isolation:isolate;border-radius:14px;overflow:hidden;background:#231c31;padding:16px;gap:6px}
-#v2 .vface img,#v2 .vface:after{position:absolute;inset:0;height:100%;width:100%;object-fit:cover;z-index:-2}
-#v2 .vface:after{content:'';background:linear-gradient(0deg,#0b0912f5,transparent 62%);z-index:-1}
-#v2 .vface strong{font:700 17px/1.15 'HANA Montserrat',sans-serif;letter-spacing:-.45px;overflow-wrap:anywhere}
-#v2 .vface small{color:#eceaf5;font-size:12px}
-#v2 .vbadge,#v2 .vmore{position:absolute;left:12px;top:12px;border-radius:9px;padding:5px 8px;background:#100e1cbb;font-size:11px}
-#v2 .vmore{left:auto;right:10px;width:36px;height:36px;display:grid;place-items:center;padding:0}
-#v2 .vwide .vtile{flex-basis:clamp(280px,27vw,450px)}
-#v2 .vwide .vface{aspect-ratio:2.05}
-#v2 .vplay{display:grid;place-items:center;width:35px;height:35px;border-radius:50%;background:#100d1ca6;border:1px solid #ffffffa0;margin-bottom:4px}
-#v2 .vline{position:absolute;bottom:0;left:0;right:0;background:#ffffff35;height:4px}
-#v2 .vline i{display:block;height:100%;background:#cbb5ff}
-#v2 b.vrank{position:absolute;top:12px;right:14px;font:italic bold 52px/1 Georgia;color:white;text-shadow:0 2px 14px #000a}
-#v2 .vhint{display:none;color:#e1d0ff;font-size:12px}
-@media(hover:hover){#v2 .vtile:hover,#v2 .vtile:focus-within{transform:scale(1.04);z-index:2}#v2 .vtile:hover .vhint,#v2 .vtile:focus-within .vhint{display:block}}
-#v2 .vgrid,#v2 .vlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));overflow:visible}
-#v2 .vlist{grid-template-columns:1fr}
-#v2 .vlist .vface{aspect-ratio:auto;min-height:94px;padding-left:145px;background:#191622}
-#v2 .vlist .vface img{width:128px}
-#v2 .vlist .vface:after{display:none}
-#v2 .vlist .vhint{display:block}
-#v2 dialog{width:min(500px,94vw);border:1px solid #ffffff29;border-radius:22px;padding:26px;color:white;background:#191522;max-height:88svh}
-#v2 dialog::backdrop{background:#08060bd9;backdrop-filter:blur(6px)}
-#v2 .vexit{position:absolute;top:12px;right:12px}
-#v2 dialog img{width:100%;aspect-ratio:2;object-fit:cover;border-radius:13px;margin:14px 0}
-#v2 dialog p{max-width:100%;-webkit-line-clamp:5}
-#v2 dialog label{display:grid;gap:8px;margin:21px 0}
-#v2 select{background:#25202e;color:white;padding:12px;border:1px solid #ffffff44;border-radius:12px;font-size:16px;width:100%}
-#v2 .vempty{margin:32px var(--in)}
+/* @include shared/admin/work-collections.css */
+/* @include shared/admin/work-dialogs.css */
 @keyframes vfade{from{opacity:.45}to{opacity:1}}
 @media(max-width:800px){
 #v2{margin:0;--in:5vw;padding-bottom:105px}
@@ -99,48 +67,4 @@ body.hv {background:#09080d;color:#f7f5fc;overflow-x:hidden}
 @media(prefers-reduced-motion:reduce){#v2 *{animation:none!important;transition:none!important;transform:none!important}}
 #v2 [hidden]{display:none!important}#v2 .vpages [data-v=prev] svg,#v2 .vhead [data-v=left] svg{transform:none}#v2 dialog h2{padding-right:40px}#v2 .vface img{display:block}:is(#v2,.wh-lead) .vactions{flex-wrap:wrap}
 #v2 .vepisodes{margin-top:18px}#v2 .vepisodes summary{padding:10px 0;cursor:pointer}#v2 .vepisodes div{display:flex;gap:6px;flex-wrap:wrap}#v2 .vepisodes button{background:#30273f;border-radius:8px;min-width:44px;height:44px}#v2 .vepisodes button:disabled{opacity:.38;cursor:default}#v2 .vhero{touch-action:pan-y pinch-zoom}#v2 dialog{overflow:auto}
-@media(prefers-reduced-motion:no-preference){
- /* 22% travel plus half a percent of bleed on either side. */
- #v2 :is(.vgrid,.vlist) .vface>img,.hana-card.work:not(.shelf *) .hc-media>:is(.poster-scene,.admin-thumb-overlay){
-  height:145%;max-height:none;top:-22.5%;bottom:auto;transform:translateY(calc(var(--travel,0%) / 1.45))
- }
- #v2 .vtrack:not(.vgrid,.vlist) .vface>img,.shelf .hana-card.work .hc-media>:is(.poster-scene,.admin-thumb-overlay){
-  width:145%;max-width:none;left:-22.5%;right:auto;transform:translateX(calc(var(--travel,0%) / 1.45))
- }
-}
-/* The hover layer settles independently, so scrolling never waits for its return. */
-@property --hana-hover-x{syntax:"<percentage>";inherits:true;initial-value:0%}
-@property --hana-hover-y{syntax:"<percentage>";inherits:true;initial-value:0%}
-@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
- #v2 .vface,#v2 .ds-genres button,#v2 .ds-cover button,.hana-card .hc-media,#v2 .vhero,#app .work-mast{
-  --hana-hover-x:0%;--hana-hover-y:0%;
-  --pan-x:calc(var(--hana-base-x,0%) + var(--hana-hover-x) * .055);
-  --pan-y:calc(var(--hana-base-y,0%) + var(--hana-hover-y) * .055);
-  transition:--hana-hover-x .85s cubic-bezier(.22,.65,.3,1),--hana-hover-y .85s cubic-bezier(.22,.65,.3,1)
- }
- #app [data-art-hover][data-art-hover]{transition-duration:.12s}
- #v2 :is(.vgrid,.vlist) .vface>img,
- .hana-card:not(.shelf *):not([data-ficha=episodes] .hc-episode-grid *) .hc-media>:is(.poster-scene,.admin-thumb-overlay),
- #v2 .ds-genres button img{
-  height:145%;max-height:none;top:-22.5%;bottom:auto;
-  transform:translate(calc(var(--pan-x) / 1.12),calc(var(--pan-y) / 1.45))
- }
- #v2 .vgrid .vface>img,#v2 .ds-genres button img,
- .hana-card:not(.shelf *):not([data-ficha=episodes] .hc-episode-grid *) .hc-media>:is(.poster-scene,.admin-thumb-overlay){
-  width:112%;max-width:none;left:-6%;right:auto
- }
- /* Keep the thumbnail boundary fixed beside the title in narrow list rows. */
- #v2 .vlist .vface>img{
-  transform:translateY(calc(var(--pan-y) / 1.45));
-  object-position:calc(50% - var(--hana-hover-x) * .2) center!important
- }
- #v2 .vtrack:not(.vgrid,.vlist) .vface>img,
- :is(.shelf,[data-ficha=episodes] .hc-episode-grid) .hana-card .hc-media>:is(.poster-scene,.admin-thumb-overlay){
-  width:145%;max-width:none;left:-22.5%;right:auto;height:132%;max-height:none;top:-16%;bottom:auto;
-  transform:translate(calc(var(--pan-x) / 1.45),calc(var(--pan-y) / 1.32))
- }
- #v2 .vart,#v2 .ds-cover button img,#app .work-mast .hero-illustration .wh-still{
-  position:absolute;inset:-12% auto auto -4%;width:108%;height:124%;max-height:none;max-width:none;
-  transform:translate(calc(var(--hana-hover-x) * .032),calc(var(--hana-base-y,0%) * .4 + var(--hana-hover-y) * .032))
- }
-}
+/* @include shared/admin/artwork-motion.css */

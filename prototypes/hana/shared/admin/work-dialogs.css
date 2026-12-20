@@ -1,0 +1,8 @@
+#v2 dialog{width:min(500px,94vw);border:1px solid #ffffff29;border-radius:22px;padding:26px;color:white;background:#191522;max-height:88svh}
+#v2 dialog::backdrop{background:#08060bd9;backdrop-filter:blur(6px)}
+#v2 .vexit{position:absolute;top:12px;right:12px}
+#v2 dialog img{width:100%;aspect-ratio:2;object-fit:cover;border-radius:13px;margin:14px 0}
+#v2 dialog p{max-width:100%;-webkit-line-clamp:5}
+#v2 dialog label{display:grid;gap:8px;margin:21px 0}
+#v2 select{background:#25202e;color:white;padding:12px;border:1px solid #ffffff44;border-radius:12px;font-size:16px;width:100%}
+#v2 .vempty{margin:32px var(--in)}

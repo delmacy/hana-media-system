@@ -1,0 +1,26 @@
+#v2 .vhead{margin-top:27px;margin-bottom:13px}
+#v2 h2{margin:0 auto 0 0;font:700 21px 'HANA Montserrat',sans-serif;letter-spacing:-.65px}
+#v2 .vtrack{display:flex;gap:16px;overflow:auto;scrollbar-width:none;scroll-snap-type:x proximity;scroll-padding:var(--in);padding:8px var(--in) 12px;margin:-8px 0 -12px}
+#v2 .vtrack::-webkit-scrollbar{display:none}
+#v2 .vtile{position:relative;flex:0 0 clamp(156px,14.3vw,255px);min-width:0;scroll-snap-align:start;transition:transform .23s}
+#v2 .vface{position:relative;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;width:100%;aspect-ratio:2/3;text-align:left;isolation:isolate;border-radius:14px;overflow:hidden;background:#231c31;padding:16px;gap:6px}
+#v2 .vface img,#v2 .vface:after{position:absolute;inset:0;height:100%;width:100%;object-fit:cover;z-index:-2}
+#v2 .vface:after{content:'';background:linear-gradient(0deg,#0b0912f5,transparent 62%);z-index:-1}
+#v2 .vface strong{font:700 17px/1.15 'HANA Montserrat',sans-serif;letter-spacing:-.45px;overflow-wrap:anywhere}
+#v2 .vface small{color:#eceaf5;font-size:12px}
+#v2 .vbadge,#v2 .vmore{position:absolute;left:12px;top:12px;border-radius:9px;padding:5px 8px;background:#100e1cbb;font-size:11px}
+#v2 .vmore{left:auto;right:10px;width:36px;height:36px;display:grid;place-items:center;padding:0}
+#v2 .vwide .vtile{flex-basis:clamp(280px,27vw,450px)}
+#v2 .vwide .vface{aspect-ratio:2.05}
+#v2 .vplay{display:grid;place-items:center;width:35px;height:35px;border-radius:50%;background:#100d1ca6;border:1px solid #ffffffa0;margin-bottom:4px}
+#v2 .vline{position:absolute;bottom:0;left:0;right:0;background:#ffffff35;height:4px}
+#v2 .vline i{display:block;height:100%;background:#cbb5ff}
+#v2 b.vrank{position:absolute;top:12px;right:14px;font:italic bold 52px/1 Georgia;color:white;text-shadow:0 2px 14px #000a}
+#v2 .vhint{display:none;color:#e1d0ff;font-size:12px}
+@media(hover:hover){#v2 .vtile:hover,#v2 .vtile:focus-within{transform:scale(1.04);z-index:2}#v2 .vtile:hover .vhint,#v2 .vtile:focus-within .vhint{display:block}}
+#v2 .vgrid,#v2 .vlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));overflow:visible}
+#v2 .vlist{grid-template-columns:1fr}
+#v2 .vlist .vface{aspect-ratio:auto;min-height:94px;padding-left:145px;background:#191622}
+#v2 .vlist .vface img{width:128px}
+#v2 .vlist .vface:after{display:none}
+#v2 .vlist .vhint{display:block}

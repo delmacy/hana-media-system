@@ -4,18 +4,22 @@ const inCatalog=()=>catalogLab&&S.route==="PG-002";
 const catModes=[["mosaico","A · Mosaico"],["generos","B · Prateleiras"],["lista","C · Lista"],["cinema","D · Cinema"]];
 let catView=catModes.some(([v])=>v===params.get("vista"))?params.get("vista"):"mosaico";
 let catQuery="",catOrder="default",catFirst=null;
-const foldTitle=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("pt-BR").trim();
+function catalogInfo(i){
+ const d=data(i);
+ const summary=[d.rating?"★ "+d.rating:"",d.year].filter(Boolean).join("  ·  ");
+ return '<small class="ct-info">'+esc(summary)+'</small>'+(catView==="cinema"?'<span class="ct-story">'+esc(synopsis(i)||"")+'</span>':"");
+}
 function catalogResults(){
  const page=root.querySelector(".ct-page");
  if(!page)return;
  if(panel)closeCard(false);
  const q=foldTitle(catQuery);
- const ids=filterWorks(list().filter(i=>(country==="Todos"||works[i][1]===country)&&foldTitle(works[i][0]).includes(q)));
+ const ids=filterWorks(countryPool().filter(i=>foldTitle(works[i][0]).includes(q)));
  if(catOrder==="az")ids.sort((a,b)=>works[a][0].localeCompare(works[b][0],"pt-BR"));
  if(catOrder==="rating")ids.sort((a,b)=>parseFloat(String(data(b).rating).replace(",","."))-parseFloat(String(data(a).rating).replace(",",".")));
  catFirst=ids[0]??null;
  page.dataset.view=catView;
- page.querySelector(".ct-count").textContent=ids.length+(ids.length===1?" obra":" obras");
+ page.querySelector(".ct-count").textContent=workCount(ids);
  page.querySelectorAll("[data-v^='country:']").forEach((b,i)=>b.setAttribute("aria-pressed",String(countries[i]===country)));
  const restrictions=[genre,format].filter(v=>v!=="Todos");
  if(only)restrictions.push("Disponíveis");
@@ -32,33 +36,21 @@ function catalogResults(){
   }
   target.innerHTML=[...groups].map(([g,items])=>row(esc(g),items)).join("");
  }else{
-  target.innerHTML='<div class="vtrack '+(catView==="lista"?"vlist":"vgrid")+'">'+ids.map((i,j)=>{
-   const scenic=catView==="cinema"||(catView==="mosaico"&&j===0);
-   return tile(i,false,0,scenic);
-  }).join("")+'</div>';
-  if(catView!=="mosaico"){
-   target.querySelectorAll(".vface").forEach((b,j)=>{
-    const i=ids[j],d=data(i),info=document.createElement("small");
-    info.className="ct-info";info.textContent=[d.rating?"★ "+d.rating:"",d.year].filter(Boolean).join("  ·  ");
-    b.append(info);
-    if(catView==="cinema"){
-     const story=document.createElement("span");story.className="ct-story";story.textContent=synopsis(i)||"";b.append(story);
-    }
-   });
-  }
+  target.innerHTML=workTrack(ids,catView==="lista"?"list":"grid",{
+   scenic:(_,j)=>catView==="cinema"||(catView==="mosaico"&&j===0),
+   details:catView==="mosaico"?undefined:catalogInfo
+  });
  }
- for(const rail of target.querySelectorAll(".vtrack:not(.vgrid,.vlist)"))rail.previousElementSibling.querySelectorAll("button").forEach(b=>b.hidden=rail.scrollWidth<=rail.clientWidth+1);
- queueArtwork();
+ syncTracks(target);
 }
 function paintCatalog(){
- root.className="app";document.querySelector("#hana-bottom-nav")?.remove();
- root.innerHTML=`<div id="v2" class="ct-page">
+ mountDiscoveryPage(`
  <header class="ct-head"><h1>Catálogo</h1>
- <select aria-label="Modelo do catálogo" id="ct-mode">${catModes.map(([k,l])=>'<option value="'+k+'" '+(catView===k?'selected':'')+'>'+l+'</option>').join("")}</select></header>
- <div class="ct-tools"><div class="ct-search"><label>${ico("search")}<input type="search" placeholder="Buscar por título" aria-label="Buscar por título" value="${esc(catQuery)}"></label>${btn("filters","filter","Filtros avançados","Filtros")}</div>
+ ${modeSelect("Modelo do catálogo",catModes,catView,'id="ct-mode"')}</header>
+ <div class="ct-tools"><div class="ct-search"><label>${ico("search")}${searchBox("Buscar por título",catQuery)}</label>${btn("filters","filter","Filtros avançados","Filtros")}</div>
  <div class="vgroup">${countryButtons()}</div>
  <div class="ct-meta"><span class="ct-count" role="status"></span><button class="ct-reset" data-v="reset">Limpar</button><select id="ct-sort" aria-label="Ordenar obras"><option value="default">Destaques</option><option value="rating">Maior nota</option><option value="az">Título A–Z</option></select></div><div class="ct-restrict"></div></div>
- <div class="ct-results"></div><dialog aria-labelledby="vtitle"></dialog></div>`;
+ <div class="ct-results"></div>`,'class="ct-page"');
  root.querySelector("#ct-sort").value=catOrder;
  catalogResults();
 }
@@ -73,7 +65,7 @@ if(catalogLab){
  root.addEventListener("change",e=>{
   if(e.target.id==="ct-mode"){
    catView=e.target.value;
-   const url=new URL(location.href);url.searchParams.set("vista",catView);history.replaceState(history.state,"",url);
+   previewOption("vista",catView);
    catalogResults();window.scrollTo(0,0);
   }
   if(e.target.id==="ct-sort"){catOrder=e.target.value;catalogResults()}

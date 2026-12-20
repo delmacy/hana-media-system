@@ -1,5 +1,4 @@
 // PG-003. Keep the existing hub, navigation, episode gates and CardBase instances.
-/* @include shared/admin/side-menu.js */
 const workLab=params.get("lab")==="obra";
 {
  const theme=document.createElement("style");
@@ -9,17 +8,16 @@ const workLab=params.get("lab")==="obra";
 const workModes=[["cinema","A · Cinema"],["episodes","B · Episódios"],["guide","C · Revista"]];
 let workMode=workLab&&workModes.some(([key])=>key===params.get("vista"))?params.get("vista"):"cinema";
 function workComparison(){
- return '<div class="wh-compare"><span>Ficha da obra</span><select aria-label="Modelo da ficha">'+workModes.map(([key,label])=>'<option value="'+key+'" '+(key===workMode?"selected":"")+'>'+label+'</option>').join("")+'</select></div>';
+ return '<div class="wh-compare"><span>Ficha da obra</span>'+modeSelect("Modelo da ficha",workModes,workMode)+'</div>';
 }
 function workExtras(i){
  const r=adminData[i],p=resumePoint(i);
  const count=r.seasons.reduce((n,s)=>n+s.episodes.filter(ep=>releaseState(i,ep)==="Disponível").length,0);
  const resume=canWatch(i,p.episode,p.season)?'Temporada '+(p.season+1)+' · Episódio '+p.episode+(p.position?' · '+Math.floor(p.position/60)+' min assistidos':''):'Sem episódio disponível neste ponto.';
- const item=(label,body)=>'<details><summary>'+label+'</summary>'+body+'</details>';
  return '<section id="wh-extra"><h2>Por dentro da obra</h2>'+
-  item("Novidades e críticas",'<p>'+count+' episódios disponíveis. Ainda não há críticas publicadas.</p>')+
-  item("Produtos da tela",'<p>Nenhum produto vinculado a esta obra.</p>')+
-  item("Pergunte à HANA",'<small>Demonstração com respostas do catálogo</small>'+item("Onde parei?",'<p>'+resume+'</p>')+item("Qual é a história?",'<p>'+esc(synopsis(i)||"Sinopse não cadastrada.")+'</p>'))+'</section>';
+  disclosure("Novidades e críticas",'<p>'+count+' episódios disponíveis. Ainda não há críticas publicadas.</p>')+
+  disclosure("Produtos da tela",'<p>Nenhum produto vinculado a esta obra.</p>')+
+  disclosure("Pergunte à HANA",'<small>Demonstração com respostas do catálogo</small>'+disclosure("Onde parei?",'<p>'+resume+'</p>')+disclosure("Qual é a história?",'<p>'+esc(synopsis(i)||"Sinopse não cadastrada.")+'</p>'))+'</section>';
 }
 function mountWorkNavigation(body){
  const tabs=body.querySelector(".chips");
@@ -57,7 +55,7 @@ function mountWorkPage(){
   if(!e.target.matches(".wh-compare select"))return;
   workMode=e.target.value;
   root.querySelector("[data-ficha]").dataset.ficha=workMode;
-  const u=new URL(location.href);u.searchParams.set("vista",workMode);history.replaceState(history.state,"",u);
+  previewOption("vista",workMode);
   queueArtwork();
  });
  document.addEventListener("change",e=>{

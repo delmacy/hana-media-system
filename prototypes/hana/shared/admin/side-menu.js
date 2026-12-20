@@ -99,7 +99,6 @@ function openHomeMenu(button){
   if(trigger){e.stopImmediatePropagation();openHomeMenu(trigger);return}
   const b=e.target.closest("[data-side]");if(!b)return;
   sideMode=b.dataset.side;updateSideMode(b.closest("#dock"));
-  const url=new URL(location.href);url.searchParams.set("menu",sideMode);
-  history.replaceState(history.state,"",url);
+  previewOption("menu",sideMode);
  });
 }
