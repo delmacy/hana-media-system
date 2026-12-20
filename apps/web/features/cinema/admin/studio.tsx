@@ -75,6 +75,16 @@ function Seasons({item,save}:{item:RecordItem;save:(r:RecordItem,jobs:Job[])=>vo
     e.preventDefault();
     const form=new FormData(e.currentTarget);
     const files=form.getAll("files").filter((f):f is File=>typeof f!=="string" && f.size>0);
+    const key=(name:string)=>name.normalize("NFC").toLowerCase().replace(/\.[^.]+$/,"").trim();
+    const known=new Set(w.seasons[n-1]?.episodes.map(ep=>key(ep.title)));
+    for(const file of files){
+      const name=key(file.name);
+      if(!name||known.has(name)){
+        setError("Arquivo duplicado ou sem nome na temporada. Confira a lista.");return;
+      }
+      known.add(name);
+    }
+    setError("");
     const count=files.length?(w.seasons[n-1]?.episodes.length||0)+files.length:Number(form.get("count"));
     if(count>120 || files.some(f=>!f.type.startsWith("video/") && !f.name.toLowerCase().endsWith(".mkv"))){
       setError("Selecione vídeos válidos, até 120 episódios por temporada.");return;

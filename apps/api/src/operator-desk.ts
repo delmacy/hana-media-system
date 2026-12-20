@@ -1,15 +1,17 @@
 import { BadRequestException, ConflictException, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
 import type { Pool, PoolClient } from "pg";
 import { isHanaId } from "@hana/contracts";
-import { authorCatalogSnapshot, saveStagePlacement, projectPendingCatalogEvents } from "@hana/database";
+import { reviewMetadataCandidate, authorWorkUniverse, saveEditorialShelf, replaceEditorialShelfItems, authorCatalogSnapshot, saveStagePlacement, projectPendingCatalogEvents } from "@hana/database";
 import neo4j from "neo4j-driver";
 
 const scopes:Record<string,string>={
+  candidates:"catalog:read",review:"catalog:write",associate:"catalog:write",
   works:"catalog:read",tree:"catalog:read",work:"catalog:write",season:"catalog:write",episode:"catalog:write",
   queue:"media:read",resources:"media:read",enqueue:"media:write",pause:"media:write",resume:"media:write",retry:"media:write",
+  shelves:"curation:read",shelf:"curation:write",compose:"curation:write",rights:"curation:read",schedule:"curation:read",
   stage:"curation:read",placement:"curation:write",
   customers:"support:read",customer:"support:read",requests:"support:read",close:"support:write",revoke:"support:write",
-  offers:"finance:read",payments:"finance:read",subscriptions:"finance:read",audit:"audit:read"
+  reconciliation:"finance:read",offers:"finance:read",payments:"finance:read",subscriptions:"finance:read",audit:"audit:read"
 };
 export const scopeFor=(op:string)=>Object.hasOwn(scopes,op)?scopes[op]:undefined;
 type Input=Record<string,unknown>;
@@ -26,6 +28,21 @@ function integer(n:unknown){
   return n;
 }
 const reports:Record<string,string>={
+  candidates:`SELECT id,provider_namespace,external_id,title,state,fetched_at FROM catalog_import_candidate
+    ORDER BY (state='pending') DESC,fetched_at DESC,id`,
+  rights:`SELECT id,work_id,episode_id,status,valid_from,valid_to FROM content_rights
+    ORDER BY valid_to NULLS LAST,id`,
+  schedule:`SELECT p.work_id,p.mode,i.id,i.episode_id,i.state,i.scheduled_at,i.published_at FROM publication_item i
+    JOIN publication_plan p ON p.id=i.plan_id ORDER BY i.scheduled_at DESC NULLS LAST,i.id`,
+  reconciliation:`SELECT o.id,o.account_id,o.amount_minor,o.currency,o.status,o.created_at,
+    CASE WHEN o.status='paid' AND p.id IS NULL THEN 'Sem transação'
+         WHEN p.id IS NOT NULL AND (o.status<>'paid' OR o.amount_minor<>p.amount_minor OR o.currency<>p.currency) THEN 'Divergência'
+         WHEN o.status='pending' THEN 'Aguardando provedor' ELSE 'Conferido' END AS reconciliation
+    FROM commercial.checkout_intent o LEFT JOIN commercial.payment_transaction p ON p.checkout_intent_id=o.id
+    ORDER BY o.created_at DESC,o.id`,
+  shelves:`SELECT sh.id,sh.title,sh.universe_id,sh.code,sh.shelf_kind,sh.position,sh.revision,sh.status,
+    (SELECT string_agg(si.work_id::text,',' ORDER BY si.position) FROM editorial_shelf_item si WHERE si.shelf_id=sh.id) AS works
+    FROM editorial_shelf sh ORDER BY sh.universe_id,sh.position,sh.id`,
   resources:`SELECT provider,media_kind,status,count(*) AS total,sum(size_bytes) AS bytes FROM media_asset
     GROUP BY provider,media_kind,status ORDER BY provider,media_kind,status`,
   queue:`SELECT q.id,q.episode_id,q.filename,q.status,q.attempt,q.revision,q.created_at FROM operations.ingest q ORDER BY created_at DESC,id`,
@@ -93,8 +110,35 @@ export async function handleDesk(pool:Pool,c:PoolClient,op:string,input:Input,ac
     if(!r.rowCount)throw new ConflictException();
     return {affected:1};
   }
+  const by={actorId:actor,reason};
+  if(op==="review"){
+    if(input.decision!=="accepted"&&input.decision!=="rejected")throw new BadRequestException();
+    const changed=await reviewMetadataCandidate(pool,by,uuid(target),input.decision);
+    return {affected:changed?1:0};
+  }
+  if(op==="associate"){
+    await authorWorkUniverse(pool,{...by,workId:uuid(target),universeId:uuid(input.universeId),revision:integer(input.revision)+1,associationStatus:"active"});
+    return {affected:1};
+  }
+  if(op==="shelf"){
+    const code=str(input.code,80);
+    if(!/^[a-z0-9][a-z0-9-]*$/.test(code))throw new BadRequestException();
+    await saveEditorialShelf(pool,by,{id:uuid(target),universeId:uuid(input.universeId),code,
+      title:str(input.title),position:integer(input.position),revision:1,status:"draft",kind:"curated"});
+    return {affected:1};
+  }
+  if(op==="compose"){
+    const works=str(input.works,650).split(",").map(w=>uuid(w.trim()));
+    if(new Set(works).size!==works.length)throw new BadRequestException();
+    const shelf=await c.query(`SELECT id FROM editorial_shelf sh WHERE id=$1 AND status='draft' AND shelf_kind='curated'
+       AND NOT EXISTS(SELECT FROM editorial_shelf_item i WHERE i.shelf_id=sh.id AND (i.state<>'active' OR i.starts_at IS NOT NULL OR i.ends_at IS NOT NULL))`,[target]);
+    if(!shelf.rowCount)throw new ConflictException();
+    await replaceEditorialShelfItems(pool,by,uuid(target),integer(input.revision)+1,works.map(workId=>({workId})));
+    return {affected:works.length};
+  }
   if(op==="placement"){
-    if(!["active","hidden"].includes(String(input.state)))throw new BadRequestException();
+    if(input.state!=="active"&&input.state!=="hidden")throw new BadRequestException();
+    if(integer(input.revision)!==0)throw new ConflictException();
     await saveStagePlacement(pool,{actorId:actor,reason},{id:uuid(target),universeId:uuid(input.universeId),
       workId:uuid(input.workId),position:integer(input.position),revision:integer(input.revision)+1,
       state:input.state==="active"?"active":"hidden"});

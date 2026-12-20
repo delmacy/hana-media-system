@@ -6,13 +6,15 @@ import { Dialog } from "../ui";
 type Row=Record<string,string|number|boolean|null>;
 type Intent={op:string;title:string;values:Row;fields?:string[]};
 const sections=[
-  ["works","Acervo","catalog"],["queue","Ingestão","media"],["resources","Recursos","media"],
-  ["stage","Curadoria","curation"],["customers","Clientes","support"],["requests","Atendimentos","support"],
+  ["works","Acervo","catalog"],["candidates","Importações","catalog"],["queue","Ingestão","media"],["resources","Recursos","media"],
+  ["stage","Destaques","curation"],["shelves","Prateleiras","curation"],["rights","Direitos","curation"],["schedule","Calendário","curation"],["customers","Clientes","support"],["requests","Atendimentos","support"],
   ["offers","Ofertas","finance"],["subscriptions","Assinaturas","finance"],["payments","Financeiro","finance"],
-  ["audit","Auditoria","audit"]
+  ["reconciliation","Conciliação","finance"],["audit","Auditoria","audit"]
 ];
 const routes=["","works","works","tree","tree","queue","stage","offers","subscriptions","payments","customers","audit"];
 const labels:Record<string,string>={
+  works:"Obras em ordem, separadas por vírgula",code:"Identificador",shelf_kind:"Tipo de prateleira",provider_namespace:"Fonte",external_id:"Referência externa",
+  fetched_at:"Importado em",mode:"Modalidade",valid_from:"Válido desde",valid_to:"Válido até",scheduled_at:"Agendado",published_at:"Publicação",reconciliation:"Conciliação",
   id:"Código",title:"Título",slug:"Endereço",revision:"Versão",episode:"Episódio",season:"Temporada",episode_id:"Código do episódio",
   season_id:"Código da temporada",account_id:"Conta",action:"Ação",actor:"Operador",target:"Alvo",reason:"Motivo",occurred_at:"Data",
   verified_at:"Verificado em",last_seen_at:"Última atividade",expires_at:"Validade",created_at:"Registro",state:"Estado",
@@ -137,6 +139,7 @@ export function OperationsConsole({index,selection}:{index:number;selection?:str
       {tab==="works"&&can("catalog")&&action("Nova obra","work",{id:crypto.randomUUID(),revision:0},["title","slug"])}
       {tab==="tree"&&can("catalog")&&action("Adicionar temporada","season",{id:crypto.randomUUID(),parent,revision:0},["number","title"])}
       {tab==="customer"&&can("support")&&action("Encerrar todas as sessões de cliente","revoke",{id:parent,all:true})}
+      {tab==="shelves"&&can("curation")&&action("Criar prateleira em rascunho","shelf",{id:crypto.randomUUID()},["title","universeId","code","position"])}
       {tab==="stage"&&can("curation")&&action("Novo destaque","placement",{id:crypto.randomUUID(),state:"active",revision:0},["workId","universeId","position"])}
       <p role="status">{pending?"Consultando…":rows.length?rows.length+" registros nesta página":notice?"":"Nenhum registro."}</p>
       <div className="m-grid">{rows.map((row,i)=><article className="m-box m-pad" key={i}>
@@ -145,6 +148,13 @@ export function OperationsConsole({index,selection}:{index:number;selection?:str
           <button className="m-cta" onClick={()=>void list("tree",String(row.id))}>Temporadas e episódios</button>
           {can("catalog")&&action("Editar identificação","work",{id:row.id,title:row.title,slug:row.slug,revision:Number(row.revision)},["title","slug"])}
         </>}
+        {tab==="works"&&can("catalog")&&action("Associar a universo","associate",{id:row.id,revision:0},["universeId"])}
+        {tab==="candidates"&&row.state==="pending"&&can("catalog")&&<>
+          {action("Aceitar metadados","review",{id:row.id,decision:"accepted"})}
+          {action("Recusar metadados","review",{id:row.id,decision:"rejected"})}
+        </>}
+        {tab==="shelves"&&row.status==="draft"&&row.shelf_kind==="curated"&&can("curation")&&
+          action("Ordenar seleção do rascunho","compose",{id:row.id,revision:Number(row.revision),works:row.works},["works"])}
         {tab==="tree"&&can("catalog")&&action("Adicionar episódio","episode",{id:crypto.randomUUID(),parent:row.season_id,revision:0},["number","title"])}
         {tab==="tree"&&row.episode_id&&can("media")&&action("Enfileirar arquivo","enqueue",{id:row.episode_id},["filename"])}
         {tab==="customers"&&<button className="m-cta" onClick={()=>void list("customer",String(row.id))}>Abrir atendimento</button>}
@@ -161,7 +171,7 @@ export function OperationsConsole({index,selection}:{index:number;selection?:str
     {intent&&<Dialog label={intent.title} close={()=>ask(undefined)}>
       <form onSubmit={e=>{e.preventDefault();void save(new FormData(e.currentTarget));}}>
         <small>Registro {intent.values.id}</small>
-        {intent.fields?.map(name=><label key={name}>{labels[name]}<input name={name} required maxLength={160}
+        {intent.fields?.map(name=><label key={name}>{labels[name]}<input name={name} required maxLength={name==="works"?650:160}
           type={name==="position"?"number":"text"} min={0} defaultValue={String(intent.values[name]??"")}/></label>)}
         <label>Motivo da operação<input name="reason" required minLength={3} maxLength={200}/></label>
         <button className="m-cta m-main" disabled={pending}>Confirmar</button>

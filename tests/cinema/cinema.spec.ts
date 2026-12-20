@@ -187,6 +187,11 @@ test("fila em lote, falha, reprocessamento, revisão e mídia publicada",async({
     await expect(page.getByRole("dialog")).toHaveCount(0);
   }
   await page.goto("/admin/obras/quando-floresce/episodios");
+  const duplicate={name:"E01.mp4",mimeType:"video/mp4",buffer:Buffer.from("fixture")};
+  await page.getByLabel("Arquivos de vídeo").setInputFiles([duplicate,{...duplicate,name:"e01.mp4"}]);
+  await button(page,"Salvar temporada").click();
+  await expect(page.getByText(/Arquivo duplicado/)).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByLabel("Arquivos de vídeo").setInputFiles({name:"Flores do teste.mp4",mimeType:"video/mp4",buffer:Buffer.from("fixture")});
   await button(page,"Salvar temporada").click();await confirm();
   await page.goto("/admin/ingestao");
