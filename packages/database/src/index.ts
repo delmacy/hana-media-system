@@ -25,3 +25,5 @@ export { releasePlaybackSession, reservePlaybackSession } from "./playback-acces
 export type { PlaybackReservation, ReservePlaybackSessionInput } from "./playback-access.js";
 
 export * from "./account-library.js";
+export { authorCatalogSnapshot, authorWorkEditorialState, authorWorkUniverse } from "./catalog-authoring.js";
+export { projectPendingCatalogEvents } from "./catalog-projection.js";

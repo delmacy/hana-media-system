@@ -9,7 +9,8 @@ const context="__Host-hana-context";
 const cookie={httpOnly:true,secure:true,sameSite:"lax",path:"/"} as const;
 const uuid=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
 const token=/^[a-zA-Z0-9_-]{43}$/;
-const allowed=["methods","challenge","verify","session","sessions","logout","revoke","others","all","pass"];
+const operatorCookie="__Host-hana-operator";
+const allowed=["operator","methods","challenge","verify","session","sessions","logout","revoke","others","all","pass"];
 const headers={"Cache-Control":"private, no-store","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"};
 
 function reply(body:object,status=200) {
@@ -97,8 +98,10 @@ export async function gateway(request:NextRequest,action:string,library=false) {
      request.headers.has("authorization") || request.nextUrl.search)return reject(403);
   const body=await input(request);
   if(!body)return reject(400);
+  const operator=action==="operator";
+  if(operator && (process.env.HANA_OPERATIONS_ENABLED!=="1"||typeof body.op!=="string"))return reject(404);
   const keys=action==="challenge"?["phone"]:action==="verify"?["phone","code"]:action==="revoke"?["sessionId"]:[];
-  if(isOperation(action)?!validKeys(action,body):Object.keys(body).length!==keys.length || keys.some(k=>typeof body[k]!=="string"))return reject(400);
+  if(!operator && (isOperation(action)?!validKeys(action,body):Object.keys(body).length!==keys.length || keys.some(k=>typeof body[k]!=="string")))return reject(400);
   const internal:Record<string,string>={"Content-Type":"application/json","X-Hana-Web-Key":secret};
   const previous=request.cookies.get(context)?.value;
   const bucket=previous && token.test(previous)?previous:randomBytes(32).toString("base64url");
@@ -109,9 +112,9 @@ export async function gateway(request:NextRequest,action:string,library=false) {
       if(!previous || !id || !uuid.test(id))return reject(401);
       body.challengeId=id;
     }
-  }else if(action!=="methods"){
-    const bearer=request.cookies.get(session)?.value;
-    if(!bearer || !token.test(bearer))return expired();
+  }else if(action!=="methods" && !(operator && body.op==="signin")){
+    const bearer=request.cookies.get(operator?operatorCookie:session)?.value;
+    if(!bearer || !token.test(bearer))return operator?reject(401):expired();
     internal.Authorization="Bearer "+bearer;
   }
   try {
@@ -120,10 +123,28 @@ export async function gateway(request:NextRequest,action:string,library=false) {
     const upstream=await fetch(url,{method:pass?"GET":"POST",body:pass?undefined:JSON.stringify(body),
       headers:pass?{Authorization:internal.Authorization}:internal,cache:"no-store",redirect:"error",
       signal:AbortSignal.timeout(6000)});
-    if(upstream.status===401 && action!=="verify")return expired();
+    if(upstream.status===401 && action!=="verify"){
+      if(!operator)return expired();
+      const denied=reject(401);forget(denied,operatorCookie);return denied;
+    }
     if(!upstream.ok)return reject([400,401,403,404,409,429].includes(upstream.status)?upstream.status:503);
     const data:unknown=await upstream.json();
     if(!record(data))return reject(503);
+    if(operator){
+      if(body.op==="signin"){
+        if(typeof data.token!=="string"||!token.test(data.token)||typeof data.expiresAt!=="string")return reject(503);
+        const signed=reply({ok:true});
+        signed.cookies.set(operatorCookie,data.token,{...cookie,sameSite:"strict",expires:new Date(data.expiresAt)});
+        return signed;
+      }
+      if(body.op==="signout"){
+        const out=reply({signedOut:true});forget(out,operatorCookie);return out;
+      }
+      if(body.op==="who"&&Array.isArray(data.grants))return reply({grants:data.grants,recent:data.recent===true});
+      if(Array.isArray(data.rows))return reply({rows:data.rows});
+      if(typeof data.affected==="number")return reply({affected:data.affected});
+      return reject(503);
+    }
     if(isOperation(action))return reply(await project(action,data));
     const result=publicResult(action,data);
     if(action==="challenge" && result.ok)result.cookies.set(context,bucket,{...cookie,sameSite:"strict",maxAge:86400});

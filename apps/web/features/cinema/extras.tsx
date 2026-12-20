@@ -16,7 +16,7 @@ export function Extras({work,local=false,marker}:{work:Work;local?:boolean;marke
     <details><summary>Pergunte à HANA</summary>
       {local?<p>Sem informações de catálogo para este arquivo.</p>:<>
         <small>Respostas do catálogo</small>
-        <details><summary>Onde parei?</summary><p>{ep?"Temporada "+season?.number+" · Episódio "+ep.number+" · "+progress.percent+"%":"Sem progresso registrado."}</p></details>
+        <details><summary>Onde parei?</summary><p>{ep&&progress?"Temporada +season?.number+" · Episódio "+ep.number+" · "+progress.percent+"%":"Sem progresso registrado."}</p></details>
         <details><summary>Qual é a história?</summary><p>{work.summary || "Sem sinopse cadastrada."}</p></details></>}
     </details>
   </div>;

@@ -3,6 +3,7 @@ import {
   NotFoundException, Param, Post, Req, Res, ServiceUnavailableException, UnauthorizedException,
   type OnModuleDestroy
 } from "@nestjs/common";
+import { operate } from "../operator";
 import { timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { Pool } from "pg";
@@ -82,6 +83,10 @@ class WebIdentityController implements OnModuleDestroy {
     if(!this.pool)throw new ServiceUnavailableException();
     const input=await json(req);
     const at=new Date();
+    if(action==="operator"){
+      if(process.env.HANA_OPERATIONS_ENABLED!=="1")throw new NotFoundException();
+      return operate(this.pool,/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??"")?.[1],input);
+    }
     if(action==="methods" || action==="challenge" || action==="verify"){
       if(req.headers.authorization!==undefined)throw new BadRequestException();
       if(action==="methods"){
