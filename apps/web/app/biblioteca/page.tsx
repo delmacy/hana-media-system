@@ -1,7 +1,9 @@
+import { CinemaRoute, type Query } from "../../features/cinema/server";
 import { notFound, redirect } from "next/navigation";
 
-/** Route alias for the development preview; production library remains unimplemented. */
-export default function LibraryPreviewAlias() {
-  if (process.env.NODE_ENV !== "development") notFound();
-  redirect("/dev/biblioteca");
+export default async function Page({ searchParams }: { searchParams: Promise<Query> }) {
+  if (process.env.HANA_CLASSIC_PREVIEW === "1" && process.env.NODE_ENV === "development") {
+    redirect("/dev/biblioteca");
+  }
+  return <CinemaRoute parts={["biblioteca"]} query={await searchParams} />;
 }

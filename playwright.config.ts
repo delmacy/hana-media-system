@@ -16,6 +16,7 @@ export default defineConfig({
     screenshot: "only-on-failure",
   },
   webServer: {
+    env: { HANA_CLASSIC_PREVIEW: "1" },
     command: "npm exec --workspace @hana/web -- next dev --hostname 127.0.0.1 --port 3100",
     url: baseURL,
     reuseExistingServer: !process.env.CI,

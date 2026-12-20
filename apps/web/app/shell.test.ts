@@ -44,19 +44,21 @@ test("TPL-003 keeps an accessible return control and immersive main landmark", (
   assert.match(markup, /<main[^>]+aria-label="Fixture"/);
 });
 
-test("Home uses the consumer shell without inventing catalog records", async () => {
+test("Home uses the shared Cinema shell without inventing catalog records", async () => {
   const page = await readFile(new URL("./page.tsx", import.meta.url), "utf8");
   assert.match(page, /redirect\("\/dev\/home"\)/);
-  assert.match(page, /ConsumerShell pathname="\/"/);
-  assert.match(page, /Obras publicadas aparecerão aqui/);
+  assert.match(page, /<CinemaRoute parts=\{\[\]\}/);
+  assert.match(page, /HANA_CLASSIC_PREVIEW !== "1" \|\| process.env.NODE_ENV !== "development"/);
+  const shell = await readFile(new URL("../features/cinema/browse.tsx", import.meta.url), "utf8");
+  assert.match(shell, /Obras publicadas aparecerão aqui/);
   assert.doesNotMatch(page, /poster|rating|episódio/i);
 });
 
 test("canonical consumer aliases expose fixtures only in development and only for Doramas", async () => {
   for (const path of ["./buscar/page.tsx", "./biblioteca/page.tsx", "./catalogo/[universe]/page.tsx"]) {
     const page = await readFile(new URL(path, import.meta.url), "utf8");
-    assert.match(page, /process\.env\.NODE_ENV !== "development"/);
-    assert.match(page, /notFound\(\)/);
+    assert.match(page, /HANA_CLASSIC_PREVIEW === "1" && process\.env\.NODE_ENV === "development"/);
+    assert.match(page, /return <CinemaRoute/);
     assert.match(page, /redirect\("\/dev\//);
   }
   const catalog = await readFile(new URL("./catalogo/[universe]/page.tsx", import.meta.url), "utf8");
