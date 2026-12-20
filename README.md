@@ -2,6 +2,10 @@
 
 Plataforma web-first para catálogo e distribuição audiovisual autorizada, com Doramas como universo inicial e Single Pass como única oferta inicialmente contratável. O escopo do MVP está definido em [MVP_SCOPE](docs/01-product/MVP_SCOPE.md); propostas de longo prazo não autorizam expansão do lançamento.
 
+## Referência do frontend
+
+O aplicativo Next.js em `apps/web` é a referência principal para implementação e testes. Pages permanece como laboratório de design. A [matriz de páginas](docs/02-design/NEXT_CINEMA.md) descreve os componentes e os testes de regressão. O [plano de integração web](docs/03-engineering/WEB_IDENTITY.md) descreve o contrato de sessão, os limites da prévia e as dependências de produção.
+
 ## Estado do repositório
 
 Os [GATE-00 Foundation](docs/05-planning/FOUNDATION_ACCEPTANCE.md), [GATE-01 Visual Foundation](docs/05-planning/UI_FOUNDATION_ACCEPTANCE.md), [GATE-02A Consumer Experience](docs/05-planning/CONSUMER_EXPERIENCE_ACCEPTANCE.md) e [GATE-03 Catalog & Media](docs/05-planning/CATALOG_MEDIA_ACCEPTANCE.md) foram aceitos em 2026-12-12, nos limites DEV/CI descritos nos respectivos aceites. A EP-04 tem fundações de identidade e schema comercial integrados; GATE-04 e GATE-02B ainda não foram aceitos. Previews do frontend usam fixtures; a fatia de catálogo/mídia exercita os dois bancos reais no CI com mídia sintética, sem comprovar assinatura comercial. O setup atual exige Node.js 24 e npm 11 ou superior.

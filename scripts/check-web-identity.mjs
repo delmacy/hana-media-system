@@ -11,8 +11,7 @@ import { Pool } from "pg";
 import { ChannelMock } from "@hana/integrations";
 import { migratePostgres } from "@hana/database";
 import { createApi } from "../apps/api/dist/main.js";
-import { IdentityLoginService } from "../apps/api/dist/identity-login.js";
-import { PostgresLoginRateLimit } from "../apps/api/dist/identity-rate-limit.js";
+import { createPreviewLogin } from "../apps/api/dist/web-login.js";
 
 const db=new URL(process.env.DATABASE_URL);
 assert.ok(["localhost","127.0.0.1"].includes(db.hostname) && db.pathname==="/hana_test" && process.env.NODE_ENV==="test");
@@ -21,16 +20,12 @@ const pool=new Pool({connectionString:db.href});
 const channel=new ChannelMock();
 const key=randomBytes(32);
 const namespace="ci:"+randomUUID();
-const policy={target:{limit:1,windowMs:60000},context:{limit:10,windowMs:60000},global:{limit:100,windowMs:60000}};
-const requestLimit=new PostgresLoginRateLimit(pool,namespace,key,policy);
-const verifyLimit=new PostgresLoginRateLimit(pool,namespace,key,{...policy,target:{limit:10,windowMs:60000}});
-const service=new IdentityLoginService(pool,channel,"mock","test",{
-  allow:input=>(input.flow==="request"?requestLimit:verifyLimit).allow(input)
-},{serverKey:key,challengeTtlMs:300000,codeDigits:6,maxAttempts:5});
+const webLogin=createPreviewLogin(pool,channel,key,namespace);
 const secret=randomBytes(32).toString("base64url");
 process.env.HANA_WEB_API_SECRET=secret;
-const app=await createApi({webLogin:{service,namespace}});
-const account=randomUUID(),other=randomUUID();
+const app=await createApi({webLogin});
+const account=randomUUID(),other=randomUUID(),universe=randomUUID();
+let browserCookie;
 const phone="+15550100001";
 const origin="http://127.0.0.1:3198";
 const bundle=new URL("../apps/web/.next/standalone/",import.meta.url);
@@ -54,7 +49,7 @@ async function call(page,action,data={}){
 const btn=(page,name)=>page.getByRole("button",{name,exact:true});
 async function seeded(token){
   const c=await browser.newContext();
-  await c.addCookies([{name:"__Host-hana",value:token,url:origin+"/",secure:true,httpOnly:true,sameSite:"Lax"}]);
+  await c.addCookies([{...browserCookie,value:token}]);
   const page=await c.newPage();
   await page.goto(origin+"/");
   return page;
@@ -63,6 +58,7 @@ try{
   await pool.query("INSERT INTO identity.accounts(id,status) VALUES($1,'active'),($2,'active')",[account,other]);
   await pool.query("INSERT INTO identity.external_identities(account_id,provider,provider_namespace,subject,verified_at,status) VALUES($1,'whatsapp',$2,$3,now(),'active')",
     [account,namespace,phone]);
+  await pool.query("INSERT INTO catalog_universe(id,code,name,theme_key,visibility,status) VALUES($1,'doramas','Doramas','doramas','public','active') ON CONFLICT(code) DO NOTHING",[universe]);
   await app.listen(0,"127.0.0.1");
   const base=await app.getUrl();
   // The Next child gets no database credentials or test delivery object.
@@ -93,6 +89,7 @@ try{
   await page.getByText("Este navegador",{exact:true}).waitFor();
   const cookies=await context.cookies();
   const cookie=cookies.find(c=>c.name==="__Host-hana");
+  browserCookie=cookie;
   assert.ok(cookie?.httpOnly && cookie.secure && cookie.sameSite==="Lax" && cookie.path==="/");
   assert.ok(!cookies.some(c=>c.name==="__Host-hana-challenge"));
   assert.ok(!(await page.evaluate(()=>document.cookie+JSON.stringify(localStorage)+JSON.stringify(sessionStorage))).includes(cookie.value));
@@ -163,6 +160,7 @@ try{
     await pool.query("DELETE FROM identity."+table+" WHERE account_id IN ($1,$2)",[account,other]);
   }
   await pool.query("DELETE FROM identity.accounts WHERE id IN ($1,$2)",[account,other]);
+  await pool.query("DELETE FROM catalog_universe WHERE id=$1",[universe]);
   await pool.query("DELETE FROM identity.rate_limits WHERE scope LIKE $1",[namespace+":%"]);
   await pool.end();
 }

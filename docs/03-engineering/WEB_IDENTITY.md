@@ -19,3 +19,16 @@ A referência principal passa a ser o Next.js de apps/web. Evoluir componentes, 
 ## Escopo desta entrega
 
 Itens 1 a 3 para consumidor web, com leitura do passe existente. Dados sintéticos, nenhum envio externo, nenhuma migração de schema, nenhuma integração automática na main. Os itens 4 a 7 têm dependências próprias e não devem ser declarados concluídos por um login bem-sucedido.
+
+## Contrato operacional
+
+- **Next.js** exige `HANA_WEB_ORIGIN` (origem pública exata), `HANA_IDENTITY_API_URL` (origem privada fixa da API) e `HANA_WEB_API_SECRET` (segredo aleatório de serviço em base64url sem padding, 43 a 128 caracteres). Configurar no servidor, nunca em variável NEXT_PUBLIC. Usar HTTPS. HTTP só é aceito para loopback. Preservar o Host público no proxy.
+- **NestJS** exige o mesmo segredo e `DATABASE_URL`. O cliente não escolhe o endereço upstream. O controlador rejeita chamadas sem a credencial interna, cookies do navegador, origens e campos inesperados. A API de passe conserva o contrato Bearer anterior. O segredo de serviço não é a chave de proteção dos desafios.
+- **Sessão** usa cookie __Host-hana, HttpOnly, Secure, SameSite=Lax, path raiz e sem Domain. O desafio temporário e o identificador opaco de contexto são cookies separados e estritos. A sessão do consumidor segue a política de 90 dias de inatividade e 180 dias de duração máxima. O navegador não recebe o token em JSON. Falha ao revogar não é apresentada como sucesso.
+- **Canal**. O bootstrap comum não conecta um remetente externo. Sem canal disponível, o login avisa o usuário. A integração de teste injeta um canal privado em createApi, com limite separado de solicitação e verificação. Validade de cinco minutos, seis dígitos, cinco tentativas e intervalo de um minuto são parâmetros de teste. A produção depende de aprovação dos limites, proteção por origem na borda, remetente oficial e template autorizados. O campo de telefone não é prova de identidade do Telegram.
+- **Permissões**. A API aceita conta ativa e sessão de consumidor não revogada dentro do prazo. Cada operação exige a permissão correspondente. Listagem e revogação usam o titular autenticado e o tipo de sessão. Encerrar todas as sessões de cliente preserva sessões administrativas. A tela lista sessões de navegador, sem inventar identificação física de dispositivos.
+- **Prévia**. Em desenvolvimento, definir a origem da API de identidade desativa os dados de demonstração do Cinema e a rota editorial local. A autenticação integrada não lê o estado da prévia. As demais operações comerciais, de biblioteca e mídia continuam dependentes de contratos próprios.
+
+## Verificação
+
+O job de aplicação roda o pacote standalone e o NestJS com PostgreSQL descartável. O script `scripts/check-web-identity.mjs` só aceita ambiente de teste e banco hana_test em loopback. O simulador captura a mensagem em memória, sem endpoint de consulta de código. O teste usa Chromium e contextos independentes para verificar retorno interno, código errado, reuso, reenvio, cookies, CSRF, sessão ociosa, autorização por titular, consulta do passe e logout. Cobrir mudanças de política com testes positivos e negativos. Preservar as duas suítes de navegação e o build isolado.

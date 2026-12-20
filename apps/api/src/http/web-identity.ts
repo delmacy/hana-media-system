@@ -116,6 +116,7 @@ class WebIdentityController implements OnModuleDestroy {
 @Module({})
 export class WebIdentityModule {
   static register(login?:WebLogin):DynamicModule {
+    if(login && !["test","development"].includes(process.env.NODE_ENV??""))throw new Error("Preview delivery is disabled");
     return {module:WebIdentityModule,controllers:[WebIdentityController],providers:[{provide:LOGIN,useValue:login??null}]};
   }
 }

@@ -35,7 +35,7 @@ Requests with missing/invalid filters or limits receive a safe client error. Mis
 
 `GET /api/v1/me/passes/doramas` reports whether the authenticated consumer's Single Pass for Doramas is currently valid. It is a status query only and never authorizes media playback. The server derives the account from the authenticated consumer session; callers cannot select an account, universe, evaluation time, or status.
 
-For API clients, send one opaque consumer session credential in `Authorization: Bearer <token>` over TLS. Do not put credentials in the URL, logs, QR codes, or browser storage. Reject missing, invalid, inactive, expired, revoked, administrative, or ambiguous credentials with the generic `401` error envelope. Do not add cookie authentication to this route. Browser integration is outside this slice; browser sessions remain subject to the existing HttpOnly, Secure, SameSite and CSRF policy.
+For API clients, send one opaque consumer session credential in `Authorization: Bearer <token>` over TLS. Do not put credentials in the URL, logs, QR codes, or browser storage. Reject missing, invalid, inactive, expired, revoked, administrative, or ambiguous credentials with the generic `401` error envelope. Do not add cookie authentication to this route. The [web identity adapter](WEB_IDENTITY.md) converts the protected browser cookie into this Bearer request on the server.
 
 Successful responses use the client-safe `MyPassResponse` shape defined in `packages/contracts/src/my-pass.ts`:
 
@@ -52,6 +52,23 @@ The timestamp is UTC in ISO 8601 format. An active pass requires both its relate
 Reject caller-supplied account, universe, time, or status parameters with `400` and the standard safe `ApiErrorEnvelope`. Return `503` with a generic safe error envelope for unavailable storage or contradictory records. Do not include database, credential, or exception details in responses or logs. Every success and error response carries `Cache-Control: private, no-store`; errors also follow the common correlation ID contract in section 2. Do not cache or infer playback authorization from this status.
 
 The current package export map exposes only `@hana/contracts` through `src/index.ts`; this slice defines the response type in its own source file and leaves package exports unchanged. A later package export change must be authorized and must not rely on an unsafe deep import.
+
+### Web identity
+
+The same-origin Next.js boundary accepts POST at `/api/identity/{action}`. It requires JSON, a configured exact origin and host, and `X-Hana-Request: 1`. There is no caller-supplied account or role. The private NestJS service receives POST at `/api/v1/web-identity/{action}` with a separate web service credential. Only the pass lookup uses the existing GET endpoint above. These are private, uncached responses. The browser receives selected fields, never the upstream credential response.
+
+| Browser operation | JSON fields | Result |
+|---|---|---|
+| methods | none | available WhatsApp challenge method |
+| challenge | phone in E.164 | neutral acceptance, protected challenge cookie |
+| verify | phone, six-digit code | new consumer cookie, consumed challenge |
+| session | none | consumer kind and self-service permissions |
+| sessions | none | own active consumer session references, current marker, last activity and expiry |
+| revoke | sessionId | sign-out flag, 404 for unavailable or unrelated targets |
+| logout, others, all | none | revoke current, other or all consumer sessions respectively |
+| pass | none | active and validUntil |
+
+Invalid payloads get 400, invalid or expired sessions get 401, denied operations get 403 and unavailable dependencies get 503. Unknown actions are not forwarded. Administrative and playback access are not web identity grants.
 
 ## 5. Proposed synthetic playback authorization contract (pending policy)
 
