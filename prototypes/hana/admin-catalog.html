@@ -1736,6 +1736,15 @@ if (!adminMode && params.get("v")==="2") {
   position:absolute;inset:-12% auto auto -4%;width:108%;height:124%;max-height:none;max-width:none;
   transform:translate(calc(var(--hana-hover-x) * .032),calc(var(--hana-base-y,0%) * .4 + var(--hana-hover-y) * .032))
  }
+}
+
+/* The 145% artwork leaves 15.5% of its own width on either side.
+   Reserve a small bleed and limit only the extra displacement. */
+@media(prefers-reduced-motion:no-preference){
+ #v2 .vtrack[data-inertia] .vface>img{
+  --rest-x:calc(var(--pan-x,var(--travel,0%)) / 1.45);
+  translate:clamp(calc(-15.2% - var(--rest-x)),var(--shelf-lag,0px),calc(15.2% - var(--rest-x))) 0;
+ }
 }`;
  document.head.append(style);
  const original=render, hidden=new Set(), reduce=matchMedia("(prefers-reduced-motion:reduce)");
@@ -1846,19 +1855,20 @@ const filterWorks=pool=>matchingWorks(pool,{category:genre==="Todos"?"":genre,re
    ${details}
   </button>${wide?btn("detail:"+i,"info","Opções de "+d.title,"",'class="vmore"'):""}</div>`;
  }
-function workTrack(ids,kind="",{scenic=()=>false,details=()=>""}={}){
+function workTrack(ids,kind="",{scenic=()=>false,details=()=>"",inertia=false}={}){
  const cards=ids.map((i,j)=>tile(i,kind==="wide",kind==="rank"?j+1:0,scenic(i,j),details(i)));
- return '<div class="vtrack v'+kind+'">'+cards.join("")+'</div>';
+ return '<div class="vtrack v'+kind+'"'+(inertia?' data-inertia':'')+'>'+cards.join("")+'</div>';
 }
-function row(title,ids,kind=""){
+function row(title,ids,kind="",options){
  if(!ids.length)return "";
  const arrows=kind==="grid"||kind==="list"?"":btn("left","back","Voltar em "+title)+btn("right","chevron","Avançar em "+title);
- return '<section><div class="vhead"><h2>'+title+'</h2>'+arrows+'</div>'+workTrack(ids,kind)+'</section>';
+ return '<section><div class="vhead"><h2>'+title+'</h2>'+arrows+'</div>'+workTrack(ids,kind,options)+'</section>';
 }
 function syncTracks(host,positions=[]){
  host.querySelectorAll(".vtrack").forEach((rail,i)=>{
   if(positions[i]!=null)rail.scrollLeft=positions[i];
   if(rail.matches(".vgrid,.vlist"))return;
+  if(rail.hasAttribute("data-inertia"))bindShelfInertia(rail);
   const head=rail.previousElementSibling;
   if(!head?.matches(".vhead"))return;
   const fits=rail.scrollWidth<=rail.clientWidth+1;
@@ -1961,6 +1971,40 @@ window.addEventListener("resize",queueArtwork);
 reduce.addEventListener("change",queueArtwork);
 new MutationObserver(queueArtwork).observe(root,{childList:true,subtree:true});
  window.addEventListener("scroll",()=>{if(!reduce.matches&&!finePointer.matches)root.querySelector("#v2 .vart")?.style.setProperty("--drift",Math.min(55,scrollY*.14)+"px")},{passive:true});
+
+// Follow real scroll deltas (arrows, drag, touch momentum and snap), never an input timer.
+// Only one animation per rail. The existing transform remains the live base + hover.
+function bindShelfInertia(rail){
+ let last=rail.scrollLeft,lag=0,frameId=0,time=0;
+ function clear(){
+  if(frameId)cancelAnimationFrame(frameId);
+  lag=frameId=time=0;
+  rail.style.removeProperty("--shelf-lag");
+ }
+ function decay(now){
+  lag*=Math.exp(-Math.max(0,now-time)/210);
+  time=now;
+ }
+ function settle(now){
+  frameId=0;
+  if(!rail.isConnected||reduce.matches||document.hidden){clear();return}
+  decay(now);
+  if(Math.abs(lag)<.08){clear();return}
+  rail.style.setProperty("--shelf-lag",lag.toFixed(2)+"px");
+  frameId=requestAnimationFrame(settle);
+ }
+ rail.addEventListener("scroll",()=>{
+  const x=rail.scrollLeft,dx=x-last;
+  last=x;
+  if(reduce.matches||document.hidden){clear();return}
+  if(!dx)return;
+  decay(performance.now());
+  // A small reverse snap should brake the cover gradually, without a jump.
+  const limit=(rail.querySelector(".vface")?.offsetWidth||0)*.15;
+  lag=Math.max(-limit,Math.min(limit,lag+dx*(dx*lag<0 ? .08 : .3)));
+  if(!frameId)frameId=requestAnimationFrame(settle);
+ },{passive:true});
+}
   function slide(i,n){
   if(i==null)return '<div class="vempty">Nenhum destaque disponível.</div>';
   const t=works[i][0],title=t==="Quando Floresce"?"Quando <em>Floresce</em>":esc(t);
@@ -1978,7 +2022,7 @@ new MutationObserver(queueArtwork).observe(root,{childList:true,subtree:true});
   if(featured>=slides.length)featured=0;
   const ids=filterWorks(pool);
   const resume=historyIds(),latest=ids.filter(i=>!resume.includes(i)&&availableEpisode(i)),popular=byPopularity(ids.filter(i=>availableEpisode(i)&&data(i).views)).slice(0,5);
-  const groups={resume:row("Continuar assistindo",resume,"wide"),latest:row("Novidades",latest),popular:popular.length>2?row("Top "+popular.length+" em destaque",popular,"rank"):""};
+  const groups={resume:row("Continuar assistindo",resume,"wide"),latest:row("Novidades",latest,"",{inertia:true}),popular:popular.length>2?row("Top "+popular.length+" em destaque",popular,"rank"):""};
   const discovery=layout==="rows"?homeOrder().map(k=>groups[k]).join("")+row("Em breve",ids.filter(i=>!availableEpisode(i))):groups.resume+row("Explorar · "+ids.length,ids,layout);
   const glow=["#42214388","#12385288","#49334288","#41366088"][featured];
   mountDiscoveryPage(`${labCards?switcher():""}${slide(slides[featured],slides.length)}${filters()}${discovery}

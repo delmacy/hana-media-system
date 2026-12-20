@@ -12,19 +12,20 @@
    ${details}
   </button>${wide?btn("detail:"+i,"info","Opções de "+d.title,"",'class="vmore"'):""}</div>`;
  }
-function workTrack(ids,kind="",{scenic=()=>false,details=()=>""}={}){
+function workTrack(ids,kind="",{scenic=()=>false,details=()=>"",inertia=false}={}){
  const cards=ids.map((i,j)=>tile(i,kind==="wide",kind==="rank"?j+1:0,scenic(i,j),details(i)));
- return '<div class="vtrack v'+kind+'">'+cards.join("")+'</div>';
+ return '<div class="vtrack v'+kind+'"'+(inertia?' data-inertia':'')+'>'+cards.join("")+'</div>';
 }
-function row(title,ids,kind=""){
+function row(title,ids,kind="",options){
  if(!ids.length)return "";
  const arrows=kind==="grid"||kind==="list"?"":btn("left","back","Voltar em "+title)+btn("right","chevron","Avançar em "+title);
- return '<section><div class="vhead"><h2>'+title+'</h2>'+arrows+'</div>'+workTrack(ids,kind)+'</section>';
+ return '<section><div class="vhead"><h2>'+title+'</h2>'+arrows+'</div>'+workTrack(ids,kind,options)+'</section>';
 }
 function syncTracks(host,positions=[]){
  host.querySelectorAll(".vtrack").forEach((rail,i)=>{
   if(positions[i]!=null)rail.scrollLeft=positions[i];
   if(rail.matches(".vgrid,.vlist"))return;
+  if(rail.hasAttribute("data-inertia"))bindShelfInertia(rail);
   const head=rail.previousElementSibling;
   if(!head?.matches(".vhead"))return;
   const fits=rail.scrollWidth<=rail.clientWidth+1;

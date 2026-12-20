@@ -81,3 +81,37 @@ window.addEventListener("resize",queueArtwork);
 reduce.addEventListener("change",queueArtwork);
 new MutationObserver(queueArtwork).observe(root,{childList:true,subtree:true});
  window.addEventListener("scroll",()=>{if(!reduce.matches&&!finePointer.matches)root.querySelector("#v2 .vart")?.style.setProperty("--drift",Math.min(55,scrollY*.14)+"px")},{passive:true});
+
+// Follow real scroll deltas (arrows, drag, touch momentum and snap), never an input timer.
+// Only one animation per rail. The existing transform remains the live base + hover.
+function bindShelfInertia(rail){
+ let last=rail.scrollLeft,lag=0,frameId=0,time=0;
+ function clear(){
+  if(frameId)cancelAnimationFrame(frameId);
+  lag=frameId=time=0;
+  rail.style.removeProperty("--shelf-lag");
+ }
+ function decay(now){
+  lag*=Math.exp(-Math.max(0,now-time)/210);
+  time=now;
+ }
+ function settle(now){
+  frameId=0;
+  if(!rail.isConnected||reduce.matches||document.hidden){clear();return}
+  decay(now);
+  if(Math.abs(lag)<.08){clear();return}
+  rail.style.setProperty("--shelf-lag",lag.toFixed(2)+"px");
+  frameId=requestAnimationFrame(settle);
+ }
+ rail.addEventListener("scroll",()=>{
+  const x=rail.scrollLeft,dx=x-last;
+  last=x;
+  if(reduce.matches||document.hidden){clear();return}
+  if(!dx)return;
+  decay(performance.now());
+  // A small reverse snap should brake the cover gradually, without a jump.
+  const limit=(rail.querySelector(".vface")?.offsetWidth||0)*.15;
+  lag=Math.max(-limit,Math.min(limit,lag+dx*(dx*lag<0 ? .08 : .3)));
+  if(!frameId)frameId=requestAnimationFrame(settle);
+ },{passive:true});
+}
