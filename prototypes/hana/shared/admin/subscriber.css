@@ -55,3 +55,9 @@
 .library-item>button{color:#c3b6d9;background:transparent;text-align:left;font-size:13px;margin-top:auto;padding:4px}
 .library-item>button:hover{color:white;text-decoration:underline}
 @media(max-width:480px){.library-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.library-tabs button{font-size:13px;padding:6px 10px}}
+
+.member-identity{display:flex;align-items:center;gap:14px;margin:0 0 22px}
+.member-identity>span{display:grid;place-items:center;flex:none;width:52px;height:52px;border-radius:14px;background:linear-gradient(135deg,#e2d3ff,#a282ee);color:#21132e;font-size:23px;font-weight:700}
+.member-identity b{font-size:17px}
+.member-identity small{margin:3px 0 0}
+.member [role=alert]{color:#ffb4ca}

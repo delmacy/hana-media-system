@@ -13,6 +13,13 @@ Corte de 19/12/2026. Referência de design ab3a5d3. Referência da aplicação 5
 7. **PG-027 a 033 e estados comuns.** Testar ajuda, relato, privacidade, termos, exclusão local, mapa e rota desconhecida. Conferir navegação e retorno, mensagens de indisponibilidade, recuperação e teclado. Não converter telas futuras em requisitos do lançamento.
 8. **Aceite contínuo.** Em cada mudança atualizar o teste do comportamento alterado e testar os consumidores do componente. Verificar os HTML gerados e a ausência de capacidades editoriais no cliente. Exercitar Chromium em larguras 320, 390, 412, 844 e 1366 na suíte conjunta. Publicar somente quando os testes do commit integrado passarem. Validar em aparelho físico separadamente.
 
+## Verificações por alteração
+
+- A [consolidação web #185](https://github.com/delmacy/hana-media-system/pull/185) passou nos testes de [aplicação, componentes e navegação](https://github.com/delmacy/hana-media-system/actions/runs/50567774463) e [links internos](https://github.com/delmacy/hana-media-system/actions/runs/50567774500). PRs #78, #82, #84 e #87 encerradas como substituídas, sem apagar as branches.
+- `editions.smoke.mjs` compara seis páginas em cinco tamanhos. `consumer-admin.smoke.mjs` verifica rotas, disposição dos controles, estados, histórico, movimentos, mídia e edição. `publication-flow.mjs` e `playback-authorization.smoke.mjs` exercitam liberação, retirada, expiração, reprodução e avanço automático.
+- `mvp-journeys.smoke.mjs` verifica a cobertura administrativa, as páginas compostas, Biblioteca, reabertura e remoção, erros e retomada, checkout, oferta vigente e preço contratado, auditoria e bloqueios da edição cliente.
+- Tanto a referência de design como a cópia histórica `prototipo-v2` executam o workflow de protótipos. Somente a referência publica. Atualizar a cópia por avanço direto após conferir que não ganhou mudanças independentes.
+
 ## Limite da entrega
 
 O Pages permite avaliar jornadas de ponta a ponta em um único navegador. Identidade, permissões, histórico entre dispositivos, credenciais, mídia licenciada, cobrança, webhooks, suporte e trilha de auditoria de produção dependem dos serviços da aplicação. O Next.js permanece uma aplicação distinta, com rotas de desenvolvimento. Não copiar HTML do laboratório para produção. As alternativas de design continuam disponíveis até decisão visual.

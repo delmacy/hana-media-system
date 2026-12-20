@@ -55,7 +55,14 @@ try{
  const page=id=>p.locator('[data-page="'+id+'"]').waitFor();
  const member=id=>open(p,"client",id);
  await member("004");
- await p.evaluate(()=>seek(937));
+ await p.evaluate(()=>{seek(931);playToggle();window.dispatchEvent(new Event("offline"))});
+ await p.locator('[data-reason="offline"]').waitFor();
+ assert.equal(await p.evaluate(()=>S.playing),false);
+ await p.evaluate(()=>window.dispatchEvent(new Event("online")));
+ await p.getByText(/Conexão restabelecida/).waitFor();
+ await click(".play-recovery [data-retry]");
+ assert.ok(await p.evaluate(()=>S.playing&&S.position>=931));
+ await p.evaluate(()=>{playToggle();seek(937)});
  await p.reload();
  assert.equal(await p.evaluate(()=>S.position),937);
  await member("006");
@@ -66,7 +73,12 @@ try{
  await p.reload();
  assert.equal(await p.locator('[data-library-remove="history:0"]').count(),0);
  await member("004");
- await p.evaluate(()=>{chooseSeason(0,1);S.episode=episodeCount();seek(S.duration)});
+ await p.evaluate(()=>{S.episode=episodeCount();seek(S.duration)});
+ await p.getByRole("button",{name:"Próxima temporada",exact:true}).click();
+ assert.equal(await p.evaluate(()=>S.season),1);
+ await p.evaluate(()=>{S.episode=episodeCount();seek(S.duration)});
+ await p.getByRole("button",{name:"Rever episódio",exact:true}).waitFor();
+ await click(".play-recovery [data-hub]");
  await member("006");
  await p.locator('[data-library="done"] .library-item').waitFor();
  await member("020");await act("logout");await page("007");
@@ -101,6 +113,8 @@ try{
  await p.locator("#op-price").fill("11,90");await note();
  await member("023");await p.getByText("R$ 11,90",{exact:true}).waitFor();
  await member("010");await p.getByText("R$ 9,90 / mês",{exact:true}).waitFor();
+ await member("024");await act("expire");await act("retry");await page("019");
+ await p.getByText(/Single Pass · R\$ 9,90/).first().waitFor();
  await desk("109");await op("renew");await note();await p.reload();await p.getByText("Reativar renovação").waitFor();
  await desk("110");await op("review");await note();
  assert.equal(await p.locator('[data-op=review][data-ref="TX-01"]').count(),0);

@@ -1,4 +1,5 @@
 /* @include shared/admin/player-deck.js */
+/* @include shared/admin/player-recovery.js */
 /* @include shared/admin/player-levels.js */
 /* @include shared/admin/player-gestures.js */
 // PG-004 comparison: keep the media element and playback engine in place.
@@ -27,7 +28,6 @@ function mountPlayerLab(){
   if(!S.localURL&&e.target.files?.length)episodeBookmark={position:S.position,duration:S.duration};
  });
  if(S.localURL){
-  observe(video,"error",()=>notice("Não foi possível abrir este vídeo neste navegador."));
   observe(video,"durationchange",()=>{if(Number.isFinite(video.duration)){S.duration=video.duration;syncPlayer()}});
  }
  const playlist=oldList||document.createRange().createContextualFragment(episodePlaylist()).firstElementChild;
@@ -176,6 +176,7 @@ function mountPlayerLab(){
  observe(mode,"blur",idle);
  observe(document,"change",e=>{if(e.target.id==="speed")syncSpeed()});
  observe(document,"keydown",e=>{if(e.key==="Escape"&&activePane)showPane("")});
+ playerRecovery({surface,video,observe,signal:aborter.signal});
  showNotes();choose();
 }
 if(playerLab){

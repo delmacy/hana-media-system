@@ -84,7 +84,7 @@ function subscriberUI(){
    case "023":return '<div class="m-grid m-plans">'+offers.map((o,i)=>pad(
     '<div class="m-meta"><strong>'+o.name+'</strong><span class="m-tag">'+(o.enabled?"Disponível":"Em breve")+'</span></div><b class="m-cost">R$ '+priceLabel(i?o.cents:activeOffer().cents)+'</b> / mês<p>'+(i===0?"Doramas · Renovação mensal":o.slots+" universos · Indisponível no lançamento")+'</p>'+
     (o.enabled?command("plan-"+i,"Escolher "+o.name,"m-main"):""))).join("")+"</div>";
-   case "024":return grid(pad(title("Histórico","Cobranças de demonstração")+[...state.bills,"Single Pass · R$ 9,90 · 19 dez"].map(b=>`<div class="m-meta"><span>${esc(b)}</span><small class="m-tag">Pago</small></div>`).join("")+(state.expired?link("025"):link("010","Minha assinatura",""))),box(line("019","Consultar a última tentativa")+line("027","Dúvidas sobre cobranças"))+(!state.expired?command("expire","Simular vencimento"):""));
+   case "024":return grid(pad(title("Histórico","Cobranças de demonstração")+[...state.bills,"Single Pass · R$ 9,90 · 19 dez"].map(b=>`<details><summary>${esc(b)} · Pago</summary><p>Pagamento confirmado na demonstração. Nenhum valor foi cobrado.</p></details>`).join("")+(state.expired?link("025"):link("010","Minha assinatura",""))),box(line("019","Consultar a última tentativa")+line("027","Dúvidas sobre cobranças"))+(!state.expired?command("expire","Simular vencimento"):""));
    case "025":return pad(state.expired?title("Pagamento em aberto",current()[0]+" · R$ "+current()[1]+" por mês. Confira a cobrança antes de tentar novamente.")+command("retry","Simular pagamento","m-main")+link("027","Preciso de ajuda",""):title("Tudo em dia","Não há pagamentos em aberto.")+link("010"));
    case "019":{
     if(state.expired&&!draft)return pad(title("Pagamento em aberto","Seu passe está vencido.")+link("025"));
@@ -98,14 +98,14 @@ function subscriberUI(){
  }
  function content(id){
   switch(id){
-   case "009":return account();
+   case "009":return '<section class="member-identity"><span aria-hidden="true">'+esc((profile.name||"V").slice(0,1).toUpperCase())+'</span><div><b>'+esc(profile.name)+'</b><small>'+(signed?"Sessão de demonstração":"Acesso de visitante")+'</small></div></section>'+account();
    case "020":return grid(box(details()+line("011")+line("008")),pad(title("Acesso",signed?"Sessão de teste iniciada.":"Perfil de demonstração neste navegador.")+(signed?command("logout","Sair"):link("007"))+link("031","Excluir conta","m-alert")));
    case "021":return grid(box(playback()+line("011")+line("029")),pad(title("Preferências atuais",profile.audio+" · Legendas "+profile.caption.toLowerCase())+`<p>Próximo episódio automático ${profile.autoNext?"ativado":"desativado"}</p>`+link("027","Ajuda com reprodução","")));
    case "011":return grid(pad(title("Este dispositivo","Sessão atual · navegador")+(state.device?title("TV da sala","Sessão simulada")+command("revoke","Encerrar sessão da TV"):"<p>Não há outras sessões.</p>")),box(line("008")+line("027")));
    case "008":return pad(title("Conectar a TV","Use o código de exemplo 428132 para vincular a TV da sala.")+form("device",'<label>Código da TV<input required inputmode="numeric" pattern="428132" maxlength="6" title="Digite 428132"></label>',"Vincular TV"));
    case "007":return pad(title("Entrar no HANA","Número fictício. Nenhuma mensagem será enviada.")+form("login",'<label>Celular<input value="+55 11 90000-0000" readonly></label><label>Receber código por<select name="channel"><option>WhatsApp</option><option>Telegram</option></select></label>',"Simular envio")+link("027","Não consigo acessar minha conta","")+link("030","Termos de uso","")+link("029","Privacidade",""));
    case "026":return pad(title("Confirme seu acesso","Código de teste "+(channel?"via "+channel:"")+" · 123456")+form("verify",'<label>Código de seis dígitos<input name="code" required inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}"></label><p role="alert"></p>',"Verificar código")+command("resend","Reenviar código")+link("007","Usar outro canal","")+link("027","Recuperar acesso",""));
-   case "027":return grid(box(faq("Como recupero o acesso?","Solicite um novo código no canal vinculado. Se o canal estiver indisponível, procure o suporte."+link("007","Tentar outro canal","")+link("028","Relatar problema",""))+faq("Como altero meu passe?","Em Meus passes, abra Comparar planos e escolha seus universos."+link("023"))+faq("Como cancelo a renovação?","Acesse Assinatura e confirme o cancelamento da renovação."+link("010"))+faq("Como troco áudio e legendas?","Abra Reprodução nas configurações."+link("021"))+faq("O pagamento ainda está pendente","Confira a última tentativa antes de repetir a operação."+link("019"))),box(line("028","Reprodução, acesso ou cobrança")+line("029")+line("030")+line("031")));
+   case "027":return grid(box(faq("Como recupero o acesso?","Solicite um novo código no canal vinculado. Se o canal estiver indisponível, procure o suporte."+link("007","Tentar outro canal","")+link("028","Relatar problema",""))+faq("Como altero meu passe?","Em Meus passes, confira as ofertas. No lançamento, somente Doramas está disponível."+link("023"))+faq("Como cancelo a renovação?","Acesse Assinatura e confirme o cancelamento da renovação."+link("010"))+faq("Como troco áudio e legendas?","Abra Reprodução nas configurações."+link("021"))+faq("O pagamento ainda está pendente","Confira a última tentativa antes de repetir a operação."+link("019"))),box(line("028","Reprodução, acesso ou cobrança")+line("029")+line("030")+line("031")));
    case "028":return pad(title("Detalhes do problema","Use apenas um exemplo. O relato não será armazenado nem enviado.")+form("support",'<label>Assunto<select><option>Reprodução</option><option>Pagamento</option><option>Acesso</option></select></label><label>O que aconteceu?<textarea required maxlength="600" rows="4"></textarea></label>',"Simular envio"));
    case "029":return pad(title("Privacidade da demonstração","Nome de exibição, preferências e planos de teste ficam neste navegador. Use apenas dados fictícios. Limpe os dados do site para apagar todo o armazenamento local.")+title("Antes do lançamento","A política definitiva deverá informar responsáveis, finalidades, retenção e canais de contato.")+link("031","Excluir conta","")+link("027"));
    case "030":return pad(title("Termos da demonstração","Esta versão serve para avaliar a interface. Planos, valores, dispositivos e pagamentos são exemplos. Nenhuma contratação ou assinatura real é realizada.")+title("Conteúdo de teste","A disponibilidade de obras e os recursos do player são ilustrativos. Os termos comerciais definitivos ainda estão em preparação.")+link("029"));
@@ -143,7 +143,8 @@ function subscriberUI(){
  }
  function checkout(plan,ids){
   if(plan!==0||ids.length!==1||ids[0]!==0||!offers[plan].enabled)return;
-  draft={plan,worlds:ids,cents:activeOffer().cents};
+  const cents=state.expired?(state.paidCents||offers[0].cents):activeOffer().cents;
+  draft={plan,worlds:ids,cents};
   state.result="pending";save();go("019");
  }
  root.addEventListener("click",e=>{
@@ -162,9 +163,9 @@ function subscriberUI(){
   if(!task)return;
   if(task.startsWith("plan-")){
    if(task!=="plan-0"||!offers[0].enabled)return;
-   const cents=activeOffer().cents;
+   const cents=state.expired?(state.paidCents||offers[0].cents):activeOffer().cents;
    confirmChange(offers[0].name,"<p>Doramas · R$ "+priceLabel(cents)+" por mês. Renovação mensal. Simulação sem cobrança.</p>","Conferir pedido",()=>{
-    if(activeOffer().cents!==cents)return "O preço mudou. Feche e confira a nova oferta.";
+    if(!state.expired&&activeOffer().cents!==cents)return "O preço mudou. Feche e confira a nova oferta.";
     checkout(0,[0]);
    });
    return;
