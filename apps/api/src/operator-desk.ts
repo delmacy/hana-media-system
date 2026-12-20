@@ -123,7 +123,9 @@ export async function handleDesk(pool:Pool,c:PoolClient,op:string,input:Input,ac
     if(op==="work"){
       const slug=str(input.slug);
       if(!/^[\p{L}\p{N}_-][\p{L}\p{N}_.-]*$/u.test(slug))throw new BadRequestException();
-      await authorCatalogSnapshot(graph,author,{aggregateType:"Work",aggregateId,revision,canonicalTitle:title,slug});
+      const current=await session.run("MATCH (w:Work {id:$id}) RETURN w.aliases AS aliases",{id:aggregateId});
+      const aliases=current.records[0]?.get("aliases")??[];
+      await authorCatalogSnapshot(graph,author,{aggregateType:"Work",aggregateId,revision,canonicalTitle:title,slug,aliases});
     }else if(op==="season"||op==="episode"){
       const number=str(input.number,8);
       if(!/^[1-9]\d*$/.test(number))throw new BadRequestException();

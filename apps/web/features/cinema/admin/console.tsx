@@ -1,0 +1,171 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Dialog } from "../ui";
+
+type Row=Record<string,string|number|boolean|null>;
+type Intent={op:string;title:string;values:Row;fields?:string[]};
+const sections=[
+  ["works","Acervo","catalog"],["queue","Ingestão","media"],["resources","Recursos","media"],
+  ["stage","Curadoria","curation"],["customers","Clientes","support"],["requests","Atendimentos","support"],
+  ["offers","Ofertas","finance"],["subscriptions","Assinaturas","finance"],["payments","Financeiro","finance"],
+  ["audit","Auditoria","audit"]
+];
+const routes=["","works","works","tree","tree","queue","stage","offers","subscriptions","payments","customers","audit"];
+const labels:Record<string,string>={
+  id:"Código",title:"Título",slug:"Endereço",revision:"Versão",episode:"Episódio",season:"Temporada",episode_id:"Código do episódio",
+  season_id:"Código da temporada",account_id:"Conta",action:"Ação",actor:"Operador",target:"Alvo",reason:"Motivo",occurred_at:"Data",
+  verified_at:"Verificado em",last_seen_at:"Última atividade",expires_at:"Validade",created_at:"Registro",state:"Estado",
+  display_name:"Nome",sessions:"Sessões",entitlement:"Passe vigente",description:"Descrição",kind:"Solicitação",status:"Situação",
+  filename:"Nome do arquivo",attempt:"Tentativa",media_kind:"Tipo",provider:"Provedor",bytes:"Bytes",total:"Total",
+  number:"Número",position:"Posição a partir de zero",workId:"Código da obra",universeId:"Código do universo",
+  work_id:"Obra",universe_id:"Universo",starts_at:"Início",ends_at:"Fim",amount_minor:"Valor em centavos",
+  currency:"Moeda",period_starts_at:"Início",period_ends_at:"Fim",billing_period:"Periodicidade",confirmed_at:"Confirmação",
+  effective_from:"Vigente desde",effective_to:"Vigente até",offer_version_id:"Oferta",checkout_intent_id:"Pedido"
+};
+const status:Record<string,string>={active:"Ativo",pending:"Pendente",open:"Aberto",closed:"Encerrado",failed:"Falha",
+  paused:"Pausado",queued:"Na fila",hidden:"Oculto",support:"Atendimento",erasure:"Solicitação de exclusão",revoked:"Revogado",
+  review:"Em revisão",processing:"Processando",complete:"Concluído",expired:"Expirado"};
+function display(key:string,v:Row[string]){
+  if(v==null)return "—";
+  if(typeof v==="boolean")return v?"Sim":"Não";
+  if(/_at$|^effective_/.test(key))return new Date(String(v)).toLocaleString("pt-BR");
+  return ["state","kind","status"].includes(key)&&Object.hasOwn(status,v)?status[v]:String(v);
+}
+type Answer={rows?:Row[];grants?:string[];recent?:boolean};
+async function call(data:object):Promise<Answer>{
+  const r=await fetch("/api/identity/operator",{method:"POST",cache:"no-store",redirect:"error",
+    headers:{"Content-Type":"application/json","X-Hana-Request":"1"},body:JSON.stringify(data)});
+  if(!r.ok)throw r.status;
+  return r.json();
+}
+function reason(code:unknown){
+  if(code===409)return "Registro alterado ou duplicado. Atualize a lista antes de repetir.";
+  if(code===401)return "Sessão ausente ou expirada. Entre com uma nova confirmação MFA.";
+  if(code===403)return "Ação não autorizada. Confira as permissões e a validade da confirmação MFA.";
+  if(code===400)return "Confira os campos informados.";
+  return "Operação indisponível. Atualize a lista para conferir o resultado.";
+}
+export function OperationsConsole({index,selection}:{index:number;selection?:string}){
+  const [grants,authorize]=useState<string[]>();
+  const [ready,start]=useState(false);
+  const [tab,select]=useState("");
+  const [parent,setParent]=useState("");
+  const [rows,show]=useState<Row[]>([]);
+  const [offset,page]=useState(0);
+  const [q,query]=useState("");
+  const [pending,busy]=useState(false);
+  const [notice,notify]=useState("");
+  const [intent,ask]=useState<Intent>();
+  const serial=useRef(0);
+  const activeGrants=useRef<string[]|undefined>(undefined);
+  activeGrants.current=grants;
+  function clear(){authorize(undefined);show([]);ask(undefined);setParent("");query("");select("");}
+  function error(err:unknown){if(err===401)clear();notify(reason(err));}
+  async function list(op:string,id="",skip=0,search=""){
+    const current=++serial.current;
+    busy(true);notify("");show([]);select(op);page(skip);setParent(id);query(search);
+    try{
+      const r=await call({op,offset:skip,q:search,...(id?{id}:{})});
+      if(current===serial.current)show(r.rows??[]);
+    }catch(err){if(current===serial.current)error(err);}
+    finally{if(current===serial.current)busy(false);}
+  }
+  async function identify(){
+    try{
+      const r=await call({op:"who"});
+      const permissions=r.grants??[];
+      authorize(permissions);
+      const route=routes[index];
+      if(route==="tree" && selection && permissions.includes("catalog:read"))await list(route,selection);
+      else{
+        const available=sections.filter(s=>permissions.includes(s[2]+":read"));
+        const dest=available.find(s=>s[0]===route)??available[0];
+        if(dest)await list(dest[0]);else notify("Nenhuma permissão de leitura atribuída.");
+      }
+    }catch(err){error(err);}finally{start(true);}
+  }
+  useEffect(()=>{
+    void identify();
+    const check=()=>{if(!document.hidden&&activeGrants.current)void call({op:"who"}).then(r=>{
+      if(JSON.stringify(r.grants)!==JSON.stringify(activeGrants.current))location.reload();
+    }).catch(()=>{clear();notify("Confirme sua sessão novamente.");});};
+    document.addEventListener("visibilitychange",check);
+    return ()=>document.removeEventListener("visibilitychange",check);
+  },[]);
+  async function save(data:FormData){
+    if(!intent||pending)return;
+    const values:Row={...intent.values,reason:String(data.get("reason")||"")};
+    for(const name of intent.fields??[]){
+      const value=String(data.get(name)||"").trim();
+      values[name]=name==="position"?Number(value):value;
+    }
+    busy(true);notify("");
+    try{
+      await call({...values,op:intent.op});
+      ask(undefined);await list(tab,parent,offset,q);
+    }catch(err){ask(undefined);error(err);}finally{busy(false);}
+  }
+  const can=(scope:string)=>grants?.includes(scope+":write");
+  function action(title:string,op:string,values:Row,fields?:string[]){
+    return <button disabled={pending} className="m-cta" onClick={()=>ask({title,op,values,fields})}>{title}</button>;
+  }
+  const heading=tab==="tree"?"Temporadas e episódios":tab==="customer"?"Ficha de atendimento":sections.find(s=>s[0]===tab)?.[1];
+  const more=tab!=="customer";
+  return <main className="cinema inset"><div className="member deskLive">
+    <div className="m-meta"><span className="m-label">HANA · Operação</span>
+      {grants&&<button className="pill" onClick={async()=>{
+        try{await call({op:"signout"});location.replace("/admin");}catch(err){error(err);}
+      }}>Encerrar sessão administrativa</button>}</div>
+    {!ready?<p>Verificando acesso…</p>:!grants?<form className="m-box m-pad m-solo" onSubmit={async e=>{
+      e.preventDefault();const form=e.currentTarget;busy(true);
+      try{await call({op:"signin",proof:new FormData(form).get("proof")});form.reset();await identify();}
+      catch(err){error(err);}finally{busy(false);}
+    }}><h1>Acesso administrativo</h1>
+      <label>Confirmação MFA de uso único<input type="password" name="proof" autoComplete="off" required maxLength={43} minLength={43}/></label>
+      <button className="m-cta m-main" disabled={pending}>Entrar na operação</button></form>:<>
+      <nav className="tabs" aria-label="Áreas da operação">
+        {sections.filter(s=>grants.includes(s[2]+":read")).map(([op,label])=>
+          <button key={op} disabled={pending} aria-pressed={tab===op} onClick={()=>void list(op)}>{label}</button>)}
+      </nav>
+      <div className="m-meta"><h1>{heading}</h1>{tab&&<button className="pill" disabled={pending} onClick={()=>void list(tab,parent,offset,q)}>Atualizar</button>}</div>
+      {parent&&<p>{parent}</p>}
+      {["works","customers"].includes(tab)&&<form key={tab} onSubmit={e=>{
+        e.preventDefault();void list(tab,"",0,String(new FormData(e.currentTarget).get("q")||""));
+      }}><label>Pesquisar por nome ou código<input name="q" maxLength={100} defaultValue={q}/></label>
+        <button className="pill" disabled={pending}>Pesquisar</button></form>}
+      {tab==="works"&&can("catalog")&&action("Nova obra","work",{id:crypto.randomUUID(),revision:0},["title","slug"])}
+      {tab==="tree"&&can("catalog")&&action("Adicionar temporada","season",{id:crypto.randomUUID(),parent,revision:0},["number","title"])}
+      {tab==="customer"&&can("support")&&action("Encerrar todas as sessões de cliente","revoke",{id:parent,all:true})}
+      {tab==="stage"&&can("curation")&&action("Novo destaque","placement",{id:crypto.randomUUID(),state:"active",revision:0},["workId","universeId","position"])}
+      <p role="status">{pending?"Consultando…":rows.length?rows.length+" registros nesta página":notice?"":"Nenhum registro."}</p>
+      <div className="m-grid">{rows.map((row,i)=><article className="m-box m-pad" key={i}>
+        {Object.entries(row).map(([name,v])=><div className="deskField" key={name}><small>{labels[name]||name}</small><span>{display(name,v)}</span></div>)}
+        {tab==="works"&&<>
+          <button className="m-cta" onClick={()=>void list("tree",String(row.id))}>Temporadas e episódios</button>
+          {can("catalog")&&action("Editar identificação","work",{id:row.id,title:row.title,slug:row.slug,revision:Number(row.revision)},["title","slug"])}
+        </>}
+        {tab==="tree"&&can("catalog")&&action("Adicionar episódio","episode",{id:crypto.randomUUID(),parent:row.season_id,revision:0},["number","title"])}
+        {tab==="tree"&&row.episode_id&&can("media")&&action("Enfileirar arquivo","enqueue",{id:row.episode_id},["filename"])}
+        {tab==="customers"&&<button className="m-cta" onClick={()=>void list("customer",String(row.id))}>Abrir atendimento</button>}
+        {tab==="customer"&&row.id&&can("support")&&action("Encerrar esta sessão","revoke",{id:parent,session:row.id})}
+        {tab==="requests"&&row.kind==="support"&&row.status==="open"&&can("support")&&action("Resolver atendimento","close",{id:row.id})}
+        {tab==="queue"&&can("media")&&["queued","failed","paused"].includes(String(row.status))&&
+          action(row.status==="queued"?"Pausar":row.status==="failed"?"Reprocessar":"Retomar",
+            row.status==="queued"?"pause":row.status==="failed"?"retry":"resume",{id:row.id,revision:row.revision})}
+      </article>)}</div>
+      {more&&<div className="m-meta"><button className="pill" disabled={!offset||pending} onClick={()=>void list(tab,parent,offset-25,q)}>Anterior</button>
+        <span>Página {1+offset/25}</span><button className="pill" disabled={rows.length<25||pending} onClick={()=>void list(tab,parent,offset+25,q)}>Próxima</button></div>}
+    </>}
+    {notice&&<p role="alert">{notice}</p>}
+    {intent&&<Dialog label={intent.title} close={()=>ask(undefined)}>
+      <form onSubmit={e=>{e.preventDefault();void save(new FormData(e.currentTarget));}}>
+        <small>Registro {intent.values.id}</small>
+        {intent.fields?.map(name=><label key={name}>{labels[name]}<input name={name} required maxLength={160}
+          type={name==="position"?"number":"text"} min={0} defaultValue={String(intent.values[name]??"")}/></label>)}
+        <label>Motivo da operação<input name="reason" required minLength={3} maxLength={200}/></label>
+        <button className="m-cta m-main" disabled={pending}>Confirmar</button>
+      </form>
+    </Dialog>}
+  </div></main>;
+}

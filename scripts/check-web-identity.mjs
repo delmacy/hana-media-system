@@ -11,6 +11,7 @@ import { chromium } from "@playwright/test";
 import { Pool } from "pg";
 import { ChannelMock } from "@hana/integrations";
 import { migratePostgres } from "@hana/database";
+import { afterVerifiedMfa } from "../apps/api/dist/operator.js";
 import { createApi } from "../apps/api/dist/main.js";
 import { createPreviewLogin } from "../apps/api/dist/web-login.js";
 
@@ -24,6 +25,7 @@ const namespace="ci:"+randomUUID();
 const webLogin=createPreviewLogin(pool,channel,key,namespace);
 const secret=randomBytes(32).toString("base64url");
 process.env.HANA_WEB_API_SECRET=secret;
+process.env.HANA_OPERATIONS_ENABLED="1";
 const media=await fixture();
 const app=await createApi({webLogin,delivery:media.delivery,syntheticPlayback:media.policy});
 const account=randomUUID(),other=randomUUID(),universe=randomUUID();
@@ -67,7 +69,7 @@ try{
   server=spawn(process.execPath,[fileURLToPath(new URL("server.js",cwd))],{cwd,stdio:"inherit",env:{
     PATH:process.env.PATH,NODE_ENV:"production",HOSTNAME:"127.0.0.1",PORT:"3198",
     HANA_CATALOG_URL:media.base,HANA_MEDIA_ORIGIN:media.base,HANA_CATALOG_SCOPE:"doramas",HANA_CATALOG_TERRITORY:"BR",HANA_CATALOG_CHANNEL:"web",
-    HANA_WEB_ORIGIN:origin,HANA_IDENTITY_API_URL:base,HANA_WEB_API_SECRET:secret
+    HANA_OPERATIONS_ENABLED:"1",HANA_WEB_ORIGIN:origin,HANA_IDENTITY_API_URL:base,HANA_WEB_API_SECRET:secret
   }});
   for(let i=0;i<60;i++){try{await fetch(origin);break;}catch{await wait(250);}}
   const context=await browser.newContext();
@@ -156,11 +158,26 @@ try{
   assert.equal((await call(outsider,"session")).status,200);
   const check=await pool.query("SELECT revoked_at FROM identity.sessions WHERE id=$1",[admin.id]);
   assert.equal(check.rows[0].revoked_at,null);
+  await pool.query("INSERT INTO operations.operators(account_id,enabled,grants) VALUES($1,true,ARRAY['support:read','audit:read'])",[other]);
+  const proof=await afterVerifiedMfa(pool,other);
+  await outsider.goto(origin+"/admin");
+  await outsider.getByLabel("Confirmação MFA de uso único").fill(proof);
+  await btn(outsider,"Entrar na operação").click();
+  await outsider.getByRole("heading",{name:"Clientes"}).waitFor();
+  await btn(outsider,"Abrir atendimento").first().waitFor();
+  assert.equal(await btn(outsider,"Financeiro").count(),0);
+  assert.equal((await call(outsider,"operator",{op:"payments"})).status,403);
+  await btn(outsider,"Encerrar sessão administrativa").click();
+  await outsider.getByLabel("Confirmação MFA de uso único").waitFor();
+  assert.equal((await call(outsider,"operator",{op:"who"})).status,401);
+  assert.equal((await call(outsider,"session")).status,200);
+  console.log("Operations: independent sign-in, read grants, finance denial and operator-only logout passed");
   console.log("Identity: owner-scoped sessions, pass, idle expiry, single, others and global logout passed");
 }finally{
   server?.kill();media.close();
   await browser.close();
   await app.close();
+  await pool.query("DELETE FROM operations.audit WHERE actor=$1",[other]);
   for(const table of ["sessions","auth_challenges","external_identities"]){
     await pool.query("DELETE FROM identity."+table+" WHERE account_id IN ($1,$2)",[account,other]);
   }
