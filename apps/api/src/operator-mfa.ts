@@ -27,7 +27,7 @@ function derive(password:string,salt:string){
 
 // Offline provisioning only. The returned credential belongs in the server's secret store.
 export async function provision(account:string,login:string,password:string,seed:string):Promise<Credential>{
-  if(!isHanaId(account)||!validName.test(login)||password.length<15||password.length>128)throw new Error("Invalid provisioning input");
+  if(typeof account!=="string"||typeof login!=="string"||typeof password!=="string"||typeof seed!=="string"||!isHanaId(account)||!validName.test(login)||password.length<15||password.length>128)throw new Error("Invalid provisioning input");
   keyFromSeed(seed);
   const salt=randomBytes(16).toString("base64url");
   return {account,login,salt,seed,verifier:(await derive(password,salt)).toString("base64url")};

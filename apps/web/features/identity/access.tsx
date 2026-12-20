@@ -62,7 +62,7 @@ export function Login({screen,linkTelegram}:{screen:Screen;linkTelegram?:string}
         count(60);step(true);otp("");
       }else{
         await call("verify",{phone:normalized,code,...(linkTelegram?{linkTelegram}:{})});
-        await call("session",{});
+        try{await call("session",{});}catch{warn("Não foi possível manter a sessão. Confira os cookies ou abra o site no navegador e peça um novo código.");return;}
         window.location.replace(screen.destination && screen.destination!=="/"?screen.destination:"/conta");
       }
     }catch(err){

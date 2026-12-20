@@ -57,3 +57,15 @@ QA e infraestrutura. Executar o ciclo completo com identidades e mídia sintéti
 ## Regressões e condições de parada
 
 Preservar os testes da série 187–191, build, lint, tipos, componentes, PostgreSQL, Neo4j, Chromium, Compose e links. Exigir teste negativo por limite de confiança e reproduzir falhas antes da correção. Um teste sintético aprovado não substitui homologação. Bloquear ativação do canal com segredo ausente, provedor de teste em produção, violação de escopo, divergência de pagamento ou falha de restauração. Reverter desativando a integração e preservando trilhas e dados.
+
+## Evidências e estado da entrega
+
+| Pacote | Estado | Evidência ou dependência para avançar |
+| --- | --- | --- |
+| INT-01 | Implementação e ensaio sintético em [PR 192](https://github.com/delmacy/hana-media-system/pull/192) | [Procedimento de configuração e homologação](../04-infrastructure/IDENTIDADE_CANAIS.md). Falta configurar fornecedores, testar nos aplicativos reais e definir cadastro e recuperação antes de abrir o acesso ao público. |
+| INT-02 | Próxima execução | Usar a revisão de candidatos já existente. Validar a cobertura de doramas, a atribuição e as licenças antes da carga inicial. |
+| INT-03 a 05 | Planejados sobre contratos da PR 191 | Fila e publicação manual disponíveis para homologação. Exigem transporte, automação, mídia autorizada e política de simultaneidade para fechar o ciclo. |
+| INT-06 a 07 | Planejados sobre contratos da PR 191 | Pedidos e protocolos persistidos em testes. Exigem conta de sandbox, configuração comercial por canal, tratamento de estornos, cadastro, recuperação e revisão jurídica. |
+| INT-08 | Plano de homologação | Executar em staging separado com equipamentos reais e dados de teste. Medir e anexar evidências antes da decisão de produção. |
+
+Os testes de [contratos de canais](../../apps/api/src/channels.test.ts), [identidade integrada](../../scripts/check-web-identity.mjs) e [migração](../../packages/database/src/migrations.test.ts) complementam as regressões existentes. A simulação exercita o navegador Chromium e o backend com banco descartável. O CI não envia mensagens nem configura contas reais.
