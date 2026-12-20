@@ -3657,7 +3657,7 @@ function mountPlayerLab(){
  observe(form,"submit",e=>{e.preventDefault();const input=form.querySelector("input");if(input.value.trim()){post(input.value.trim());form.reset()}});
  observe(surface,"click",e=>{
   const hit=e.target.closest("button"),cmd=hit?.dataset.p;
-  if(hit===mute)queueMicrotask(syncAudio);
+  if(hit===mute){e.stopPropagation();action("mute");syncAudio();return}
   if(hit?.dataset.action==="player-lock"){gestures.reset();showPane("");surface.classList.toggle("pl-locked",!S.locked)}
   if(hit?.dataset.action==="player-settings")showPane("");
   if(hit?.dataset.action==="fullscreen"&&!document.fullscreenEnabled){
