@@ -9,6 +9,42 @@ try{
  }
  const p=await browser.newPage({viewport:{width:1280,height:900}}),errors=[];p.setDefaultTimeout(6000);
  p.on('pageerror',e=>errors.push(e.message));
+ for(const [width,height] of [[320,568],[390,844],[412,915]]){
+  const v=await browser.newPage({viewport:{width,height},isMobile:true,hasTouch:true,reducedMotion:"reduce"});
+  v.setDefaultTimeout(4000);
+  v.on("pageerror",e=>{console.log(e.stack);errors.push(e.message)});
+  await v.goto(new URL("./admin-catalog.html?mode=client&v=2&lab=pesquisa#PG-001",import.meta.url).href);
+  const tap=selector=>v.locator(selector).tap();
+  await tap('.vhero [data-v="hub:0"]');
+  await tap('.season-trigger');await tap('[data-season="1"]');
+  await v.locator(".season-trigger").filter({hasText:"Temporada 2"}).waitFor();
+  await tap('.season-trigger');await tap('[data-season="0"]');
+  await tap('.wh-lead [data-v="play:0"]');
+  await v.locator('#video-surface[data-profile=cinema]').waitFor();
+  const pos=async()=>Number(await v.locator("#seek").inputValue()),start=await pos();
+  await tap('[data-action="seek:10"]');assert.equal(await pos(),start+10);
+  await tap('[data-action="seek:-10"]');assert.equal(await pos(),start);
+  await tap('[data-action=mute]');assert.equal(await v.locator('[data-action=mute]').getAttribute("aria-pressed"),"true");
+  await tap('[data-action=mute]');
+  await tap('.video-top [data-action=player-lock]');await tap('#unlock button');
+  await tap('.pl-quick [data-p=settings]');await v.locator("#speed").selectOption("1.25");
+  await tap('#player-settings button[data-action=player-settings]');
+  await tap('.video-bottom [data-action=player-settings]');
+  await tap('#player-settings #volume');await tap('#pl-light');await tap('#player-settings button[data-action=player-settings]');
+  await tap('.pl-quick [data-p=episodes]');await tap('.pl-cap [data-p=close]');
+  await tap('.video-bottom [data-p=episodes]');
+  await tap('.playlist .season-trigger');await tap('[data-season="1"]');
+  assert.equal(await pos(),start);
+  await tap('.playlist [data-action="episode:1:1"]');
+  await v.locator('#play-button[aria-label=Pausar]').waitFor();
+  await tap("#play-button");
+  await tap('.video-bottom [data-p=episodes]');await tap('.playlist [data-action="episode:1:1"]');
+  await v.locator('#play-button[aria-label=Pausar]').waitFor();
+  await tap("#play-button");await tap('.video-top [data-action="nav:PG-003"]');
+  await v.locator('.wh-lead').waitFor();
+  console.log("Portrait player passed",width);
+  await v.close();
+ }
  for(const [width,height,touch] of [[320,568,true],[844,390,true],[1366,768,false]]){
   const v=await browser.newPage({viewport:{width,height},hasTouch:touch,isMobile:touch,reducedMotion:"reduce"});
   v.setDefaultTimeout(3800);
@@ -427,7 +463,7 @@ try{
   assert.equal(await mode.inputValue(),"cinema");
   await lead.locator('[data-v="save:0"]').tap();
   const state=await lead.locator('[data-v="save:0"]').getAttribute("aria-pressed");
-  await v.locator(".season-select").selectOption("1");
+  await v.locator(".season-trigger").tap();await v.locator('[data-season="1"]').tap();
   const nav=v.getByRole("group",{name:"Seções da obra"});
   const node=await lead.elementHandle();
   for(const key of ["episodes","guide","cinema"]){
@@ -462,7 +498,7 @@ try{
   await lead.locator("[data-v=extras]").tap();
   assert.equal(await v.locator("#wh-extra details[open]").count(),1);
   await v.locator('[data-action="tab:Episódios"]').tap();
-  await v.locator(".season-select").selectOption("0");
+  await v.locator(".season-trigger").tap();await v.locator('[data-season="0"]').tap();
   await lead.locator('[data-v="play:0"]').tap();
   await v.waitForURL(/#PG-004$/);
   await v.close();
@@ -497,7 +533,7 @@ try{
   }
   await drawer.locator(".wh-context").tap();
   await v.locator("#app[data-dock='0']").waitFor();
-  await v.locator(".season-select").selectOption("1");
+  await v.locator(".season-trigger").tap();await v.locator('[data-season="1"]').tap();
   await v.locator(".hana-menu-toggle:visible,#edge-handle:visible").last().tap();
   if(await v.locator("#app").getAttribute("data-dock")==="1")await drawer.locator('[data-action="dock-forward"]').tap();
   await drawer.locator('[data-side="grade"]').tap();
@@ -722,7 +758,7 @@ try{
    await v.locator('[data-pane="more"]').waitFor();
    await v.locator('[data-p="close"]').tap();
    await v.locator('.video-bottom [data-p="episodes"]').tap();
-   await v.locator(".playlist .season-select").selectOption("1");
+   await v.locator(".playlist .season-trigger").tap();await v.locator('[data-season="1"]').tap();
    await v.locator('[data-p="close"]').tap();
    assert.equal(await pos(),initial);
   }
