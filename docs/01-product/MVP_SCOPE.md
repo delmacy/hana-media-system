@@ -129,7 +129,7 @@ Registrar desde o MVP dados operacionais necessários à assinatura, pagamentos 
 
 ## 7. Canais e estratégia técnica
 
-Site responsivo como referência. Telegram Mini App, WhatsApp via links e autenticação compatível, PWA: canais previstos, homologação e prioridade exatas pendentes. Respeitar políticas de plataformas e validar reprodução, gestos, autenticação e pagamentos. Smart TV / Media Station X mediante homologação, sem bloquear o site por incompatibilidade específica; aplicativos nativos fora do escopo imediato.
+Cliente no site, Telegram Mini App e WhatsApp por link HTTPS no navegador interno quando disponível. O site Next.js é compartilhado até o encerramento do MVP. Administração exclusiva do site em origem separada. PWA e especialização das telas ficam para avaliação posterior. Ver [integrações](../05-planning/MVP_INTEGRACOES_CANAIS.md). Respeitar políticas de plataformas e validar reprodução, gestos, autenticação e pagamentos. Smart TV / Media Station X mediante homologação, sem bloquear o site por incompatibilidade específica; aplicativos nativos fora do escopo imediato.
 
 Referência tecnológica a detalhar nos documentos de engenharia: Next.js, React, TypeScript, Tailwind/shadcn, NestJS modular, PostgreSQL transacional e grafo canônico do catálogo (ADR-DATA-001/ARQ-11; Neo4j candidato), HTML5 Video/HLS, Docker/Traefik e Bunny Stream como candidato. Não assumir integração ou desempenho já testados.
 
