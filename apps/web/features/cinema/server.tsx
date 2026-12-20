@@ -34,7 +34,7 @@ export async function CinemaRoute({parts,query}: {parts:string[];query:Query}) {
   const id = resolve(parts);
   if (!id || id === 33) notFound();
   const demo = process.env.NODE_ENV === "development" && process.env.HANA_LIVE_CATALOG !== "1" && !process.env.HANA_IDENTITY_API_URL;
-  const screen: Screen = {id, demo, auto:demo && one(query.auto)==="1", works:[], slug: id===3 || id===4 ? parts[1] : undefined,
+  const screen: Screen = {id, demo, auto:one(query.auto)==="1", works:[], slug: id===3 || id===4 ? parts[1] : undefined,
     episode:parts[2], query:one(query.q)?.trim().slice(0,120), destination:safeDestination(one(query.voltar))};
   if (demo) screen.works = (await import("./demo")).demoWorks();
   else if ([1,2,3,4,5].includes(id)) await catalog(screen,query);

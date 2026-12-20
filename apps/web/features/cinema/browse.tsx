@@ -1,3 +1,4 @@
+import { ContinueRow } from "../account-library/screens";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, X, Play } from "lucide-react";
@@ -168,6 +169,7 @@ export function Browse() {
       <select aria-label="Visualização" value={mode} onChange={e=>setMode(e.target.value)}>
         {["prateleiras","grade","lista","mosaico","gêneros","cinema"].map(m=><option key={m}>{m}</option>)}</select>
     </div>}
+    {home && !screen.demo && <div className="inset"><ContinueRow/></div>}
     {!results.length ? <div className="inset" role="status">{!screen.demo && !screen.query?"Obras publicadas aparecerão aqui.":"Nenhuma obra encontrada."}
       {screen.demo && <button className="pill" onClick={()=>{search("");choose("");filter("");kind("");only(false);}}>Limpar filtros</button>}</div>
     : mode==="prateleiras" ? <>

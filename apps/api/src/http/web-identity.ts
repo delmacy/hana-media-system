@@ -15,6 +15,8 @@ export type WebLogin = {
   readonly namespace:string;
   readonly service:Pick<IdentityLoginService,"requestChallenge"|"verifyChallenge">;
 };
+import { libraryAction, serveLibrary, type Delivery } from "./library";
+const DELIVERY=Symbol("web-media-delivery");
 const LOGIN=Symbol("web-login");
 type Input = Record<string,unknown>;
 
@@ -66,7 +68,7 @@ function identify(input:Input,namespace:string,req:IncomingMessage):LoginChannel
 class WebIdentityController implements OnModuleDestroy {
   private readonly pool=process.env.DATABASE_URL?new Pool({connectionString:process.env.DATABASE_URL,
     max:5,connectionTimeoutMillis:3000,statement_timeout:5000}):undefined;
-  constructor(@Inject(LOGIN) private readonly login:WebLogin|null){}
+  constructor(@Inject(LOGIN) private readonly login:WebLogin|null,@Inject(DELIVERY) private readonly delivery:Delivery|null){}
   async onModuleDestroy(){await this.pool?.end();}
 
   @Post(":action")
@@ -102,6 +104,7 @@ class WebIdentityController implements OnModuleDestroy {
     const principal=auth && await resolveConsumerSession(this.pool,auth[1],at);
     if(!principal)throw new UnauthorizedException();
     if(!permits(action,consumerGrants))throw new ForbiddenException();
+    if(libraryAction(action))return serveLibrary(this.pool,principal,action,input,this.delivery);
     fields(input,...(action==="revoke"?["sessionId"]:[]));
     if(action==="session")return {kind:"consumer",permissions:consumerGrants};
     if(action==="sessions")return {sessions:await listSessions(this.pool,principal,at)};
@@ -115,8 +118,8 @@ class WebIdentityController implements OnModuleDestroy {
 
 @Module({})
 export class WebIdentityModule {
-  static register(login?:WebLogin):DynamicModule {
+  static register(login?:WebLogin,delivery?:Delivery):DynamicModule {
     if(login && !["test","development"].includes(process.env.NODE_ENV??""))throw new Error("Preview delivery is disabled");
-    return {module:WebIdentityModule,controllers:[WebIdentityController],providers:[{provide:LOGIN,useValue:login??null}]};
+    return {module:WebIdentityModule,controllers:[WebIdentityController],providers:[{provide:DELIVERY,useValue:delivery??null},{provide:LOGIN,useValue:login??null}]};
   }
 }

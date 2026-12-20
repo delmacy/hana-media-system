@@ -54,7 +54,7 @@ export function resolve(parts: string[]): PageId | undefined {
   return ids.find(i => pages[i].path === "/" + parts.join("/"));
 }
 export function safeDestination(value?: string) {
-  if(value && [pages[9],pages[10],pages[11],pages[20],pages[22],pages[6]].some(p=>p.path===value))return value;
+  if(value && [pages[9],pages[10],pages[11],pages[20],pages[22],pages[21],pages[6]].some(p=>p.path===value))return value;
   if (!value || !/^\/(?:obra|assistir)\/[a-z0-9_-]+(?:\/[a-z0-9_-]+)?(?:\?id=[a-z0-9_-]+)?$/i.test(value)) return "/";
   return resolve(value.split("?")[0].slice(1).split("/")) ? value : "/";
 }

@@ -151,6 +151,8 @@ export function Account({screen}:{screen:Screen}){
   return <section className="m-grid">
     <div className="m-box m-pad"><span className="m-label">Conta conectada</span>
       <Link className="m-line" href="/conta">Central do assinante</Link>
+      <Link className="m-line" href="/biblioteca">Meu HANA</Link>
+      <Link className="m-line" href="/conta/configuracoes">Configurações</Link>
       <Link className="m-line" href="/conta/dispositivos">Dispositivos e sessões</Link>
       <Link className="m-line" href="/conta/assinatura">Minha assinatura</Link>
       <Link className="m-line" href="/ajuda">Central de ajuda</Link>

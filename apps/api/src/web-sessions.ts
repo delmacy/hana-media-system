@@ -2,8 +2,10 @@ import { SESSION_POLICY } from "@hana/database";
 import type { Pool } from "pg";
 import type { ConsumerSessionPrincipal } from "./session-consumer";
 
-export const consumerGrants = ["account:read:self", "sessions:list:self", "sessions:revoke:self", "pass:read:self"] as const;
+export const consumerGrants = ["account:read:self", "sessions:list:self", "sessions:revoke:self", "pass:read:self", "library:read:self", "library:write:self"] as const;
 export const actions = {
+  library:"library:read:self", workstate:"library:read:self", preferences:"library:read:self", resume:"library:read:self",
+  favorite:"library:write:self", settings:"library:write:self", forget:"library:write:self", checkpoint:"library:write:self",
   session: "account:read:self", sessions: "sessions:list:self",
   logout: "sessions:revoke:self", revoke: "sessions:revoke:self",
   others: "sessions:revoke:self", all: "sessions:revoke:self",

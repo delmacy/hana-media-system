@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { House, Grid2X2, Search, Library, Menu, X, CircleUserRound } from "lucide-react";
 import { pages, type PageId, type Screen } from "./model";
 import { Context, useViewer, useCinema, type Editor } from "./state";
+import { AccountLibrary } from "../account-library/screens";
 import { Browse, LibraryPage } from "./browse";
 import { Hub } from "./hub";
 import { Player } from "./player";
@@ -48,7 +49,7 @@ function Body() {
       {screen.error && <p className="inset" role="alert">{screen.error}</p>}
       {id===3 || id===4 ? !work ? <section className="inset"><h1>Obra indisponível</h1><Link href="/buscar">Voltar à busca</Link></section>
         : id===3 ? <Hub work={work}/> : ready && <Player work={work}/>
-        : id===6 ? <LibraryPage/> : [1,2,5].includes(id) ? <Browse/> : <Member/>}
+        : id===6 ? screen.demo?<LibraryPage/>:<AccountLibrary/> : [1,2,5].includes(id) ? <Browse/> : <Member/>}
     </main>
     {notice && <button role="status" className="toast" onClick={()=>message("")}>{notice}<X size={15}/></button>}
   </div>;

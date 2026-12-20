@@ -1,3 +1,5 @@
+import { isOperation } from "../account-library/types";
+import { project, validKeys } from "../account-library/project";
 import { randomBytes } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 
@@ -60,7 +62,7 @@ function publicResult(action:string,data:Record<string,unknown>) {
     return result;
   }
   if(action==="session" && data.kind==="consumer" && Array.isArray(data.permissions)){
-    const permissions=data.permissions.filter(s=>["account:read:self","pass:read:self","sessions:list:self","sessions:revoke:self"].includes(s));
+    const permissions=data.permissions.filter(s=>["account:read:self","pass:read:self","library:read:self","library:write:self","sessions:list:self","sessions:revoke:self"].includes(s));
     if(permissions.includes("account:read:self"))return reply({kind:"consumer",permissions});
   }
   if(action==="sessions" && Array.isArray(data.sessions)){
@@ -83,8 +85,8 @@ function publicResult(action:string,data:Record<string,unknown>) {
   return reject(503);
 }
 
-export async function gateway(request:NextRequest,action:string) {
-  if(!allowed.includes(action))return reject(404);
+export async function gateway(request:NextRequest,action:string,library=false) {
+  if(library?!isOperation(action):!allowed.includes(action))return reject(404);
   const web=origin(process.env.HANA_WEB_ORIGIN);
   const api=origin(process.env.HANA_IDENTITY_API_URL);
   const secret=process.env.HANA_WEB_API_SECRET;
@@ -96,7 +98,7 @@ export async function gateway(request:NextRequest,action:string) {
   const body=await input(request);
   if(!body)return reject(400);
   const keys=action==="challenge"?["phone"]:action==="verify"?["phone","code"]:action==="revoke"?["sessionId"]:[];
-  if(Object.keys(body).length!==keys.length || keys.some(k=>typeof body[k]!=="string"))return reject(400);
+  if(isOperation(action)?!validKeys(action,body):Object.keys(body).length!==keys.length || keys.some(k=>typeof body[k]!=="string"))return reject(400);
   const internal:Record<string,string>={"Content-Type":"application/json","X-Hana-Web-Key":secret};
   const previous=request.cookies.get(context)?.value;
   const bucket=previous && token.test(previous)?previous:randomBytes(32).toString("base64url");
@@ -119,9 +121,10 @@ export async function gateway(request:NextRequest,action:string) {
       headers:pass?{Authorization:internal.Authorization}:internal,cache:"no-store",redirect:"error",
       signal:AbortSignal.timeout(6000)});
     if(upstream.status===401 && action!=="verify")return expired();
-    if(!upstream.ok)return reject([400,401,403,404,429].includes(upstream.status)?upstream.status:503);
+    if(!upstream.ok)return reject([400,401,403,404,409,429].includes(upstream.status)?upstream.status:503);
     const data:unknown=await upstream.json();
     if(!record(data))return reject(503);
+    if(isOperation(action))return reply(await project(action,data));
     const result=publicResult(action,data);
     if(action==="challenge" && result.ok)result.cookies.set(context,bucket,{...cookie,sameSite:"strict",maxAge:86400});
     return result;

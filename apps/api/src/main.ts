@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import type { Delivery } from "./http/library";
 import { WebIdentityModule, type WebLogin } from "./http/web-identity";
 import { Controller, DynamicModule, Get, Module, Res } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
@@ -29,14 +30,14 @@ class HealthController {
 
 @Module({ controllers: [HealthController, CatalogController, MyPassController], providers: [CatalogReadService, MyPassService] })
 export class AppModule {
-  static register(playbackConfig?: SyntheticPlaybackRouteConfig, login?: WebLogin): DynamicModule {
-    return { module: AppModule, imports: [WebIdentityModule.register(login), PlaybackModule.register(playbackConfig)] };
+  static register(playbackConfig?: SyntheticPlaybackRouteConfig, login?: WebLogin, delivery?: Delivery): DynamicModule {
+    return { module: AppModule, imports: [WebIdentityModule.register(login,delivery), PlaybackModule.register(playbackConfig)] };
   }
 }
 
-export async function createApi(options: { readonly webLogin?: WebLogin; readonly syntheticPlayback?: SyntheticPlaybackRouteConfig } = {}) {
+export async function createApi(options: { readonly webLogin?: WebLogin; readonly delivery?: Delivery; readonly syntheticPlayback?: SyntheticPlaybackRouteConfig } = {}) {
   // Keep raw reads intact. Identity accepts only a bounded JSON envelope at its own boundary.
-  const app = await NestFactory.create(AppModule.register(options.syntheticPlayback,options.webLogin), { logger: false, bodyParser: false });
+  const app = await NestFactory.create(AppModule.register(options.syntheticPlayback,options.webLogin,options.delivery), { logger: false, bodyParser: false });
   app.useGlobalFilters(new ApiErrorFilter());
   return app;
 }
