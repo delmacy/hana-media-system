@@ -16,7 +16,7 @@ export function libraryAction(action:string):action is LibraryAction{return Obje
 // Implemented by the media delivery adapter. A reservation alone is never a signed URL.
 export type Delivery=(actor:LibraryActor,episodeId:string,expiresAt:Date)=>Promise<string|null>;
 export async function serveLibrary(pool:Pool,actor:LibraryActor,action:LibraryAction,
-  input:Record<string,unknown>,delivery:Delivery|null){
+  input:Record<string,unknown>,delivery:Delivery|null,authorize?:(episodeId:string)=>Promise<void>){
   const expected=inputs[action];
   if(expected.length!==Object.keys(input).length || expected.some(k=>!Object.hasOwn(input,k)))throw new BadRequestException();
   for(const key of ["workId","episodeId","eventId"]){
@@ -40,7 +40,16 @@ export async function serveLibrary(pool:Pool,actor:LibraryActor,action:LibraryAc
         eventId:input.eventId as string,sequence:input.sequence as number,completed:input.completed as boolean,
         positionMs:input.positionMs as number});
       case "resume":{
-        const resume=await resumeEpisode(pool,actor,workId,episodeId);
+        let resume;
+        try{resume=await resumeEpisode(pool,actor,workId,episodeId);}
+        catch(error){
+          if(!(error instanceof LibraryFailure) || error.status!==403 || !delivery || !authorize)throw error;
+          const match=await pool.query(`SELECT 1 FROM catalog_episode_ref e JOIN catalog_season_ref s ON s.season_id=e.season_id
+            WHERE e.episode_id=$1 AND s.work_id=$2 AND e.tombstoned_at IS NULL AND s.tombstoned_at IS NULL`,[episodeId,workId]);
+          if(!match.rowCount)throw error;
+          await authorize(episodeId);
+          resume=await resumeEpisode(pool,actor,workId,episodeId);
+        }
         const source=await delivery?.(actor,episodeId,resume.expiresAt);
         if(!source)throw new ServiceUnavailableException();
         return {...resume,source};

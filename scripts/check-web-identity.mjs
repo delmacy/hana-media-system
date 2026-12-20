@@ -25,7 +25,7 @@ const webLogin=createPreviewLogin(pool,channel,key,namespace);
 const secret=randomBytes(32).toString("base64url");
 process.env.HANA_WEB_API_SECRET=secret;
 const media=await fixture();
-const app=await createApi({webLogin,delivery:media.delivery});
+const app=await createApi({webLogin,delivery:media.delivery,syntheticPlayback:media.policy});
 const account=randomUUID(),other=randomUUID(),universe=randomUUID();
 let browserCookie;
 const phone="+15550100001";

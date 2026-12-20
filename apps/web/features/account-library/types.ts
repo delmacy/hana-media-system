@@ -1,7 +1,7 @@
 export type Preferences={revision:number;captions:boolean;autoplay:boolean;speed:number};
 export type Marker={episodeId:string;positionMs:number;durationMs:number;completed:boolean;updatedAt:string};
 export type WorkState={saved:boolean;revision:number;progress:Marker[]};
-export type Row={workId:string;revision:number;saved:boolean;progress:Marker|null;title:string|null;slug:string|null};
+export type Row={workId:string;revision:number;saved:boolean;progress:Marker|null;title:string|null;slug:string|null;episodeLabel:string|null};
 export type Mode="saved"|"history"|"continue"|"finished";
 export type LibraryPage={items:Row[];next:string|null};
 export type Resume={revision:number;positionMs:number;durationMs:number;expiresAt:string;source:string};

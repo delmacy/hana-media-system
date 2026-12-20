@@ -8,7 +8,7 @@ import { ApiErrorFilter } from "./api-error.filter";
 import { loadRuntimeConfig } from "@hana/config";
 import { CatalogController, CatalogReadService } from "./catalog";
 import { MyPassController, MyPassService } from "./http/my-pass";
-import { PlaybackModule, type SyntheticPlaybackRouteConfig } from "./http/playback";
+import type { SyntheticPlaybackRouteConfig } from "./http/playback";
 
 type StatusResponse = { status(code: number): StatusResponse };
 
@@ -31,7 +31,7 @@ class HealthController {
 @Module({ controllers: [HealthController, CatalogController, MyPassController], providers: [CatalogReadService, MyPassService] })
 export class AppModule {
   static register(playbackConfig?: SyntheticPlaybackRouteConfig, login?: WebLogin, delivery?: Delivery): DynamicModule {
-    return { module: AppModule, imports: [WebIdentityModule.register(login,delivery), PlaybackModule.register(playbackConfig)] };
+    return { module: AppModule, imports: [WebIdentityModule.register(login,delivery,playbackConfig)] };
   }
 }
 

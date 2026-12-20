@@ -39,6 +39,7 @@ export function createWriter(playback:Playback,fail:(error:unknown)=>void) {
   return {
     push(point:Point){
       if(blocked)return Promise.resolve(false);
+      if(!running && sent.positionMs===point.positionMs && sent.completed===point.completed)return Promise.resolve(true);
       queued=point;
       if(!running)running=drain().finally(()=>{running=undefined;});
       return running;

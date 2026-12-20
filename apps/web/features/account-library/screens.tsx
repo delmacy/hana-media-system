@@ -21,6 +21,7 @@ export function PreferencesPanel(){
   async function save(patch:Partial<Preferences>){
     if(!data||pending)return;
     busy(true);
+    replace({...data,...patch});
     try{replace(await call<Preferences>("settings",{...data,...patch}));}
     catch(err){fail(err as Error);}
     finally{busy(false);}
@@ -81,9 +82,10 @@ function LibraryCard({row,mode,refresh}:{row:Row;mode:Mode;refresh:()=>void}){
     <small className="m-label">{mark?mark.completed?"Episódio concluído":"Em andamento":"Minha lista"}</small>
     <h2>{row.title?<Link href={pathFor(3,work)}>{row.title}</Link>:work.title}</h2>
     {mark && <>
+      <span>{row.episodeLabel||"Episódio indisponível"}</span>
       <progress max={mark.durationMs} value={mark.positionMs}/>
       <small>{formatPlaybackTime(mark.positionMs/1000)} de {formatPlaybackTime(mark.durationMs/1000)} · {new Date(mark.updatedAt).toLocaleDateString("pt-BR")}</small>
-      {row.slug && <Link className="m-cta m-main" href={pathFor(4,work,mark.episodeId)}>{mark.completed?"Reassistir":"Continuar assistindo"}</Link>}
+      {row.slug && row.episodeLabel && <Link className="m-cta m-main" href={pathFor(4,work,mark.episodeId)}>{mark.completed?"Reassistir":"Continuar assistindo"}</Link>}
     </>}
     {row.slug && !mark && <Link className="m-cta m-main" href={pathFor(3,work)}>Ver ficha</Link>}
     <button className="m-cta" disabled={pending} onClick={()=>mode==="saved"?void remove():ask(true)}>

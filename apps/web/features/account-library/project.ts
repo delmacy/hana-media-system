@@ -22,14 +22,17 @@ function marker(value:unknown):Marker{
   requireField(durationMs>0 && positionMs<=durationMs);
   return {episodeId:id(value.episodeId),positionMs,durationMs,completed:bool(value.completed),updatedAt:date(value.updatedAt)};
 }
-async function metadata(workId:string){
+async function metadata(workId:string,progress:Marker|null){
   const { HANA_CATALOG_URL:baseUrl,HANA_CATALOG_SCOPE:scope,HANA_CATALOG_TERRITORY:territory,HANA_CATALOG_CHANNEL:channel }=process.env;
-  const unavailable={title:null,slug:null};
+  const unavailable={title:null,slug:null,episodeLabel:null};
   if(!baseUrl||!scope||!territory||!channel)return unavailable;
   try{
     const work=await getCatalogWork({id:workId,baseUrl,context:{scope,territory,channel},signal:AbortSignal.timeout(3500)});
+    const season=work.seasons.find(s=>s.episodes.some(ep=>ep.id===progress?.episodeId));
+    const episode=season?.episodes.find(ep=>ep.id===progress?.episodeId);
+    const episodeLabel=episode && season?"T"+season.number+" · E"+episode.number+(episode.title?" · "+episode.title:""):null;
     return work.id===workId && /^[\p{L}\p{N}_.-]+$/u.test(work.slug) && ![".",".."].includes(work.slug)?
-      {title:work.title,slug:work.slug}:unavailable;
+      {title:work.title,slug:work.slug,episodeLabel}:unavailable;
   }catch{return unavailable;}
 }
 export function validKeys(op:Operation,body:Record<string,unknown>){
@@ -43,8 +46,8 @@ export async function project(op:Operation,data:Record<string,unknown>){
       return {next,items:await Promise.all(items.map(async raw=>{
         obj(raw);
         const workId=id(raw.workId);
-        return {workId,revision:n(raw.revision),saved:bool(raw.saved),progress:raw.progress===null?null:marker(raw.progress),
-          ...await metadata(workId)};
+        const progress=raw.progress===null?null:marker(raw.progress);
+        return {workId,revision:n(raw.revision),saved:bool(raw.saved),progress,...await metadata(workId,progress)};
       }))};
     }
     case "workstate":
