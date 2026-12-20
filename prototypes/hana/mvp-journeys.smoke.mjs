@@ -30,6 +30,8 @@ try{
   for(const id of ["104","105"]){
    await p.goto(url("admin",id));
    await p.locator(".admin-open-panel").waitFor();
+   await p.reload();
+   await p.locator(".admin-open-panel").waitFor();
    assert.equal(await p.evaluate(()=>S.route),"PG-003");
   }
   await open(p,"client","006");

@@ -1275,7 +1275,11 @@ render=()=>{
 };
 new MutationObserver(decorateCards).observe(root,{childList:true,subtree:true});
 const params=new URLSearchParams(location.search);
-const requested=({"PG-012":"PG-005","PG-018":"PG-006",})[location.hash.slice(1)]||location.hash.slice(1);
+function resolveRoute(hash){
+ const routesByAlias={"PG-012":"PG-005","PG-018":"PG-006",};
+ return Object.hasOwn(routesByAlias,hash)?routesByAlias[hash]:hash;
+}
+const requested=resolveRoute(location.hash.slice(1));
 // Same V2 screens with or without the supplemental demonstration library.
 const discoveryPreview=params.get("v")!=="1"&&params.get("lab")!=="classico";
 const sampleLibrary=discoveryPreview&&["catalogo","pesquisa"].includes(params.get("lab"));
@@ -1457,7 +1461,7 @@ action=cmd=>{
 let restoringPage=false;
 {
  const restore=()=>{
-  const target=location.hash.slice(1)||"PG-001";
+  const target=resolveRoute(location.hash.slice(1))||"PG-001";
   if(target===S.route)return;
   const id=spectatorRoutes.some(r=>r[0]===target)?target:"PG-033";
   restoringPage=true;
@@ -1477,7 +1481,7 @@ let restoringPage=false;
 }
 navigate=id=>{
  if(S.route==="PG-004"&&id!==S.route)library.remember();
-
+ id=resolveRoute(id);
  if(!spectatorRoutes.some(r=>r[0]===id))return;
  if(["PG-003","PG-004"].includes(id)&&!listed(S.work))id="PG-002";
  if(id==="PG-004"&&S.requireAccess())return;
