@@ -2,14 +2,15 @@ import { BadRequestException, ConflictException, NotFoundException, ServiceUnava
 import type { Pool, PoolClient } from "pg";
 import { isHanaId } from "@hana/contracts";
 import { authorEpisodeRights, createPublicationPlan, publishPlan, suspendPublicationItem, publishProgressiveEpisode, revokeEpisodeRights, reviewMetadataCandidate, authorWorkUniverse, saveEditorialShelf, replaceEditorialShelfItems, authorCatalogSnapshot, saveStagePlacement, projectPendingCatalogEvents } from "@hana/database";
+import { approveTransfer } from "./media-queue";
 import neo4j from "neo4j-driver";
 
 const scopes:Record<string,string>={
   grantRights:"rights:write",withdrawRights:"rights:write",plan:"curation:write",release:"release:write",suspend:"release:write",
   shelfState:"curation:write",stageState:"curation:write",
   universes:"catalog:read",candidates:"catalog:read",review:"catalog:write",associate:"catalog:write",
-  works:"catalog:read",tree:"catalog:read",work:"catalog:write",season:"catalog:write",episode:"catalog:write",
-  gaps:"media:read",orphans:"media:read",queue:"media:read",resources:"media:read",enqueue:"media:write",pause:"media:write",resume:"media:write",retry:"media:write",
+  resolve:"catalog:read",works:"catalog:read",tree:"catalog:read",work:"catalog:write",season:"catalog:write",episode:"catalog:write",
+  approveMedia:"quality:write",gaps:"media:read",orphans:"media:read",queue:"media:read",resources:"media:read",enqueue:"media:write",pause:"media:write",resume:"media:write",retry:"media:write",
   shelves:"curation:read",shelf:"curation:write",compose:"curation:write",rights:"curation:read",schedule:"curation:read",
   stage:"curation:read",placement:"curation:write",
   customers:"support:read",customer:"support:read",requests:"support:read",close:"support:write",revoke:"support:write",
@@ -60,7 +61,7 @@ const reports:Record<string,string>={
     FROM editorial_shelf sh ORDER BY sh.universe_id,sh.position,sh.id`,
   resources:`SELECT provider,media_kind,status,count(*) AS total,sum(size_bytes) AS bytes FROM media_asset
     GROUP BY provider,media_kind,status ORDER BY provider,media_kind,status`,
-  queue:`SELECT q.id,q.episode_id,q.filename,q.status,q.attempt,q.revision,q.created_at FROM operations.ingest q ORDER BY created_at DESC,id`,
+  queue:`SELECT q.id,q.episode_id,q.filename,q.status,q.attempt,q.revision,q.created_at,i.media_kind,i.error_code,i.asset_id,a.version,a.provider,a.size_bytes AS bytes FROM operations.ingest q LEFT JOIN ingestion_item i ON q.id=i.id LEFT JOIN media_asset a ON a.id=i.asset_id ORDER BY q.created_at DESC,q.id`,
   stage:`SELECT id,universe_id,work_id,position,state,revision,starts_at,ends_at FROM editorial_stage_placement ORDER BY universe_id,position,id`,
   requests:`SELECT id,account_id,kind,description,status,created_at FROM operations.request ORDER BY (status='open') DESC,created_at DESC,id`,
   offers:`SELECT id,revision,amount_minor,currency,billing_period,state,effective_from,effective_to FROM commercial.offer_version ORDER BY effective_from DESC,id`,
@@ -146,15 +147,21 @@ export async function handleDesk(pool:Pool,c:PoolClient,op:string,input:Input,ac
     if(!r.rowCount)throw new ConflictException();
     return {affected:1};
   }
+  if(op==="approveMedia")return approveTransfer(c,uuid(target),integer(input.revision),uuid(input.license),actor);
   if(op==="enqueue"){
     const name=str(input.filename);
-    if(!/^[^/\\\x00-\x1f]+\.(mp4|mkv|webm|vtt|srt)$/i.test(name))throw new BadRequestException();
+    if(!/^[^/\\\x00-\x1f]+\.(mp4|mkv|webm|vtt|srt|webp|jpg|png)$/i.test(name))throw new BadRequestException();
     const r=await c.query(`INSERT INTO operations.ingest(episode_id,filename,submitted_by)
       SELECT e.episode_id,$2,$3 FROM catalog_episode_ref e JOIN catalog_season_ref s USING(season_id)
       JOIN catalog_work_ref w USING(work_id) WHERE e.episode_id=$1 AND e.tombstoned_at IS NULL
       AND s.tombstoned_at IS NULL AND w.tombstoned_at IS NULL
       ON CONFLICT(episode_id,filename) DO NOTHING RETURNING id`,[target,name,actor]);
     if(!r.rowCount)throw new ConflictException();
+    const id=r.rows[0].id;
+    const kind=/\.(vtt|srt)$/i.test(name)?"subtitle":/\.(webp|jpg|png)$/i.test(name)?"image":"episode-video";
+    await c.query("INSERT INTO ingestion_batch(id,created_by,source_kind,manifest_version,status,operation_key) VALUES($1,$2,'operator',1,'active',$3)",[id,actor,id]);
+    await c.query(`INSERT INTO ingestion_item(id,batch_id,client_item_id,original_filename,expected_episode,media_kind,state,attempts,operation_key)
+      VALUES ($1,$1,$2,$3,$4,$5,'queued',1,$2)`,[id,id,name,target,kind]);
     return {affected:1};
   }
   if(["pause","resume","retry"].includes(op)){
@@ -162,6 +169,8 @@ export async function handleDesk(pool:Pool,c:PoolClient,op:string,input:Input,ac
       WHERE id=$1 AND revision=$2 AND status=$5`,[target,integer(input.revision),op==="pause"?"paused":"queued",
       op==="retry"?1:0,op==="pause"?"queued":op==="resume"?"paused":"failed"]);
     if(!r.rowCount)throw new ConflictException();
+    await c.query(`UPDATE ingestion_item SET state=q.status,attempts=q.attempt,error_code=NULL,updated_at=now()
+      FROM operations.ingest q WHERE q.id=$1 AND ingestion_item.id=q.id`,[target]);
     return {affected:1};
   }
   const by={actorId:actor,reason};
@@ -264,6 +273,13 @@ export async function handleDesk(pool:Pool,c:PoolClient,op:string,input:Input,ac
   const graph=neo4j.driver(GRAPH_URI,neo4j.auth.basic(GRAPH_USER,GRAPH_PASSWORD),{maxConnectionPoolSize:2});
   const session=graph.session();
   try{
+    if(op==="resolve"){
+      const lookup=str(input.q);
+      const result=await session.run(`MATCH (w:Work) WHERE w.tombstonedAt IS NULL AND (w.id=$lookup OR w.slug=$lookup)
+        RETURN w.id AS id LIMIT 2`,{lookup});
+      if(result.records.length!==1)throw new NotFoundException();
+      return {rows:[result.records[0].toObject()]};
+    }
     if(op==="works"||op==="tree"){
       const result=op==="works"?await session.run(`MATCH (w:Work) WHERE w.tombstonedAt IS NULL
         AND ($q='' OR toLower(w.canonicalTitle) CONTAINS toLower($q) OR w.id=$q OR w.slug=$q)

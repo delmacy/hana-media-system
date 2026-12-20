@@ -13,7 +13,7 @@ const sections=[
 ];
 const routes=["","universes","works","tree","tree","queue","stage","offers","subscriptions","payments","customers","audit"];
 const labels:Record<string,string>={
-  protocol:"Protocolo",name:"Nome",visibility:"Visibilidade",checked_at:"Consultado em",episodeId:"Código do episódio",plan_id:"Plano de publicação",count:"Número de episódios a confirmar",
+  asset_id:"Ativo",version:"Versão do ativo",error_code:"Motivo da falha",license:"Código da licença",protocol:"Protocolo",name:"Nome",visibility:"Visibilidade",checked_at:"Consultado em",episodeId:"Código do episódio",plan_id:"Plano de publicação",count:"Número de episódios a confirmar",
   validFrom:"Início da licença",validTo:"Fim da licença",scheduledAt:"Data programada",
   licenseRef:"Referência da licença",evidenceRef:"Referência da documentação",
   works:"Obras em ordem, separadas por vírgula",code:"Identificador",shelf_kind:"Tipo de prateleira",provider_namespace:"Fonte",external_id:"Referência externa",
@@ -189,6 +189,7 @@ export function OperationsConsole({index,selection}:{index:number;selection?:str
         {tab==="customers"&&<button className="m-cta" onClick={()=>void list("customer",String(row.id))}>Abrir atendimento</button>}
         {tab==="customer"&&row.id&&can("support")&&action("Encerrar esta sessão","revoke",{id:parent,session:row.id})}
         {tab==="requests"&&row.kind==="support"&&row.status==="open"&&can("support")&&action("Resolver atendimento","close",{id:row.id})}
+        {tab==="queue"&&can("quality")&&row.status==="review"&&action("Aprovar revisão técnica","approveMedia",{id:row.id,revision:row.revision},["license"])}
         {tab==="queue"&&can("media")&&["queued","failed","paused"].includes(String(row.status))&&
           action(row.status==="queued"?"Pausar":row.status==="failed"?"Reprocessar":"Retomar",
             row.status==="queued"?"pause":row.status==="failed"?"retry":"resume",{id:row.id,revision:row.revision})}
@@ -203,6 +204,8 @@ export function OperationsConsole({index,selection}:{index:number;selection?:str
         {intent.values.workId&&<p>Obra {intent.values.workId}</p>}
         {intent.values.episodeId&&<p>Episódio {intent.values.episodeId}</p>}
         {intent.fields?.some(name=>["validFrom","scheduledAt"].includes(name))&&<p>Horário local de {Intl.DateTimeFormat().resolvedOptions().timeZone}</p>}
+        {intent.op==="enqueue"&&<p>Registra a tarefa no episódio. A transferência depende do serviço de mídia.</p>}
+        {intent.op==="approveMedia"&&<p>Confirme a revisão do conteúdo e a licença. A versão ativa será substituída.</p>}
         {intent.op==="plan"&&<p>Confira o plano no Calendário. A liberação exige confirmação após validação de mídia e direitos.</p>}
         {intent.fields?.map(name=><label key={name}>{labels[name]}<input name={name} required maxLength={name==="works"?650:160}
           type={["position","count"].includes(name)?"number":["validFrom","validTo","scheduledAt"].includes(name)?"datetime-local":"text"} min={name==="count"?1:name==="position"?0:undefined} defaultValue={String(intent.values[name]??"")}/></label>)}

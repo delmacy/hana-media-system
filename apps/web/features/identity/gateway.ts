@@ -26,6 +26,33 @@ function origin(value:string|undefined) {
     return url;
   }catch{return null;}
 }
+// The presence of a cookie is insufficient to render the administrative surface.
+export async function checkOperator(bearer:string|undefined,path:string[]){
+  const api=origin(process.env.HANA_IDENTITY_API_URL);
+  const secret=process.env.HANA_WEB_API_SECRET;
+  if(!api||!secret||!bearer||!token.test(bearer)||process.env.HANA_OPERATIONS_ENABLED!=="1")return null;
+  const scope:Record<string,string>={universos:"catalog",obras:"catalog",ingestao:"media",curadoria:"curation",
+    comercial:"finance",assinaturas:"finance",financeiro:"finance",usuarios:"support",operacao:"audit"};
+  try{
+    const read=async (input:object)=>{
+      const response=await fetch(new URL("/api/v1/web-identity/operator",api),{method:"POST",
+        headers:{"Content-Type":"application/json","X-Hana-Web-Key":secret,Authorization:"Bearer "+bearer},
+        body:JSON.stringify(input),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(5000)});
+      if(!response.ok)return null;
+      const data:unknown=await response.json();
+      return record(data)?data:null;
+    };
+    const auth=await read({op:"who"});
+    if(!auth||!Array.isArray(auth.grants)||(path[0]&&!auth.grants.includes(scope[path[0]]+":read")))return null;
+    if(path[0]==="obras"&&path[1]){
+      const result=await read({op:"resolve",q:path[1]});
+      const rows=result?.rows;
+      if(!Array.isArray(rows)||rows.length!==1||typeof rows[0]?.id!=="string"||!uuid.test(rows[0].id))return null;
+      return {selection:rows[0].id as string};
+    }
+    return {selection:undefined};
+  }catch{return null;}
+}
 function record(value:unknown):value is Record<string,unknown>{
   return !!value && typeof value==="object" && !Array.isArray(value);
 }

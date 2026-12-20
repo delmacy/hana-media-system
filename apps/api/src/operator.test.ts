@@ -5,6 +5,7 @@ import { Pool } from "pg";
 import neo4j from "neo4j-driver";
 import { migrateGraph,readEditorialCuration,migratePostgres } from "@hana/database";
 import { afterVerifiedMfa,operate } from "./operator";
+import {reportTransfer} from "./media-queue";
 import {scopeFor} from "./operator-desk";
 
 test("operator matrix only allows explicit grants",()=>{
@@ -49,6 +50,8 @@ test("one use MFA, isolated roles, recent proof, revocation and transaction audi
     if(graph){
       const data={...common,id:work,title:"Obra de teste",slug:"teste-"+work};
       await run("work",data);
+      assert.deepEqual(await run("resolve",{q:data.slug}),{rows:[{id:work}]});
+      await assert.rejects(run("resolve",{q:"missing-"+work}),{status:404});
       await assert.rejects(run("work",data),{status:409});
       await assert.rejects(run("work",{...data,id:randomUUID()}),{status:409});
       await run("season",{...common,id:season,parent:work,title:"Temporada",number:"1"});
@@ -77,7 +80,7 @@ test("one use MFA, isolated roles, recent proof, revocation and transaction audi
     await run("pause",change);
     await assert.rejects(run("resume",change),{status:409});
     await run("resume",{...change,revision:2});
-    await pool.query("UPDATE operations.ingest SET status='failed',revision=4 WHERE id=$1",[job.id]);
+    await reportTransfer(pool,{job:job.id,revision:3,outcome:"failed",code:"interrupted"});
     const overview=await run("tasks") as {rows:{op:string;total:string}[]};
     const failures=await run("queue",{q:"pending"}) as {rows:{id:string}[]};
     assert.ok(failures.rows.some(row=>row.id===job.id));
@@ -94,8 +97,18 @@ test("one use MFA, isolated roles, recent proof, revocation and transaction audi
       validFrom:new Date(Date.now()-60000).toISOString(),validTo:new Date(Date.now()+60000).toISOString()});
     await assert.rejects(run("release",publication),{status:409});
     assert.equal((await pool.query("SELECT state FROM publication_item WHERE plan_id=$1",[plan])).rows[0].state,"draft");
-    await pool.query("INSERT INTO media_asset(id,episode_id,media_kind,provider,status,is_active) VALUES ($1,$2,'episode-video','synthetic','ready',true)",[asset,episode]);
-    await pool.query("INSERT INTO media_validation(id,asset_id,technical_status,rights_review_ref) VALUES($1,$2,'validated',$3)",[randomUUID(),asset,license]);
+    const receipt={job:job.id,revision:5,outcome:"verified" as const,assetId:asset,provider:"synthetic",namespace:"fixture",
+      externalId:asset,bytes:1024,checksum:"1".repeat(64),durationMs:30000};
+    await assert.rejects(reportTransfer(pool,{...receipt,checksum:"wrong"}));
+    await reportTransfer(pool,receipt);
+    await assert.rejects(reportTransfer(pool,receipt),{status:409});
+    await assert.rejects(run("release",publication),{status:409});
+    const approval={...change,license,revision:6};
+    await assert.rejects(run("approveMedia",approval),{status:403});
+    await pool.query("UPDATE operations.operators SET grants=array_append(grants,'quality:write') WHERE account_id=$1",[actor]);
+    await assert.rejects(run("approveMedia",{...approval,license:randomUUID()}),{status:409});
+    await run("approveMedia",approval);
+    await assert.rejects(run("approveMedia",approval),{status:409});
     assert.deepEqual(await run("release",publication),{affected:1});
     if(graph){
       assert.equal((await home()).stage[0].id,work);
@@ -122,6 +135,9 @@ test("one use MFA, isolated roles, recent proof, revocation and transaction audi
     assert.equal((await pool.query("SELECT id FROM operations.audit WHERE actor=$1 AND target=$2 AND action='revoke'",[actor,client])).rowCount,1);
     await pool.query("UPDATE operations.sessions SET verified_at=now()-interval '6 minutes' WHERE session_id IN (SELECT id FROM identity.sessions WHERE account_id=$1)",[actor]);
     await assert.rejects(run("revoke",data),{status:403});
+    await pool.query("UPDATE operations.operators SET enabled=false WHERE account_id=$1",[actor]);
+    await assert.rejects(run("who"),{status:401});
+    await pool.query("UPDATE operations.operators SET enabled=true WHERE account_id=$1",[actor]);
     await run("signout");
     await assert.rejects(run("who"));
   }finally{
@@ -147,6 +163,8 @@ test("one use MFA, isolated roles, recent proof, revocation and transaction audi
     await pool.query("DELETE FROM publication_event WHERE plan_id=$1",[plan]);
     await pool.query("DELETE FROM publication_item WHERE plan_id=$1",[plan]);
     await pool.query("DELETE FROM publication_plan WHERE id=$1",[plan]);
+    await pool.query("DELETE FROM ingestion_item WHERE expected_episode=$1",[episode]);
+    await pool.query("DELETE FROM ingestion_batch WHERE created_by=$1",[actor]);
     await pool.query("DELETE FROM media_validation WHERE asset_id=$1",[asset]);
     await pool.query("DELETE FROM media_asset WHERE id=$1",[asset]);
     await pool.query("DELETE FROM content_rights_scope WHERE content_rights_id=$1",[license]);

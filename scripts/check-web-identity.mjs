@@ -216,12 +216,16 @@ try{
   const check=await pool.query("SELECT revoked_at FROM identity.sessions WHERE id=$1",[admin.id]);
   assert.equal(check.rows[0].revoked_at,null);
   await pool.query("INSERT INTO operations.operators(account_id,enabled,grants) VALUES($1,true,ARRAY['support:read','audit:read'])",[other]);
+  const invalidOperator=await fetch(origin+"/admin",{headers:{Cookie:"__Host-hana-operator="+foreign.token}});
+  assert.equal(invalidOperator.status,404);
   const proof=await afterVerifiedMfa(pool,other);
   await outsider.goto(origin+"/operador");
   await outsider.getByLabel("Confirmação MFA de uso único").fill(proof);
   await btn(outsider,"Entrar na operação").click();
   await outsider.getByRole("heading",{name:"Clientes"}).waitFor();
   await btn(outsider,"Abrir atendimento").first().waitFor();
+  assert.equal((await outsider.request.get(origin+"/admin/financeiro")).status(),404);
+  assert.equal((await outsider.request.get(origin+"/admin/usuarios")).status(),200);
   assert.equal(await btn(outsider,"Financeiro").count(),0);
   await outsider.getByLabel("Filtrar clientes").selectOption("pending");
   await btn(outsider,"Pesquisar").click();
