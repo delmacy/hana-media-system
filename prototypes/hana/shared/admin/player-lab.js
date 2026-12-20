@@ -2,9 +2,9 @@
 /* @include shared/admin/player-levels.js */
 /* @include shared/admin/player-gestures.js */
 // PG-004 comparison: keep the media element and playback engine in place.
-const playerLab=params.get("lab")==="player";
+const playerLab=true,comparePlayer=params.get("lab")==="player";
 const profiles=[["cinema","A · Cinema"],["smart","B · Inteligente"],["social","C · Social"],["hybrid","D · Híbrido"]];
-let profileKeyV2=profiles.some(([k])=>k===params.get("modelo"))?params.get("modelo"):"cinema";
+let profileKeyV2=comparePlayer&&profiles.some(([k])=>k===params.get("modelo"))?params.get("modelo"):"cinema";
 const localNotes=new Map();
 let episodeBookmark=null;
 function restoreEpisode(){
@@ -38,7 +38,7 @@ function mountPlayerLab(){
  top.querySelector(".title").remove();top.querySelector(".spacer")?.remove();
  top.querySelector("[data-action=player-lock]").insertAdjacentHTML("beforebegin",modeSelect("Modelo do player",profiles,profileKeyV2,'id="pl-mode"'));
  const mode=find("#pl-mode");
- mode.value=profileKeyV2;
+ mode.value=profileKeyV2;mode.hidden=!comparePlayer;
  const intro=find("#intro-skip");
  overlay.append(intro);
  const listButton=bottom.querySelector('[data-action="playlist-toggle"]');
@@ -60,6 +60,13 @@ function mountPlayerLab(){
   aborter.signal.addEventListener("abort",()=>clearInterval(interval));
  }
  const form=find(".pl-tray form");
+ const mute=find('[data-action="mute"]');
+ function syncAudio(){
+  mute.setAttribute("aria-pressed",String(S.muted));
+  mute.setAttribute("aria-label",S.muted?"Ativar som":"Silenciar");
+ }
+ syncAudio();
+ observe(find("#volume"),"input",()=>queueMicrotask(syncAudio));
  let hideTimer,flashTimer,activePane="",light=1;
  const levels=playerLevels({find,bottom,tool,tray,listButton,observe,getPane:()=>activePane,showPane});
  const gestures=playerGestures({surface,video,observe,find,blocked,notice,brightness,showPane,getLight:()=>light,
@@ -81,6 +88,15 @@ function mountPlayerLab(){
   if(name&&S.settings){S.settings=false;syncPlayer()}
   levels.setExpanded(name==="levels");
   for(const p of tray.querySelectorAll("[data-pane]"))p.hidden=p.dataset.pane!==name;
+  if(name){S.controls=true;syncPlayer()}
+  if(name==="episodes"){
+   const current=playlist.querySelector('[data-action="episode:'+S.episode+':'+S.season+'"]');
+   if(current){
+    current.innerHTML=ico(S.playing?"pause":"play");
+    current.setAttribute("aria-label",S.playing?"Pausar episódio":"Continuar episódio");
+   }
+  }
+  for(const b of surface.querySelectorAll("[data-p=episodes],[data-p=notes],[data-p=more]"))b.setAttribute("aria-expanded",String(b.dataset.p===name));
   tray.scrollTop=0;deck.scrollTop=0;idle();
  }
  function showNotes(){
@@ -94,7 +110,7 @@ function mountPlayerLab(){
   hint.textContent=({cinema:"Toque no vídeo para ocultar os controles.",smart:"Dois toques para ±10 s. Arraste na vertical para brilho à esquerda e volume à direita.",social:"Toque em um comentário para voltar à cena.",hybrid:"Deslize para cima ou use os atalhos para abrir um painel."})[profileKeyV2];
   showPane(profileKeyV2==="social"?"notes":"");
   S.settings=false;S.controls=true;syncPlayer();syncSpeed();
-  previewOption("modelo",profileKeyV2);
+  if(comparePlayer)previewOption("modelo",profileKeyV2);
  }
  function post(text){notes.unshift({at:Math.floor(S.position),text});showNotes()}
  function brightness(value){light=Math.max(.35,Math.min(1.5,value));find("#pl-light").value=light;surface.style.setProperty("--pl-light",light)}
@@ -105,9 +121,23 @@ function mountPlayerLab(){
  observe(form,"submit",e=>{e.preventDefault();const input=form.querySelector("input");if(input.value.trim()){post(input.value.trim());form.reset()}});
  observe(surface,"click",e=>{
   const hit=e.target.closest("button"),cmd=hit?.dataset.p;
+  if(hit===mute){e.stopPropagation();action("mute");syncAudio();return}
   if(hit?.dataset.action==="player-lock"){gestures.reset();showPane("");surface.classList.toggle("pl-locked",!S.locked)}
   if(hit?.dataset.action==="player-settings")showPane("");
-  if(hit?.dataset.action==="episode:" + S.episode + ":" + S.season){e.stopPropagation();showPane("");return}
+  if(hit?.dataset.action==="fullscreen"&&!document.fullscreenEnabled){
+   e.stopPropagation();
+   if(S.localURL&&video.webkitEnterFullscreen)video.webkitEnterFullscreen();
+   else notice("Tela cheia indisponível neste navegador");
+   return;
+  }
+  if(hit?.dataset.action?.startsWith("episode:")){
+   if(hit.disabled||blocked())return;
+   e.stopPropagation();showPane("");
+   S.controls=true;
+   if(hit.dataset.action==="episode:"+S.episode+":"+S.season)action("play-toggle");
+   else {action(hit.dataset.action);if(!S.playing)action("play-toggle")}
+   return;
+  }
   if(blocked())return;
   if(hit?.dataset.level){
    e.stopPropagation();
@@ -116,11 +146,11 @@ function mountPlayerLab(){
   if(hit?.dataset.moment){seek(+hit.dataset.moment);notice(time(S.position));return}
   if(cmd){
    if(cmd==="demo"){video.pause();restoreEpisode();render();return}
-   if(cmd==="next"){action("episode:"+next+":"+S.season);return}
+   if(cmd==="next"){action("episode:"+next+":"+S.season);if(!S.playing)action("play-toggle");return}
    e.stopPropagation();
    if(["notes","episodes","more"].includes(cmd))showPane(activePane===cmd?"":cmd);
    if(cmd==="close"){showPane("");deck.scrollTop=0}
-   if(cmd==="settings"){showPane("");action("player-settings")}
+   if(cmd==="settings"){showPane("");S.controls=true;action("player-settings")}
    if(cmd==="file")file.click();
    if(cmd==="speed"){
     const speed=find("#speed");speed.selectedIndex=(speed.selectedIndex+1)%speed.options.length;

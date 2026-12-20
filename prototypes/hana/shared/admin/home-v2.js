@@ -27,6 +27,7 @@ if (!adminMode && params.get("v")==="2") {
  /* @include shared/admin/home-page.js */
  /* @include shared/admin/card-lab.js */
  /* @include shared/admin/side-menu.js */
+ /* @include shared/admin/season-picker.js */
  /* @include shared/admin/work-lab.js */
  /* @include shared/admin/catalog-lab.js */
  /* @include shared/admin/search-lab.js */

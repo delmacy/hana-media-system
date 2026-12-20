@@ -76,4 +76,22 @@ body.pl-lab{background:#090810;color:#fff;overflow:hidden}
 .pl-lab #video-surface[data-profile=smart],.pl-lab #video-surface[data-profile=hybrid]{touch-action:pan-x pinch-zoom}
 .pl-lab #video-surface .pl-deck{touch-action:pan-y pinch-zoom}
 
+@media(orientation:portrait) and (max-width:949px){
+ .pl-lab #video-surface.pl-open .pl-deck :is(.pl-summary,.pl-quick,.pl-hint){display:none}
+ .pl-lab #video-surface.pl-open .pl-deck{padding-top:0}
+ .pl-lab .pl-tray{margin:0}
+ .pl-lab .pl-cap,.pl-lab #player-settings .section-head{position:sticky;top:0;background:#191423;z-index:2;padding:6px 0;gap:6px}
+ .pl-lab #video-surface #player-settings{padding-top:0;overscroll-behavior:contain}
+ .pl-lab #video-surface .pl-tray .playlist{overflow:visible}
+ .pl-lab #video-surface .video-footer{padding-inline:5px}
+ .pl-lab #video-surface .video-bottom .spacer{min-width:0}
+ .pl-lab #video-surface .video-bottom .iconbtn{flex:none}
+ .pl-lab #video-surface .pl-tray .row>div:first-child{display:none}
+ .pl-lab #video-surface .video-bottom #time{font-size:clamp(10px,3vw,12px)}
+ .pl-lab #video-surface .pl-tray .playlist>label{display:flex;align-items:center;gap:8px;min-height:44px}
+ .pl-lab #video-surface[data-profile=smart],.pl-lab #video-surface[data-profile=hybrid]{touch-action:manipulation}
+}
+.pl-lab #video-surface [data-action=mute][aria-pressed=true]{position:relative;color:#e6ccff}
+.pl-lab #video-surface [data-action=mute][aria-pressed=true]::after{content:"";position:absolute;width:26px;height:2px;background:currentColor;transform:rotate(-45deg);box-shadow:0 1px #16101f}
+.pl-lab #video-surface .pl-tray button[disabled]{opacity:.45}
 /* @include shared/admin/player-landscape.css */

@@ -1,0 +1,33 @@
+/* Same season controls in the work page and the playback queue. */
+#app .season-control{min-width:0;max-width:100%;flex:0 1 auto}
+#app .season-control select[hidden]{display:none!important}
+#app .season-control .season-trigger,.season-sheet button{
+ display:flex;align-items:center;gap:10px;min-height:46px;max-width:100%;padding:0 13px;
+ border:1px solid #d3b9ff36;border-radius:10px;background:linear-gradient(115deg,#30263f,#201a2b);
+ color:#f7f3ff;font:600 14px/1.35 'HANA Inter',sans-serif;cursor:pointer;text-align:left
+}
+#app .season-trigger span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#app .season-trigger .ico,.season-sheet .ico{width:18px;height:18px;flex:none;color:#ceb5ff}
+#app .season-trigger .ico:last-child{margin-left:auto;width:15px}
+#app .season-heading>.muted{flex:none}
+dialog.season-sheet{
+ position:fixed;inset:auto 0 0;margin:0 auto;width:min(100%,460px);max-width:100%;max-height:85dvh;
+ background:linear-gradient(155deg,#211b2c,#121017 80%);color:#fff;padding:0;border:1px solid #ffffff1f;
+ border-radius:22px 22px 0 0;box-shadow:0 -16px 70px #05020960;overflow:hidden;font-family:'HANA Inter',sans-serif
+}
+dialog.season-sheet[open]{display:flex;flex-direction:column}
+.season-sheet::backdrop{background:#06040bc4;backdrop-filter:blur(5px)}
+.season-sheet header{display:flex;align-items:center;justify-content:space-between;padding:12px 14px 8px 20px;flex:none}
+#app .season-sheet h2{font-size:19px;letter-spacing:-.025em;margin:0}
+.season-sheet header button{background:none;border:0;width:44px;padding:0;justify-content:center}
+.season-options{display:grid;gap:6px;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:0 12px calc(16px + env(safe-area-inset-bottom))}
+.season-options button{min-height:68px;background:#ffffff05;border-color:transparent;width:100%;padding:10px 12px;gap:14px}
+.season-options button[aria-current]{border-color:#c3a1ff68;background:#a47bf324}
+.season-options button b{color:#cfb5ff;font-weight:600;font-size:18px;font-variant-numeric:tabular-nums}
+.season-options button span{flex:1;overflow-wrap:anywhere}
+.season-options button small{display:block;margin-top:3px;font-size:12px;color:#bdb5c9;font-weight:400}
+.season-options button:disabled{opacity:.45;cursor:default}
+#app .season-trigger:hover,.season-options button:enabled:hover{border-color:#ceafff99;background:#382c48}
+.season-sheet button:focus-visible,#app .season-trigger:focus-visible{outline:2px solid #ddcfff;outline-offset:-2px}
+body:has(.season-sheet[open]){overflow:hidden}
+@media(min-width:700px){dialog.season-sheet{margin:auto;inset:0;border-radius:20px}}
