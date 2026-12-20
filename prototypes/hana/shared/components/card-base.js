@@ -11,7 +11,12 @@ function countryFlag(country){const name=({"Coreia":"Coreia do Sul","China":"Chi
  return '<span class="hc-country" role="img" aria-label="'+esc(name)+'" title="'+esc(name)+'"><svg viewBox="0 0 24 16" aria-hidden="true">'+body+'</svg><span class="hc-country-name"><span>'+esc(name)+'</span></span></span>';
 }
 function cardRating(value){return '<span class="hc-rating" role="img" aria-label="Reputação '+esc(value)+' de 5"><svg viewBox="0 0 44 44" aria-hidden="true"><path d="M22 1 28.5 14.6 43 17 32.4 27.4 35 42 22 35.1 9 42 11.6 27.4 1 17 15.5 14.6Z" fill="#fde68a" stroke="#d7b95d" stroke-width="1"/><text x="22" y="24.5" text-anchor="middle" dominant-baseline="middle" font-size="12" font-weight="800" fill="#302006">'+esc(value)+'</text></svg></span>'}
-function cardProgress(value){if(!Number.isFinite(value))return "";const p=Math.max(0,Math.min(100,value));return '<span class="hc-progress" role="progressbar" aria-label="Assistido" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+p+'"><span style="width:'+p+'%"></span></span>'}
+function cardProgress(value,variant="standard"){
+ if(!Number.isFinite(value))return "";
+ const p=Math.max(0,Math.min(100,value)),compact=variant==="compact";
+ const fill=compact?"i":"span",className=compact?"vline":"hc-progress";
+ return '<span class="'+className+'" role="progressbar" aria-label="Assistido" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+p+'"><'+fill+' style="width:'+p+'%"></'+fill+'></span>';
+}
 function CardBase(type,d,o={}){
  const profile=CARD_PROFILES[type],modes=o.modes||{},placement=o.placement||profile.title;
  const mode=k=>modes[k]||(profile.always.includes(k)?"always":profile.context.includes(k)?"context":"hidden"),always=k=>mode(k)==="always",context=k=>mode(k)==="context";

@@ -7,7 +7,7 @@ if(!labels[model-1])model=7;
 const surface=n=>[0,1,2,3,4,2,3,3][n];
 let variant=surface(model),resumeSheet=null;
 let origin=null, panel=null, track=null, offset=0, originalTop=0, heightStep=1;
-const switcher=()=>`<div class="lc-switch"><span>Cards</span><select aria-label="Modelo de expansão" data-lab-mode>${labels.map((name,n)=>`<option value="${n+1}" ${model===n+1?"selected":""}>V${numbers[n]} · ${name}</option>`).join("")}</select>${ico("down")}</div>`;
+const switcher=()=>`<div class="lc-switch"><span>Cards</span>${modeSelect("Modelo de expansão",labels.map((name,n)=>[n+1,"V"+numbers[n]+" · "+name]),model,"data-lab-mode")}${ico("down")}</div>`;
 const labButton=(cmd,icon,name)=>`<button type="button" class="lc-icon" data-lc="${cmd}" aria-label="${name}">${ico(icon)}</button>`;
 const titles=()=>[...track.querySelectorAll('.vtile [data-v^="detail:"]')];
 const selected=()=>Number(origin.dataset.v.split(":")[1]);
@@ -36,9 +36,7 @@ function chooseVersion(n){
  const target=panel&&origin;
  closeCard();
  model=n;variant=surface(n);
- const u=new URL(location.href);
- u.searchParams.set("card",n);
- history.replaceState(history.state,"",u);
+ previewOption("card",n);
  root.querySelectorAll("[data-lab-mode]").forEach(el=>el.value=String(n));
  if(target)openCard(target);
 }
@@ -170,13 +168,7 @@ function restoreSheet(){
   if(cmd==="next"||cmd==="prev"){walk(cmd==="next"?1:-1);return}
   if(a.startsWith("save:")){
    e.stopImmediatePropagation();
-   const i=selected(),on=!S.saved.has(i);
-   if(on)S.saved.add(i);else S.saved.delete(i);
-   root.querySelectorAll('[data-v="save:'+i+'"]').forEach(x=>{
-    x.setAttribute("aria-pressed",String(on));
-    x.title=on?"Remover da lista":"Salvar obra";x.setAttribute("aria-label",x.title);
-    x.innerHTML=availableEpisode(i)?ico(on?"check":"bookmark"):ico("heart")+(on?"Na minha lista":"Quero assistir");
-   });
+   toggleSavedWork(selected());
    return;
   }
   if(a.startsWith("hide:")){e.stopImmediatePropagation();const i=selected();closeCard();hidden.add(i);paint()}

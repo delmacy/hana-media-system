@@ -27,8 +27,7 @@ const searchDiscovery=(()=>{
  function historyBar(){
   return recent.length?'<div class="ds-line"><b>Recentes</b>'+button("forget","Limpar")+'</div><div class="ds-strip">'+tags(recent,"term")+'</div>':"";
  }
- const rank=ids=>[...ids].sort((a,b)=>parseInt(data(b).views)-parseInt(data(a).views));
- const track=(ids,kind)=>'<div class="vtrack v'+kind+'">'+ids.map(i=>tile(i,false,0,kind==="list")).join("")+'</div>';
+ const track=(ids,kind)=>workTrack(ids,kind,{scenic:()=>kind==="list"});
  function feature(i,label){
   return '<div class="ds-cover">'+button("feature",'<img alt="" src="'+img(i,true)+'"><span><small>'+label+'</small><strong>'+esc(works[i][0])+'</strong><span>'+esc(works[i][1]+" · "+works[i][2]+" · ★ "+data(i).rating)+'</span></span>'+ico("chevron"),'data-index="'+i+'"')+'</div>';
  }
@@ -48,13 +47,13 @@ const searchDiscovery=(()=>{
   page.dataset.design=view;
   const pool=list(),q=foldTitle(query),fields=i=>[...works[i].slice(0,3),...cast(i)];
   const matches=pool.filter(i=>!q||fields(i).some(x=>foldTitle(x||"").includes(q)));
-  const ids=matches.filter(i=>(!region||region===works[i][1])&&(!category||category===works[i][2])&&(!ready||availableEpisode(i)));
+  const ids=matchingWorks(matches,{region,category,ready});
   const filtered=region||category||ready;
   const suggestions=q?unique(matches.flatMap(fields)).filter(x=>foldTitle(x).includes(q)&&foldTitle(x)!==q).slice(0,5):[];
-  const hot=rank(ids),watched=historyIds(),fav=watched.map(i=>works[i][2]);
+  const hot=byPopularity(ids),watched=historyIds(),fav=watched.map(i=>works[i][2]);
   const picks=hot.filter(i=>fav.includes(works[i][2])&&!watched.includes(i)&&availableEpisode(i));
   const top=picks[0]??hot.find(i=>availableEpisode(i))??hot[0];
-  const count=ids.length+(ids.length===1?" obra":" obras");
+  const count=workCount(ids);
   $("#ds-region").value=region;$("#ds-genre").value=category;
   $("#ds-ready").setAttribute("aria-pressed",String(ready));
   $(".ds-status").textContent=count;
@@ -79,23 +78,21 @@ const searchDiscovery=(()=>{
    html+=feature(top,picks.length?"PELO SEU HISTÓRICO":"SUGESTÃO DO DIA")+row("Em alta",hot.filter(i=>i!==top).slice(0,5))+row("Explore mais",ids.filter(i=>i!==top&&!hot.slice(0,5).includes(i)),"list");
   }
   out.innerHTML=html;
-  for(const rail of out.querySelectorAll(".vtrack:not(.vgrid,.vlist)"))rail.previousElementSibling.querySelectorAll("button").forEach(b=>b.hidden=rail.scrollWidth<=rail.clientWidth+1);
-  queueArtwork();
+  syncTracks(out);
  }
  function mount(){
-  root.className="app";document.querySelector("#hana-bottom-nav")?.remove();
   const options=xs=>xs.map(x=>'<option>'+esc(x)+'</option>').join("");
-  root.innerHTML='<div id="v2" class="ds-page">'+
-   '<div class="ds-top"><div class="ds-line"><h1>Buscar</h1><select id="ds-mode" aria-label="Modelo de pesquisa">'+Object.entries(modes).map(([k,l])=>'<option value="'+k+'">'+l+'</option>').join("")+'</select></div>'+
-   '<form role="search"><button aria-label="Pesquisar">'+ico("search")+'</button><input type="search" maxlength="90" enterkeyhint="search" autocomplete="off" aria-label="Título, artista, gênero ou país" placeholder="Título, artista, gênero ou país"></form></div>'+
+  mountDiscoveryPage(
+   '<div class="ds-top"><div class="ds-line"><h1>Buscar</h1>'+modeSelect("Modelo de pesquisa",Object.entries(modes),view,'id="ds-mode"')+'</div>'+
+   '<form role="search"><button aria-label="Pesquisar">'+ico("search")+'</button>'+searchBox("Título, artista, gênero ou país",query,'maxlength="90" enterkeyhint="search" autocomplete="off"')+'</form></div>'+
    '<div class="ds-options"><select id="ds-region" aria-label="País"><option value="">País</option>'+options(unique(list().map(i=>works[i][1])))+'</select><select id="ds-genre" aria-label="Gênero"><option value="">Gênero</option>'+options(unique(list().map(i=>works[i][2])))+'</select><button id="ds-ready" data-ds="ready" aria-pressed="false">Disponíveis</button></div>'+
-   '<span role="status" class="ds-status"></span><div class="ds-out"></div><dialog aria-labelledby="vtitle"></dialog></div>';
+   '<span role="status" class="ds-status"></span><div class="ds-out"></div>','class="ds-page"');
   const input=$("form input"),mode=$("#ds-mode");
   mode.value=view;input.value=query;
   const update=()=>{draw();window.scrollTo(0,0)};
   mode.onchange=()=>{
    view=mode.value;
-   const url=new URL(location.href);url.searchParams.set("vista",view);history.replaceState(history.state,"",url);
+   previewOption("vista",view);
    update();
   };
   input.oninput=()=>{query=input.value;update()};
