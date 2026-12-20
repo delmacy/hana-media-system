@@ -77,7 +77,7 @@ export function Player({work:w,playback}:{work:Work;playback?:Playback}) {
         fail(false);length(v().duration);v().playbackRate=speed;
         sync.restore();
         const saved=viewer.history[w.id];
-        if(!local && saved?.episode===screen.episode && saved.percent<100)v().currentTime=v().duration*saved.percent/100;
+        if(!playback && !local && saved?.episode===screen.episode && saved.percent<100)v().currentTime=v().duration*saved.percent/100;
         if(v().textTracks[0])v().textTracks[0].mode=captions?"showing":"disabled";
       }}
       onPlay={()=>{if(sync.warning)v().pause();else play(true);}} onPause={()=>{play(false);if(!v().ended && !v().seeking)void sync.flush();}} onSeeked={()=>void sync.flush()} onError={()=>fail(true)}

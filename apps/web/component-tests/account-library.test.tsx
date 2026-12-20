@@ -1,5 +1,6 @@
 import {afterEach,describe,expect,it,vi} from "vitest";
-import {createWriter,type Playback} from "../features/account-library/sync";
+import {act,renderHook} from "@testing-library/react";
+import {createWriter,useSync,type Playback} from "../features/account-library/sync";
 import {isOperation} from "../features/account-library/types";
 import {validKeys} from "../features/account-library/project";
 
@@ -10,9 +11,42 @@ const playback:Playback={
 };
 const point=(positionMs:number)=>({positionMs,completed:false});
 const reply=(revision:number)=>Response.json({revision});
-afterEach(()=>{vi.unstubAllGlobals();});
+afterEach(()=>{vi.useRealTimers();vi.unstubAllGlobals();});
 
 describe("Progresso privado",()=>{
+  it("salva aos 15 segundos, ignora pausas e saltos em curso e para após desmontar",async()=>{
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2029-12-31T23:00:00Z"));
+    const fetcher=vi.fn().mockResolvedValueOnce(reply(5)).mockResolvedValueOnce(reply(6));
+    vi.stubGlobal("fetch",fetcher);
+    const el=document.createElement("video");
+    let paused=false,seeking=false;
+    Object.defineProperties(el,{
+      duration:{value:30},paused:{get:()=>paused},seeking:{get:()=>seeking}
+    });
+    const video={current:el};
+    const {result,unmount}=renderHook(()=>useSync(video,playback));
+    act(()=>result.current.restore());
+    expect(el.currentTime).toBe(1.2);
+    el.currentTime=12;
+    await act(async()=>{await vi.advanceTimersByTimeAsync(14999);});
+    expect(fetcher).not.toHaveBeenCalled();
+    await act(async()=>{await vi.advanceTimersByTimeAsync(1);});
+    expect(JSON.parse(fetcher.mock.calls[0][1].body)).toMatchObject({positionMs:12000,completed:false});
+    paused=true;
+    el.currentTime=13;
+    await act(async()=>{await vi.advanceTimersByTimeAsync(15000);});
+    paused=false;seeking=true;
+    await act(async()=>{await vi.advanceTimersByTimeAsync(15000);});
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    seeking=false;
+    await act(async()=>{window.dispatchEvent(new Event("pagehide"));await vi.advanceTimersByTimeAsync(0);});
+    expect(JSON.parse(fetcher.mock.calls[1][1].body)).toMatchObject({positionMs:13000,revision:5});
+    unmount();
+    el.currentTime=17;
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
   it("não envia ao restaurar a posição, nem repete o mesmo ponto em pausa",async()=>{
     const fetcher=vi.fn().mockResolvedValueOnce(reply(5));
     vi.stubGlobal("fetch",fetcher);

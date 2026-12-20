@@ -22,6 +22,7 @@ test("upgrade, favorites, resume, replay, concurrent writes and history removal 
   const {workId,episodeId}=sample;
   const actor={accountId,sessionId:randomUUID()},remote={accountId,sessionId:randomUUID()};
   const accounts=[accountId,other];
+  const extraWorks=Array.from({length:12},()=>randomUUID());
   try{
     await pool.query("INSERT INTO identity.accounts(id,status) VALUES($1,'active'),($2,'active')",accounts);
     await pool.query("INSERT INTO catalog_work_ref(work_id,source_revision) VALUES($1,1)",[workId]);
@@ -40,6 +41,18 @@ test("upgrade, favorites, resume, replay, concurrent writes and history removal 
     await favorite(pool,accountId,workId,true);
     assert.equal((await libraryPage(pool,accountId,"saved","")).items.length,1);
     assert.equal((await libraryPage(pool,other,"saved","")).items.length,0);
+    for(const id of extraWorks){
+      await pool.query("INSERT INTO catalog_work_ref(work_id,source_revision) VALUES($1,1)",[id]);
+      await favorite(pool,accountId,id,true);
+    }
+    const first=await libraryPage(pool,accountId,"saved","");
+    assert.deepEqual(first.items.map(i=>i.workId),[...extraWorks].reverse());
+    assert.ok(first.next);
+    const last=await libraryPage(pool,accountId,"saved",first.next);
+    assert.deepEqual(last.items.map(i=>i.workId),[workId]);
+    assert.equal(last.next,null);
+    await assert.rejects(libraryPage(pool,accountId,"saved","-1"),fails(400));
+    for(const id of extraWorks)await favorite(pool,accountId,id,false);
     await assert.rejects(checkpoint(pool,actor,{...sample,positionMs:60001}),fails(400));
     assert.deepEqual(await checkpoint(pool,actor,sample),{revision:1});
     assert.deepEqual(await checkpoint(pool,actor,sample),{revision:1});
@@ -65,6 +78,8 @@ test("upgrade, favorites, resume, replay, concurrent writes and history removal 
     await patchPreferences(pool,accountId,p);
     await assert.rejects(patchPreferences(pool,accountId,p),fails(409));
     assert.equal((await preferences(pool,other)).speed,1);
+    await pool.query("UPDATE identity.sessions SET revoked_at=now() WHERE id=$1",[remote.sessionId]);
+    await assert.rejects(resumeEpisode(pool,remote,workId,episodeId),fails(403));
     await pool.query("UPDATE access.playback_session SET revoked_at=now() WHERE account_id=$1",[accountId]);
     await assert.rejects(checkpoint(pool,actor,{...sample,revision:5}),fails(403));
   }finally{
@@ -74,7 +89,7 @@ test("upgrade, favorites, resume, replay, concurrent writes and history removal 
     await pool.query("DELETE FROM media_asset WHERE episode_id IN ($1,$2)",[episodeId,second]);
     await pool.query("DELETE FROM catalog_episode_ref WHERE season_id=$1",[season]);
     await pool.query("DELETE FROM catalog_season_ref WHERE season_id=$1",[season]);
-    await pool.query("DELETE FROM catalog_work_ref WHERE work_id=$1",[workId]);
+    await pool.query("DELETE FROM catalog_work_ref WHERE work_id=ANY($1::uuid[])",[[workId,...extraWorks]]);
     await pool.end();
   }
 });

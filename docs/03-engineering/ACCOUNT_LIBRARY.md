@@ -14,3 +14,27 @@ FO-09, FO-10, FO-12, PG-001/003/004/006/021, ENT-ENG-001/002 e QA-001. Base 02f5
 ## Limites de ativação
 
 A reserva e a entrega do vídeo são dependências da reprodução. O teste usa mídia sintética. Nenhum fluxo da biblioteca emite direitos, concede passe, simula um operador em produção ou envia vídeo através do Next.js. A ativação pública depende do canal de login, emissão de reservas e entrega autorizada homologados.
+
+## Contrato do consumidor
+
+O navegador usa POST em `/api/library/{ação}`, na mesma origem, com JSON, cookie de sessão e `X-Hana-Request: 1`. O servidor Next.js chama POST em `/api/v1/web-identity/{ação}` no NestJS. Ambos limitam os campos e o NestJS resolve o titular pela sessão. A biblioteca pertence à conta inteira. Os dados fictícios do protótipo ficam fora deste fluxo.
+
+| Ação | Corpo | Comportamento |
+| --- | --- | --- |
+| library | mode, cursor | saved, history, continue ou finished. Começar com cursor vazio e usar next até null. Até 12 obras por página. |
+| workstate | workId | Favorito, revisão da obra e posições por episódio em ordem de atividade. |
+| favorite | workId, saved | Define o estado desejado. Repetir a solicitação mantém a ordem do favorito. |
+| forget | workId, revision | Remove as posições de todos os episódios da obra e mantém o favorito. Preserva a revisão para rejeitar gravações antigas. |
+| preferences | objeto vazio | Retorna os valores da conta. Inicialmente legendas e próximo automático ligados, velocidade 1×. |
+| settings | autoplay, captions, speed, revision | Aceita 0,5×, 0,75×, 1×, 1,25×, 1,5× e 2×. Legendas dependem de faixa disponível no vídeo. |
+| resume | workId, episodeId | Confere a reserva e a entrega, devolve posição, duração, validade, revisão e origem de reprodução. Episódio concluído recomeça em zero. |
+| checkpoint | workId, episodeId, positionMs, completed, revision, eventId, sequence | Valida a duração, serializa por conta e obra e retorna a nova revisão. Reenvio idêntico do último evento é idempotente. |
+
+O histórico apresenta o último episódio por obra. Continuar e Concluídos usam o estado desse episódio. A ficha conserva as demais posições. Abrir uma ficha ou restaurar uma posição sem assistir não muda a ordem. O player envia uma gravação por vez, agrupa saltos e tenta reenviar uma vez em falha de transporte ou erro do servidor. Se a revisão estiver desatualizada (409), pausa e oferece recarregar. A sessão inválida (401) exige novo acesso. A falta de reserva válida (403) impede salvar progresso. Falha de entrega impede reprodução. Favoritos e preferências continuam independentes da autorização de mídia.
+
+## Operação e regressão
+
+- Aplicar a migração 19 antes do novo servidor. Preservar o esquema e os dados ao recuar a aplicação. Reservas antigas sem vínculo de sessão exigem nova autorização. Não apagar nem recriar a biblioteca para reverter código.
+- Manter o ambiente de [identidade](WEB_IDENTITY.md). Para resolver títulos configurar HANA_CATALOG_URL, HANA_CATALOG_SCOPE, HANA_CATALOG_TERRITORY e HANA_CATALOG_CHANNEL. Obras indisponíveis ainda permitem remoção. A origem HANA_MEDIA_ORIGIN deve coincidir com a URL fornecida pelo adaptador de entrega do servidor. Usar HTTPS fora do teste local. A configuração da origem por si só não emite uma URL.
+- No CI usar PostgreSQL descartável, Next.js compilado, NestJS e Chromium. O teste de identidade executa também scripts/check-account-library.mjs. O ambiente simula canal, pagamento, catálogo e mídia. Verificar recusa sem passe, autorização por sessão, duas sessões da mesma conta, titular diferente, posição restaurada, retrocesso, conflito, conclusão e remoção independente. O teste de banco cobre a concorrência, paginação e migração. O teste de componentes controla o relógio para validar o intervalo e a saída.
+- Antes de abrir ao público, homologar o canal de login e os adaptadores reais de autorização e entrega. Repetir a jornada com a mídia autorizada em aparelhos físicos e verificar as faixas de legenda. Em fechamento abrupto ou sem rede, a retomada parte da última gravação aceita.

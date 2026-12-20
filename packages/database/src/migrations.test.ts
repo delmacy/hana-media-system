@@ -154,8 +154,13 @@ test("PostgreSQL disposable database upgrades from v17, rolls back failed v18, a
 
       await client.query(`DROP TRIGGER ${triggerName} ON hana_schema_migrations`);
       await client.query(`DROP FUNCTION public.${functionName}()`);
+      await migratePostgres(databaseUrl.toString(), 18);
+      assert.equal((await client.query("SELECT to_regclass('engagement.library_item') AS tab")).rows[0].tab, null);
       assert.deepEqual(await migratePostgres(databaseUrl.toString()), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]);
       assert.deepEqual(await migratePostgres(databaseUrl.toString()), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]);
+      const accountUpgrade = await client.query("SELECT version, checksum FROM hana_schema_migrations WHERE version = 19");
+      assert.deepEqual(accountUpgrade.rows, [{ version: 19, checksum: postgresMigrationChecksum(19) }]);
+      assert.equal((await client.query("SELECT to_regclass('engagement.library_item') AS tab")).rows[0].tab, "engagement.library_item");
       const recorded = await client.query("SELECT version, checksum FROM hana_schema_migrations WHERE version = 18");
       assert.deepEqual(recorded.rows, [{ version: 18, checksum: postgresMigrationChecksum(18) }]);
       assert.equal((await client.query("SELECT to_regclass('access.playback_session') AS playback_session")).rows[0].playback_session, "access.playback_session");

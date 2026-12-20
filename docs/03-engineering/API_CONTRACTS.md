@@ -37,6 +37,8 @@ Requests with missing/invalid filters or limits receive a safe client error. Mis
 
 For API clients, send one opaque consumer session credential in `Authorization: Bearer <token>` over TLS. Do not put credentials in the URL, logs, QR codes, or browser storage. Reject missing, invalid, inactive, expired, revoked, administrative, or ambiguous credentials with the generic `401` error envelope. Do not add cookie authentication to this route. The [web identity adapter](WEB_IDENTITY.md) converts the protected browser cookie into this Bearer request on the server.
 
+The [account library contract](ACCOUNT_LIBRARY.md) lists the private Next.js and NestJS operations for favorites, episode history, preferences and playback checkpoints. Playback requires a session-bound reservation.
+
 Successful responses use the client-safe `MyPassResponse` shape defined in `packages/contracts/src/my-pass.ts`:
 
 ```json

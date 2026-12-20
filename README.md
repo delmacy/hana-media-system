@@ -4,7 +4,7 @@ Plataforma web-first para catálogo e distribuição audiovisual autorizada, com
 
 ## Referência do frontend
 
-O aplicativo Next.js em `apps/web` é a referência principal para implementação e testes. Pages permanece como laboratório de design. A [matriz de páginas](docs/02-design/NEXT_CINEMA.md) descreve os componentes e os testes de regressão. O [plano de integração web](docs/03-engineering/WEB_IDENTITY.md) descreve o contrato de sessão, os limites da prévia e as dependências de produção.
+O aplicativo Next.js em `apps/web` é a referência principal para implementação e testes. Pages permanece como laboratório de design. A [matriz de páginas](docs/02-design/NEXT_CINEMA.md) descreve os componentes e os testes de regressão. O [plano de integração web](docs/03-engineering/WEB_IDENTITY.md) descreve o contrato de sessão, os limites da prévia e as dependências de produção. O [plano de biblioteca por conta](docs/03-engineering/ACCOUNT_LIBRARY.md) detalha favoritos, preferências e retomada entre dispositivos.
 
 ## Estado do repositório
 
