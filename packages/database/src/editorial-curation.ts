@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { parseHanaId, type JsonObject } from "@hana/contracts";
 import type { Driver } from "neo4j-driver";
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { readVisibleCatalogWorksByIds, type CatalogReadContext } from "./catalog-read.js";
 
 export type EditorialActor = { readonly actorId: string; readonly reason: string };
@@ -25,7 +25,7 @@ function jsonConfig(config: Record<string, unknown> | undefined): JsonObject {
   return JSON.parse(serialized) as JsonObject;
 }
 
-export async function saveEditorialShelf(pool: Pool, actor: EditorialActor, shelf: ShelfInput): Promise<void> {
+export async function saveEditorialShelf(pool: Pool, actor: EditorialActor, shelf: ShelfInput, transaction?: PoolClient): Promise<void> {
   validateActor(actor);
   parseHanaId(shelf.id);
   parseHanaId(shelf.universeId);
@@ -33,9 +33,9 @@ export async function saveEditorialShelf(pool: Pool, actor: EditorialActor, shel
   if (!(["curated", "dynamic"] as const).includes(shelf.kind) || !(["draft", "active", "archived"] as const).includes(shelf.status)) throw new TypeError("Editorial shelf kind or status is invalid");
   if (!Number.isSafeInteger(shelf.revision) || shelf.revision < 1 || !Number.isSafeInteger(shelf.position) || shelf.position < 0 || shelf.position > 2_147_483_647) throw new TypeError("Editorial shelf revision or position is invalid");
   const config = jsonConfig(shelf.config);
-  const client = await pool.connect();
+  const client = transaction ?? await pool.connect();
   try {
-    await client.query("BEGIN");
+    if (!transaction) await client.query("BEGIN");
     await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`editorial-shelf:${shelf.universeId}`]);
     const universe = await client.query("SELECT 1 FROM catalog_universe WHERE id = $1 FOR SHARE", [shelf.universeId]);
     if (!universe.rows[0]) throw new Error("Editorial shelf universe was not found");
@@ -50,20 +50,20 @@ export async function saveEditorialShelf(pool: Pool, actor: EditorialActor, shel
         config = EXCLUDED.config, status = EXCLUDED.status, position = EXCLUDED.position, revision = EXCLUDED.revision, updated_at = now()`,
     [shelf.id, shelf.universeId, shelf.code, shelf.title.trim(), shelf.kind, JSON.stringify(config), shelf.status, shelf.position, shelf.revision, actor.actorId]);
     await client.query("INSERT INTO catalog_admin_audit(actor_id, action, target_type, target_id, reason, before_snapshot, after_snapshot) VALUES ($1, 'editorial.shelf.saved', 'EditorialShelf', $2, $3, $4, $5)", [actor.actorId, shelf.id, actor.reason.trim(), JSON.stringify(before), JSON.stringify({ code: shelf.code, title: shelf.title.trim(), kind: shelf.kind, config, status: shelf.status, position: shelf.position, revision: shelf.revision })]);
-    await client.query("COMMIT");
-  } catch (error) { await client.query("ROLLBACK"); throw error; }
-  finally { client.release(); }
+    if (!transaction) await client.query("COMMIT");
+  } catch (error) { if (!transaction) await client.query("ROLLBACK"); throw error; }
+  finally { if (!transaction) client.release(); }
 }
 
-export async function replaceEditorialShelfItems(pool: Pool, actor: EditorialActor, shelfId: string, revision: number, items: readonly ShelfItemInput[]): Promise<void> {
+export async function replaceEditorialShelfItems(pool: Pool, actor: EditorialActor, shelfId: string, revision: number, items: readonly ShelfItemInput[], transaction?: PoolClient): Promise<void> {
   validateActor(actor);
   parseHanaId(shelfId);
   if (!Number.isSafeInteger(revision) || revision < 2 || items.length > 500) throw new TypeError("Shelf item revision or batch size is invalid");
   items.forEach((item) => { parseHanaId(item.workId); validateWindow(item.startsAt, item.endsAt); });
   if (new Set(items.map(({ workId }) => workId)).size !== items.length) throw new TypeError("Shelf item work IDs must be unique");
-  const client = await pool.connect();
+  const client = transaction ?? await pool.connect();
   try {
-    await client.query("BEGIN");
+    if (!transaction) await client.query("BEGIN");
     const shelfResult = await client.query("SELECT universe_id, revision FROM editorial_shelf WHERE id = $1 FOR UPDATE", [shelfId]);
     const shelf = shelfResult.rows[0];
     if (!shelf) throw new Error("Editorial shelf was not found");
@@ -89,19 +89,19 @@ export async function replaceEditorialShelfItems(pool: Pool, actor: EditorialAct
     }
     await client.query("UPDATE editorial_shelf SET revision = $2, updated_at = now() WHERE id = $1", [shelfId, revision]);
     await client.query("INSERT INTO catalog_admin_audit(actor_id, action, target_type, target_id, reason, before_snapshot, after_snapshot) VALUES ($1, 'editorial.shelf-items.replaced', 'EditorialShelf', $2, $3, $4, $5)", [actor.actorId, shelfId, actor.reason.trim(), JSON.stringify(before.rows.map((row) => ({ workId: row.work_id, position: row.position, state: row.state }))), JSON.stringify(items.map((item, position) => ({ workId: item.workId, position, state: "active" })))]);
-    await client.query("COMMIT");
-  } catch (error) { await client.query("ROLLBACK"); throw error; }
-  finally { client.release(); }
+    if (!transaction) await client.query("COMMIT");
+  } catch (error) { if (!transaction) await client.query("ROLLBACK"); throw error; }
+  finally { if (!transaction) client.release(); }
 }
 
-export async function saveStagePlacement(pool: Pool, actor: EditorialActor, placement: { readonly id: string; readonly universeId: string; readonly workId: string; readonly position: number; readonly state: "active" | "hidden"; readonly startsAt?: Date | null; readonly endsAt?: Date | null; readonly revision: number }): Promise<void> {
+export async function saveStagePlacement(pool: Pool, actor: EditorialActor, placement: { readonly id: string; readonly universeId: string; readonly workId: string; readonly position: number; readonly state: "active" | "hidden"; readonly startsAt?: Date | null; readonly endsAt?: Date | null; readonly revision: number }, transaction?: PoolClient): Promise<void> {
   validateActor(actor);
   parseHanaId(placement.id); parseHanaId(placement.universeId); parseHanaId(placement.workId);
   validateWindow(placement.startsAt, placement.endsAt);
   if (!(["active", "hidden"] as const).includes(placement.state) || !Number.isSafeInteger(placement.position) || placement.position < 0 || placement.position > 2_147_483_647 || !Number.isSafeInteger(placement.revision) || placement.revision < 1) throw new TypeError("Stage placement revision or position is invalid");
-  const client = await pool.connect();
+  const client = transaction ?? await pool.connect();
   try {
-    await client.query("BEGIN");
+    if (!transaction) await client.query("BEGIN");
     await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`editorial-stage:${placement.universeId}`]);
     const member = await client.query(`SELECT 1 FROM catalog_work_ref wr JOIN catalog_work_universe wu ON wu.work_id = wr.work_id
       WHERE wr.work_id = $1 AND wr.tombstoned_at IS NULL AND wu.universe_id = $2 AND wu.association_status = 'active' FOR SHARE OF wr, wu`, [placement.workId, placement.universeId]);
@@ -114,9 +114,9 @@ export async function saveStagePlacement(pool: Pool, actor: EditorialActor, plac
       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
       ON CONFLICT(id) DO UPDATE SET position = EXCLUDED.position, state = EXCLUDED.state, starts_at = EXCLUDED.starts_at, ends_at = EXCLUDED.ends_at, revision = EXCLUDED.revision, updated_at = now()`, [placement.id, placement.universeId, placement.workId, placement.position, placement.state, placement.startsAt ?? null, placement.endsAt ?? null, placement.revision]);
     await client.query("INSERT INTO catalog_admin_audit(actor_id, action, target_type, target_id, reason, before_snapshot, after_snapshot) VALUES ($1, 'editorial.stage-placement.saved', 'StagePlacement', $2, $3, $4, $5)", [actor.actorId, placement.id, actor.reason.trim(), JSON.stringify(previous ? { position: previous.position, state: previous.state, revision: Number(previous.revision) } : null), JSON.stringify({ universeId: placement.universeId, workId: placement.workId, position: placement.position, state: placement.state, revision: placement.revision })]);
-    await client.query("COMMIT");
-  } catch (error) { await client.query("ROLLBACK"); throw error; }
-  finally { client.release(); }
+    if (!transaction) await client.query("COMMIT");
+  } catch (error) { if (!transaction) await client.query("ROLLBACK"); throw error; }
+  finally { if (!transaction) client.release(); }
 }
 
 /** Reorders a universe Stage atomically; omitted placements remain as hidden history. */

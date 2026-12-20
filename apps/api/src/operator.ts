@@ -82,7 +82,7 @@ export async function operate(pool:Pool,token:string|undefined,input:Record<stri
     await c.query("COMMIT");return result;
   }catch(error){
     await c.query("ROLLBACK");
-    if(error instanceof Error && /revision conflict|not the next revision/i.test(error.message))throw new ConflictException();
+    if(error instanceof Error && (/revision conflict|not the next revision|not due|snapshot is inconsistent|episode set changed|lacks a ready|outside the active work|target episode does not belong|already reviewed/i.test(error.message)||("code" in error&&error.code==="23505")))throw new ConflictException();
     throw error;
   }finally{c.release();}
 }

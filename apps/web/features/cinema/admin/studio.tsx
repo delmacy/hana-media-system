@@ -76,7 +76,7 @@ function Seasons({item,save}:{item:RecordItem;save:(r:RecordItem,jobs:Job[])=>vo
     const form=new FormData(e.currentTarget);
     const files=form.getAll("files").filter((f):f is File=>typeof f!=="string" && f.size>0);
     const key=(name:string)=>name.normalize("NFC").toLowerCase().replace(/\.[^.]+$/,"").trim();
-    const known=new Set(w.seasons[n-1]?.episodes.map(ep=>key(ep.title)));
+    const known=new Set(w.seasons[n-1]?.episodes.map(ep=>key(ep.title??"")));
     for(const file of files){
       const name=key(file.name);
       if(!name||known.has(name)){

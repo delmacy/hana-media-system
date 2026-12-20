@@ -16,6 +16,8 @@ test("one use MFA, isolated roles, recent proof, revocation and transaction audi
   const url=process.env.DATABASE_URL!;
   await migratePostgres(url);
   const pool=new Pool({connectionString:url});
+  const plan=randomUUID(),asset=randomUUID(),license=randomUUID();
+  const before={...process.env};
   const work=randomUUID(),season=randomUUID(),episode=randomUUID();
   const actor=randomUUID(),client=randomUUID(),customerToken=randomBytes(32).toString("base64url");
   try{
@@ -52,6 +54,23 @@ test("one use MFA, isolated roles, recent proof, revocation and transaction audi
     await run("retry",{...change,revision:4});
     assert.deepEqual((await pool.query("SELECT status,attempt,revision FROM operations.ingest WHERE id=$1",[job.id])).rows[0],{status:"queued",attempt:2,revision:5});
     assert.equal((await pool.query("SELECT id FROM operations.audit WHERE actor=$1 AND target=$2",[actor,job.id])).rowCount,3);
+    Object.assign(process.env,{HANA_CATALOG_SCOPE:"streaming",HANA_CATALOG_CHANNEL:"web",HANA_CATALOG_TERRITORY:"BR"});
+    const publication={id:plan,episodeId:episode,reason:file.reason,revision:1};
+    await run("plan",{...publication,workId:work,mode:"progressive",count:1});
+    await assert.rejects(run("release",publication),{status:403});
+    await pool.query("UPDATE operations.operators SET grants=grants||ARRAY['rights:write','release:write'] WHERE account_id=$1",[actor]);
+    await run("grantRights",{id:license,reason:file.reason,workId:work,episodeId:episode,licenseRef:"synthetic",evidenceRef:"proof",
+      validFrom:new Date(Date.now()-60000).toISOString(),validTo:new Date(Date.now()+60000).toISOString()});
+    await assert.rejects(run("release",publication),{status:409});
+    assert.equal((await pool.query("SELECT state FROM publication_item WHERE plan_id=$1",[plan])).rows[0].state,"draft");
+    await pool.query("INSERT INTO media_asset(id,episode_id,media_kind,provider,status,is_active) VALUES ($1,$2,'episode-video','synthetic','ready',true)",[asset,episode]);
+    await pool.query("INSERT INTO media_validation(id,asset_id,technical_status,rights_review_ref) VALUES($1,$2,'validated',$3)",[randomUUID(),asset,license]);
+    assert.deepEqual(await run("release",publication),{affected:1});
+    await assert.rejects(run("suspend",publication),{status:409});
+    await run("suspend",{...publication,revision:2});
+    assert.equal((await pool.query("SELECT state FROM publication_item WHERE plan_id=$1",[plan])).rows[0].state,"suspended");
+    await run("withdrawRights",{id:license,reason:file.reason});
+    assert.equal((await pool.query("SELECT status FROM content_rights WHERE id=$1",[license])).rows[0].status,"revoked");
     const data={id:client,reason:"Synthetic operator test",all:true};
     await assert.rejects(run("revoke",data));
     await pool.query("UPDATE operations.operators SET grants=array_append(grants,'support:write') WHERE account_id=$1",[actor]);
@@ -64,6 +83,20 @@ test("one use MFA, isolated roles, recent proof, revocation and transaction audi
     await run("signout");
     await assert.rejects(run("who"));
   }finally{
+    for(const key of ["HANA_CATALOG_SCOPE","HANA_CATALOG_CHANNEL","HANA_CATALOG_TERRITORY"]){
+      if(before[key]===undefined)delete process.env[key];else process.env[key]=before[key];
+    }
+    await pool.query("DELETE FROM catalog_admin_audit WHERE actor_id=$1",[actor]);
+    await pool.query("DELETE FROM catalog_work_editorial WHERE work_id=$1",[work]);
+    await pool.query("DELETE FROM publication_event WHERE plan_id=$1",[plan]);
+    await pool.query("DELETE FROM publication_item WHERE plan_id=$1",[plan]);
+    await pool.query("DELETE FROM publication_plan WHERE id=$1",[plan]);
+    await pool.query("DELETE FROM media_validation WHERE asset_id=$1",[asset]);
+    await pool.query("DELETE FROM media_asset WHERE id=$1",[asset]);
+    await pool.query("DELETE FROM content_rights_scope WHERE content_rights_id=$1",[license]);
+    await pool.query("DELETE FROM content_rights_channel WHERE content_rights_id=$1",[license]);
+    await pool.query("DELETE FROM content_rights_territory WHERE content_rights_id=$1",[license]);
+    await pool.query("DELETE FROM content_rights WHERE id=$1",[license]);
     await pool.query("DELETE FROM operations.ingest WHERE episode_id=$1",[episode]);
     await pool.query("DELETE FROM catalog_episode_ref WHERE episode_id=$1",[episode]);
     await pool.query("DELETE FROM catalog_season_ref WHERE season_id=$1",[season]);

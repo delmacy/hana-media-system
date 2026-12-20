@@ -13,6 +13,9 @@ const sections=[
 ];
 const routes=["","works","works","tree","tree","queue","stage","offers","subscriptions","payments","customers","audit"];
 const labels:Record<string,string>={
+  episodeId:"Código do episódio",plan_id:"Plano de publicação",count:"Número de episódios a confirmar",
+  validFrom:"Início da licença",validTo:"Fim da licença",scheduledAt:"Data programada",
+  licenseRef:"Referência da licença",evidenceRef:"Referência da documentação",
   works:"Obras em ordem, separadas por vírgula",code:"Identificador",shelf_kind:"Tipo de prateleira",provider_namespace:"Fonte",external_id:"Referência externa",
   fetched_at:"Importado em",mode:"Modalidade",valid_from:"Válido desde",valid_to:"Válido até",scheduled_at:"Agendado",published_at:"Publicação",reconciliation:"Conciliação",
   id:"Código",title:"Título",slug:"Endereço",revision:"Versão",episode:"Episódio",season:"Temporada",episode_id:"Código do episódio",
@@ -100,7 +103,8 @@ export function OperationsConsole({index,selection}:{index:number;selection?:str
     const values:Row={...intent.values,reason:String(data.get("reason")||"")};
     for(const name of intent.fields??[]){
       const value=String(data.get(name)||"").trim();
-      values[name]=name==="position"?Number(value):value;
+      values[name]=["position","count"].includes(name)?Number(value):
+        ["validFrom","validTo","scheduledAt"].includes(name)?new Date(value).toISOString():value;
     }
     busy(true);notify("");
     try{
@@ -137,6 +141,7 @@ export function OperationsConsole({index,selection}:{index:number;selection?:str
       }}><label>Pesquisar por nome ou código<input name="q" maxLength={100} defaultValue={q}/></label>
         <button className="pill" disabled={pending}>Pesquisar</button></form>}
       {tab==="works"&&can("catalog")&&action("Nova obra","work",{id:crypto.randomUUID(),revision:0},["title","slug"])}
+      {tab==="tree"&&can("curation")&&action("Preparar publicação integral","plan",{id:crypto.randomUUID(),workId:parent,mode:"integral"},["count"])}
       {tab==="tree"&&can("catalog")&&action("Adicionar temporada","season",{id:crypto.randomUUID(),parent,revision:0},["number","title"])}
       {tab==="customer"&&can("support")&&action("Encerrar todas as sessões de cliente","revoke",{id:parent,all:true})}
       {tab==="shelves"&&can("curation")&&action("Criar prateleira em rascunho","shelf",{id:crypto.randomUUID()},["title","universeId","code","position"])}
@@ -155,6 +160,20 @@ export function OperationsConsole({index,selection}:{index:number;selection?:str
         </>}
         {tab==="shelves"&&row.status==="draft"&&row.shelf_kind==="curated"&&can("curation")&&
           action("Ordenar seleção do rascunho","compose",{id:row.id,revision:Number(row.revision),works:row.works},["works"])}
+        {tab==="shelves"&&row.status!=="archived"&&row.shelf_kind==="curated"&&can("curation")&&
+          action(row.status==="draft"?"Ativar prateleira":"Retirar para revisão","shelfState",{id:row.id,state:row.status==="draft"?"active":"draft",revision:Number(row.revision)})}
+        {tab==="stage"&&can("curation")&&action(row.state==="active"?"Ocultar":"Exibir","stageState",{id:row.id,state:row.state==="active"?"hidden":"active",revision:Number(row.revision)})}
+        {tab==="rights"&&row.status==="valid"&&can("rights")&&action("Revogar licença","withdrawRights",{id:row.id})}
+        {tab==="tree"&&row.episode_id&&can("rights")&&action("Registrar licença","grantRights",{id:crypto.randomUUID(),workId:parent,episodeId:row.episode_id},["licenseRef","evidenceRef","validFrom","validTo"])}
+        {tab==="tree"&&row.episode_id&&can("curation")&&<>
+          {action("Preparar lançamento progressivo","plan",{id:crypto.randomUUID(),workId:parent,episodeId:row.episode_id,mode:"progressive",count:1})}
+          {action("Agendar episódio","plan",{id:crypto.randomUUID(),workId:parent,episodeId:row.episode_id,mode:"scheduled",count:1},["scheduledAt"])}
+        </>}
+        {tab==="schedule"&&row.state!=="suspended"&&can("release")&&<>
+          {row.state!=="published"&&action(row.mode==="integral"?"Publicar todos os episódios do plano":"Publicar episódio","release",
+            {id:row.plan_id,revision:Number(row.revision),episodeId:row.episode_id,wholePlan:row.mode!=="progressive"})}
+          {action("Suspender episódio neste plano","suspend",{id:row.plan_id,episodeId:row.episode_id,revision:Number(row.revision)})}
+        </>}
         {tab==="tree"&&can("catalog")&&action("Adicionar episódio","episode",{id:crypto.randomUUID(),parent:row.season_id,revision:0},["number","title"])}
         {tab==="tree"&&row.episode_id&&can("media")&&action("Enfileirar arquivo","enqueue",{id:row.episode_id},["filename"])}
         {tab==="customers"&&<button className="m-cta" onClick={()=>void list("customer",String(row.id))}>Abrir atendimento</button>}
@@ -171,8 +190,12 @@ export function OperationsConsole({index,selection}:{index:number;selection?:str
     {intent&&<Dialog label={intent.title} close={()=>ask(undefined)}>
       <form onSubmit={e=>{e.preventDefault();void save(new FormData(e.currentTarget));}}>
         <small>Registro {intent.values.id}</small>
+        {intent.values.workId&&<p>Obra {intent.values.workId}</p>}
+        {intent.values.episodeId&&<p>Episódio {intent.values.episodeId}</p>}
+        {intent.fields?.some(name=>["validFrom","scheduledAt"].includes(name))&&<p>Horário local de {Intl.DateTimeFormat().resolvedOptions().timeZone}</p>}
+        {intent.op==="plan"&&<p>Confira o plano no Calendário. A liberação exige confirmação após validação de mídia e direitos.</p>}
         {intent.fields?.map(name=><label key={name}>{labels[name]}<input name={name} required maxLength={name==="works"?650:160}
-          type={name==="position"?"number":"text"} min={0} defaultValue={String(intent.values[name]??"")}/></label>)}
+          type={["position","count"].includes(name)?"number":["validFrom","validTo","scheduledAt"].includes(name)?"datetime-local":"text"} min={name==="count"?1:name==="position"?0:undefined} defaultValue={String(intent.values[name]??"")}/></label>)}
         <label>Motivo da operação<input name="reason" required minLength={3} maxLength={200}/></label>
         <button className="m-cta m-main" disabled={pending}>Confirmar</button>
       </form>

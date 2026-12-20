@@ -1,10 +1,12 @@
 import { BadRequestException, ConflictException, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
 import type { Pool, PoolClient } from "pg";
 import { isHanaId } from "@hana/contracts";
-import { reviewMetadataCandidate, authorWorkUniverse, saveEditorialShelf, replaceEditorialShelfItems, authorCatalogSnapshot, saveStagePlacement, projectPendingCatalogEvents } from "@hana/database";
+import { authorEpisodeRights, createPublicationPlan, publishPlan, suspendPublicationItem, publishProgressiveEpisode, revokeEpisodeRights, reviewMetadataCandidate, authorWorkUniverse, saveEditorialShelf, replaceEditorialShelfItems, authorCatalogSnapshot, saveStagePlacement, projectPendingCatalogEvents } from "@hana/database";
 import neo4j from "neo4j-driver";
 
 const scopes:Record<string,string>={
+  grantRights:"rights:write",withdrawRights:"rights:write",plan:"curation:write",release:"release:write",suspend:"release:write",
+  shelfState:"curation:write",stageState:"curation:write",
   candidates:"catalog:read",review:"catalog:write",associate:"catalog:write",
   works:"catalog:read",tree:"catalog:read",work:"catalog:write",season:"catalog:write",episode:"catalog:write",
   queue:"media:read",resources:"media:read",enqueue:"media:write",pause:"media:write",resume:"media:write",retry:"media:write",
@@ -23,6 +25,11 @@ function uuid(v:unknown){
   if(typeof v!=="string"||!isHanaId(v))throw new BadRequestException();
   return v;
 }
+function instant(v:unknown){
+  const value=str(v,40);
+  if(!/^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d{3})?)?(Z|[+-]\d\d:\d\d)$/.test(value)||!Number.isFinite(Date.parse(value)))throw new BadRequestException();
+  return new Date(value);
+}
 function integer(n:unknown){
   if(typeof n!=="number"||!Number.isSafeInteger(n)||n<0||n>2147483646)throw new BadRequestException();
   return n;
@@ -32,7 +39,7 @@ const reports:Record<string,string>={
     ORDER BY (state='pending') DESC,fetched_at DESC,id`,
   rights:`SELECT id,work_id,episode_id,status,valid_from,valid_to FROM content_rights
     ORDER BY valid_to NULLS LAST,id`,
-  schedule:`SELECT p.work_id,p.mode,i.id,i.episode_id,i.state,i.scheduled_at,i.published_at FROM publication_item i
+  schedule:`SELECT p.work_id,p.mode,p.id AS plan_id,p.revision,i.id,i.episode_id,i.state,i.scheduled_at,i.published_at FROM publication_item i
     JOIN publication_plan p ON p.id=i.plan_id ORDER BY i.scheduled_at DESC NULLS LAST,i.id`,
   reconciliation:`SELECT o.id,o.account_id,o.amount_minor,o.currency,o.status,o.created_at,
     CASE WHEN o.status='paid' AND p.id IS NULL THEN 'Sem transação'
@@ -111,20 +118,81 @@ export async function handleDesk(pool:Pool,c:PoolClient,op:string,input:Input,ac
     return {affected:1};
   }
   const by={actorId:actor,reason};
+  // Database commands share the authorization transaction and its audit record.
+  if(op==="grantRights"||op==="release"){
+    const {HANA_CATALOG_SCOPE:scope,HANA_CATALOG_TERRITORY:territory,HANA_CATALOG_CHANNEL:channel}=process.env;
+    if(!scope||!territory||!channel)throw new ServiceUnavailableException();
+    const rights={scope,territory,channel};
+    if(op==="grantRights"){
+      const validFrom=instant(input.validFrom),validTo=instant(input.validTo);
+      if(validFrom>=validTo)throw new BadRequestException();
+      await authorEpisodeRights(pool,{...by,...rights,id:uuid(target),workId:uuid(input.workId),episodeId:uuid(input.episodeId),
+        validFrom,validTo,status:"valid",licenseRef:str(input.licenseRef),evidenceRef:str(input.evidenceRef)},c);
+      return {affected:1};
+    }
+    const planId=uuid(target);
+    const plan=await c.query("SELECT mode FROM publication_plan WHERE id=$1 AND revision=$2 FOR UPDATE",[planId,integer(input.revision)]);
+    if(!plan.rowCount)throw new ConflictException();
+    if(plan.rows[0].mode==="progressive"){
+      return {affected:Number(await publishProgressiveEpisode(pool,{...by,planId,episodeId:uuid(input.episodeId),rights},c))};
+    }
+    if(input.wholePlan!==true)throw new BadRequestException();
+    const stopped=await c.query("SELECT 1 FROM publication_item WHERE plan_id=$1 AND state='suspended'",[planId]);
+    if(stopped.rowCount)throw new ConflictException();
+    return {affected:await publishPlan(pool,{...by,planId,rights},c)};
+  }
+  if(op==="withdrawRights"){
+    return {affected:Number(await revokeEpisodeRights(pool,{...by,rightsId:uuid(target)},c))};
+  }
+  if(op==="plan"){
+    const mode=input.mode;
+    if(mode!=="integral"&&mode!=="progressive"&&mode!=="scheduled")throw new BadRequestException();
+    const scheduledAt=mode==="scheduled"?instant(input.scheduledAt):undefined;
+    if(scheduledAt&&scheduledAt.getTime()<=Date.now())throw new BadRequestException();
+    const workId=uuid(input.workId);
+    const episodes=await c.query(`SELECT e.episode_id FROM catalog_episode_ref e JOIN catalog_season_ref s USING(season_id)
+      WHERE s.work_id=$1 AND e.tombstoned_at IS NULL AND s.tombstoned_at IS NULL ORDER BY e.episode_id`,[workId]);
+    const expectedEpisodeIds=mode==="integral"?episodes.rows.map(r=>r.episode_id as string):[uuid(input.episodeId)];
+    if(!expectedEpisodeIds.length||expectedEpisodeIds.length!==integer(input.count))throw new ConflictException();
+    await createPublicationPlan(pool,{...by,id:uuid(target),operationKey:"plan-"+target,mode,workId,expectedEpisodeIds,scheduledAt},c);
+    return {affected:expectedEpisodeIds.length};
+  }
+  if(op==="suspend"){
+    const planId=uuid(target),episodeId=uuid(input.episodeId);
+    const plan=await c.query("SELECT 1 FROM publication_plan WHERE id=$1 AND revision=$2 FOR UPDATE",[planId,integer(input.revision)]);
+    if(!plan.rowCount)throw new ConflictException();
+    await suspendPublicationItem(pool,{...by,planId,episodeId},c);
+    return {affected:1};
+  }
+  if(op==="shelfState"||op==="stageState"){
+    const revision=integer(input.revision)+1;
+    if(op==="shelfState"){
+      const row=(await c.query("SELECT * FROM editorial_shelf WHERE id=$1 AND shelf_kind='curated' FOR UPDATE",[target])).rows[0];
+      if(!row||row.status==="archived"||input.state!==(row.status==="draft"?"active":"draft"))throw new ConflictException();
+      await saveEditorialShelf(pool,by,{id:row.id,universeId:row.universe_id,title:row.title,code:row.code,kind:row.shelf_kind,
+        config:row.config,status:input.state,position:row.position,revision},c);
+    }else{
+      const row=(await c.query("SELECT * FROM editorial_stage_placement WHERE id=$1 FOR UPDATE",[target])).rows[0];
+      if(!row||input.state!==(row.state==="active"?"hidden":"active"))throw new ConflictException();
+      await saveStagePlacement(pool,by,{id:row.id,universeId:row.universe_id,workId:row.work_id,position:row.position,
+        state:input.state,startsAt:row.starts_at,endsAt:row.ends_at,revision},c);
+    }
+    return {affected:1};
+  }
   if(op==="review"){
     if(input.decision!=="accepted"&&input.decision!=="rejected")throw new BadRequestException();
-    const changed=await reviewMetadataCandidate(pool,by,uuid(target),input.decision);
+    const changed=await reviewMetadataCandidate(pool,by,uuid(target),input.decision,c);
     return {affected:changed?1:0};
   }
   if(op==="associate"){
-    await authorWorkUniverse(pool,{...by,workId:uuid(target),universeId:uuid(input.universeId),revision:integer(input.revision)+1,associationStatus:"active"});
+    await authorWorkUniverse(pool,{...by,workId:uuid(target),universeId:uuid(input.universeId),revision:integer(input.revision)+1,associationStatus:"active"},c);
     return {affected:1};
   }
   if(op==="shelf"){
     const code=str(input.code,80);
     if(!/^[a-z0-9][a-z0-9-]*$/.test(code))throw new BadRequestException();
     await saveEditorialShelf(pool,by,{id:uuid(target),universeId:uuid(input.universeId),code,
-      title:str(input.title),position:integer(input.position),revision:1,status:"draft",kind:"curated"});
+      title:str(input.title),position:integer(input.position),revision:1,status:"draft",kind:"curated"},c);
     return {affected:1};
   }
   if(op==="compose"){
@@ -133,7 +201,7 @@ export async function handleDesk(pool:Pool,c:PoolClient,op:string,input:Input,ac
     const shelf=await c.query(`SELECT id FROM editorial_shelf sh WHERE id=$1 AND status='draft' AND shelf_kind='curated'
        AND NOT EXISTS(SELECT FROM editorial_shelf_item i WHERE i.shelf_id=sh.id AND (i.state<>'active' OR i.starts_at IS NOT NULL OR i.ends_at IS NOT NULL))`,[target]);
     if(!shelf.rowCount)throw new ConflictException();
-    await replaceEditorialShelfItems(pool,by,uuid(target),integer(input.revision)+1,works.map(workId=>({workId})));
+    await replaceEditorialShelfItems(pool,by,uuid(target),integer(input.revision)+1,works.map(workId=>({workId})),c);
     return {affected:works.length};
   }
   if(op==="placement"){
@@ -141,7 +209,7 @@ export async function handleDesk(pool:Pool,c:PoolClient,op:string,input:Input,ac
     if(integer(input.revision)!==0)throw new ConflictException();
     await saveStagePlacement(pool,{actorId:actor,reason},{id:uuid(target),universeId:uuid(input.universeId),
       workId:uuid(input.workId),position:integer(input.position),revision:integer(input.revision)+1,
-      state:input.state==="active"?"active":"hidden"});
+      state:input.state==="active"?"active":"hidden"},c);
     return {affected:1};
   }
   const {GRAPH_URI,GRAPH_USER,GRAPH_PASSWORD,DATABASE_URL}=process.env;
