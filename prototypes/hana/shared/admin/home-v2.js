@@ -59,9 +59,9 @@ if (!adminMode && params.get("v")==="2") {
   if(k==="filters"){modal();return}
   if(k==="exit"){d.close();return}
   if(k==="save"){
-   S.saved.has(i)?S.saved.delete(i):S.saved.add(i);
+   const saved=toggleSavedWork(i);
    const wasOpen=d.open;paint();if(wasOpen)modal(i);
-   else toast(S.saved.has(i)?"Obra salva":"Obra removida");
+   else toast(saved?"Obra salva":"Obra removida");
    return;
   }
   if(k==="left"||k==="right"){const el=b.parentNode.nextElementSibling;el.scrollBy({left:el.clientWidth*.76*(k==="left"?-1:1),behavior:reduce.matches?"instant":"smooth"});return}

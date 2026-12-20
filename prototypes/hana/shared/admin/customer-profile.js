@@ -5,9 +5,7 @@ if(!adminMode){
  Object.assign(S,{autoNext:profile.autoNext,caption:profile.caption,audio:profile.audio});
  bottomRoutes[1]="PG-005";
 }
-function profileRow(icon,title,sub,action){
- return '<button class="row profile-row" data-action="'+esc(action)+'">'+ico(icon)+'<span class="spacer"><strong>'+esc(title)+'</strong><span class="sub">'+esc(sub)+'</span></span>'+ico("chevron")+'</button>';
-}
+const profileRow=(...args)=>accountRow(...args,"profile");
 function customerProfile(){
  const host=document.querySelector("#viewer-content");
  host.innerHTML='<h1>Meu perfil</h1><section class="card">'+

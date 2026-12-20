@@ -8,7 +8,7 @@
    ${rank?'<b class="vrank">'+rank+'</b>':''}
    <strong>${name}</strong>
    ${wide?`<small>T${p.season+1} · Episódio ${p.episode} &nbsp; | &nbsp; Restam ${Math.max(0,Math.ceil(45-p.position/60))} min</small>`:`<span class="vhint">${esc(d.genre)} · ${esc(d.length)}</span>`}
-   ${pct?`<span class="vline" role="progressbar" aria-label="Assistido" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></span>`:""}
+   ${pct?cardProgress(pct,"compact"):""}
    ${details}
   </button>${wide?btn("detail:"+i,"info","Opções de "+d.title,"",'class="vmore"'):""}</div>`;
  }

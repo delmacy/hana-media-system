@@ -168,13 +168,7 @@ function restoreSheet(){
   if(cmd==="next"||cmd==="prev"){walk(cmd==="next"?1:-1);return}
   if(a.startsWith("save:")){
    e.stopImmediatePropagation();
-   const i=selected(),on=!S.saved.has(i);
-   if(on)S.saved.add(i);else S.saved.delete(i);
-   root.querySelectorAll('[data-v="save:'+i+'"]').forEach(x=>{
-    x.setAttribute("aria-pressed",String(on));
-    x.title=on?"Remover da lista":"Salvar obra";x.setAttribute("aria-label",x.title);
-    x.innerHTML=availableEpisode(i)?ico(on?"check":"bookmark"):ico("heart")+(on?"Na minha lista":"Quero assistir");
-   });
+   toggleSavedWork(selected());
    return;
   }
   if(a.startsWith("hide:")){e.stopImmediatePropagation();const i=selected();closeCard();hidden.add(i);paint()}
