@@ -105,3 +105,4 @@
 #withdraw{color:#ffc6cf}
 .release-unavailable{display:block;padding:6px;color:#f4c29b}
 @media(max-width:800px){.editor-grid,.validity{grid-template-columns:minmax(0,1fr);gap:0}.editor-box{padding:14px}}
+/* @include shared/admin/subscriber.css */

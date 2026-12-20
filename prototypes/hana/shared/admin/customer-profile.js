@@ -5,31 +5,32 @@ if(!adminMode){
  Object.assign(S,{autoNext:profile.autoNext,caption:profile.caption,audio:profile.audio});
  bottomRoutes[1]="PG-005";
 }
-const profileRow=(...args)=>accountRow(...args,"profile");
-function customerProfile(){
- const host=document.querySelector("#viewer-content");
- host.innerHTML='<h1>Meu perfil</h1><section class="card">'+
-  profileRow("user","Dados pessoais",profile.name,"profile:identity")+
-  profileRow("settings","Reprodução","Áudio, legendas e próximo episódio","profile:playback")+
-  profileRow("card","Assinatura","Single Pass","nav:PG-010")+
-  profileRow("devices","Dispositivos","Gerenciar sessões","nav:PG-011")+
-  profileRow("phone","Vincular dispositivo","Demonstração","nav:PG-008")+
-  profileRow("help","Suporte e privacidade","Dados da demonstração","profile:privacy")+
-  profileRow("user","Entrar","Login de demonstração","nav:PG-007")+'</section>';
+/* @include shared/admin/site-map.js */
+if(!adminMode){
+ for(const [id,label,icon] of hanaPages){
+  const route="PG-"+id;
+  if(!R(route)){
+   const entry=[route,label,"consumer","MVP",icon];
+   routes.push(entry);
+   spectatorRoutes.push(entry);
+  }
+ }
+ const memberPage=subscriberUI(),standardPage=consumerPage;
+ consumerPage=()=>subscriberIds.has(S.route)?memberPage(S.route.slice(3)):standardPage();
 }
+const subscriberIds=new Set(hanaPages.slice(6).map(([id])=>"PG-"+id));
+/* @include shared/admin/subscriber-ui.js */
 action=a=>{
  if(adminMode||!a.startsWith("profile:"))return viewer.action(a);
- const identity=a==="profile:identity",privacy=a==="profile:privacy";
- const fields=privacy?"<p>Use dados fictícios. As preferências e o nome ficam neste navegador. O suporte ainda não está conectado.</p>":
-  identity?adminField("Nome de exibição","display-name",profile.name,"required maxlength=60")+
+ const identity=a==="profile:identity";
+ const fields=identity?adminField("Nome de exibição","display-name",profile.name,"required maxlength=60")+
   '<p>Conta de demonstração · +55 •• •••••-0000</p>':
   selectField("Áudio","profile-audio",["Original","Português"],S.audio)+
   selectField("Legendas","profile-caption",["Desativadas","Português"],S.caption)+
   '<label><input type="checkbox" id="profile-next" '+(S.autoNext?"checked":"")+'> Reproduzir próximo episódio</label>';
- const d=adminDialog(privacy?"Suporte e privacidade":identity?"Dados pessoais":"Reprodução",fields,privacy?"Entendi":"Salvar");
+ const d=adminDialog(identity?"Dados pessoais":"Reprodução",fields,"Salvar");
  d.querySelector("form").onsubmit=e=>{
   e.preventDefault();
-  if(privacy){d.close();return}
   const next={...profile};
   if(identity){
    next.name=d.querySelector("#display-name").value.trim();

@@ -37,7 +37,7 @@ if(adminMode){
  lab.hidden=false;
  lab.insertAdjacentHTML("beforeend",'<span class="admin-mode-indicator">ADMIN</span><select aria-label="Área administrativa" id="admin-area">'+
   ('<option value="" disabled>Acervo</option>')+sections.map(([id,name])=>'<option value="'+id+'">'+esc(name)+'</option>').join("")+
-  '</select><a id="admin-mode-link" class="admin-mode-link" href="admin-catalog.html?mode=client#PG-002">Ver como cliente</a>');
+  '</select><a id="admin-mode-link" class="admin-mode-link" href="admin-catalog.html?mode=client&amp;v=2&amp;lab=pesquisa#PG-002">Ver como cliente</a>');
  lab.querySelector("#admin-area").onchange=e=>navigate(e.target.value==="PG-103"?"PG-002":e.target.value);
  root.addEventListener("click",e=>{if(e.target.closest("[data-first-episode]"))adminMediaForm(S.work,"episode")});
 }
@@ -100,16 +100,15 @@ render=()=>{
   return;
  }
  viewer.render();
- if(!adminMode&&S.route==="PG-009")customerProfile();
  if(S.route==="PG-003")syncWork();
  decorateCards();
 };
 new MutationObserver(decorateCards).observe(root,{childList:true,subtree:true});
 const params=new URLSearchParams(location.search);
-const requested=location.hash.slice(1);
+const requested=({"PG-012":"PG-005","PG-018":"PG-006",...(adminMode?{"PG-104":"PG-003","PG-105":"PG-003"}:{})})[location.hash.slice(1)]||location.hash.slice(1);
 /* @include shared/admin/discovery-library.js */
 
-S.route=spectatorRoutes.some(r=>r[0]===requested)&&requested!=="PG-103"?requested:adminMode?"PG-002":"PG-001";
+S.route=spectatorRoutes.some(r=>r[0]===requested)&&requested!=="PG-103"?requested:adminMode?"PG-002":requested?"PG-033":"PG-001";
 if(adminMode&&S.route==="PG-107"&&params.has("id")){
  const idx=works.findIndex((_,i)=>adminData[i].workId===params.get("id"));
  if(idx>=0)chooseSeason(idx);else S.route="PG-002";
@@ -125,9 +124,34 @@ if(["PG-003","PG-004"].includes(S.route)){
   if(!adminData[index].episodes.length||(!adminMode&&S.route==="PG-004"&&!canWatch()))S.route="PG-003";
  }
 }
+let restoringPage=false;
+if(!adminMode){
+ const restore=()=>{
+  const target=location.hash.slice(1)||"PG-001";
+  if(target===S.route)return;
+  const id=spectatorRoutes.some(r=>r[0]===target)?target:"PG-033";
+  restoringPage=true;
+  try{
+   if(["PG-003","PG-004"].includes(id)){
+    const p=new URLSearchParams(location.search);
+    const index=p.has("id")?works.findIndex((_,i)=>adminData[i].workId===p.get("id")):p.has("obra")?works.findIndex(w=>workSlug(w[0])===p.get("obra")):S.work;
+    if(index<0||!listed(index)){navigate("PG-002");return}
+    if(S.work!==index)chooseSeason(index);
+    if(id==="PG-004"&&!canWatch()){navigate("PG-003");return}
+   }
+   navigate(id);
+  }finally{restoringPage=false}
+ };
+ window.addEventListener("popstate",restore);
+ window.addEventListener("hashchange",restore);
+}
 navigate=id=>{
+ if(adminMode&&["PG-104","PG-105"].includes(id))id="PG-003";
  if(adminMode&&id==="PG-103")id="PG-002";
  if(id==="PG-004"&&(!adminData[S.work].episodes.length||(!adminMode&&!canWatch())))return;
+ if(!adminMode&&!restoringPage&&id!==S.route&&spectatorRoutes.some(r=>r[0]===id)){
+  history.pushState(null,"",location.href);
+ }
  viewer.navigate(id);
  const url=new URL(location.href);
  if(["PG-003","PG-004","PG-107"].includes(S.route))url.searchParams.set("id",adminData[S.work].workId);

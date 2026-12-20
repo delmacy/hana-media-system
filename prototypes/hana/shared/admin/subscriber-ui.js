@@ -1,0 +1,133 @@
+function subscriberUI(){
+ const byId=id=>hanaPages.find(row=>row[0]===id);
+ const name=id=>byId(id)[1];
+ const url=id=>"#PG-"+id;
+ const link=(id,label=name(id),style="m-main")=>`<a class="m-cta ${style}" href="${url(id)}">${esc(label)}</a>`;
+ const command=(key,label,style="")=>`<button type="button" class="m-cta ${style}" data-member="${key}">${esc(label)}</button>`;
+ const line=(id,detail="",label=name(id),task="",icon=byId(id)[2])=>{
+  const tag=task?"button":"a",attr=task?`data-action="profile:${task}"`:`href="${url(id)}"`;
+  return `<${tag} class="m-line" ${attr}>${ico(icon)}<span>${esc(label)}${detail?`<small>${esc(detail)}</small>`:""}</span>${ico("chevron")}</${tag}>`;
+ };
+ const details=()=>line("020",profile.name,"Dados pessoais","identity","user");
+ const playback=()=>line("021","Áudio, legendas e próximo episódio","Reprodução","playback","play");
+ const box=html=>`<section class="m-box">${html}</section>`;
+ const pad=html=>`<section class="m-box m-pad">${html}</section>`;
+ const grid=(...items)=>`<div class="m-grid">${items.join("")}</div>`;
+ const title=(h,text)=>`<h2>${esc(h)}</h2><p>${esc(text)}</p>`;
+ const form=(task,fields,label)=>`<form data-member-form="${task}">${fields}<button class="m-cta m-main" type="submit">${label}</button></form>`;
+ const plans=[["Single Pass","9,90",1],["Duplo","19,80",2],["Full Pass","24,99",3]];
+ const worlds=["Doramas","Animes","Filmes e séries"];
+ const key="hana.pages.subscription.demo.v1";
+ let state={plan:0,worlds:[0],renew:true,device:true,result:"pending",bills:[]},draft=null,channel="",signed=false;
+ try{Object.assign(state,JSON.parse(localStorage.getItem(key)||"{}"))}catch{}
+ const save=()=>{try{localStorage.setItem(key,JSON.stringify(state))}catch{toast("Alteração válida apenas nesta página")}};
+ const current=()=>plans[state.plan];
+ const selection=list=>list.map(i=>worlds[i]).join(" · ");
+ const pass=()=>`<section class="m-pass"><div class="m-meta"><strong class="m-label">hana. &nbsp; / &nbsp; passe</strong><span class="m-tag">${state.expired?"Vencida":state.renew?"Ativa":"Sem renovação"}</span></div>
+ <h2>${current()[0]}</h2><p>${selection(state.worlds)}</p><div class="m-meta"><b>R$ ${current()[1]} / mês</b><small>${state.expired?"Pagamento em aberto":state.renew?"Renova em 19 jan":"Acesso até 19 jan"}</small></div>
+ ${state.expired?link("025"):S.route==="PG-009"?link("010","Gerenciar assinatura"):link("022","Ver meus passes")}</section>`;
+ const faq=(q,a)=>`<details><summary>${q}</summary><p>${a}</p></details>`;
+ const account=()=>grid(pass(),box(details()+playback()+line("020","Perfil, acesso e dispositivos")+line("021","Preferências do aplicativo")),
+  box(line("022",selection(state.worlds))+line("024","Histórico e situação das cobranças")+line("011","Sessões e vinculação")),
+  box(line("027","Dúvidas, suporte e privacidade")+line("032")+(signed?line("020","Sessão demonstrativa","Acesso"):line("007","WhatsApp ou Telegram"))));
+ function billing(id){
+  switch(id){
+   case "010":return grid(pass(),box(line("023","Escolha os universos do seu passe")+line("024")+line("027")),pad(title("Renovação automática",state.expired?"Regularize o pagamento para reativar seu passe.":state.renew?"Cancele a próxima cobrança e mantenha o acesso até o fim do período.":"Não haverá outra cobrança ao fim do período.")+(state.expired?link("025"):command("renew",state.renew?"Cancelar renovação":"Reativar renovação"))));
+   case "022":return grid(pad(title(current()[0],"Universos do seu plano")+worlds.map((w,i)=>`<div class="m-meta">${w}<small class="m-tag">${state.worlds.includes(i)?state.expired?"Suspenso":"Incluído":"Disponível em outro passe"}</small></div>`).join("")+link("023")),box(line("010")+line("024")));
+   case "023":return `<div class="m-grid m-plans">${plans.map(([plan,price,n],i)=>pad(`<div class="m-meta"><strong class="m-label">${plan}</strong>${i===state.plan?'<span class="m-tag">Atual</span>':""}</div><b class="m-cost">R$ ${price}</b> / mês<p>${n===3?"Todos os universos":n===2?"Escolha dois universos":"Escolha um universo"}</p>`+command("plan-"+i,"Escolher "+plan,"m-main"))).join("")}</div>`;
+   case "024":return grid(pad(title("Histórico","Cobranças de demonstração")+[...state.bills,"Single Pass · R$ 9,90 · 19 dez"].map(b=>`<div class="m-meta"><span>${esc(b)}</span><small class="m-tag">Pago</small></div>`).join("")+(state.expired?link("025"):link("010","Minha assinatura",""))),box(line("019","Consultar a última tentativa")+line("027","Dúvidas sobre cobranças"))+(!state.expired?command("expire","Simular vencimento"):""));
+   case "025":return pad(state.expired?title("Pagamento em aberto",current()[0]+" · R$ "+current()[1]+" por mês. Confira a cobrança antes de tentar novamente.")+command("retry","Simular pagamento","m-main")+link("027","Preciso de ajuda",""):title("Tudo em dia","Não há pagamentos em aberto.")+link("010"));
+   case "019":{
+    const success=state.result==="ok",failed=state.result==="failed";
+    return pad(title(success?"Pagamento confirmado":failed?"Pagamento recusado":"Aguardando confirmação",success?"A alteração foi registrada apenas na demonstração.":failed?"Nenhuma cobrança foi feita. Tente novamente ou escolha outro plano.":"O retorno do checkout por si só não libera o acesso.")+
+    (draft?`<p>${plans[draft.plan][0]} · R$ ${plans[draft.plan][1]} / mês<br>${selection(draft.worlds)}</p>`:"")+
+    (draft&&!failed?command("approve","Simular aprovação","m-main")+command("fail","Simular recusa"):failed&&draft?command("retry","Tentar novamente","m-main"):link(success?"010":"023"))+link("024","Ver pagamentos",""));
+   }
+  }
+ }
+ function content(id){
+  switch(id){
+   case "009":return account();
+   case "020":return grid(box(details()+line("011")+line("008")),pad(title("Acesso",signed?"Sessão de teste iniciada.":"Perfil de demonstração neste navegador.")+(signed?command("logout","Sair"):link("007"))+link("031","Excluir conta","m-alert")));
+   case "021":return grid(box(playback()+line("011")+line("029")),pad(title("Preferências atuais",profile.audio+" · Legendas "+profile.caption.toLowerCase())+`<p>Próximo episódio automático ${profile.autoNext?"ativado":"desativado"}</p>`+link("027","Ajuda com reprodução","")));
+   case "011":return grid(pad(title("Este dispositivo","Sessão atual · navegador")+(state.device?title("TV da sala","Sessão simulada")+command("revoke","Encerrar sessão da TV"):"<p>Não há outras sessões.</p>")),box(line("008")+line("027")));
+   case "008":return pad(title("Conectar a TV","Use o código de exemplo 428132 para vincular a TV da sala.")+form("device",'<label>Código da TV<input required inputmode="numeric" pattern="428132" maxlength="6" title="Digite 428132"></label>',"Vincular TV"));
+   case "007":return pad(title("Entrar no HANA","Número fictício. Nenhuma mensagem será enviada.")+form("login",'<label>Celular<input value="+55 11 90000-0000" readonly></label><label>Receber código por<select name="channel"><option>WhatsApp</option><option>Telegram</option></select></label>',"Simular envio")+link("030","Termos de uso","")+link("029","Privacidade",""));
+   case "026":return pad(title("Confirme seu acesso","Código de teste "+(channel?"via "+channel:"")+" · 123456")+form("verify",'<label>Código de seis dígitos<input required inputmode="numeric" maxlength="6" pattern="123456" title="Digite 123456"></label>',"Verificar código")+command("resend","Reenviar código"));
+   case "027":return grid(box(faq("Como altero meu passe?","Em Meus passes, abra Comparar planos e escolha seus universos."+link("023"))+faq("Como cancelo a renovação?","Acesse Assinatura e confirme o cancelamento da renovação."+link("010"))+faq("Como troco áudio e legendas?","Abra Reprodução nas configurações."+link("021"))+faq("O pagamento ainda está pendente","Confira a última tentativa antes de repetir a operação."+link("019"))),box(line("028","Reprodução, acesso ou cobrança")+line("029")+line("030")+line("031")));
+   case "028":return pad(title("Detalhes do problema","Use apenas um exemplo. O relato não será armazenado nem enviado.")+form("support",'<label>Assunto<select><option>Reprodução</option><option>Pagamento</option><option>Acesso</option></select></label><label>O que aconteceu?<textarea required maxlength="600" rows="4"></textarea></label>',"Simular envio"));
+   case "029":return pad(title("Privacidade da demonstração","Nome de exibição, preferências e planos de teste ficam neste navegador. Use apenas dados fictícios. Limpe os dados do site para apagar todo o armazenamento local.")+title("Antes do lançamento","A política definitiva deverá informar responsáveis, finalidades, retenção e canais de contato.")+link("031","Excluir conta","")+link("027"));
+   case "030":return pad(title("Termos da demonstração","Esta versão serve para avaliar a interface. Planos, valores, dispositivos e pagamentos são exemplos. Nenhuma contratação ou assinatura real é realizada.")+title("Conteúdo de teste","A disponibilidade de obras e os recursos do player são ilustrativos. Os termos comerciais definitivos ainda estão em preparação.")+link("029"));
+   case "031":return pad(title("Excluir perfil de teste","Esta ação apaga o nome, as preferências e a assinatura simulada deste navegador. Não afeta o acervo, favoritos ou dados administrativos.")+command("delete","Excluir dados de teste","m-alert")+link("020","Manter perfil",""));
+   case "032":return grid(...[["Explorar",0,6],["Minha área",6,11],["Assinatura",11,17],["Acesso e ajuda",17,24]].map(([h,a,b])=>box(`<div class="m-pad"><strong>${h}</strong></div>`+hanaPages.slice(a,b).map(([k])=>line(k)).join(""))));
+   case "033":return pad(title("Este endereço não está disponível.","Consulte o mapa para encontrar a página desejada.")+link("032")+link("001","Voltar ao início",""));
+   default:return billing(id);
+  }
+ }
+ function page(id){
+  const [,label,,parent]=byId(id);
+  return `<div class="member" data-page="${id}"><a class="m-back" href="${url(parent)}">${ico("back")}${esc(name(parent))}</a><h1>${esc(label)}</h1><div class="${["007","008","026","019","025","028","029","030","031","033"].includes(id)?"m-solo":""}">${content(id)}</div><p class="m-note">Demonstração · Dados fictícios e alterações locais. Sem cobranças reais.</p></div>`;
+ }
+ 
+ function go(id){navigate("PG-"+id)}
+ root.addEventListener("submit",e=>{
+  const f=e.target.closest("[data-member-form]");if(!f)return;
+  e.preventDefault();
+  switch(f.dataset.memberForm){
+   case "login":channel=f.elements.channel.value;go("026");break;
+   case "verify":signed=true;go("009");toast("Acesso simulado");break;
+   case "device":state.device=true;save();go("011");toast("TV vinculada na demonstração");break;
+   case "support":go("027");toast("Simulação concluída. Nenhum relato enviado.");break;
+  }
+ });
+ function confirmChange(h,fields,label,apply){
+  const d=adminDialog(h,fields,label);
+  d.querySelector("form").onsubmit=e=>{
+   e.preventDefault();
+   const error=apply(d);
+   if(error){d.querySelector(".admin-error").textContent=error;return}
+   d.close();
+  };
+  d.showModal();
+ }
+ function checkout(plan,ids){
+  draft={plan,worlds:ids};
+  state.result="pending";save();go("019");
+ }
+ root.addEventListener("click",e=>{
+  const a=e.target.closest(".member a[href^='#PG-']");
+  if(a&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();navigate(a.hash.slice(1));return}
+  const task=e.target.closest("[data-member]")?.dataset.member;
+  if(!task)return;
+  if(task.startsWith("plan-")){
+   const plan=Number(task.slice(-1)),[label,price,n]=plans[plan];
+   const fields=`<p>R$ ${price} / mês · Simulação sem cobrança.</p>`+(n===3?"<p>Todos os universos incluídos.</p>":`<p>Selecione ${n===1?"um universo":"dois universos"}.</p>`+worlds.map((w,i)=>`<label><input type="${n===1?"radio":"checkbox"}" name="universe" value="${i}" ${state.worlds.slice(0,n).includes(i)?"checked":""}> ${w}</label>`).join(""));
+   confirmChange(label,fields,"Conferir pedido",d=>{
+    const ids=n===3?[0,1,2]:[...d.querySelectorAll("[name=universe]:checked")].map(i=>+i.value);
+    if(ids.length!==n)return "Confira o número de universos selecionados.";
+    checkout(plan,ids);
+   });
+   return;
+  }
+  switch(task){
+   case "renew":confirmChange(state.renew?"Cancelar renovação?":"Reativar renovação?","<p>A mudança vale apenas nesta demonstração.</p>","Confirmar",()=>{state.renew=!state.renew;save();render()});break;
+   case "expire":state.expired=true;draft=null;state.result="failed";save();go("025");break;
+   case "retry":checkout(draft?.plan??state.plan,draft?.worlds??state.worlds);break;
+   case "fail":state.result="failed";save();render();break;
+   case "approve":
+    if(!draft)return;
+    Object.assign(state,draft,{result:"ok",renew:true,expired:false});
+    state.bills.unshift(current()[0]+" · R$ "+current()[1]+" · Simulação");
+    draft=null;save();render();break;
+   case "resend":toast("Código de teste · 123456");break;
+   case "logout":signed=false;go("007");break;
+   case "revoke":confirmChange("Encerrar sessão da TV?","<p>Você poderá vinculá-la novamente.</p>","Encerrar sessão",()=>{state.device=false;save();render()});break;
+   case "delete":confirmChange("Apagar dados de teste?","<p>Não é possível desfazer esta operação.</p>","Apagar dados",()=>{
+    try{localStorage.removeItem(profileKey);localStorage.removeItem(key)}catch{return "Não foi possível limpar os dados."}
+    location.replace("#PG-007");location.reload();
+   });break;
+  }
+ });
+
+ return page;
+}
