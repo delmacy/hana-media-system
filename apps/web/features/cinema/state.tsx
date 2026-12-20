@@ -2,6 +2,8 @@ import { createContext, useContext, useEffect, useState, useRef, type ReactNode 
 import { useRouter } from "next/navigation";
 import { pathFor, type Work, type Screen } from "./model";
 
+import { visible, type Preview, defaultRows } from "./publication";
+
 export type Progress = { episode:string; percent:number; at:number };
 export type Viewer = {
   saved:string[]; history: Record<string,Progress>; signed:boolean;
@@ -20,6 +22,7 @@ export function useViewer(screen:Screen,editor?:Editor) {
   const [viewer,setViewer]=useState(initial);
   const ref=useRef(initial);
   const [works,setWorks]=useState(screen.works);
+  const [edition,publish]=useState({cents:990,universe:"Doramas",rows:defaultRows});
   const [ready,setReady]=useState(!screen.demo);
   const [notice,message]=useState("");
   const router=useRouter();
@@ -33,8 +36,11 @@ export function useViewer(screen:Screen,editor?:Editor) {
       ref.current=v;
       setViewer(v);
       if(!editor) {
-        const snapshot=read<{works:Work[];until?:number} | null>(publishedKey,null);
-        setWorks(snapshot && Array.isArray(snapshot.works) ? snapshot.works : screen.works);
+        const snapshot=read<Preview|null>(publishedKey,null);
+        if(snapshot && Array.isArray(snapshot.entries)){
+          setWorks(visible(snapshot.entries,Date.now()));
+          publish({cents:snapshot.cents,universe:snapshot.universe,rows:snapshot.rows});
+        } else setWorks(screen.works);
       }
       setReady(true);
     };
@@ -65,7 +71,7 @@ export function useViewer(screen:Screen,editor?:Editor) {
     update({saved:remove?viewer.saved.filter(i=>i!==w.id):[w.id,...viewer.saved]});
     message(remove?"Removido da lista":"Adicionado à lista");
   }
-  return {viewer,update,ready,notice,message,watch,save,screen,works:editor?screen.works:works,editor,router};
+  return {edition,viewer,update,ready,notice,message,watch,save,screen,works:editor?screen.works:works,editor,router};
 }
 export type Editor = { href:(w:Work)=>string; tools:(w:Work)=>ReactNode; menu:ReactNode };
 export const Context=createContext<ReturnType<typeof useViewer>|null>(null);

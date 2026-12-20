@@ -28,7 +28,7 @@ function Navigation() {
     <div className="edge" onTouchStart={e=>start.current=e.touches[0].clientX}
       onTouchEnd={e=>{if(e.changedTouches[0].clientX-start.current>55)toggle(true);}}/>
     {open && <Dialog label="Menu" drawer close={()=>toggle(false)}>
-      <nav className="drawerLinks">{[...links,10,21,27,32].map(id=>item(id as PageId))}{editor?.menu}</nav>
+      <nav className="drawerLinks">{[...links,10,21,27,32].map(id=>item(id as PageId))}</nav>
     </Dialog>}
   </>;
 }

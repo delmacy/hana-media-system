@@ -237,3 +237,8 @@
 }
 @media(max-height:460px){.theater footer,.theater header{padding-block:3px}.theater footer>button{position:absolute;right:10px;bottom:70px}}
 @media(prefers-reduced-motion:reduce){.cinema *{transition:none!important;animation:none!important;scroll-behavior:auto!important}#v2 .vface img{transform:none!important}}
+
+.studioNav{display:flex;gap:16px;flex-wrap:wrap;align-items:center;padding:16px 4vw;background:#251b32}
+.studioNav span{margin-left:auto;color:#c8afff}.studioNav a,.studioNav button{min-height:44px;display:flex;align-items:center}
+.studio .cinema.modalHost{padding:0;min-height:0}
+.studio .member .m-box{margin-bottom:14px}

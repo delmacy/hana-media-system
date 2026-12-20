@@ -117,7 +117,7 @@ function ordered(items:Work[],ids:string[]) {
   return ids.flatMap(id=>items.filter(w=>w.id===id));
 }
 export function Browse() {
-  const {works,screen,viewer}=useCinema();
+  const {works,screen,viewer,edition}=useCinema();
   const home=screen.id===1;
   const [mode,setMode]=useState(home?"prateleiras":"grade");
   const [q,search]=useState(screen.query || "");
@@ -135,7 +135,7 @@ export function Browse() {
   const top=results.filter(available).slice(0,5);
   return <div id="v2">
     {home && <Hero items={pool}/>}
-    {(!home || !pool.length) && <div className="heading"><h1>{home?"Doramas":screen.id===5?"Pesquisa e descoberta":"Catálogo"}</h1></div>}
+    {(!home || !pool.length) && <div className="heading"><h1>{home?edition.universe:screen.id===5?"Pesquisa e descoberta":"Catálogo"}</h1></div>}
     {(!home || !screen.demo) && <form className="filters" action="/buscar" onSubmit={e=>{if(screen.demo)e.preventDefault();}}>
       <input type="search" name="q" maxLength={120} aria-label="Busca" placeholder={screen.demo?"Título, elenco ou gênero":"Buscar por título"} value={q} onChange={e=>search(e.target.value)}/>
       <button className="pill">Buscar</button></form>}
@@ -150,10 +150,10 @@ export function Browse() {
     {!results.length ? <div className="inset" role="status">{!screen.demo && !screen.query?"Obras publicadas aparecerão aqui.":"Nenhuma obra encontrada."}
       {screen.demo && <button className="pill" onClick={()=>{search("");choose("");filter("");kind("");only(false);}}>Limpar filtros</button>}</div>
     : mode==="prateleiras" ? <>
-      <Shelf title="Continuar assistindo" items={resume} mode="cinema" history/>
-      <Shelf title="Novidades" items={results.filter(w=>!resume.includes(w)&&available(w))} latest/>
-      <Shelf title={"Top "+top.length+" em destaque"} items={top} mode="rank"/>
-      <Shelf title="Em breve" items={results.filter(w=>!available(w))}/>
+      {edition.rows.map(row=>row==="Continuar assistindo"?<Shelf key={row} title={row} items={resume} mode="cinema" history/>
+        :row==="Novidades"?<Shelf key={row} title={row} items={results.filter(w=>!resume.includes(w)&&available(w))} latest/>
+        :row==="Top"?<Shelf key={row} title={"Top "+top.length+" em destaque"} items={top} mode="rank"/>
+        :<Shelf key={row} title={row} items={results.filter(w=>!available(w))}/> )}
     </> : mode==="gêneros" ? genres.map(g=><Shelf key={g} title={g!} items={results.filter(w=>w.genre===g)}/>)
       : <Shelf title={"Explorar · "+results.length} items={results} mode={mode}/>}
     {screen.cursor && <Link className="pill" href={"/buscar?q="+encodeURIComponent(screen.query||"")+"&cursor="+encodeURIComponent(screen.cursor)}>Próxima página</Link>}
