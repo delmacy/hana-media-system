@@ -255,3 +255,47 @@ function isNullableString(value: unknown): value is string | null {
 function isNullableDuration(value: unknown): value is number | null {
   return value === null || (typeof value === "number" && Number.isSafeInteger(value) && value >= 0);
 }
+
+async function readCatalog(options:RequestOptions,path:string,params:Record<string,string>={}){
+  validateBaseUrl(options.baseUrl);
+  validateContext(options.context);
+  const url=endpoint(options.baseUrl,"/api/v1/catalog/"+path);
+  addContext(url,options.context);
+  for(const [key,value] of Object.entries(params))url.searchParams.set(key,value);
+  return requestJson(url,options);
+}
+export async function workBySlug(options:RequestOptions,slug:string){
+  if(!/^[\p{L}\p{N}_.-]{1,180}$/u.test(slug) || [".",".."].includes(slug))throw new TypeError("Invalid slug");
+  return parseWorkDetail(await readCatalog(options,"by-slug/"+encodeURIComponent(slug)));
+}
+export async function catalogHome(options:RequestOptions){
+  const data=await readCatalog(options,"home");
+  if(!isRecord(data)||!Array.isArray(data.shelves)||!Array.isArray(data.stage))throw new CatalogApiError("malformed-response");
+  const works=new Map<string,CatalogWorkSummary>();
+  function add(list:unknown){
+    const {items}=parseSearchResult({items:list,nextCursor:null});
+    for(const w of items){
+      if(!/^[\p{L}\p{N}_.-]+$/u.test(w.slug)||[".",".."].includes(w.slug))throw new CatalogApiError("malformed-response");
+      works.set(w.id,w);
+    }
+    return [...new Set(items.map(w=>w.id))];
+  }
+  const stage=add(data.stage);
+  const shelves=data.shelves.map(row=>{
+    if(!isRecord(row)||!isNonEmptyString(row.title))throw new CatalogApiError("malformed-response");
+    return {title:row.title,ids:add(row.items)};
+  });
+  return {works:[...works.values()].map(w=>({...w,seasons:[]})),curation:{stage,shelves}};
+}
+export async function catalogCards(options:RequestOptions,ids:string[],episodes:string[]){
+  const data=await readCatalog(options,"cards",{ids:ids.join(","),...(episodes.length?{episodes:episodes.join(",")}:{})});
+  if(!isRecord(data)||!Array.isArray(data.items)||data.items.length>12)throw new CatalogApiError("malformed-response");
+  const result=new Map<string,{title:string;slug:string;episodeId?:string;episodeLabel?:string}>();
+  for(const row of data.items){
+    if(!isRecord(row)||!isHanaId(row.id)||!ids.includes(row.id)||!isNonEmptyString(row.title)||
+      !isString(row.slug)||!/^[\p{L}\p{N}_.-]+$/u.test(row.slug)||[".",".."].includes(row.slug))continue;
+    result.set(row.id,{title:row.title,slug:row.slug,
+      ...(isHanaId(row.episodeId)&&isString(row.episodeLabel)?{episodeId:row.episodeId,episodeLabel:row.episodeLabel}:{})});
+  }
+  return result;
+}

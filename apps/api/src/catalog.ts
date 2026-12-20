@@ -2,7 +2,7 @@ import { BadRequestException, Controller, Get, Injectable, NotFoundException, On
 import { isHanaId, parseHanaId } from "@hana/contracts";
 import neo4j, { type Driver } from "neo4j-driver";
 import { Pool } from "pg";
-import { readEditorialCuration, searchVisibleCatalogWorks, visibleCatalogEpisodeIds, type CatalogReadContext } from "@hana/database";
+import { readVisibleCatalogWorksByIds, readEditorialCuration, searchVisibleCatalogWorks, visibleCatalogEpisodeIds, type CatalogReadContext } from "@hana/database";
 
 @Injectable()
 export class CatalogReadService implements OnModuleDestroy {
@@ -28,6 +28,41 @@ export class CatalogReadService implements OnModuleDestroy {
   async curation(universeId: string, context: CatalogReadContext) {
     const { pool, graph } = this.stores();
     return readEditorialCuration(pool, graph, universeId, context);
+  }
+
+  async home(context:CatalogReadContext){
+    const {pool}=this.stores();
+    const r=await pool.query("SELECT id FROM catalog_universe WHERE code='doramas' AND status='active' AND visibility='public'");
+    return r.rows[0]?this.curation(r.rows[0].id,context):{stage:[],shelves:[]};
+  }
+
+  async bySlug(slug:string,context:CatalogReadContext){
+    const session=this.stores().graph.session();
+    try{
+      const result=await session.run("MATCH (w:Work {slug:$slug}) WHERE w.tombstonedAt IS NULL RETURN w.id AS id LIMIT 2",{slug});
+      if(result.records.length!==1)return null;
+      return this.work(result.records[0].get("id") as string,context);
+    }finally{await session.close();}
+  }
+
+  async cards(ids:string[],episodes:string[],context:CatalogReadContext){
+    const {pool,graph}=this.stores();
+    const works=await readVisibleCatalogWorksByIds(pool,graph,ids,context);
+    const allowed=await visibleCatalogEpisodeIds(pool,episodes,context);
+    const labels=new Map<string,{episodeId:string;episodeLabel:string}>();
+    if(allowed.size){
+      const session=graph.session();
+      try{
+        const r=await session.run(`MATCH (w:Work)-[:HAS_SEASON]->(s:Season)-[:HAS_EPISODE]->(e:Episode)
+          WHERE w.id IN $ids AND e.id IN $episodes AND w.tombstonedAt IS NULL
+          AND s.tombstonedAt IS NULL AND e.tombstonedAt IS NULL
+          RETURN w.id AS work,e.id AS id,s.number AS season,e.number AS number,e.title AS title`,
+          {ids:[...works.keys()],episodes:[...allowed]});
+        for(const row of r.records)labels.set(row.get("work"),{episodeId:row.get("id"),
+          episodeLabel:"T"+row.get("season")+" · E"+row.get("number")+(row.get("title")?" · "+row.get("title"):"")});
+      }finally{await session.close();}
+    }
+    return {items:[...works.values()].map(w=>({...w,...labels.get(w.id)}))};
   }
 
   async work(id: string, context: CatalogReadContext) {
@@ -92,6 +127,28 @@ export class CatalogController {
     const cursor = query.cursor;
     if (cursor !== undefined && typeof cursor !== "string") throw new BadRequestException("Invalid cursor");
     return this.catalog.search({ ...context(query), query: q, limit, cursor });
+  }
+
+  @Get("catalog/home")
+  home(@Query() query:Record<string,unknown>){return this.catalog.home(context(query));}
+
+  @Get("catalog/by-slug/:slug")
+  async bySlug(@Param("slug") slug:string,@Query() query:Record<string,unknown>){
+    if(!/^[\p{L}\p{N}_.-]{1,180}$/u.test(slug) || [".",".."].includes(slug))throw new BadRequestException();
+    const result=await this.catalog.bySlug(slug,context(query));
+    if(!result)throw new NotFoundException();
+    return result;
+  }
+
+  @Get("catalog/cards")
+  cards(@Query() query:Record<string,unknown>){
+    function ids(raw:unknown){
+      if(typeof raw!=="string" || raw.length>444)throw new BadRequestException();
+      const list=raw.split(",");
+      if(list.length>12 || !list.every(id=>isHanaId(id)))throw new BadRequestException();
+      return list;
+    }
+    return this.catalog.cards(ids(query.ids),query.episodes===undefined?[]:ids(query.episodes),context(query));
   }
 
   @Get("catalog/works/:id")

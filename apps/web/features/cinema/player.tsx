@@ -115,9 +115,9 @@ export function Player({work:w,playback}:{work:Work;playback?:Playback}) {
       </>}
     {error && <button className="retry" onClick={()=>{fail(false);source("");v().load();}}>Falha de reprodução · Tentar novamente</button>}
     {panel && <Dialog label={panel} close={()=>show("")}>
-      {panel==="Comentários"?<Notes at={pos} storage={"hana.notes."+w.id+"."+screen.episode+"."+local}
+      {panel==="Comentários"?<Notes at={pos} storage={playback?"":"hana.notes."+w.id+"."+screen.episode+"."+local}
           go={value=>{v().currentTime=value;show("");}}/>:
-        panel==="Extras"?<Extras work={w} local={!!local}/>:
+        panel==="Extras"?<Extras work={w} local={!!local} marker={playback?{episodeId:playback.episodeId,positionMs:Math.round(pos*1000),durationMs:playback.access.durationMs,completed:false,updatedAt:""}:undefined}/>:
         panel==="Episódios"?<Episodes work={w} current={screen.episode}/>:
         <div className="preferences">
           <label>Velocidade<select value={speed} disabled={sync.saving} onChange={e=>{v().playbackRate=+e.target.value;rate(+e.target.value);void sync.change({speed:+e.target.value});}}>

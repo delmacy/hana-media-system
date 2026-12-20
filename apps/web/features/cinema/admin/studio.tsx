@@ -114,15 +114,25 @@ export function Studio({works,index,slug}:{works:Work[];index:number;slug?:strin
     catch{fail("Não foi possível abrir os dados locais.");}
   },[]);
   function propose(action:string,patch:Partial<Desk>){ask({action,patch});}
-  function commit(reason:string) {
+  async function commit(reason:string) {
     if(!pending || !reason.trim())return;
-    const next={...data,...pending.patch,log:[{action:pending.action,reason:reason.trim(),date:new Date().toISOString()},...data.log]};
     try {
-      localStorage.setItem(key,JSON.stringify(next));
-      try{localStorage.setItem(publishedKey,JSON.stringify(project(next)));}
-      catch{localStorage.setItem(key,JSON.stringify(data));throw Error();}
-      set(next);edit(undefined);ask(undefined);fail("");
-    }catch{fail("Sem espaço no navegador. Reduza as imagens.");ask(undefined);}
+      if(!navigator.locks){fail("Use um navegador com suporte a bloqueio de edição.");ask(undefined);return;}
+      await navigator.locks.request(key,()=>{
+        const raw=localStorage.getItem(key);
+        const stored:Desk=raw?JSON.parse(raw):seed(works);
+        if((stored.revision??0)!==(data.revision??0)){
+          set(stored);edit(undefined);ask(undefined);
+          fail("Outra aba alterou os dados. Revise a versão carregada e tente novamente.");return;
+        }
+        const next={...data,...pending.patch,revision:(data.revision??0)+1,
+          log:[{action:pending.action,reason:reason.trim(),date:new Date().toISOString()},...data.log]};
+        localStorage.setItem(key,JSON.stringify(next));
+        try{localStorage.setItem(publishedKey,JSON.stringify(project(next)));}
+        catch{if(raw)localStorage.setItem(key,raw);else localStorage.removeItem(key);throw Error();}
+        set(next);edit(undefined);ask(undefined);fail("");
+      });
+    }catch{fail("Falha ao salvar. Confira o armazenamento do navegador.");ask(undefined);}
   }
   const current=data.items.find(r=>r.work.slug===slug);
   const menu=<nav className="studioNav" aria-label="Navegação editorial">

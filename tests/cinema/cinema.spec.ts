@@ -260,3 +260,24 @@ test("gestão exclusiva pelo acervo, mesmo com histórico antigo no navegador",a
   await expect(page).toHaveURL(/\/assistir\/quando-floresce\/t1e1/);
   await expect(page.locator("video")).toBeVisible();
 });
+
+test("gravação em outra aba preserva a obra e a auditoria",async({page,context})=>{
+  const other=await context.newPage();
+  await page.goto("/admin/obras/quando-floresce");
+  await other.goto("/admin/usuarios");
+  await expect(other.getByText("USR-01 · 2 sessões")).toBeVisible();
+  await button(page,"Editar obra").click();
+  await page.getByLabel("Título").fill("Versão mantida");
+  await button(page,"Salvar obra").click();
+  await page.getByLabel("Motivo").fill("Ajuste editorial");
+  await button(page,"Confirmar").click();
+  await expect(page.locator(".vhero h1")).toHaveText("Versão mantida");
+  await button(other,"Encerrar sessões").first().click();
+  await other.getByLabel("Motivo").fill("Teste concorrente");
+  await button(other,"Confirmar").click();
+  await expect(other.getByText(/Outra aba alterou/)).toBeVisible();
+  await expect(other.getByText("USR-01 · 2 sessões")).toBeVisible();
+  await other.goto("/admin/operacao");
+  await expect(other.getByText("Ajuste editorial")).toBeVisible();
+  await expect(other.getByText("Teste concorrente")).toHaveCount(0);
+});

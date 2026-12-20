@@ -47,7 +47,7 @@ export function Hub({work:w}:{work:Work}) {
       {tab==="Episódios"?<Episodes key={watches.data?.progress[0]?.episodeId} work={w} current={watches.data?.progress[0]?.episodeId} markers={watches.data?.progress}/>:tab==="Sobre"?<p>{w.summary || "Sem sinopse."}</p>:
         tab==="Elenco"?<p>{w.cast?.join(" · ") || "Elenco indisponível."}</p>:<p>Trilha sonora indisponível.</p>}
     </div>
-    <section className="inset"><h2>Por dentro da obra</h2><Extras work={w}/></section>
+    <section className="inset"><h2>Por dentro da obra</h2><Extras work={w} marker={watches.data?.progress[0]}/></section>
     <Shelf title="Você também pode gostar" items={works.filter(item=>item.id!==w.id)}/>
   </div>;
 }

@@ -28,7 +28,7 @@ export const pages = {
 } as const;
 export type PageId = keyof typeof pages;
 export const ids = Object.keys(pages).map(Number) as PageId[];
-export type Episode = { id: string; number: string; title: string | null; durationMs: number | null };
+export type Episode = { releaseIndex?:number; id: string; number: string; title: string | null; durationMs: number | null };
 export type Season = { number: string; episodes: readonly Episode[] };
 export type Work = {
   id: string; slug: string; title: string; summary?: string; country?: string;
@@ -37,7 +37,7 @@ export type Work = {
 };
 export type Screen = {
   id: PageId; demo: boolean; auto?:boolean; works: Work[]; slug?: string; episode?: string;
-  query?: string; error?: string; destination?: string; cursor?: string | null;
+  curation?:{stage:string[];shelves:{title:string;ids:string[]}[]}; query?: string; error?: string; destination?: string; cursor?: string | null;
 };
 export function pathFor(id: PageId, work?: Work, episode?: string) {
   if (id !== 3 && id !== 4) return pages[id].path;
@@ -55,8 +55,14 @@ export function resolve(parts: string[]): PageId | undefined {
 }
 export function safeDestination(value?: string) {
   if(value && [pages[9],pages[10],pages[11],pages[20],pages[22],pages[21],pages[6]].some(p=>p.path===value))return value;
-  if (!value || !/^\/(?:obra|assistir)\/[a-z0-9_-]+(?:\/[a-z0-9_-]+)?(?:\?id=[a-z0-9_-]+)?$/i.test(value)) return "/";
-  return resolve(value.split("?")[0].slice(1).split("/")) ? value : "/";
+  if(!value || !value.startsWith("/") || value.includes("#"))return "/";
+  try {
+    const [path,query,...rest]=value.split("?");
+    if(rest.length || (query!==undefined && !/^id=[a-z0-9_-]+$/i.test(query)))return "/";
+    const parts=path.slice(1).split("/").map(decodeURIComponent);
+    if(!["obra","assistir"].includes(parts[0]) || parts.some(p=>p==="."||p==="..") || !resolve(parts))return "/";
+    return "/"+parts.map(encodeURIComponent).join("/")+(query?"?"+query:"");
+  }catch{return "/";}
 }
 export function normalize(value: string) {
   return value.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().trim();

@@ -101,3 +101,22 @@ describe("Acervo editorial",()=>{
     view.unmount();
   });
 });
+
+describe("Estabilização da auditoria",()=>{
+  it("não antecipa episódio nem temporada após falha",()=>{
+    const data=seed([works[0]]);
+    Object.assign(data.items[0],{from:1,intervalDays:1});
+    data.queue.push({name:"Falha",workId:works[0].id,episodeId:"t1e1",status:"Falha"});
+    const {entries}=project(data);
+    expect(visible(entries,1)[0].seasons).toHaveLength(0);
+    expect(visible(entries,86400001)[0].seasons[0].episodes.map(e=>e.id)).toEqual(["t1e2"]);
+    expect(visible(entries,7*86400000+1)[0].seasons).toHaveLength(1);
+    expect(visible(entries,8*86400000+1)[0].seasons[1].episodes[0].id).toBe("t2e1");
+    for(const intervalDays of [-1,0.5,366])expect(validWindow({...data.items[0],intervalDays})).toBe(false);
+  });
+  it("retorna a nomes acentuados e rejeita caminhos inválidos",()=>{
+    const target=pathFor(4,{...works[0],slug:"céu.inverno"});
+    expect(safeDestination(target)).toBe(target);
+    for(const url of ["/obra/..","/obra/%2e%2e","/assistir/a/%2F","/obra/%","/obra/a?x=1"])expect(safeDestination(url)).toBe("/");
+  });
+});

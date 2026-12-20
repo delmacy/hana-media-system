@@ -9,10 +9,14 @@ export function visible(entries:Windowed[],now:number): Work[] {
   return entries.flatMap(({work,from,until,intervalDays})=>{
     if ((from!==undefined && now<from) || (until!==undefined && now>=until)) return [];
     if(from===undefined || !intervalDays) return [work];
-    let remaining=1+Math.floor((now-from)/(intervalDays*86400000));
+    const released=1+Math.floor((now-from)/(intervalDays*86400000));
+    let index=0;
     return [{...work,seasons:work.seasons.map(s=>{
-      const episodes=s.episodes.slice(0,Math.max(0,remaining));
-      remaining-=episodes.length;
+      const episodes=s.episodes.filter(ep=>{
+        const original=ep.releaseIndex??index;
+        index++;
+        return original<released;
+      });
       return {...s,episodes};
     }).filter(s=>s.episodes.length)}];
   });
