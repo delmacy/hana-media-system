@@ -37,7 +37,7 @@ if(adminMode){
  lab.hidden=false;
  lab.insertAdjacentHTML("beforeend",'<span class="admin-mode-indicator">ADMIN</span><select aria-label="Área administrativa" id="admin-area">'+
   ('<option value="" disabled>Acervo</option>')+sections.map(([id,name])=>'<option value="'+id+'">'+esc(name)+'</option>').join("")+
-  '</select><a id="admin-mode-link" class="admin-mode-link" href="admin-catalog.html?mode=client&amp;v=2&amp;lab=pesquisa#PG-002">Ver como cliente</a>');
+  '</select><a id="admin-mode-link" class="admin-mode-link" href="admin-catalog.html?mode=client#PG-002">Ver como cliente</a>');
  lab.querySelector("#admin-area").onchange=e=>navigate(e.target.value==="PG-103"?"PG-002":e.target.value);
  root.addEventListener("click",e=>{if(e.target.closest("[data-first-episode]"))adminMediaForm(S.work,"episode")});
 }
