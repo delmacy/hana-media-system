@@ -947,7 +947,7 @@ try{
    const end=series.at(-1);
    assert.ok(dir*(end.x-series[0].x)>60&&Math.abs(end.extra)<.5,JSON.stringify(end));
    assert.ok(series.every(t=>t.covered));
-   assert.ok(series.some(t=>Math.abs(t.x-end.x)<1&&dir*t.extra>1),"Image should settle after the rail");
+   assert.ok(series.some(t=>Math.abs(t.x-end.x)<1&&Math.abs(t.extra)>1),"Image should settle after the rail "+JSON.stringify(series.filter((_,i)=>i%4===0).map(t=>[t.x,t.extra.toFixed(1)])));
    console.log("Shelf inertia",mobile?"touch":"mouse",dir,Math.round(Math.max(...series.map(t=>dir*t.extra))));
   }
   await v.emulateMedia({reducedMotion:"reduce"});

@@ -1999,7 +1999,7 @@ function bindShelfInertia(rail){
   if(reduce.matches||document.hidden){clear();return}
   if(!dx)return;
   decay(performance.now());
-  if(dx*lag<0)lag=0;
+  // A small reverse snap should brake the cover gradually, without a jump.
   const limit=(rail.querySelector(".vface")?.offsetWidth||0)*.15;
   lag=Math.max(-limit,Math.min(limit,lag+dx*.3));
   if(!frameId)frameId=requestAnimationFrame(settle);
