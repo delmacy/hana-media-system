@@ -101,6 +101,7 @@ export class PlaybackAuthorizationService implements OnModuleDestroy {
     if (!decision) throw new PlaybackHttpError(403);
     const reservation = await reservePlaybackSession(this.pool, {
       accountId: principal.accountId,
+      consumerSessionId: principal.sessionId,
       episodeId: decision.episodeId,
       slotLimit: this.config.slotLimit,
       now: at,
