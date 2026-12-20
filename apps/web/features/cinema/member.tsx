@@ -13,7 +13,7 @@ function Links({list}:{list:readonly PageId[]}) {
 }
 function Access() {
   const {screen,viewer,update,router,message}=useCinema();
-  const [channel,setChannel]=useState("Telegram");
+  const [channel,setChannel]=useState(viewer.challenge?.channel || "Telegram");
   const [code,input]=useState("");
   const verify=screen.id===26;
   function send() {

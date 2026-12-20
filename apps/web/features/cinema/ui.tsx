@@ -26,7 +26,7 @@ export function Actions({w,detail=false}:{w:Work; detail?:boolean}) {
   const {screen,viewer,save,watch,editor,router}=useCinema();
   const saved=viewer.saved.includes(w.id);
   return <div className="vactions">
-    {available(w) && <button onClick={()=>watch(w)} disabled={!screen.demo}><Play size={17} fill="currentColor"/>
+    {available(w) && <button onClick={()=>watch(w,viewer.history[w.id]?.percent===100?w.seasons[0]?.episodes[0]?.id:undefined)} disabled={!screen.demo}><Play size={17} fill="currentColor"/>
       {viewer.history[w.id] && viewer.history[w.id].percent<100?"Continuar":"Assistir"}</button>}
     {!detail && <button onClick={()=>router.push(editor?.href(w) || pathFor(3,w))} aria-label="Ver ficha"><Info size={19}/></button>}
     <button disabled={!screen.demo} aria-pressed={saved} onClick={()=>save(w)}

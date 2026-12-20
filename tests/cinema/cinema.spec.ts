@@ -111,3 +111,52 @@ test("publicação só após confirmação e motivo privado",async({page})=>{
   await expect(button(page,"Editar obra")).toHaveCount(0);
   await page.goto("/admin/operacao");await expect(page.getByText("Nota interna exclusiva")).toBeVisible();
 });
+
+test("dispositivos, preferências e relato persistem na prévia",async({page})=>{
+  await open(page,"/vincular");
+  await page.getByLabel(/Código da TV/).fill("654321");
+  await button(page,"Vincular").click();
+  await button(page,"TV de teste · Desconectar").click();
+  await button(page,"Confirmar").click();
+  await expect(button(page,"TV de teste · Desconectar")).toHaveCount(0);
+  await open(page,"/conta/configuracoes");await button(page,"Legendas · Ativadas").click();
+  await open(page,"/assistir/quando-floresce/t1e1");await button(page,"Configurações").click();
+  await expect(page.getByLabel("Legendas")).not.toBeChecked();
+  await open(page,"/ajuda/relatar");
+  await page.getByLabel("Descreva o problema").fill("Relato sintético");
+  await button(page,"Registrar relato").click();
+  await expect(page.getByRole("status")).toContainText("Relato salvo");
+});
+test("movimento reduzido, filtro por país e retorno sem sessão",async({page})=>{
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await open(page,"/");
+  await expect(page.locator(".vface img").first()).toHaveCSS("transform","none");
+  await page.getByLabel("País",{exact:true}).selectOption("Japão");
+  await expect(page.locator(".vhero h1")).toHaveText("Céu de Inverno");
+  await open(page,"/conta");await button(page,"Sair").click();
+  await expect(page).toHaveURL(/login/);
+  await open(page,"/assistir/quando-floresce/t1e1");
+  await expect(page.locator("video")).toHaveCount(0);
+  await expect(button(page,"Regularizar acesso")).toBeVisible();
+});
+test("admin cria rascunho, adiciona temporada e publica",async({page})=>{
+  test.setTimeout(60000);
+  async function confirm(){
+    await page.getByLabel("Motivo").fill("Prévia sintética");
+    await button(page,"Confirmar").click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  }
+  await page.goto("/admin/obras");await button(page,"Nova obra").click();
+  await page.getByLabel("Título").fill("Obra sintética");
+  await button(page,"Salvar obra").click();await confirm();
+  await open(page,"/buscar");await expect(button(page,"Obra sintética")).toHaveCount(0);
+  await page.goto("/admin/obras");await button(page,"Obra sintética").click();
+  await button(page,"Ver ficha").click();
+  await page.getByRole("link",{name:"Gerir episódios"}).click();
+  await page.getByLabel("Quantidade de episódios").fill("3");await button(page,"Salvar temporada").click();await confirm();
+  await page.goto("/admin/obras");await button(page,"Obra sintética").click();
+  await button(page,"Editar obra").click();await page.getByLabel("Publicação").selectOption("Publicada");
+  await button(page,"Salvar obra").click();await confirm();
+  await open(page,"/buscar");await button(page,"Obra sintética").click();await button(page,"Ver ficha").click();
+  await expect(page.locator(".episodeGrid button")).toHaveCount(3);
+});

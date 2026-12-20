@@ -250,3 +250,10 @@
 .cinema .extras details{padding:12px 16px;border-bottom:1px solid #ffffff10}
 .cinema .extras summary{font-weight:600;line-height:2}.cinema .extras p{color:#d3c9df}
 .cinema .theater header span{flex:1}
+
+.cinema .theater footer{padding-inline:max(14px,env(safe-area-inset-left))}
+.cinema .theater header button{font-size:16px}
+.cinema .theater header button[aria-label="Comentários"]{color:#d6c0ff}
+.cinema .rail :is(button,a){touch-action:manipulation}
+.cinema .vface,.cinema .vhero{user-select:none}
+.cinema :is(button,select,a){-webkit-tap-highlight-color:transparent}

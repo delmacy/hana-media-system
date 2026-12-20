@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Play, Pause, Maximize, Settings, SkipForward, ListVideo, Lock, Unlock, Volume2, VolumeX, ChevronLeft } from "lucide-react";
+import { Play, Pause, Maximize, Settings, SkipForward, ListVideo, Lock, Unlock, Volume2, VolumeX, MessageCircle, Ellipsis, ChevronLeft } from "lucide-react";
 import { formatPlaybackTime as time } from "@hana/ui/playback";
 import { pathFor, type Work } from "./model";
 import { useCinema } from "./state";
@@ -88,8 +88,8 @@ export function Player({work:w}:{work:Work}) {
       !hidden && <>
         <header><Link aria-label="Voltar à obra" href={pathFor(3,w)}><ChevronLeft/></Link>
           <span>{w.title} · {all[index].title || all[index].number}</span>
-          <button aria-label="Comentários" onClick={()=>show("Comentários")}>●</button>
-          <button aria-label="Extras" onClick={()=>show("Extras")}>•••</button>
+          <button aria-label="Comentários" onClick={()=>show("Comentários")}><MessageCircle/></button>
+          <button aria-label="Extras" onClick={()=>show("Extras")}><Ellipsis/></button>
           <button aria-label="Bloquear" onClick={()=>lock(true)}><Lock/></button></header>
         <div className="transport"><button aria-label="Voltar 10 segundos" onClick={()=>seek(-10)}>−10</button>
           <button aria-label={playing?"Pausar":"Reproduzir"} onClick={toggle}>{playing?<Pause/>:<Play/>}</button>

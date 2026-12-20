@@ -97,11 +97,24 @@ function Expansion({work,close,children}:{work:Work;close:()=>void;children:Reac
 }
 function Hero({items}:{items:Work[]}) {
   const [index,go]=useState(0);
+  const hero=useRef<HTMLElement>(null);
+  useEffect(()=>{
+    const reduced=matchMedia("(prefers-reduced-motion: reduce)");
+    let frame=0;
+    const draw=()=>{
+      frame=0;
+      hero.current?.style.setProperty("--drift",reduced.matches?"0px":Math.min(72,window.scrollY*.18)+"px");
+    };
+    const scroll=()=>{if(!frame)frame=requestAnimationFrame(draw);};
+    window.addEventListener("scroll",scroll,{passive:true});reduced.addEventListener("change",draw);
+    draw();
+    return ()=>{window.removeEventListener("scroll",scroll);reduced.removeEventListener("change",draw);cancelAnimationFrame(frame);};
+  },[]);
   const swipe=useRef<{x:number;y:number}|null>(null);
   const n=Math.min(4,items.length);
   const w=items[index%n];
   if(!w) return null;
-  return <section className="vhero" aria-label="Destaques"
+  return <section ref={hero} className="vhero" aria-label="Destaques"
     onTouchStart={e=>{swipe.current=e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null;}}
     onTouchEnd={e=>{
       const p=swipe.current;swipe.current=null;
