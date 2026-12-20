@@ -15,7 +15,7 @@ type CatalogPayload = JsonObject & {
 };
 
 export type CatalogSnapshot =
-  | { readonly aggregateType: "Work"; readonly aggregateId: string; readonly revision: number; readonly slug: string; readonly canonicalTitle: string; readonly aliases?: readonly string[]; readonly tombstonedAt?: string }
+  | { readonly aggregateType: "Work"; readonly aggregateId: string; readonly revision: number; readonly slug: string; readonly canonicalTitle: string; readonly details?: string; readonly aliases?: readonly string[]; readonly tombstonedAt?: string }
   | { readonly aggregateType: "Season"; readonly aggregateId: string; readonly revision: number; readonly workId: string; readonly number: string; readonly title?: string; readonly tombstonedAt?: string }
   | { readonly aggregateType: "Episode"; readonly aggregateId: string; readonly revision: number; readonly seasonId: string; readonly number: string; readonly title?: string; readonly durationMs?: number; readonly tombstonedAt?: string };
 
@@ -45,7 +45,7 @@ export async function saveCatalogSnapshot(driver: Driver, snapshot: CatalogSnaps
     type: `catalog.${snapshot.aggregateType.toLowerCase()}.snapshot`,
     schemaVersion: 1,
     payload: {
-      ...(snapshot.aggregateType === "Work" ? { slug: snapshot.slug, canonicalTitle: snapshot.canonicalTitle, aliases: snapshot.aliases ?? [] } : {}),
+      ...(snapshot.aggregateType === "Work" ? { slug: snapshot.slug, canonicalTitle: snapshot.canonicalTitle, aliases: snapshot.aliases ?? [], ...(snapshot.details ? { details:snapshot.details } : {}) } : {}),
       ...(snapshot.aggregateType === "Season" ? { parentId: snapshot.workId, number: snapshot.number, ...(snapshot.title ? { title: snapshot.title } : {}) } : {}),
       ...(snapshot.aggregateType === "Episode" ? { parentId: snapshot.seasonId, number: snapshot.number, ...(snapshot.title ? { title: snapshot.title } : {}), ...(snapshot.durationMs !== undefined ? { durationMs: snapshot.durationMs } : {}) } : {}),
       ...(snapshot.tombstonedAt ? { tombstonedAt: snapshot.tombstonedAt } : {}),
@@ -58,7 +58,7 @@ export async function saveCatalogSnapshot(driver: Driver, snapshot: CatalogSnaps
   const cypher = snapshot.aggregateType === "Work"
     ? `MERGE (n:Work {id: $id}) ON CREATE SET n.revision = 0
        WITH n SET n.revision = n.revision + 1 WITH n WHERE n.revision = $revision
-       SET n.slug = $slug, n.canonicalTitle = $canonicalTitle, n.aliases = $aliases, n.tombstonedAt = coalesce(n.tombstonedAt, $tombstonedAt)
+       SET n.slug = $slug, n.canonicalTitle = $canonicalTitle, n.aliases = $aliases, n.details = coalesce($details,n.details), n.tombstonedAt = coalesce(n.tombstonedAt, $tombstonedAt)
        CREATE (:CatalogOutbox {eventId: $eventId, aggregateId: $id, aggregateType: $aggregateType,
          revision: $revision, type: $type, schemaVersion: 1, payload: $payload, state: 'pending', createdAt: datetime()})
        RETURN n.id AS id`
@@ -80,6 +80,7 @@ export async function saveCatalogSnapshot(driver: Driver, snapshot: CatalogSnaps
     payload: JSON.stringify(event.payload),
     slug: snapshot.aggregateType === "Work" ? snapshot.slug : null,
     canonicalTitle: snapshot.aggregateType === "Work" ? snapshot.canonicalTitle : null,
+    details: snapshot.aggregateType === "Work" ? snapshot.details ?? null : null,
     aliases: snapshot.aggregateType === "Work" ? snapshot.aliases ?? [] : [],
     number: snapshot.aggregateType === "Work" ? null : snapshot.number,
     title: snapshot.aggregateType === "Work" ? null : snapshot.aggregateType === "Episode" ? (snapshot.title ?? null) : (snapshot.title ?? null),

@@ -30,6 +30,8 @@ export type CatalogSeason = Readonly<{
 }>;
 
 export type CatalogWorkDetail = CatalogWorkSummary & Readonly<{
+  summary?:string;country?:string;genre?:string;language?:string;cast?:string[];credits?:string;
+  year?:number;rating?:string;format?:string;attribution?:string;
   seasons: readonly CatalogSeason[];
 }>;
 
@@ -229,7 +231,13 @@ function parseWorkDetail(value: unknown): CatalogWorkDetail {
     });
     return { id: season.id, number: season.number, title: season.title, episodes };
   });
-  return { id: value.id, slug: value.slug, title: value.title, seasons };
+  const metadata:Record<string,string>={};
+  for(const key of ["summary","country","genre","language","rating","credits","format","attribution"]){
+    if(typeof value[key]==="string"&&value[key])metadata[key]=value[key] as string;
+  }
+  return { id: value.id, slug: value.slug, title: value.title, seasons,...metadata,
+    ...(typeof value.cast==="string"&&value.cast?{cast:value.cast.split(",").map(name=>name.trim()).filter(Boolean)}:{}),
+    ...(typeof value.year==="string"&&/^\d{4}$/.test(value.year)?{year:Number(value.year)}:{}) };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

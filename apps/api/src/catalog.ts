@@ -1,3 +1,4 @@
+import { details } from "./editorial-details";
 import { BadRequestException, Controller, Get, Injectable, NotFoundException, OnModuleDestroy, Param, Query, ServiceUnavailableException } from "@nestjs/common";
 import { isHanaId, parseHanaId } from "@hana/contracts";
 import neo4j, { type Driver } from "neo4j-driver";
@@ -73,10 +74,10 @@ export class CatalogReadService implements OnModuleDestroy {
       const result = await session.run(`MATCH (w:Work {id: $id}) WHERE w.tombstonedAt IS NULL
         OPTIONAL MATCH (w)-[:HAS_SEASON]->(s:Season)
         OPTIONAL MATCH (s)-[:HAS_EPISODE]->(e:Episode)
-        RETURN w.id AS id, w.slug AS slug, w.canonicalTitle AS title,
+        RETURN w.id AS id, w.slug AS slug, w.canonicalTitle AS title,w.details AS details,
           s.id AS seasonId, s.number AS seasonNumber, s.title AS seasonTitle,
           e.id AS episodeId, e.number AS episodeNumber, e.title AS episodeTitle, e.durationMs AS durationMs
-        ORDER BY seasonNumber, episodeNumber, episodeId`, { id });
+        ORDER BY toInteger(s.number),toInteger(e.number),seasonNumber,episodeNumber,episodeId`, { id });
       if (result.records.length === 0) return null;
       const rows = result.records.map((record) => ({
         id: record.get("id") as string, slug: record.get("slug") as string, title: record.get("title") as string,
@@ -95,7 +96,7 @@ export class CatalogReadService implements OnModuleDestroy {
         season.episodes.push({ id: row.episodeId, number: row.episodeNumber ?? "", title: row.episodeTitle, durationMs: row.durationMs });
       }
       if (seasons.size === 0) return null;
-      return { id: rows[0]!.id, slug: rows[0]!.slug, title: rows[0]!.title, seasons: [...seasons.values()] };
+      return { ...details(result.records[0].get("details")),id: rows[0]!.id, slug: rows[0]!.slug, title: rows[0]!.title, seasons: [...seasons.values()] };
     } finally { await session.close(); }
   }
 

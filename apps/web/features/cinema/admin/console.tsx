@@ -13,6 +13,8 @@ const sections=[
 ];
 const routes=["","universes","works","tree","tree","queue","stage","offers","subscriptions","payments","customers","audit"];
 const labels:Record<string,string>={
+  aliases:"Títulos alternativos, separados por vírgula",summary:"Sinopse",country:"País",language:"Idioma",genre:"Gênero",cast:"Elenco, separado por vírgulas",credits:"Créditos",
+  format:"Formato",rating:"Classificação",year:"Ano",attribution:"Fonte e atribuição",
   asset_id:"Ativo",version:"Versão do ativo",error_code:"Motivo da falha",license:"Código da licença",protocol:"Protocolo",name:"Nome",visibility:"Visibilidade",checked_at:"Consultado em",episodeId:"Código do episódio",plan_id:"Plano de publicação",count:"Número de episódios a confirmar",
   validFrom:"Início da licença",validTo:"Fim da licença",scheduledAt:"Data programada",
   licenseRef:"Referência da licença",evidenceRef:"Referência da documentação",
@@ -163,6 +165,10 @@ export function OperationsConsole({index,selection}:{index:number;selection?:str
           <button className="m-cta" onClick={()=>void list("tree",String(row.id))}>Temporadas e episódios</button>
           {can("catalog")&&action("Editar identificação","work",{id:row.id,title:row.title,slug:row.slug,revision:Number(row.revision)},["title","slug"])}
         </>}
+        {tab==="works"&&can("catalog")&&[["Editar sinopse","summary"],["Editar ficha","country","language","genre","year","rating","format"],
+          ["Editar elenco e créditos","cast","credits"],["Editar títulos e fonte","aliases","attribution"]].map(([label,...fields])=>
+            <div key={label}>{action(label,"metadata",{id:row.id,revision:Number(row.revision),
+              ...Object.fromEntries(fields.map(field=>[field,row[field]??""]))},fields)}</div>)}
         {tab==="works"&&can("catalog")&&action("Associar a universo","associate",{id:row.id,revision:0},["universeId"])}
         {tab==="candidates"&&row.state==="pending"&&can("catalog")&&<>
           {action("Aceitar metadados","review",{id:row.id,decision:"accepted"})}
@@ -207,8 +213,9 @@ export function OperationsConsole({index,selection}:{index:number;selection?:str
         {intent.op==="enqueue"&&<p>Registra a tarefa no episódio. A transferência depende do serviço de mídia.</p>}
         {intent.op==="approveMedia"&&<p>Confirme a revisão do conteúdo e a licença. A versão ativa será substituída.</p>}
         {intent.op==="plan"&&<p>Confira o plano no Calendário. A liberação exige confirmação após validação de mídia e direitos.</p>}
-        {intent.fields?.map(name=><label key={name}>{labels[name]}<input name={name} required maxLength={name==="works"?650:160}
-          type={["position","count"].includes(name)?"number":["validFrom","validTo","scheduledAt"].includes(name)?"datetime-local":"text"} min={name==="count"?1:name==="position"?0:undefined} defaultValue={String(intent.values[name]??"")}/></label>)}
+        {intent.fields?.map(name=><label key={name}>{labels[name]}{name==="summary"?<textarea name={name} maxLength={600} defaultValue={String(intent.values[name]??"")}/>:
+          <input name={name} required={intent.op!=="metadata"} maxLength={name==="works"?650:intent.op==="metadata"?240:160}
+          type={["position","count"].includes(name)?"number":["validFrom","validTo","scheduledAt"].includes(name)?"datetime-local":"text"} min={name==="count"?1:name==="position"?0:undefined} defaultValue={String(intent.values[name]??"")}/>}</label>)}
         <label>Motivo da operação<input name="reason" required minLength={3} maxLength={200}/></label>
         <button className="m-cta m-main" disabled={pending}>Confirmar</button>
       </form>

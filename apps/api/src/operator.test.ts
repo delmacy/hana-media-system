@@ -54,6 +54,12 @@ test("one use MFA, isolated roles, recent proof, revocation and transaction audi
       await assert.rejects(run("resolve",{q:"missing-"+work}),{status:404});
       await assert.rejects(run("work",data),{status:409});
       await assert.rejects(run("work",{...data,id:randomUUID()}),{status:409});
+      const patch={...common,id:work,revision:1,summary:"Sinopse de teste",aliases:"Título alternativo",year:"2025"};
+      await run("metadata",patch);
+      await assert.rejects(run("metadata",patch),{status:409});
+      const works=await run("works",{q:work}) as {rows:{summary:string;aliases:string}[]};
+      assert.equal(works.rows[0].summary,patch.summary);
+      assert.equal(works.rows[0].aliases,patch.aliases);
       await run("season",{...common,id:season,parent:work,title:"Temporada",number:"1"});
       await run("episode",{...common,id:episode,parent:season,title:"Piloto",number:"1"});
       const tree=await run("tree",{id:work}) as {rows:{episode_id:string}[]};

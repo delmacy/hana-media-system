@@ -33,7 +33,7 @@ export type Season = { number: string; episodes: readonly Episode[] };
 export type Work = {
   id: string; slug: string; title: string; summary?: string; country?: string;
   genre?: string; cast?: string[]; poster?: string; art?: string; film?: boolean;
-  year?: number; rating?: string; seasons: readonly Season[];
+  year?: number; rating?: string; language?:string; credits?:string; format?:string; attribution?:string; seasons: readonly Season[];
 };
 export type Screen = {
   id: PageId; demo: boolean; auto?:boolean; works: Work[]; slug?: string; episode?: string;

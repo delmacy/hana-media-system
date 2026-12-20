@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, NotFoundException, ServiceUnava
 import type { Pool, PoolClient } from "pg";
 import { isHanaId } from "@hana/contracts";
 import { authorEpisodeRights, createPublicationPlan, publishPlan, suspendPublicationItem, publishProgressiveEpisode, revokeEpisodeRights, reviewMetadataCandidate, authorWorkUniverse, saveEditorialShelf, replaceEditorialShelfItems, authorCatalogSnapshot, saveStagePlacement, projectPendingCatalogEvents } from "@hana/database";
+import { details } from "./editorial-details";
 import { approveTransfer } from "./media-queue";
 import neo4j from "neo4j-driver";
 
@@ -9,7 +10,7 @@ const scopes:Record<string,string>={
   grantRights:"rights:write",withdrawRights:"rights:write",plan:"curation:write",release:"release:write",suspend:"release:write",
   shelfState:"curation:write",stageState:"curation:write",
   universes:"catalog:read",candidates:"catalog:read",review:"catalog:write",associate:"catalog:write",
-  resolve:"catalog:read",works:"catalog:read",tree:"catalog:read",work:"catalog:write",season:"catalog:write",episode:"catalog:write",
+  metadata:"catalog:write",resolve:"catalog:read",works:"catalog:read",tree:"catalog:read",work:"catalog:write",season:"catalog:write",episode:"catalog:write",
   approveMedia:"quality:write",gaps:"media:read",orphans:"media:read",queue:"media:read",resources:"media:read",enqueue:"media:write",pause:"media:write",resume:"media:write",retry:"media:write",
   shelves:"curation:read",shelf:"curation:write",compose:"curation:write",rights:"curation:read",schedule:"curation:read",
   stage:"curation:read",placement:"curation:write",
@@ -283,16 +284,33 @@ export async function handleDesk(pool:Pool,c:PoolClient,op:string,input:Input,ac
     if(op==="works"||op==="tree"){
       const result=op==="works"?await session.run(`MATCH (w:Work) WHERE w.tombstonedAt IS NULL
         AND ($q='' OR toLower(w.canonicalTitle) CONTAINS toLower($q) OR w.id=$q OR w.slug=$q)
-        RETURN w.id AS id,w.canonicalTitle AS title,w.slug AS slug,toString(w.revision) AS revision
+        RETURN w.id AS id,w.canonicalTitle AS title,w.slug AS slug,toString(w.revision) AS revision,
+          w.details AS details,w.aliases AS aliases
         ORDER BY title,id SKIP $offset LIMIT 25`,{q,offset:neo4j.int(offset)}):
         await session.run(`MATCH (w:Work {id:$work})-[:HAS_SEASON]->(s:Season)
           WHERE w.tombstonedAt IS NULL AND s.tombstonedAt IS NULL
           OPTIONAL MATCH (s)-[:HAS_EPISODE]->(e:Episode) WHERE e.tombstonedAt IS NULL
           RETURN s.id AS season_id,s.number AS season,e.id AS episode_id,e.number AS episode,e.title AS title
           ORDER BY toInteger(s.number),toInteger(e.number),episode_id SKIP $offset LIMIT 25`,{work:uuid(target),offset:neo4j.int(offset)});
-      return {rows:result.records.map(row=>row.toObject())};
+      return {rows:result.records.map(row=>{
+        if(op==="tree")return row.toObject();
+        const {details:raw,aliases,...work}=row.toObject();
+        return {...work,...details(raw),aliases:Array.isArray(aliases)?aliases.join(", "):""};
+      })};
     }
     const aggregateId=uuid(target),revision=integer(input.revision)+1;
+    if(op==="metadata"){
+      const current=(await session.run(`MATCH (w:Work {id:$id}) WHERE w.tombstonedAt IS NULL
+        RETURN w.canonicalTitle AS title,w.slug AS slug,w.details AS details,w.aliases AS aliases`,{id:aggregateId})).records[0];
+      if(!current)throw new NotFoundException();
+      const aliases=input.aliases===undefined?current.get("aliases")??[]:typeof input.aliases==="string"&&input.aliases.length<=240?
+        [...new Set(input.aliases.split(",").map(v=>v.trim()).filter(Boolean))]:null;
+      if(!aliases)throw new BadRequestException();
+      await authorCatalogSnapshot(graph,by,{aggregateType:"Work",aggregateId,revision,canonicalTitle:current.get("title"),
+        slug:current.get("slug"),aliases,details:JSON.stringify(details(current.get("details"),input))});
+      await projectPendingCatalogEvents(DATABASE_URL,graph);
+      return {affected:1};
+    }
     const title=str(input.title);
     const author={actorId:actor,reason};
     if(op==="work"){
@@ -302,9 +320,9 @@ export async function handleDesk(pool:Pool,c:PoolClient,op:string,input:Input,ac
       await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",["catalog-slug:"+slug]);
       const taken=await session.run("MATCH (w:Work {slug:$slug}) WHERE w.id<>$id RETURN w.id LIMIT 1",{slug,id:aggregateId});
       if(taken.records.length)throw new ConflictException();
-      const current=await session.run("MATCH (w:Work {id:$id}) RETURN w.aliases AS aliases",{id:aggregateId});
+      const current=await session.run("MATCH (w:Work {id:$id}) RETURN w.aliases AS aliases,w.details AS details",{id:aggregateId});
       const aliases=current.records[0]?.get("aliases")??[];
-      await authorCatalogSnapshot(graph,author,{aggregateType:"Work",aggregateId,revision,canonicalTitle:title,slug,aliases});
+      await authorCatalogSnapshot(graph,author,{aggregateType:"Work",aggregateId,revision,canonicalTitle:title,slug,aliases,details:current.records[0]?.get("details")??undefined});
     }else if(op==="season"||op==="episode"){
       const number=str(input.number,8);
       if(!/^[1-9]\d*$/.test(number))throw new BadRequestException();
