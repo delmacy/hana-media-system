@@ -6,7 +6,7 @@ function subscriberUI(){
  const command=(key,label,style="")=>`<button type="button" class="m-cta ${style}" data-member="${key}">${esc(label)}</button>`;
  const line=(id,detail="",label=name(id),task="",icon=byId(id)[2])=>{
   const tag=task?"button":"a",attr=task?`data-action="profile:${task}"`:`href="${url(id)}"`;
-  return `<${tag} class="m-line" ${attr}>${ico(icon)}<span>${esc(label)}${detail?`<small>${esc(detail)}</small>`:""}</span>${ico("chevron")}</${tag}>`;
+  return `<${tag} class="m-line" ${attr}>${ico(icon)}<span><strong>${esc(label)}</strong>${detail?`<small>${esc(detail)}</small>`:""}</span>${ico("chevron")}</${tag}>`;
  };
  const details=()=>line("020",profile.name,"Dados pessoais","identity","user");
  const playback=()=>line("021","Áudio, legendas e próximo episódio","Reprodução","playback","play");
@@ -18,9 +18,10 @@ function subscriberUI(){
  const plans=[["Single Pass","9,90",1],["Duplo","19,80",2],["Full Pass","24,99",3]];
  const worlds=["Doramas","Animes","Filmes e séries"];
  const key="hana.pages.subscription.demo.v1";
- let state={plan:0,worlds:[0],renew:true,device:true,result:"pending",bills:[]},draft=null,channel="",signed=false;
+ let state={plan:0,worlds:[0],renew:true,device:true,result:"idle",bills:[]},draft=null,channel="",signed=false;
  try{Object.assign(state,JSON.parse(localStorage.getItem(key)||"{}"))}catch{}
- const save=()=>{try{localStorage.setItem(key,JSON.stringify(state))}catch{toast("Alteração válida apenas nesta página")}};
+ draft=state.draft||null;
+ const save=()=>{state.draft=draft;try{localStorage.setItem(key,JSON.stringify(state))}catch{toast("Alteração válida apenas nesta página")}};
  const current=()=>plans[state.plan];
  const selection=list=>list.map(i=>worlds[i]).join(" · ");
  const pass=()=>`<section class="m-pass"><div class="m-meta"><strong class="m-label">hana. &nbsp; / &nbsp; passe</strong><span class="m-tag">${state.expired?"Vencida":state.renew?"Ativa":"Sem renovação"}</span></div>
@@ -38,6 +39,8 @@ function subscriberUI(){
    case "024":return grid(pad(title("Histórico","Cobranças de demonstração")+[...state.bills,"Single Pass · R$ 9,90 · 19 dez"].map(b=>`<div class="m-meta"><span>${esc(b)}</span><small class="m-tag">Pago</small></div>`).join("")+(state.expired?link("025"):link("010","Minha assinatura",""))),box(line("019","Consultar a última tentativa")+line("027","Dúvidas sobre cobranças"))+(!state.expired?command("expire","Simular vencimento"):""));
    case "025":return pad(state.expired?title("Pagamento em aberto",current()[0]+" · R$ "+current()[1]+" por mês. Confira a cobrança antes de tentar novamente.")+command("retry","Simular pagamento","m-main")+link("027","Preciso de ajuda",""):title("Tudo em dia","Não há pagamentos em aberto.")+link("010"));
    case "019":{
+    if(state.expired&&!draft)return pad(title("Pagamento em aberto","Seu passe está vencido.")+link("025"));
+    if(state.result==="idle"||state.result==="pending"&&!draft)return pad(title("Nenhum pedido em andamento","Seu histórico está em Pagamentos.")+link("024")+link("023","Comparar planos",""));
     const success=state.result==="ok",failed=state.result==="failed";
     return pad(title(success?"Pagamento confirmado":failed?"Pagamento recusado":"Aguardando confirmação",success?"A alteração foi registrada apenas na demonstração.":failed?"Nenhuma cobrança foi feita. Tente novamente ou escolha outro plano.":"O retorno do checkout por si só não libera o acesso.")+
     (draft?`<p>${plans[draft.plan][0]} · R$ ${plans[draft.plan][1]} / mês<br>${selection(draft.worlds)}</p>`:"")+
@@ -96,7 +99,16 @@ function subscriberUI(){
  }
  root.addEventListener("click",e=>{
   const a=e.target.closest(".member a[href^='#PG-']");
-  if(a&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();navigate(a.hash.slice(1));return}
+  if(a&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();
+   if(a.hash==="#PG-003"||a.hash==="#PG-004"){
+    const play=a.hash==="#PG-004";
+    const usable=i=>listed(i)&&(!play||availableEpisode(i));
+    const index=usable(S.work)?S.work:works.findIndex((_,i)=>usable(i));
+    if(index<0){go("002");toast("Nenhuma obra disponível para esta ação.");return}
+    S.returnRoute="PG-032";chooseSeason(index);
+    if(play)Object.assign(S,availableEpisode(index));
+   }
+   navigate(a.hash.slice(1));return}
   const task=e.target.closest("[data-member]")?.dataset.member;
   if(!task)return;
   if(task.startsWith("plan-")){
