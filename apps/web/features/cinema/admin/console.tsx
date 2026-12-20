@@ -56,6 +56,7 @@ function reason(code:unknown){
 }
 export function OperationsConsole({index,selection}:{index:number;selection?:string}){
   const [grants,authorize]=useState<string[]>();
+  const [renew,refresh]=useState(false);
   const [ready,start]=useState(false);
   const [tab,select]=useState("");
   const [parent,setParent]=useState("");
@@ -84,7 +85,7 @@ export function OperationsConsole({index,selection}:{index:number;selection?:str
     try{
       const r=await call({op:"who"});
       const permissions=r.grants??[];
-      authorize(permissions);
+      authorize(permissions);refresh(r.recent===false);
       const route=routes[index];
       if(route==="tree" && selection && permissions.includes("catalog:read"))await list(route,selection);
       else{
@@ -114,7 +115,7 @@ export function OperationsConsole({index,selection}:{index:number;selection?:str
     try{
       await call({...values,op:intent.op});
       ask(undefined);await list(tab,parent,offset,q,filter);
-    }catch(err){ask(undefined);error(err);}finally{busy(false);}
+    }catch(err){ask(undefined);if(err===403)refresh(true);error(err);}finally{busy(false);}
   }
   const can=(scope:string)=>grants?.includes(scope+":write");
   function action(title:string,op:string,values:Row,fields?:string[]){
@@ -124,16 +125,25 @@ export function OperationsConsole({index,selection}:{index:number;selection?:str
   const more=tab!=="customer"&&tab!=="tasks";
   return <main className="cinema inset"><div className="member deskLive">
     <div className="m-meta"><span className="m-label">HANA · Operação</span>
+      {grants&&<button className="pill" onClick={()=>refresh(true)}>Revalidar MFA</button>}
       {grants&&<button className="pill" onClick={async()=>{
         try{await call({op:"signout"});location.replace("/operador");}catch(err){error(err);}
       }}>Encerrar sessão administrativa</button>}</div>
-    {!ready?<p>Verificando acesso…</p>:!grants?<form className="m-box m-pad m-solo" onSubmit={async e=>{
+    {!ready?<p>Verificando acesso…</p>:!grants||renew?<form className="m-box m-pad m-solo" onSubmit={async e=>{
       e.preventDefault();const form=e.currentTarget;busy(true);
-      try{await call({op:"signin",proof:new FormData(form).get("proof")});form.reset();location.replace("/admin");}
-      catch(err){error(err);}finally{busy(false);}
+      const values=new FormData(form);
+      try{
+        await call({op:grants?"reauth":"mfa",login:values.get("login"),password:values.get("password"),code:values.get("code")});
+        form.reset();
+        if(grants){refresh(false);notify("Identidade confirmada. Repita a operação desejada.");}
+        else location.replace("/admin");
+      }catch{form.reset();notify("Não foi possível confirmar sua identidade. Confira os dados e use um código novo.");}finally{busy(false);}
     }}><h1>Acesso administrativo</h1>
-      <label>Confirmação MFA de uso único<input type="password" name="proof" autoComplete="off" required maxLength={43} minLength={43}/></label>
-      <button className="m-cta m-main" disabled={pending}>Entrar na operação</button></form>:<>
+      <label>Usuário de operação<input name="login" autoComplete="username" required maxLength={64}/></label>
+      <label>Senha administrativa<input type="password" name="password" autoComplete="current-password" required maxLength={128}/></label>
+      <label>Código do autenticador<input type="password" name="code" inputMode="numeric" autoComplete="one-time-code" required maxLength={6} pattern="[0-9]{6}"/></label>
+      {grants&&<button type="button" className="pill" onClick={()=>refresh(false)}>Voltar à consulta</button>}
+      <button className="m-cta m-main" disabled={pending}>{grants?"Confirmar identidade":"Entrar na operação"}</button></form>:<>
       <nav className="tabs" aria-label="Áreas da operação">
         <button disabled={pending} aria-pressed={tab==="tasks"} onClick={()=>void list("tasks")}>Pendências</button>
         {sections.filter(s=>grants.includes(s[2]+":read")).map(([op,label])=>

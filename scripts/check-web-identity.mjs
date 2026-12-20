@@ -11,7 +11,10 @@ import { chromium } from "@playwright/test";
 import { Pool } from "pg";
 import { ChannelMock } from "@hana/integrations";
 import { migratePostgres } from "@hana/database";
-import { afterVerifiedMfa } from "../apps/api/dist/operator.js";
+import {provision,authenticatorCode} from "../apps/api/dist/operator-mfa.js";
+import {mkdtemp,writeFile,rm} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
 import { createApi } from "../apps/api/dist/main.js";
 import { createPreviewLogin } from "../apps/api/dist/web-login.js";
 
@@ -26,6 +29,11 @@ const webLogin=createPreviewLogin(pool,channel,key,namespace);
 const secret=randomBytes(32).toString("base64url");
 process.env.HANA_WEB_API_SECRET=secret;
 process.env.HANA_OPERATIONS_ENABLED="1";
+const adminSecret=randomBytes(32).toString("base64url");
+const vault=await mkdtemp(join(tmpdir(),"hana-test-"));
+process.env.HANA_OPERATOR_CREDENTIALS_FILE=join(vault,"credentials.json");
+process.env.HANA_OPERATOR_API_SECRET=adminSecret;
+const adminOrigin="http://localhost:3198";
 const media=await fixture();
 const offer=randomUUID(),group=randomUUID();
 const checkout={provider:"synthetic",context:namespace,origin:"https://checkout.invalid",
@@ -76,7 +84,7 @@ try{
   server=spawn(process.execPath,[fileURLToPath(new URL("server.js",cwd))],{cwd,stdio:"inherit",env:{
     PATH:process.env.PATH,NODE_ENV:"production",HOSTNAME:"127.0.0.1",PORT:"3198",
     HANA_CATALOG_URL:media.base,HANA_MEDIA_ORIGIN:media.base,HANA_CATALOG_SCOPE:"doramas",HANA_CATALOG_TERRITORY:"BR",HANA_CATALOG_CHANNEL:"web",
-    HANA_OPERATIONS_ENABLED:"1",HANA_WEB_ORIGIN:origin,HANA_IDENTITY_API_URL:base,HANA_WEB_API_SECRET:secret
+    HANA_ADMIN_ORIGIN:adminOrigin,HANA_OPERATOR_API_SECRET:adminSecret,HANA_OPERATIONS_ENABLED:"1",HANA_WEB_ORIGIN:origin,HANA_IDENTITY_API_URL:base,HANA_WEB_API_SECRET:secret
   }});
   for(let i=0;i<60;i++){try{await fetch(origin);break;}catch{await wait(250);}}
   const context=await browser.newContext();
@@ -216,16 +224,32 @@ try{
   const check=await pool.query("SELECT revoked_at FROM identity.sessions WHERE id=$1",[admin.id]);
   assert.equal(check.rows[0].revoked_at,null);
   await pool.query("INSERT INTO operations.operators(account_id,enabled,grants) VALUES($1,true,ARRAY['support:read','audit:read'])",[other]);
-  const invalidOperator=await fetch(origin+"/admin",{headers:{Cookie:"__Host-hana-operator="+foreign.token}});
+  assert.equal((await fetch(origin+"/operador")).status,404);
+  assert.equal((await call(outsider,"operator",{op:"who"})).status,404);
+  const invalidOperator=await fetch(adminOrigin+"/admin",{headers:{Cookie:"__Host-hana-operator="+foreign.token}});
   assert.equal(invalidOperator.status,404);
-  const proof=await afterVerifiedMfa(pool,other);
-  await outsider.goto(origin+"/operador");
-  await outsider.getByLabel("Confirmação MFA de uso único").fill(proof);
+  const password=randomBytes(32).toString("base64url");
+  const seed=Array.from(randomBytes(32),n=>"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"[n%32]).join("");
+  await writeFile(process.env.HANA_OPERATOR_CREDENTIALS_FILE,JSON.stringify([await provision(other,"ci-operator",password,seed)]),{mode:0o600});
+  const loginPage=await outsider.goto(adminOrigin+"/operador");
+  assert.equal(loginPage.status(),200);
+  assert.equal(loginPage.headers()["x-frame-options"],"DENY");
+  const mfa={op:"mfa",login:"ci-operator",password,code:authenticatorCode(seed,Math.floor(Date.now()/30000))};
+  assert.equal((await call(outsider,"operator",{...mfa,password:"invalid"})).status,401);
+  assert.equal((await call(outsider,"operator",{op:"signin",proof:randomBytes(32).toString("base64url")})).status,401);
+  await outsider.getByLabel("Usuário de operação").fill(mfa.login);
+  await outsider.getByLabel("Senha administrativa").fill(password);
+  await outsider.getByLabel("Código do autenticador").fill(mfa.code);
   await btn(outsider,"Entrar na operação").click();
   await outsider.getByRole("heading",{name:"Clientes"}).waitFor();
   await btn(outsider,"Abrir atendimento").first().waitFor();
-  assert.equal((await outsider.request.get(origin+"/admin/financeiro")).status(),404);
-  assert.equal((await outsider.request.get(origin+"/admin/usuarios")).status(),200);
+  assert.equal((await call(outsider,"operator",mfa)).status,401);
+  assert.equal((await call(outsider,"session")).status,403);
+  assert.equal((await outsider.request.get(adminOrigin+"/telegram")).status(),404);
+  const newCode=authenticatorCode(seed,Math.floor(Date.now()/30000)+1);
+  assert.equal((await call(outsider,"operator",{...mfa,op:"reauth",code:newCode})).status,200);
+  assert.equal((await outsider.request.get(adminOrigin+"/admin/financeiro")).status(),404);
+  assert.equal((await outsider.request.get(adminOrigin+"/admin/usuarios")).status(),200);
   assert.equal(await btn(outsider,"Financeiro").count(),0);
   await outsider.getByLabel("Filtrar clientes").selectOption("pending");
   await btn(outsider,"Pesquisar").click();
@@ -238,13 +262,15 @@ try{
   await btn(outsider,"Remover filtro de pendências").click();
   assert.equal((await call(outsider,"operator",{op:"payments"})).status,403);
   await btn(outsider,"Encerrar sessão administrativa").click();
-  await outsider.getByLabel("Confirmação MFA de uso único").waitFor();
+  await outsider.getByLabel("Código do autenticador").waitFor();
   assert.equal((await call(outsider,"operator",{op:"who"})).status,401);
+  await outsider.goto(origin+"/");
   assert.equal((await call(outsider,"session")).status,200);
   console.log("Operations: independent sign-in, read grants, finance denial and operator-only logout passed");
   console.log("Identity: owner-scoped sessions, pass, idle expiry, single, others and global logout passed");
 }finally{
   server?.kill();media.close();
+  await rm(vault,{recursive:true,force:true});
   await browser.close();
   await app.close();
   await pool.query("DELETE FROM commercial.checkout_intent WHERE offer_version_id=$1",[offer]);

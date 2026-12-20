@@ -30,8 +30,9 @@ function fields(input:Input,...names:string[]) {
   if(Object.keys(input).length!==names.length || names.some(n=>!Object.hasOwn(input,n)))
     throw new BadRequestException();
 }
-function authenticateWeb(req:IncomingMessage) {
-  const expected=process.env.HANA_WEB_API_SECRET;
+function authenticateWeb(req:IncomingMessage,operator:boolean) {
+  const expected=operator?process.env.HANA_OPERATOR_API_SECRET:process.env.HANA_WEB_API_SECRET;
+  if(operator&&expected===process.env.HANA_WEB_API_SECRET)throw new ForbiddenException();
   if(!expected || !/^[A-Za-z0-9_-]{43,128}$/.test(expected)) throw new ServiceUnavailableException();
   const supplied=req.headers["x-hana-web-key"];
   const seen=new Set<string>();
@@ -84,13 +85,15 @@ class WebIdentityController implements OnModuleDestroy {
   async handle(@Req() req:IncomingMessage,@Res({passthrough:true}) response:ServerResponse,@Param("action") action:string){
     response.setHeader("Cache-Control","private, no-store");
     response.statusCode=200;
-    authenticateWeb(req);
+    authenticateWeb(req,action==="operator");
     if(!this.pool)throw new ServiceUnavailableException();
     const input=await json(req,["telegram","challenge","verify"].includes(action)?8192:1024);
     const at=new Date();
     if(action==="operator"){
       if(process.env.HANA_OPERATIONS_ENABLED!=="1")throw new NotFoundException();
-      return operate(this.pool,/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??"")?.[1],input);
+      if(input.op==="signin")throw new ForbiddenException();
+      const context=req.headers["x-hana-context"];
+      return operate(this.pool,/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??"")?.[1],input,typeof context==="string"?context:"");
     }
     if(action==="methods" || action==="challenge" || action==="verify" || action==="telegram"){
       const login=this.login??this.cloud;

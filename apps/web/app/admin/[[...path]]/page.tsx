@@ -1,9 +1,10 @@
-import { cookies } from "next/headers";
+import { cookies,headers } from "next/headers";
 import { notFound } from "next/navigation";
 
 export default async function Editorial({params}:{params:Promise<{path?:string[]}>}) {
   if(process.env.HANA_OPERATIONS_ENABLED==="1" && process.env.HANA_IDENTITY_API_URL){
-    const {checkOperator}=await import("../../../features/identity/gateway");
+    const {checkOperator,operatorHost}=await import("../../../features/identity/gateway");
+    if(!operatorHost((await headers()).get("host")))notFound();
     const {OperationsConsole}=await import("../../../features/cinema/admin/console");
     const path=(await params).path||[];
     const {section}=await import("../../../features/cinema/admin/desk");

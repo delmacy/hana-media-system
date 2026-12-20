@@ -26,10 +26,17 @@ function origin(value:string|undefined) {
     return url;
   }catch{return null;}
 }
+export function operatorHost(host:string|null){
+  const admin=origin(process.env.HANA_ADMIN_ORIGIN);
+  const client=origin(process.env.HANA_WEB_ORIGIN);
+  const key=process.env.HANA_OPERATOR_API_SECRET;
+  return !!(admin&&client&&admin.hostname!==client.hostname&&admin.host===host&&key&&
+    /^[A-Za-z0-9_-]{43,128}$/.test(key)&&key!==process.env.HANA_WEB_API_SECRET&&process.env.HANA_OPERATIONS_ENABLED==="1");
+}
 // The presence of a cookie is insufficient to render the administrative surface.
 export async function checkOperator(bearer:string|undefined,path:string[]){
   const api=origin(process.env.HANA_IDENTITY_API_URL);
-  const secret=process.env.HANA_WEB_API_SECRET;
+  const secret=process.env.HANA_OPERATOR_API_SECRET;
   if(!api||!secret||!bearer||!token.test(bearer)||process.env.HANA_OPERATIONS_ENABLED!=="1")return null;
   const scope:Record<string,string>={universos:"catalog",obras:"catalog",ingestao:"media",curadoria:"curation",
     comercial:"finance",assinaturas:"finance",financeiro:"finance",usuarios:"support",operacao:"audit"};
@@ -116,9 +123,11 @@ function publicResult(action:string,data:Record<string,unknown>) {
 
 export async function gateway(request:NextRequest,action:string,library=false) {
   if(library?!isOperation(action):!allowed.includes(action))return reject(404);
-  const web=origin(process.env.HANA_WEB_ORIGIN);
+  const admin=action==="operator";
+  if(admin&&!operatorHost(request.headers.get("host")))return reject(404);
+  const web=origin(admin?process.env.HANA_ADMIN_ORIGIN:process.env.HANA_WEB_ORIGIN);
   const api=origin(process.env.HANA_IDENTITY_API_URL);
-  const secret=process.env.HANA_WEB_API_SECRET;
+  const secret=admin?process.env.HANA_OPERATOR_API_SECRET:process.env.HANA_WEB_API_SECRET;
   if(!web || !api || !secret || !/^[A-Za-z0-9_-]{43,128}$/.test(secret))return reject(503);
   const site=request.headers.get("sec-fetch-site");
   if(request.headers.get("origin")!==web.origin || request.headers.get("host")!==web.host ||
@@ -135,6 +144,7 @@ export async function gateway(request:NextRequest,action:string,library=false) {
   const internal:Record<string,string>={"Content-Type":"application/json","X-Hana-Web-Key":secret};
   const previous=request.cookies.get(context)?.value;
   const bucket=previous && token.test(previous)?previous:randomBytes(32).toString("base64url");
+  if(operator&&(body.op==="mfa"||body.op==="reauth"))internal["X-Hana-Context"]=bucket;
   if(action==="challenge"||action==="verify"||action==="telegram"){
     internal["X-Hana-Context"]=bucket;
     if(action==="verify"){
@@ -142,7 +152,7 @@ export async function gateway(request:NextRequest,action:string,library=false) {
       if(!previous || !id || !uuid.test(id))return reject(401);
       body.challengeId=id;
     }
-  }else if(action!=="methods" && !(operator && body.op==="signin")){
+  }else if(action!=="methods" && !(operator && body.op==="mfa")){
     const bearer=request.cookies.get(operator?operatorCookie:session)?.value;
     if(!bearer || !token.test(bearer))return operator?reject(401):expired();
     internal.Authorization="Bearer "+bearer;
@@ -153,6 +163,7 @@ export async function gateway(request:NextRequest,action:string,library=false) {
     const upstream=await fetch(url,{method:pass?"GET":"POST",body:pass?undefined:JSON.stringify(body),
       headers:pass?{Authorization:internal.Authorization}:internal,cache:"no-store",redirect:"error",
       signal:AbortSignal.timeout(6000)});
+    if(upstream.status===401 && operator && ["mfa","reauth"].includes(String(body.op)))return reject(401);
     if(upstream.status===401 && !["verify","telegram","challenge"].includes(action)){
       if(!operator)return expired();
       const denied=reject(401);forget(denied,operatorCookie);return denied;
@@ -170,9 +181,11 @@ export async function gateway(request:NextRequest,action:string,library=false) {
       return reject(503);
     }
     if(operator){
-      if(body.op==="signin"){
+      if(body.op==="reauth"&&data.recent===true)return reply({recent:true});
+      if(body.op==="mfa"){
         if(typeof data.token!=="string"||!token.test(data.token)||typeof data.expiresAt!=="string")return reject(503);
         const signed=reply({ok:true});
+        signed.cookies.set(context,bucket,{...cookie,sameSite:"strict",maxAge:28800});
         signed.cookies.set(operatorCookie,data.token,{...cookie,sameSite:"strict",expires:new Date(data.expiresAt)});
         return signed;
       }
