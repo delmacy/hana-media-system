@@ -1,0 +1,168 @@
+// Run only with disposable CI PostgreSQL and a compiled Next standalone app.
+// No delivery endpoint, production contact, fixed code, screenshot or auth trace.
+import assert from "node:assert/strict";
+import { randomBytes, randomUUID, createHash } from "node:crypto";
+import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { setTimeout as wait } from "node:timers/promises";
+import { chromium } from "@playwright/test";
+import { Pool } from "pg";
+import { ChannelMock } from "@hana/integrations";
+import { migratePostgres } from "@hana/database";
+import { createApi } from "../apps/api/dist/main.js";
+import { IdentityLoginService } from "../apps/api/dist/identity-login.js";
+import { PostgresLoginRateLimit } from "../apps/api/dist/identity-rate-limit.js";
+
+const db=new URL(process.env.DATABASE_URL);
+assert.ok(["localhost","127.0.0.1"].includes(db.hostname) && db.pathname==="/hana_test" && process.env.NODE_ENV==="test");
+await migratePostgres(db.href);
+const pool=new Pool({connectionString:db.href});
+const channel=new ChannelMock();
+const key=randomBytes(32);
+const namespace="ci:"+randomUUID();
+const policy={target:{limit:1,windowMs:60000},context:{limit:10,windowMs:60000},global:{limit:100,windowMs:60000}};
+const requestLimit=new PostgresLoginRateLimit(pool,namespace,key,policy);
+const verifyLimit=new PostgresLoginRateLimit(pool,namespace,key,{...policy,target:{limit:10,windowMs:60000}});
+const service=new IdentityLoginService(pool,channel,"mock","test",{
+  allow:input=>(input.flow==="request"?requestLimit:verifyLimit).allow(input)
+},{serverKey:key,challengeTtlMs:300000,codeDigits:6,maxAttempts:5});
+const secret=randomBytes(32).toString("base64url");
+process.env.HANA_WEB_API_SECRET=secret;
+const app=await createApi({webLogin:{service,namespace}});
+const account=randomUUID(),other=randomUUID();
+const phone="+15550100001";
+const origin="http://127.0.0.1:3198";
+const bundle=new URL("../apps/web/.next/standalone/",import.meta.url);
+const cwd=existsSync(new URL("apps/web/server.js",bundle))?new URL("apps/web/",bundle):bundle;
+const browser=await chromium.launch();
+let server;
+async function issue(accountId,kind="consumer",age=0){
+  const token=randomBytes(32).toString("base64url");
+  const digest=createHash("sha256").update(token).digest();
+  const {rows}=await pool.query(
+    "INSERT INTO identity.sessions(account_id,session_kind,token_digest,created_at,expires_at) VALUES ($1,$2,$3,$4,now()+interval '1 day') RETURNING id",
+    [accountId,kind,digest,new Date(Date.now()-age)]);
+  return {token,id:rows[0].id};
+}
+async function call(page,action,data={}){
+  return page.evaluate(async({action,data})=>{
+    const res=await fetch("/api/identity/"+action,{method:"POST",headers:{"Content-Type":"application/json","X-Hana-Request":"1"},body:JSON.stringify(data)});
+    return {status:res.status,data:await res.json(),cache:res.headers.get("cache-control")};
+  },{action,data});
+}
+const btn=(page,name)=>page.getByRole("button",{name,exact:true});
+async function seeded(token){
+  const c=await browser.newContext();
+  await c.addCookies([{name:"__Host-hana",value:token,url:origin+"/",secure:true,httpOnly:true,sameSite:"Lax"}]);
+  const page=await c.newPage();
+  await page.goto(origin+"/");
+  return page;
+}
+try{
+  await pool.query("INSERT INTO identity.accounts(id,status) VALUES($1,'active'),($2,'active')",[account,other]);
+  await pool.query("INSERT INTO identity.external_identities(account_id,provider,provider_namespace,subject,verified_at,status) VALUES($1,'whatsapp',$2,$3,now(),'active')",
+    [account,namespace,phone]);
+  await app.listen(0,"127.0.0.1");
+  const base=await app.getUrl();
+  // The Next child gets no database credentials or test delivery object.
+  server=spawn(process.execPath,[fileURLToPath(new URL("server.js",cwd))],{cwd,stdio:"inherit",env:{
+    PATH:process.env.PATH,NODE_ENV:"production",HOSTNAME:"127.0.0.1",PORT:"3198",
+    HANA_WEB_ORIGIN:origin,HANA_IDENTITY_API_URL:base,HANA_WEB_API_SECRET:secret
+  }});
+  for(let i=0;i<60;i++){try{await fetch(origin);break;}catch{await wait(250);}}
+  const context=await browser.newContext();
+  const page=await context.newPage();
+  page.setDefaultTimeout(8000);
+  await page.goto(origin+"/conta/dispositivos");
+  await page.getByRole("link",{name:"Entrar",exact:true}).click();
+  await page.getByLabel("Celular com código do país").fill(phone);
+  await btn(page,"Solicitar código").click();
+  await page.getByLabel("Código de acesso").waitFor();
+  const code=channel.messages.at(-1)?.message.match(/(\d{6})$/)?.[1];
+  assert.ok(code && channel.messages.length===1);
+  const before=await context.cookies();
+  assert.ok(before.some(c=>c.name==="__Host-hana-challenge" && c.httpOnly && c.secure));
+  assert.equal(before.some(c=>c.name==="__Host-hana"),false);
+  await page.getByLabel("Código de acesso").fill(code==="000000"?"111111":"000000");
+  await btn(page,"Confirmar código").click();
+  await page.getByText(/Código inválido ou expirado/).waitFor();
+  await page.getByLabel("Código de acesso").fill(code);
+  await btn(page,"Confirmar código").click();
+  await page.waitForURL(origin+"/conta/dispositivos");
+  await page.getByText("Este navegador",{exact:true}).waitFor();
+  const cookies=await context.cookies();
+  const cookie=cookies.find(c=>c.name==="__Host-hana");
+  assert.ok(cookie?.httpOnly && cookie.secure && cookie.sameSite==="Lax" && cookie.path==="/");
+  assert.ok(!cookies.some(c=>c.name==="__Host-hana-challenge"));
+  assert.ok(!(await page.evaluate(()=>document.cookie+JSON.stringify(localStorage)+JSON.stringify(sessionStorage))).includes(cookie.value));
+  const actor=await call(page,"session");
+  assert.equal(actor.status,200);
+  assert.equal(actor.cache,"private, no-store");
+  assert.deepEqual(Object.keys(actor.data).sort(),["kind","permissions"]);
+  assert.equal(actor.data.kind,"consumer");
+  assert.ok(!actor.data.permissions.some(s=>s.includes("admin")));
+  assert.equal((await call(page,"verify",{phone,code})).status,401);
+  const replay=await browser.newContext();
+  await replay.addCookies(before);
+  const replayPage=await replay.newPage();await replayPage.goto(origin);
+  assert.equal((await call(replayPage,"verify",{phone,code})).status,401);
+  assert.equal((await call(replayPage,"challenge",{phone})).status,200);
+  assert.equal(channel.messages.length,1);
+  assert.equal((await call(page,"session",{accountId:other})).status,400);
+  assert.equal((await call(page,"admin")).status,404);
+  assert.equal((await fetch(origin+"/admin")).status,404);
+  const post={method:"POST",body:"{}",headers:{"Content-Type":"application/json","X-Hana-Request":"1"}};
+  assert.equal((await fetch(origin+"/api/identity/logout",{...post,headers:{...post.headers,Origin:"https://invalid.example"}})).status,403);
+  assert.equal((await fetch(base+"/api/v1/web-identity/session",post)).status,403);
+  const direct=await fetch(base+"/api/v1/web-identity/admin",{...post,headers:{...post.headers,
+    "x-hana-web-key":secret,authorization:"Bearer "+cookie.value}});
+  assert.equal(direct.status,403);
+  console.log("Identity: delivery, proof, retry, browser cookie, origin and permission checks passed");
+
+  const second=await issue(account),third=await issue(account),foreign=await issue(other),admin=await issue(account,"admin");
+  const remote=await seeded(second.token), outsider=await seeded(foreign.token);
+  const list=await call(page,"sessions");
+  assert.equal(list.status,200);
+  assert.equal(list.data.sessions.length,3);
+  assert.equal(list.data.sessions.filter(row=>row.current).length,1);
+  assert.ok(list.data.sessions.every(row=>Object.keys(row).sort().join(",")==="current,expiresAt,id,lastSeenAt"));
+  assert.equal((await call(page,"revoke",{sessionId:foreign.id})).status,404);
+  assert.equal((await call(page,"revoke",{sessionId:admin.id})).status,404);
+  assert.equal((await call(outsider,"session")).status,200);
+  assert.equal((await call(await seeded(admin.token),"session")).status,401);
+  const idle=await issue(account,"consumer",91*86400000);
+  assert.equal((await call(await seeded(idle.token),"session")).status,401);
+  assert.equal((await call(page,"revoke",{sessionId:second.id})).status,200);
+  assert.equal((await call(remote,"session")).status,401);
+  await page.reload();
+  await btn(page,"Sair dos outros aparelhos").click();await btn(page,"Confirmar").click();
+  await page.getByText("Outra sessão 1").waitFor({state:"detached"});
+  assert.equal((await call(await seeded(third.token),"session")).status,401);
+  assert.equal((await call(page,"session")).status,200);
+  const pass=await call(page,"pass");
+  assert.equal(pass.status,200);
+  assert.deepEqual(pass.data,{active:false,validUntil:null});
+  await page.goto(origin+"/conta/assinatura");
+  await page.getByText("Sem passe vigente").waitFor();
+  await btn(page,"Sair deste navegador").click();await page.waitForURL(origin+"/login");
+  assert.ok(!(await context.cookies()).some(c=>c.name==="__Host-hana"));
+  assert.equal((await call(await seeded(cookie.value),"session")).status,401);
+  const a=await issue(account),b=await issue(account);
+  assert.equal((await call(await seeded(a.token),"all")).data.signedOut,true);
+  assert.equal((await call(await seeded(b.token),"session")).status,401);
+  assert.equal((await call(outsider,"session")).status,200);
+  const check=await pool.query("SELECT revoked_at FROM identity.sessions WHERE id=$1",[admin.id]);
+  assert.equal(check.rows[0].revoked_at,null);
+  console.log("Identity: owner-scoped sessions, pass, idle expiry, single, others and global logout passed");
+}finally{
+  server?.kill();
+  await browser.close();
+  await app.close();
+  for(const table of ["sessions","auth_challenges","external_identities"]){
+    await pool.query("DELETE FROM identity."+table+" WHERE account_id IN ($1,$2)",[account,other]);
+  }
+  await pool.query("DELETE FROM identity.accounts WHERE id IN ($1,$2)",[account,other]);
+  await pool.query("DELETE FROM identity.rate_limits WHERE scope LIKE $1",[namespace+":%"]);
+  await pool.end();
+}

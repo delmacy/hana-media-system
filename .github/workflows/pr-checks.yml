@@ -51,6 +51,12 @@ jobs:
         run: node --test scripts/validate-agent-packet.test.mjs
       - run: npm test
       - run: npm run test:components
+      - name: Install isolated browser for integrated identity
+        run: npx playwright install chromium --only-shell --with-deps
+      - name: Verify Next, Nest and PostgreSQL consumer identity
+        env:
+          NODE_ENV: test
+        run: node scripts/check-web-identity.mjs
   compose-config:
     name: compose-configuration
     runs-on: ubuntu-latest
