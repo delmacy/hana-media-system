@@ -1,7 +1,9 @@
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 
 export default async function Editorial({params}:{params:Promise<{path?:string[]}>}) {
   if(process.env.HANA_OPERATIONS_ENABLED==="1" && process.env.HANA_IDENTITY_API_URL){
+    if(!(await cookies()).has("__Host-hana-operator"))notFound();
     const {OperationsConsole}=await import("../../../features/cinema/admin/console");
     const path=(await params).path||[];
     const {section}=await import("../../../features/cinema/admin/desk");

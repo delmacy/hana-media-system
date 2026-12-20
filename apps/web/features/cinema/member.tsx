@@ -1,4 +1,5 @@
 import { PreferencesPanel } from "../account-library/screens";
+import { CustomerService } from "../identity/customer";
 import { Account } from "../identity/access";
 import Link from "next/link";
 import { useState } from "react";
@@ -116,18 +117,19 @@ function Help(){
     {sent?<p role="status">Relato salvo neste navegador.</p>:<button className="m-cta m-main">Registrar relato</button>}</form>;
   return <><div className="m-box">
     <details><summary>Como voltar a assistir?</summary><p>Abra Meu HANA e escolha Continuar.</p></details>
-    {screen.demo && <details><summary>Pagamento pendente</summary><p>Consulte o status em Pagamentos antes de tentar outra vez.</p></details>}
+    {<details><summary>Pagamento pendente</summary><p>Consulte o status em Pagamentos antes de tentar outra vez.</p></details>}
     <details><summary>Como trocar de aparelho?</summary><p>Em Dispositivos, encerre a sessão antiga. Entre com sua conta no novo aparelho.</p></details>
-  </div><Links list={screen.demo?[28,29,30,32]:[32]}/></>;
+  </div><Links list={screen.demo?[28,29,30,32]:[28,32]}/></>;
 }
 export function Member(){
   const {screen,viewer,works}=useCinema();
   const id=screen.id;
   const page=pages[id];
-  const body=id===32?<Links list={ids.filter(i=>i!==32 && i!==33 && (screen.demo||![8,19,23,24,25,28,29,30,31].includes(i)) && (works.length || (i!==3 && i!==4)))}/>:
+  const body=id===32?<Links list={ids.filter(i=>i!==32 && i!==33 && (screen.demo||![29,30].includes(i)) && (works.length || (i!==3 && i!==4)))}/>:
     id===27?<Help/>:id===29 || id===30?<p>{screen.demo?(id===29?"A prévia armazena preferências e histórico neste navegador. Use dados fictícios.":"Ambiente de demonstração. As operações não geram cobranças ou direitos de acesso reais."):"Documento em revisão. Consulte a Central de ajuda."}</p>:
     !screen.demo && id===21?<PreferencesPanel/>:
-    !screen.demo && [7,9,10,11,20,22,26].includes(id)?<Account screen={screen}/>:
+    !screen.demo && [8,19,20,23,24,25,28,31].includes(id)?<CustomerService id={id}/>:
+    !screen.demo && [7,9,10,11,22,26].includes(id)?<Account screen={screen}/>:
     !screen.demo?<div className="m-box m-pad"><p role="status">Serviço indisponível no momento. Nenhuma operação foi realizada.</p><Links list={[27,32]}/></div>:
     id===7 || id===26?<Access/>:!viewer.signed?<Link className="m-cta" href={"/login?voltar="+encodeURIComponent(screen.destination||"/")}>Entrar</Link>:
     [10,19,22,23,24,25].includes(id)?<Subscription/>:id===28?<Help/>:<Settings/>;

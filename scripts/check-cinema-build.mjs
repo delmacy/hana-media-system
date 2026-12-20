@@ -68,7 +68,9 @@ try {
     if(path==="/")assert.ok(html.includes("Seleção da semana"));
   }
   const map=await (await get("/mapa")).text();
-  for(const path of ["/nao-encontrada","/conta/pagamentos","/conta/regularizar","/ajuda/relatar","/vincular"])
+  for(const path of ["/nao-encontrada","/privacidade","/termos"])
     assert.ok(!map.includes('href="'+path+'"'),path);
+  for(const path of ["/conta/pagamentos","/conta/regularizar","/ajuda/relatar","/vincular"])
+    assert.ok(map.includes('href="'+path+'"'),path);
   console.log("Cinema production checks passed");
 } finally {server.kill();stub.close();}

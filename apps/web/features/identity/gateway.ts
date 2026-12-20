@@ -10,7 +10,7 @@ const cookie={httpOnly:true,secure:true,sameSite:"lax",path:"/"} as const;
 const uuid=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
 const token=/^[a-zA-Z0-9_-]{43}$/;
 const operatorCookie="__Host-hana-operator";
-const allowed=["operator","methods","challenge","verify","session","sessions","logout","revoke","others","all","pass"];
+const allowed=["operator","service","serviceChange","methods","challenge","verify","session","sessions","logout","revoke","others","all","pass"];
 const headers={"Cache-Control":"private, no-store","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"};
 
 function reply(body:object,status=200) {
@@ -63,7 +63,7 @@ function publicResult(action:string,data:Record<string,unknown>) {
     return result;
   }
   if(action==="session" && data.kind==="consumer" && Array.isArray(data.permissions)){
-    const permissions=data.permissions.filter(s=>["account:read:self","pass:read:self","library:read:self","library:write:self","sessions:list:self","sessions:revoke:self"].includes(s));
+    const permissions=data.permissions.filter(s=>["account:read:self","account:write:self","pass:read:self","library:read:self","library:write:self","sessions:list:self","sessions:revoke:self"].includes(s));
     if(permissions.includes("account:read:self"))return reply({kind:"consumer",permissions});
   }
   if(action==="sessions" && Array.isArray(data.sessions)){
@@ -71,7 +71,7 @@ function publicResult(action:string,data:Record<string,unknown>) {
       if(!record(raw)||typeof raw.id!=="string" || !uuid.test(raw.id) || typeof raw.current!=="boolean" ||
         typeof raw.lastSeenAt!=="string" || !Number.isFinite(Date.parse(raw.lastSeenAt)) ||
         typeof raw.expiresAt!=="string" || !Number.isFinite(Date.parse(raw.expiresAt)))throw Error("session");
-      return {id:raw.id,current:raw.current,lastSeenAt:raw.lastSeenAt,expiresAt:raw.expiresAt};
+      return {id:raw.id,...(typeof raw.label==="string"?{label:raw.label}:{}),current:raw.current,lastSeenAt:raw.lastSeenAt,expiresAt:raw.expiresAt};
     });
     return reply({sessions});
   }
@@ -99,9 +99,10 @@ export async function gateway(request:NextRequest,action:string,library=false) {
   const body=await input(request);
   if(!body)return reject(400);
   const operator=action==="operator";
+  const service=action==="service"||action==="serviceChange";
   if(operator && (process.env.HANA_OPERATIONS_ENABLED!=="1"||typeof body.op!=="string"))return reject(404);
   const keys=action==="challenge"?["phone"]:action==="verify"?["phone","code"]:action==="revoke"?["sessionId"]:[];
-  if(!operator && (isOperation(action)?!validKeys(action,body):Object.keys(body).length!==keys.length || keys.some(k=>typeof body[k]!=="string")))return reject(400);
+  if(!operator && !service && (isOperation(action)?!validKeys(action,body):Object.keys(body).length!==keys.length || keys.some(k=>typeof body[k]!=="string")))return reject(400);
   const internal:Record<string,string>={"Content-Type":"application/json","X-Hana-Web-Key":secret};
   const previous=request.cookies.get(context)?.value;
   const bucket=previous && token.test(previous)?previous:randomBytes(32).toString("base64url");
@@ -130,6 +131,15 @@ export async function gateway(request:NextRequest,action:string,library=false) {
     if(!upstream.ok)return reject([400,401,403,404,409,429].includes(upstream.status)?upstream.status:503);
     const data:unknown=await upstream.json();
     if(!record(data))return reject(503);
+    if(service){
+      if(action==="service"&&Array.isArray(data.items)&&data.items.length<=25){
+        const keys=["id","kind","status","createdAt","name","revision","amount","currency","period"];
+        return reply({items:data.items.map(row=>record(row)?Object.fromEntries(Object.entries(row)
+          .filter(([k,v])=>keys.includes(k)&&["string","number"].includes(typeof v))):{})});
+      }
+      if(action==="serviceChange"&&data.ok===true)return reply({ok:true,protocol:typeof data.protocol==="string"?data.protocol:undefined});
+      return reject(503);
+    }
     if(operator){
       if(body.op==="signin"){
         if(typeof data.token!=="string"||!token.test(data.token)||typeof data.expiresAt!=="string")return reject(503);

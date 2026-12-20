@@ -147,6 +147,35 @@ try{
   const pass=await call(page,"pass");
   assert.equal(pass.status,200);
   assert.deepEqual(pass.data,{active:false,validUntil:null});
+  await page.goto(origin+"/conta/perfil");
+  await page.getByLabel("Nome de exibição").fill("Pessoa sintética");
+  await btn(page,"Salvar").click();
+  await page.getByText("Perfil atualizado.").waitFor();
+  await page.reload();
+  await page.waitForFunction(()=>document.querySelector('input[name="name"]')?.value==="Pessoa sintética");
+  assert.equal((await call(page,"serviceChange",{kind:"profile",revision:0,value:"Obsoleto"})).status,409);
+  assert.equal((await call(outsider,"service",{view:"profile"})).data.items.length,0);
+  assert.equal((await call(outsider,"service",{view:"profile",accountId:account})).status,400);
+  await page.goto(origin+"/vincular");
+  await page.getByLabel("Nome deste navegador").fill("Computador sintético");
+  await btn(page,"Salvar").click();await page.getByText("Navegador identificado.").waitFor();
+  await page.goto(origin+"/conta/dispositivos");await page.getByText("Computador sintético").waitFor();
+  await page.goto(origin+"/ajuda/relatar");
+  await page.getByLabel("Descreva o problema").fill("Atendimento sintético");
+  await btn(page,"Abrir atendimento").click();
+  await page.getByText(/Solicitação registrada/).waitFor();
+  await call(page,"serviceChange",{kind:"support",value:"Atendimento sintético"});
+  assert.equal((await call(page,"service",{view:"tickets"})).data.items.length,1);
+  assert.equal((await call(outsider,"service",{view:"tickets"})).data.items.length,0);
+  await page.goto(origin+"/conta/excluir");
+  await page.getByRole("checkbox").check();
+  await btn(page,"Enviar solicitação").click();await page.getByText(/Solicitação registrada/).waitFor();
+  assert.equal((await call(page,"session")).status,200);
+  for(const path of ["/conta/assinatura/retorno","/conta/pagamentos","/conta/regularizar"]){
+    await page.goto(origin+path);await page.getByText("Nenhum pedido registrado.").waitFor();
+  }
+  await page.goto(origin+"/conta/planos");await page.getByText(/Nenhuma oferta vigente/).waitFor();
+  console.log("Customer: profile conflict, device, scoped tickets, erasure request and orders passed");
   await page.goto(origin+"/conta/assinatura");
   await page.getByText("Sem passe vigente").waitFor();
   await btn(page,"Sair deste navegador").click();await page.waitForURL(origin+"/login");
@@ -160,7 +189,7 @@ try{
   assert.equal(check.rows[0].revoked_at,null);
   await pool.query("INSERT INTO operations.operators(account_id,enabled,grants) VALUES($1,true,ARRAY['support:read','audit:read'])",[other]);
   const proof=await afterVerifiedMfa(pool,other);
-  await outsider.goto(origin+"/admin");
+  await outsider.goto(origin+"/operador");
   await outsider.getByLabel("Confirmação MFA de uso único").fill(proof);
   await btn(outsider,"Entrar na operação").click();
   await outsider.getByRole("heading",{name:"Clientes"}).waitFor();
@@ -178,7 +207,7 @@ try{
   await browser.close();
   await app.close();
   await pool.query("DELETE FROM operations.audit WHERE actor=$1",[other]);
-  for(const table of ["sessions","auth_challenges","external_identities"]){
+  for(const table of ["sessions","devices","auth_challenges","external_identities"]){
     await pool.query("DELETE FROM identity."+table+" WHERE account_id IN ($1,$2)",[account,other]);
   }
   await pool.query("DELETE FROM identity.accounts WHERE id IN ($1,$2)",[account,other]);

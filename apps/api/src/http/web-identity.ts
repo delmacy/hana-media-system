@@ -3,6 +3,7 @@ import {
   NotFoundException, Param, Post, Req, Res, ServiceUnavailableException, UnauthorizedException,
   type OnModuleDestroy
 } from "@nestjs/common";
+import { serveAccount } from "../service-account";
 import { operate } from "../operator";
 import { timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -111,6 +112,7 @@ class WebIdentityController implements OnModuleDestroy {
     const principal=auth && await resolveConsumerSession(this.pool,auth[1],at);
     if(!principal)throw new UnauthorizedException();
     if(!permits(action,consumerGrants))throw new ForbiddenException();
+    if(action==="service"||action==="serviceChange")return serveAccount(this.pool,principal,action,input);
     if(libraryAction(action))return serveLibrary(this.pool,principal,action,input,this.delivery,
       this.playback.configured && auth ? async episodeId=>{
         try{await this.playback.authorize(auth[1],episodeId);}

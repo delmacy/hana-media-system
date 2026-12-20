@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Dialog } from "../cinema/ui";
 import { pages, type Screen } from "../cinema/model";
 
-type Session = { id:string;current:boolean;lastSeenAt:string;expiresAt:string };
+type Session = { label?:string;id:string;current:boolean;lastSeenAt:string;expiresAt:string };
 type ResponseData = {
   permissions?:string[];whatsapp?:boolean;sessions?:Session[];signedOut?:boolean;
   active?:boolean;validUntil?:string|null;
@@ -152,9 +152,13 @@ export function Account({screen}:{screen:Screen}){
     <div className="m-box m-pad"><span className="m-label">Conta conectada</span>
       <Link className="m-line" href="/conta">Central do assinante</Link>
       <Link className="m-line" href="/biblioteca">Meu HANA</Link>
+      <Link className="m-line" href="/conta/perfil">Dados do perfil</Link>
       <Link className="m-line" href="/conta/configuracoes">Configurações</Link>
       <Link className="m-line" href="/conta/dispositivos">Dispositivos e sessões</Link>
       <Link className="m-line" href="/conta/assinatura">Minha assinatura</Link>
+      <Link className="m-line" href="/conta/pagamentos">Histórico de pagamentos</Link>
+      <Link className="m-line" href="/conta/planos">Planos disponíveis</Link>
+      {id===11 && <Link className="m-line" href="/vincular">Identificar este navegador</Link>}
       <Link className="m-line" href="/ajuda">Central de ajuda</Link>
       {canEnd && <button className="m-cta" disabled={pending} onClick={()=>void end("logout")}>Sair deste navegador</button>}
       {error && <p role="alert">{error}</p>}
@@ -163,7 +167,7 @@ export function Account({screen}:{screen:Screen}){
       <p>{data.active && data.validUntil?"Vigente até "+date(data.validUntil):"Sem passe vigente"}</p></div>}
     {id===11 && <div className="m-box m-pad"><h2>Sessões ativas</h2>
       {sessions.map((s,i)=><div className="m-pad" key={s.id}>
-        <b>{s.current?"Este navegador":"Outra sessão "+i}</b>
+        <b>{s.current?"Este navegador":"Outra sessão "+i}</b>{s.label&&<p>{s.label}</p>}
         <p>Última atividade {date(s.lastSeenAt)}</p><small>Expira em {date(s.expiresAt)}</small>
         {!s.current && canEnd && <button className="m-cta" disabled={pending}
           onClick={()=>confirm({action:"revoke",label:"Encerrar esta sessão?",id:s.id})}>Encerrar sessão</button>}

@@ -115,11 +115,11 @@ export function OperationsConsole({index,selection}:{index:number;selection?:str
   return <main className="cinema inset"><div className="member deskLive">
     <div className="m-meta"><span className="m-label">HANA · Operação</span>
       {grants&&<button className="pill" onClick={async()=>{
-        try{await call({op:"signout"});location.replace("/admin");}catch(err){error(err);}
+        try{await call({op:"signout"});location.replace("/operador");}catch(err){error(err);}
       }}>Encerrar sessão administrativa</button>}</div>
     {!ready?<p>Verificando acesso…</p>:!grants?<form className="m-box m-pad m-solo" onSubmit={async e=>{
       e.preventDefault();const form=e.currentTarget;busy(true);
-      try{await call({op:"signin",proof:new FormData(form).get("proof")});form.reset();await identify();}
+      try{await call({op:"signin",proof:new FormData(form).get("proof")});form.reset();location.replace("/admin");}
       catch(err){error(err);}finally{busy(false);}
     }}><h1>Acesso administrativo</h1>
       <label>Confirmação MFA de uso único<input type="password" name="proof" autoComplete="off" required maxLength={43} minLength={43}/></label>

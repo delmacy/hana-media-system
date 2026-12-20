@@ -21,9 +21,9 @@ export function Extras({work,local=false,marker}:{work:Work;local?:boolean;marke
     </details>
   </div>;
 }
-export function Notes({at,go,storage}:{at:number;go:(value:number)=>void;storage:string}){
+export function Notes({at,go,storage,memory}:{at:number;go:(value:number)=>void;storage:string;memory?:{current:{at:number;text:string}[]}}){
   const [notes,set]=useState<{at:number;text:string}[]>(()=>{
-    if(!storage)return [];
+    if(!storage)return memory?.current??[];
     try{return JSON.parse(sessionStorage.getItem(storage)||"[]");}catch{return [];}
   });
   return <form className="member" onSubmit={e=>{
@@ -31,7 +31,7 @@ export function Notes({at,go,storage}:{at:number;go:(value:number)=>void;storage
     const text=String(new FormData(e.currentTarget).get("text")).trim();
     if(!text)return;
     const next=[{at,text},...notes];
-    set(next);e.currentTarget.reset();
+    set(next);if(memory)memory.current=next;e.currentTarget.reset();
     try{if(storage)sessionStorage.setItem(storage,JSON.stringify(next));}catch{/* Session memory remains available. */}
   }}><p>Comentários locais desta sessão</p><label>Comentário<input required maxLength={180} name="text"/></label>
     <button className="m-cta">Adicionar</button>
