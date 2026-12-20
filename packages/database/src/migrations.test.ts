@@ -53,7 +53,7 @@ test("PostgreSQL disposable database proves fresh, invalid history, v16 failure 
       await assertRejectedHistoryWithoutWrites([
         { version: 1, checksum: postgresMigrationChecksum(1) },
         { version: 22, checksum: "unknown-version-checksum" },
-      ], /Unknown PostgreSQL migration version 21/);
+      ], /Unknown PostgreSQL migration version 22/);
       await assertRejectedHistoryWithoutWrites([{ version: 1, checksum: "deliberately-divergent" }], /checksum mismatch at 1/);
 
       await client.query("DROP TABLE hana_schema_migrations");

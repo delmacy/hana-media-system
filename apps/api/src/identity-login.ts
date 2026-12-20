@@ -149,7 +149,7 @@ export class IdentityLoginService {
     try {
       await client.query("BEGIN");
       const result = await client.query<ChallengeRow>(
-        "SELECT account_id, purpose, target_ref, secret_digest, expires_at, attempts, consumed_at FROM identity.auth_challenges WHERE id = $1 AND EXISTS(SELECT FROM identity.challenge_delivery WHERE challenge_id=$1 AND state=\'accepted\') FOR UPDATE",
+        "SELECT account_id, purpose, target_ref, secret_digest, expires_at, attempts, consumed_at FROM identity.auth_challenges WHERE id = $1 AND EXISTS(SELECT FROM identity.challenge_delivery WHERE challenge_id=$1 AND state='accepted') FOR UPDATE",
         [identity.challengeId],
       );
       const challenge = result.rows[0];

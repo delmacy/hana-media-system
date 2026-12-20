@@ -2,7 +2,7 @@
 // No delivery endpoint, production contact, fixed code, screenshot or auth trace.
 import { fixture,exercise } from "./check-account-library.mjs";
 import assert from "node:assert/strict";
-import { randomBytes, randomUUID, createHash } from "node:crypto";
+import { randomBytes, randomUUID, createHash, createHmac } from "node:crypto";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -29,6 +29,16 @@ const webLogin=createPreviewLogin(pool,channel,key,namespace);
 const secret=randomBytes(32).toString("base64url");
 process.env.HANA_WEB_API_SECRET=secret;
 process.env.HANA_OPERATIONS_ENABLED="1";
+const tgToken="100009:"+randomBytes(32).toString("base64url");
+process.env.HANA_TELEGRAM_ENABLED="1";
+process.env.HANA_TELEGRAM_BOT_TOKEN=tgToken;
+function launch(){
+  const data=new URLSearchParams({auth_date:String(Math.floor(Date.now()/1000)),query_id:randomUUID(),user:JSON.stringify({id:99001,first_name:"Perfil de teste"})});
+  const payload=Array.from(data,([key,value])=>key+"="+value).join("\n");
+  const key=createHmac("sha256","WebAppData").update(tgToken).digest();
+  data.append("hash",createHmac("sha256",key).update(payload).digest("hex"));
+  return data.toString();
+}
 const adminSecret=randomBytes(32).toString("base64url");
 const vault=await mkdtemp(join(tmpdir(),"hana-test-"));
 process.env.HANA_OPERATOR_CREDENTIALS_FILE=join(vault,"credentials.json");
@@ -266,6 +276,42 @@ try{
   assert.equal((await call(outsider,"operator",{op:"who"})).status,401);
   await outsider.goto(origin+"/");
   assert.equal((await call(outsider,"session")).status,200);
+  const tg=await browser.newPage({viewport:{width:390,height:844}});
+  tg.setDefaultTimeout(9000);
+  const secondPhone="+15550100002";
+  await pool.query("INSERT INTO identity.external_identities(account_id,provider,provider_namespace,subject,verified_at,status) VALUES ($1,'whatsapp',$2,$3,now(),'active')",[other,namespace,secondPhone]);
+  const firstLaunch=launch();
+  await tg.goto(origin+"/telegram#tgWebAppData="+encodeURIComponent(firstLaunch));
+  await btn(tg,"Entrar com Telegram").click();
+  await tg.getByText(/O perfil Perfil de teste/).waitFor();
+  assert.equal(new URL(tg.url()).hash,"");
+  assert.equal((await call(tg,"session")).status,401);
+  await tg.getByLabel("Celular com código do país").fill(secondPhone);
+  await tg.getByLabel(/Quero vincular/).check();
+  await btn(tg,"Solicitar código").click();
+  await tg.getByLabel("Código de acesso").waitFor();
+  const linkCode=channel.messages.at(-1).message.slice(-6);
+  assert.equal((await call(tg,"verify",{phone:secondPhone,code:linkCode})).status,401);
+  await tg.getByLabel("Código de acesso").fill(linkCode);
+  await btn(tg,"Confirmar código e vincular").click();
+  await tg.waitForURL(origin+"/conta");
+  const link=(await pool.query("SELECT account_id FROM identity.external_identities WHERE provider='telegram' AND provider_namespace='bot:100009' AND subject='99001'")).rows[0];
+  assert.equal(link.account_id,other);
+  assert.equal((await call(tg,"telegram",{initData:firstLaunch})).status,401);
+  assert.equal((await call(tg,"logout")).status,200);
+  const secondLaunch=launch();
+  await tg.goto(origin+"/telegram#tgWebAppData="+encodeURIComponent(secondLaunch));
+  await btn(tg,"Entrar com Telegram").click();
+  await tg.waitForURL(origin+"/");
+  const principal=await call(tg,"session");
+  assert.equal(principal.data.kind,"consumer");
+  assert.equal((await call(tg,"operator",{op:"who"})).status,404);
+  assert.equal((await call(tg,"telegram",{initData:secondLaunch})).status,401);
+  const simultaneous=launch();
+  const exchanges=await Promise.all([call(tg,"telegram",{initData:simultaneous}),call(tg,"telegram",{initData:simultaneous})]);
+  assert.deepEqual(exchanges.map(x=>x.status).sort(),[200,401]);
+  await tg.close();
+  console.log("Channels: explicit Telegram binding, isolated cookies, repeat and concurrent exchange passed");
   console.log("Operations: independent sign-in, read grants, finance denial and operator-only logout passed");
   console.log("Identity: owner-scoped sessions, pass, idle expiry, single, others and global logout passed");
 }finally{
