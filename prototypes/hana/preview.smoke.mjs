@@ -9,8 +9,10 @@ try {
   const errors=[];
   page.on("pageerror",e=>errors.push(e.message));
   await page.goto(new URL("./pages-index.html",import.meta.url).href);
-  assert.deepEqual(await page.locator("main > nav a").evaluateAll(links=>links.map(a=>a.getAttribute("href"))),["admin-catalog.html?mode=client#PG-001","admin-catalog.html?mode=admin#PG-002","preview.html#editor"]);
-  const references=await page.locator("details nav a").evaluateAll(links=>links.map(a=>a.getAttribute("href")));
+  assert.deepEqual(await page.locator("main > nav a").evaluateAll(links=>links.map(a=>a.getAttribute("href"))),["admin-catalog.html?mode=client&v=2&lab=pesquisa#PG-001","admin-catalog.html?mode=admin#PG-002","preview.html#editor"]);
+  const shortcuts=await page.locator('nav[aria-label="Assinante"] a').evaluateAll(links=>links.map(a=>a.getAttribute("href")));
+  assert.deepEqual(shortcuts,["009","021","024","032"].map(id=>"admin-catalog.html?mode=client&v=2&lab=pesquisa#PG-"+id));
+  const references=await page.locator("details nav:not([aria-label]) a").evaluateAll(links=>links.map(a=>a.getAttribute("href")));
   assert.deepEqual(references,["typography-lab.html","card-anatomy-lab.html","glow-color-lab.html","timed-interaction-lab.html","media-library.html"]);
   for(const link of references){
     const source=await readFile(new URL(link,import.meta.url),"utf8");

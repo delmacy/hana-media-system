@@ -9,6 +9,45 @@ try{
  }
  const p=await browser.newPage({viewport:{width:1280,height:900}}),errors=[];p.setDefaultTimeout(6000);
  p.on('pageerror',e=>errors.push(e.message));
+ for(const [width,height,touch] of [[320,568,true],[844,390,true],[1366,768,false]]){
+  const v=await browser.newPage({viewport:{width,height},hasTouch:touch,isMobile:touch,reducedMotion:"reduce"});
+  v.setDefaultTimeout(3800);
+  v.on("pageerror",e=>{console.log(e.stack);errors.push(e.message)});
+  const open=id=>v.goto(new URL("./admin-catalog.html?mode=client&v=2&lab=pesquisa#PG-"+id,import.meta.url).href);
+  const page=id=>v.locator('.member[data-page="'+id+'"]').waitFor();
+  const hit=s=>v.locator(s).first().click();
+  const follow=id=>hit('.member a[href="#PG-'+id+'"]:not(.m-back)');
+  const act=k=>hit('[data-member="'+k+'"]');
+  await open("032");await page("032");
+  const ids=await v.locator('.member .m-line').evaluateAll(links=>links.map(a=>a.hash.slice(4)));
+  assert.equal(new Set(ids).size,24);
+  for(const id of [...ids.slice(6),"033","032"]){
+   await v.evaluate(id=>location.hash="PG-"+id,id);
+   await page(id);
+   assert.ok(await v.locator(".member").evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.getBoundingClientRect().right<=innerWidth+1),id+" at "+width);
+   const targets=await v.locator('.member a').evaluateAll(links=>links.map(a=>a.hash.slice(4)));
+   for(const target of targets)assert.ok([...ids,"032"].includes(target),id+" -> "+target);
+  }
+  await follow("009");await follow("021");await page("021");
+  await v.goBack();await page("009");
+  await follow("010");await follow("023");await act("plan-2");
+  await hit('dialog[open] [type=submit]');await page("019");await v.reload();await page("019");
+  await act("fail");await act("retry");await act("approve");await follow("024");
+  await v.getByText(/Full Pass · R/).first().waitFor();
+  await act("expire");await act("retry");await act("approve");await follow("010");
+  await act("renew");await hit('dialog[open] [type=submit]');await v.reload();await v.getByText("Sem renovação",{exact:true}).waitFor();
+  await open("007");await hit(".member button[type=submit]");await page("026");
+  await v.locator(".member input").fill("123456");await hit(".member button[type=submit]");await page("009");
+  await open("032");
+  for(const k of ids.slice(0,6)){
+   await follow(k);
+   await v.locator(k==="004"?"#video-surface":'#app[data-route="PG-'+k+'"]').waitFor();
+   await v.goBack();await page("032");
+  }
+  await open("999");await page("033");await follow("032");
+  console.log("Subscriber routes passed",width);
+  await v.close();
+ }
  for(const [width,height,touch] of [[320,568,true],[390,844,true],[844,390,true],[1366,768,false]]){
   const v=await browser.newPage({viewport:{width,height},hasTouch:touch,isMobile:touch,reducedMotion:"reduce"});
   v.setDefaultTimeout(4000);v.on("pageerror",e=>{console.log(e.stack);errors.push(e.message)});

@@ -385,6 +385,46 @@ html:has(.viewer.spatial),.spatial-canvas :is(.shelf,.chips){overscroll-behavior
 #withdraw{color:#ffc6cf}
 .release-unavailable{display:block;padding:6px;color:#f4c29b}
 @media(max-width:800px){.editor-grid,.validity{grid-template-columns:minmax(0,1fr);gap:0}.editor-box{padding:14px}}
+.member{--accent:#c9b2ff;max-width:950px;margin:0 auto;padding:8px 0 76px;color:#f8f6fc;line-height:1.5;overflow-wrap:anywhere}
+.member *{box-sizing:border-box}
+.member h1{font-size:clamp(25px,4vw,36px);letter-spacing:-.04em;margin:12px 0 20px;line-height:1.14}
+.member h2{font-size:17px;letter-spacing:-.02em;margin:0 0 10px}
+.member :is(p,small){display:block;color:#c0b9cd;font-size:14px;margin:4px 0 12px}
+.member small{font-size:12px;margin:2px 0}
+.member :is(a,button){font:inherit;text-decoration:none;color:inherit;cursor:pointer;min-height:46px;white-space:normal}
+.member :is(a,button,summary):focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.member .m-back,.member .m-line{display:flex;align-items:center;gap:12px;background:none;border:0;text-align:left}
+.member .m-back{color:var(--accent);font-size:14px;width:fit-content}
+.member .m-line{width:100%;padding:15px 16px;min-height:58px;border-radius:0;font-size:15px;font-weight:600}
+.member .m-line+.m-line,.member details+details{border-top:1px solid #ffffff12}
+.member .m-line span{min-width:0;flex:1}
+.member .m-line small{font-weight:400}
+.member .ico{color:var(--accent);width:20px;height:20px;flex:none}
+.member .m-line .ico:last-child{width:16px;color:#b6a9c8}
+.member .m-line:hover,.member summary:hover{background:#ffffff08}
+.member .m-grid{display:grid;gap:16px;align-items:start;grid-template-columns:minmax(0,1fr)}
+.member .m-box,.member .m-pass{background:var(--hana-surface,#17141e);border:1px solid #ffffff14;border-radius:18px;overflow:hidden;min-width:0}
+.member .m-pad,.member .m-pass{padding:clamp(17px,3vw,26px)}
+.member .m-pass{background:radial-gradient(ellipse at 96% 0%,#b18de055,transparent 65%),linear-gradient(124deg,#35274e,#181222);border-color:#bb99f343}
+.member .m-pass h2{font-size:26px;margin:18px 0 0}
+.member .m-label{letter-spacing:.14em;font-size:11px;color:#e2ceff;font-weight:700;text-transform:uppercase}
+.member .m-cta{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;border-radius:11px;border:1px solid #ffffff1f;background:#30283d;padding:11px;margin-top:10px;font-size:14px;font-weight:650}
+.member .m-main{background:#ccb5ff;border-color:transparent;color:#201530}
+.member .m-alert{color:#ffbabe;background:#44232c}
+.member .m-cta:hover{filter:brightness(1.12)}
+.member details{padding:4px 16px}
+.member summary{min-height:48px;padding:12px 0;cursor:pointer}
+.member :is(input,textarea,select){width:100%;min-height:48px;padding:12px;color:inherit;background:#100e16;border:1px solid #584868;border-radius:10px;font:inherit;margin:6px 0 14px}
+.member label{display:block;font-size:14px}
+.member .m-meta{display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.member .m-tag{border-radius:7px;background:#ffffff13;color:#e0d4fc;padding:4px 8px;font-size:12px}
+.member .m-note{margin-top:20px;font-size:12px}
+.member .m-cost{font-size:24px;letter-spacing:-.03em}
+.member .m-span{grid-column:1/-1}
+.member .m-solo{max-width:620px;margin:auto}
+@media(min-width:760px){.member .m-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}.member .m-plans{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+#catalog-admin-dialog .admin-dialog-fields input:is([type=radio],[type=checkbox]){display:inline-block;width:20px;height:20px;vertical-align:middle;margin:6px 8px 6px 0;accent-color:#c8abff}
 
 /* HANA typography tokens — shared across every active generated prototype.
    Original Google Fonts files, locally hosted; licenses in assets/fonts. */
@@ -1395,31 +1435,182 @@ if(!adminMode){
  Object.assign(S,{autoNext:profile.autoNext,caption:profile.caption,audio:profile.audio});
  bottomRoutes[1]="PG-005";
 }
-const profileRow=(...args)=>accountRow(...args,"profile");
-function customerProfile(){
- const host=document.querySelector("#viewer-content");
- host.innerHTML='<h1>Meu perfil</h1><section class="card">'+
-  profileRow("user","Dados pessoais",profile.name,"profile:identity")+
-  profileRow("settings","Reprodução","Áudio, legendas e próximo episódio","profile:playback")+
-  profileRow("card","Assinatura","Single Pass","nav:PG-010")+
-  profileRow("devices","Dispositivos","Gerenciar sessões","nav:PG-011")+
-  profileRow("phone","Vincular dispositivo","Demonstração","nav:PG-008")+
-  profileRow("help","Suporte e privacidade","Dados da demonstração","profile:privacy")+
-  profileRow("user","Entrar","Login de demonstração","nav:PG-007")+'</section>';
+// id, title, icon, parent. Shared by the Pages directory and subscriber navigation.
+const hanaPages=[
+ ["001","Início","house"],["002","Catálogo","grid"],["003","Página da obra","film","002"],["004","Player","play","003"],["005","Pesquisa e descoberta","search"],["006","Biblioteca","library"],
+ ["009","Central do assinante","user","001"],["020","Minha conta","user","009"],["021","Configurações","settings","009"],["011","Dispositivos","phone","020"],["008","Vincular dispositivo","phone","011"],
+ ["010","Assinatura","card","009"],["022","Meus passes","layers","010"],["023","Comparar planos","layers","022"],["024","Pagamentos","receipt","010"],["019","Status do pagamento","card","024"],["025","Regularizar assinatura","refresh","010"],
+ ["007","Entrar","user","009"],["026","Verificar acesso","lock","007"],["027","Central de ajuda","help","009"],["028","Relatar problema","help","027"],["029","Privacidade","lock","027"],["030","Termos de uso","info","027"],["031","Excluir conta","user","020"],["032","Mapa do site","compass","009"],["033","Página não encontrada","help","032"]
+];
+if(!adminMode){
+ for(const [id,label,icon] of hanaPages){
+  const route="PG-"+id;
+  if(!R(route)){
+   const entry=[route,label,"consumer","MVP",icon];
+   routes.push(entry);
+   spectatorRoutes.push(entry);
+  }
+ }
+ const memberPage=subscriberUI(),standardPage=consumerPage;
+ consumerPage=()=>subscriberIds.has(S.route)?memberPage(S.route.slice(3)):standardPage();
+}
+const subscriberIds=new Set(hanaPages.slice(6).map(([id])=>"PG-"+id));
+function subscriberUI(){
+ const byId=id=>hanaPages.find(row=>row[0]===id);
+ const name=id=>byId(id)[1];
+ const url=id=>"#PG-"+id;
+ const link=(id,label=name(id),style="m-main")=>`<a class="m-cta ${style}" href="${url(id)}">${esc(label)}</a>`;
+ const command=(key,label,style="")=>`<button type="button" class="m-cta ${style}" data-member="${key}">${esc(label)}</button>`;
+ const line=(id,detail="",label=name(id),task="",icon=byId(id)[2])=>{
+  const tag=task?"button":"a",attr=task?`data-action="profile:${task}"`:`href="${url(id)}"`;
+  return `<${tag} class="m-line" ${attr}>${ico(icon)}<span><strong>${esc(label)}</strong>${detail?`<small>${esc(detail)}</small>`:""}</span>${ico("chevron")}</${tag}>`;
+ };
+ const details=()=>line("020",profile.name,"Dados pessoais","identity","user");
+ const playback=()=>line("021","Áudio, legendas e próximo episódio","Reprodução","playback","play");
+ const box=html=>`<section class="m-box">${html}</section>`;
+ const pad=html=>`<section class="m-box m-pad">${html}</section>`;
+ const grid=(...items)=>`<div class="m-grid">${items.join("")}</div>`;
+ const title=(h,text)=>`<h2>${esc(h)}</h2><p>${esc(text)}</p>`;
+ const form=(task,fields,label)=>`<form data-member-form="${task}">${fields}<button class="m-cta m-main" type="submit">${label}</button></form>`;
+ const plans=[["Single Pass","9,90",1],["Duplo","19,80",2],["Full Pass","24,99",3]];
+ const worlds=["Doramas","Animes","Filmes e séries"];
+ const key="hana.pages.subscription.demo.v1";
+ let state={plan:0,worlds:[0],renew:true,device:true,result:"idle",bills:[]},draft=null,channel="",signed=false;
+ try{Object.assign(state,JSON.parse(localStorage.getItem(key)||"{}"))}catch{}
+ draft=state.draft||null;
+ const save=()=>{state.draft=draft;try{localStorage.setItem(key,JSON.stringify(state))}catch{toast("Alteração válida apenas nesta página")}};
+ const current=()=>plans[state.plan];
+ const selection=list=>list.map(i=>worlds[i]).join(" · ");
+ const pass=()=>`<section class="m-pass"><div class="m-meta"><strong class="m-label">hana. &nbsp; / &nbsp; passe</strong><span class="m-tag">${state.expired?"Vencida":state.renew?"Ativa":"Sem renovação"}</span></div>
+ <h2>${current()[0]}</h2><p>${selection(state.worlds)}</p><div class="m-meta"><b>R$ ${current()[1]} / mês</b><small>${state.expired?"Pagamento em aberto":state.renew?"Renova em 19 jan":"Acesso até 19 jan"}</small></div>
+ ${state.expired?link("025"):S.route==="PG-009"?link("010","Gerenciar assinatura"):link("022","Ver meus passes")}</section>`;
+ const faq=(q,a)=>`<details><summary>${q}</summary><p>${a}</p></details>`;
+ const account=()=>grid(pass(),box(details()+playback()+line("020","Perfil, acesso e dispositivos")+line("021","Preferências do aplicativo")),
+  box(line("022",selection(state.worlds))+line("024","Histórico e situação das cobranças")+line("011","Sessões e vinculação")),
+  box(line("027","Dúvidas, suporte e privacidade")+line("032")+(signed?line("020","Sessão demonstrativa","Acesso"):line("007","WhatsApp ou Telegram"))));
+ function billing(id){
+  switch(id){
+   case "010":return grid(pass(),box(line("023","Escolha os universos do seu passe")+line("024")+line("027")),pad(title("Renovação automática",state.expired?"Regularize o pagamento para reativar seu passe.":state.renew?"Cancele a próxima cobrança e mantenha o acesso até o fim do período.":"Não haverá outra cobrança ao fim do período.")+(state.expired?link("025"):command("renew",state.renew?"Cancelar renovação":"Reativar renovação"))));
+   case "022":return grid(pad(title(current()[0],"Universos do seu plano")+worlds.map((w,i)=>`<div class="m-meta">${w}<small class="m-tag">${state.worlds.includes(i)?state.expired?"Suspenso":"Incluído":"Disponível em outro passe"}</small></div>`).join("")+link("023")),box(line("010")+line("024")));
+   case "023":return `<div class="m-grid m-plans">${plans.map(([plan,price,n],i)=>pad(`<div class="m-meta"><strong class="m-label">${plan}</strong>${i===state.plan?'<span class="m-tag">Atual</span>':""}</div><b class="m-cost">R$ ${price}</b> / mês<p>${n===3?"Todos os universos":n===2?"Escolha dois universos":"Escolha um universo"}</p>`+command("plan-"+i,"Escolher "+plan,"m-main"))).join("")}</div>`;
+   case "024":return grid(pad(title("Histórico","Cobranças de demonstração")+[...state.bills,"Single Pass · R$ 9,90 · 19 dez"].map(b=>`<div class="m-meta"><span>${esc(b)}</span><small class="m-tag">Pago</small></div>`).join("")+(state.expired?link("025"):link("010","Minha assinatura",""))),box(line("019","Consultar a última tentativa")+line("027","Dúvidas sobre cobranças"))+(!state.expired?command("expire","Simular vencimento"):""));
+   case "025":return pad(state.expired?title("Pagamento em aberto",current()[0]+" · R$ "+current()[1]+" por mês. Confira a cobrança antes de tentar novamente.")+command("retry","Simular pagamento","m-main")+link("027","Preciso de ajuda",""):title("Tudo em dia","Não há pagamentos em aberto.")+link("010"));
+   case "019":{
+    if(state.expired&&!draft)return pad(title("Pagamento em aberto","Seu passe está vencido.")+link("025"));
+    if(state.result==="idle"||state.result==="pending"&&!draft)return pad(title("Nenhum pedido em andamento","Seu histórico está em Pagamentos.")+link("024")+link("023","Comparar planos",""));
+    const success=state.result==="ok",failed=state.result==="failed";
+    return pad(title(success?"Pagamento confirmado":failed?"Pagamento recusado":"Aguardando confirmação",success?"A alteração foi registrada apenas na demonstração.":failed?"Nenhuma cobrança foi feita. Tente novamente ou escolha outro plano.":"O retorno do checkout por si só não libera o acesso.")+
+    (draft?`<p>${plans[draft.plan][0]} · R$ ${plans[draft.plan][1]} / mês<br>${selection(draft.worlds)}</p>`:"")+
+    (draft&&!failed?command("approve","Simular aprovação","m-main")+command("fail","Simular recusa"):failed&&draft?command("retry","Tentar novamente","m-main"):link(success?"010":"023"))+link("024","Ver pagamentos",""));
+   }
+  }
+ }
+ function content(id){
+  switch(id){
+   case "009":return account();
+   case "020":return grid(box(details()+line("011")+line("008")),pad(title("Acesso",signed?"Sessão de teste iniciada.":"Perfil de demonstração neste navegador.")+(signed?command("logout","Sair"):link("007"))+link("031","Excluir conta","m-alert")));
+   case "021":return grid(box(playback()+line("011")+line("029")),pad(title("Preferências atuais",profile.audio+" · Legendas "+profile.caption.toLowerCase())+`<p>Próximo episódio automático ${profile.autoNext?"ativado":"desativado"}</p>`+link("027","Ajuda com reprodução","")));
+   case "011":return grid(pad(title("Este dispositivo","Sessão atual · navegador")+(state.device?title("TV da sala","Sessão simulada")+command("revoke","Encerrar sessão da TV"):"<p>Não há outras sessões.</p>")),box(line("008")+line("027")));
+   case "008":return pad(title("Conectar a TV","Use o código de exemplo 428132 para vincular a TV da sala.")+form("device",'<label>Código da TV<input required inputmode="numeric" pattern="428132" maxlength="6" title="Digite 428132"></label>',"Vincular TV"));
+   case "007":return pad(title("Entrar no HANA","Número fictício. Nenhuma mensagem será enviada.")+form("login",'<label>Celular<input value="+55 11 90000-0000" readonly></label><label>Receber código por<select name="channel"><option>WhatsApp</option><option>Telegram</option></select></label>',"Simular envio")+link("030","Termos de uso","")+link("029","Privacidade",""));
+   case "026":return pad(title("Confirme seu acesso","Código de teste "+(channel?"via "+channel:"")+" · 123456")+form("verify",'<label>Código de seis dígitos<input required inputmode="numeric" maxlength="6" pattern="123456" title="Digite 123456"></label>',"Verificar código")+command("resend","Reenviar código"));
+   case "027":return grid(box(faq("Como altero meu passe?","Em Meus passes, abra Comparar planos e escolha seus universos."+link("023"))+faq("Como cancelo a renovação?","Acesse Assinatura e confirme o cancelamento da renovação."+link("010"))+faq("Como troco áudio e legendas?","Abra Reprodução nas configurações."+link("021"))+faq("O pagamento ainda está pendente","Confira a última tentativa antes de repetir a operação."+link("019"))),box(line("028","Reprodução, acesso ou cobrança")+line("029")+line("030")+line("031")));
+   case "028":return pad(title("Detalhes do problema","Use apenas um exemplo. O relato não será armazenado nem enviado.")+form("support",'<label>Assunto<select><option>Reprodução</option><option>Pagamento</option><option>Acesso</option></select></label><label>O que aconteceu?<textarea required maxlength="600" rows="4"></textarea></label>',"Simular envio"));
+   case "029":return pad(title("Privacidade da demonstração","Nome de exibição, preferências e planos de teste ficam neste navegador. Use apenas dados fictícios. Limpe os dados do site para apagar todo o armazenamento local.")+title("Antes do lançamento","A política definitiva deverá informar responsáveis, finalidades, retenção e canais de contato.")+link("031","Excluir conta","")+link("027"));
+   case "030":return pad(title("Termos da demonstração","Esta versão serve para avaliar a interface. Planos, valores, dispositivos e pagamentos são exemplos. Nenhuma contratação ou assinatura real é realizada.")+title("Conteúdo de teste","A disponibilidade de obras e os recursos do player são ilustrativos. Os termos comerciais definitivos ainda estão em preparação.")+link("029"));
+   case "031":return pad(title("Excluir perfil de teste","Esta ação apaga o nome, as preferências e a assinatura simulada deste navegador. Não afeta o acervo, favoritos ou dados administrativos.")+command("delete","Excluir dados de teste","m-alert")+link("020","Manter perfil",""));
+   case "032":return grid(...[["Explorar",0,6],["Minha área",6,11],["Assinatura",11,17],["Acesso e ajuda",17,24]].map(([h,a,b])=>box(`<div class="m-pad"><strong>${h}</strong></div>`+hanaPages.slice(a,b).map(([k])=>line(k)).join(""))));
+   case "033":return pad(title("Este endereço não está disponível.","Consulte o mapa para encontrar a página desejada.")+link("032")+link("001","Voltar ao início",""));
+   default:return billing(id);
+  }
+ }
+ function page(id){
+  const [,label,,parent]=byId(id);
+  return `<div class="member" data-page="${id}"><a class="m-back" href="${url(parent)}">${ico("back")}${esc(name(parent))}</a><h1>${esc(label)}</h1><div class="${["007","008","026","019","025","028","029","030","031","033"].includes(id)?"m-solo":""}">${content(id)}</div><p class="m-note">Demonstração · Dados fictícios e alterações locais. Sem cobranças reais.</p></div>`;
+ }
+ 
+ function go(id){navigate("PG-"+id)}
+ root.addEventListener("submit",e=>{
+  const f=e.target.closest("[data-member-form]");if(!f)return;
+  e.preventDefault();
+  switch(f.dataset.memberForm){
+   case "login":channel=f.elements.channel.value;go("026");break;
+   case "verify":signed=true;go("009");toast("Acesso simulado");break;
+   case "device":state.device=true;save();go("011");toast("TV vinculada na demonstração");break;
+   case "support":go("027");toast("Simulação concluída. Nenhum relato enviado.");break;
+  }
+ });
+ function confirmChange(h,fields,label,apply){
+  const d=adminDialog(h,fields,label);
+  d.querySelector("form").onsubmit=e=>{
+   e.preventDefault();
+   const error=apply(d);
+   if(error){d.querySelector(".admin-error").textContent=error;return}
+   d.close();
+  };
+  d.showModal();
+ }
+ function checkout(plan,ids){
+  draft={plan,worlds:ids};
+  state.result="pending";save();go("019");
+ }
+ root.addEventListener("click",e=>{
+  const a=e.target.closest(".member a[href^='#PG-']");
+  if(a&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();
+   if(a.hash==="#PG-003"||a.hash==="#PG-004"){
+    const play=a.hash==="#PG-004";
+    const usable=i=>listed(i)&&(!play||availableEpisode(i));
+    const index=usable(S.work)?S.work:works.findIndex((_,i)=>usable(i));
+    if(index<0){go("002");toast("Nenhuma obra disponível para esta ação.");return}
+    S.returnRoute="PG-032";chooseSeason(index);
+    if(play)Object.assign(S,availableEpisode(index));
+   }
+   navigate(a.hash.slice(1));return}
+  const task=e.target.closest("[data-member]")?.dataset.member;
+  if(!task)return;
+  if(task.startsWith("plan-")){
+   const plan=Number(task.slice(-1)),[label,price,n]=plans[plan];
+   const fields=`<p>R$ ${price} / mês · Simulação sem cobrança.</p>`+(n===3?"<p>Todos os universos incluídos.</p>":`<p>Selecione ${n===1?"um universo":"dois universos"}.</p>`+worlds.map((w,i)=>`<label><input type="${n===1?"radio":"checkbox"}" name="universe" value="${i}" ${state.worlds.slice(0,n).includes(i)?"checked":""}> ${w}</label>`).join(""));
+   confirmChange(label,fields,"Conferir pedido",d=>{
+    const ids=n===3?[0,1,2]:[...d.querySelectorAll("[name=universe]:checked")].map(i=>+i.value);
+    if(ids.length!==n)return "Confira o número de universos selecionados.";
+    checkout(plan,ids);
+   });
+   return;
+  }
+  switch(task){
+   case "renew":confirmChange(state.renew?"Cancelar renovação?":"Reativar renovação?","<p>A mudança vale apenas nesta demonstração.</p>","Confirmar",()=>{state.renew=!state.renew;save();render()});break;
+   case "expire":state.expired=true;draft=null;state.result="failed";save();go("025");break;
+   case "retry":checkout(draft?.plan??state.plan,draft?.worlds??state.worlds);break;
+   case "fail":state.result="failed";save();render();break;
+   case "approve":
+    if(!draft)return;
+    Object.assign(state,draft,{result:"ok",renew:true,expired:false});
+    state.bills.unshift(current()[0]+" · R$ "+current()[1]+" · Simulação");
+    draft=null;save();render();break;
+   case "resend":toast("Código de teste · 123456");break;
+   case "logout":signed=false;go("007");break;
+   case "revoke":confirmChange("Encerrar sessão da TV?","<p>Você poderá vinculá-la novamente.</p>","Encerrar sessão",()=>{state.device=false;save();render()});break;
+   case "delete":confirmChange("Apagar dados de teste?","<p>Não é possível desfazer esta operação.</p>","Apagar dados",()=>{
+    try{localStorage.removeItem(profileKey);localStorage.removeItem(key)}catch{return "Não foi possível limpar os dados."}
+    location.replace("#PG-007");location.reload();
+   });break;
+  }
+ });
+
+ return page;
 }
 action=a=>{
  if(adminMode||!a.startsWith("profile:"))return viewer.action(a);
- const identity=a==="profile:identity",privacy=a==="profile:privacy";
- const fields=privacy?"<p>Use dados fictícios. As preferências e o nome ficam neste navegador. O suporte ainda não está conectado.</p>":
-  identity?adminField("Nome de exibição","display-name",profile.name,"required maxlength=60")+
+ const identity=a==="profile:identity";
+ const fields=identity?adminField("Nome de exibição","display-name",profile.name,"required maxlength=60")+
   '<p>Conta de demonstração · +55 •• •••••-0000</p>':
   selectField("Áudio","profile-audio",["Original","Português"],S.audio)+
   selectField("Legendas","profile-caption",["Desativadas","Português"],S.caption)+
   '<label><input type="checkbox" id="profile-next" '+(S.autoNext?"checked":"")+'> Reproduzir próximo episódio</label>';
- const d=adminDialog(privacy?"Suporte e privacidade":identity?"Dados pessoais":"Reprodução",fields,privacy?"Entendi":"Salvar");
+ const d=adminDialog(identity?"Dados pessoais":"Reprodução",fields,"Salvar");
  d.querySelector("form").onsubmit=e=>{
   e.preventDefault();
-  if(privacy){d.close();return}
   const next={...profile};
   if(identity){
    next.name=d.querySelector("#display-name").value.trim();
@@ -1498,13 +1689,12 @@ render=()=>{
   return;
  }
  viewer.render();
- if(!adminMode&&S.route==="PG-009")customerProfile();
  if(S.route==="PG-003")syncWork();
  decorateCards();
 };
 new MutationObserver(decorateCards).observe(root,{childList:true,subtree:true});
 const params=new URLSearchParams(location.search);
-const requested=location.hash.slice(1);
+const requested=({"PG-012":"PG-005","PG-018":"PG-006",...(adminMode?{"PG-104":"PG-003","PG-105":"PG-003"}:{})})[location.hash.slice(1)]||location.hash.slice(1);
 // Only the two consumer labs get these in-memory records.
 const discoveryPreview=!adminMode&&params.get("v")==="2"&&["catalogo","pesquisa"].includes(params.get("lab"));
 if(discoveryPreview){
@@ -1563,7 +1753,7 @@ if(discoveryPreview){
  });
 }
 
-S.route=spectatorRoutes.some(r=>r[0]===requested)&&requested!=="PG-103"?requested:adminMode?"PG-002":"PG-001";
+S.route=spectatorRoutes.some(r=>r[0]===requested)&&requested!=="PG-103"?requested:adminMode?"PG-002":requested?"PG-033":"PG-001";
 if(adminMode&&S.route==="PG-107"&&params.has("id")){
  const idx=works.findIndex((_,i)=>adminData[i].workId===params.get("id"));
  if(idx>=0)chooseSeason(idx);else S.route="PG-002";
@@ -1579,9 +1769,34 @@ if(["PG-003","PG-004"].includes(S.route)){
   if(!adminData[index].episodes.length||(!adminMode&&S.route==="PG-004"&&!canWatch()))S.route="PG-003";
  }
 }
+let restoringPage=false;
+if(!adminMode){
+ const restore=()=>{
+  const target=location.hash.slice(1)||"PG-001";
+  if(target===S.route)return;
+  const id=spectatorRoutes.some(r=>r[0]===target)?target:"PG-033";
+  restoringPage=true;
+  try{
+   if(["PG-003","PG-004"].includes(id)){
+    const p=new URLSearchParams(location.search);
+    const index=p.has("id")?works.findIndex((_,i)=>adminData[i].workId===p.get("id")):p.has("obra")?works.findIndex(w=>workSlug(w[0])===p.get("obra")):S.work;
+    if(index<0||!listed(index)){navigate("PG-002");return}
+    if(S.work!==index)chooseSeason(index);
+    if(id==="PG-004"&&!canWatch()){navigate("PG-003");return}
+   }
+   navigate(id);
+  }finally{restoringPage=false}
+ };
+ window.addEventListener("popstate",restore);
+ window.addEventListener("hashchange",restore);
+}
 navigate=id=>{
+ if(adminMode&&["PG-104","PG-105"].includes(id))id="PG-003";
  if(adminMode&&id==="PG-103")id="PG-002";
  if(id==="PG-004"&&(!adminData[S.work].episodes.length||(!adminMode&&!canWatch())))return;
+ if(!adminMode&&!restoringPage&&id!==S.route&&spectatorRoutes.some(r=>r[0]===id)){
+  history.pushState(null,"",location.href);
+ }
  viewer.navigate(id);
  const url=new URL(location.href);
  if(["PG-003","PG-004","PG-107"].includes(S.route))url.searchParams.set("id",adminData[S.work].workId);
