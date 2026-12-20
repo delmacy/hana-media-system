@@ -92,7 +92,7 @@ function bindShelfInertia(rail){
   rail.style.removeProperty("--shelf-lag");
  }
  function decay(now){
-  lag*=Math.exp(-Math.max(0,now-time)/175);
+  lag*=Math.exp(-Math.max(0,now-time)/210);
   time=now;
  }
  function settle(now){
@@ -111,7 +111,7 @@ function bindShelfInertia(rail){
   decay(performance.now());
   // A small reverse snap should brake the cover gradually, without a jump.
   const limit=(rail.querySelector(".vface")?.offsetWidth||0)*.15;
-  lag=Math.max(-limit,Math.min(limit,lag+dx*.3));
+  lag=Math.max(-limit,Math.min(limit,lag+dx*(dx*lag<0 ? .08 : .3)));
   if(!frameId)frameId=requestAnimationFrame(settle);
  },{passive:true});
 }
