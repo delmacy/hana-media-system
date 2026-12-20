@@ -9,7 +9,7 @@ const scopes:Record<string,string>={
   shelfState:"curation:write",stageState:"curation:write",
   candidates:"catalog:read",review:"catalog:write",associate:"catalog:write",
   works:"catalog:read",tree:"catalog:read",work:"catalog:write",season:"catalog:write",episode:"catalog:write",
-  queue:"media:read",resources:"media:read",enqueue:"media:write",pause:"media:write",resume:"media:write",retry:"media:write",
+  gaps:"media:read",orphans:"media:read",queue:"media:read",resources:"media:read",enqueue:"media:write",pause:"media:write",resume:"media:write",retry:"media:write",
   shelves:"curation:read",shelf:"curation:write",compose:"curation:write",rights:"curation:read",schedule:"curation:read",
   stage:"curation:read",placement:"curation:write",
   customers:"support:read",customer:"support:read",requests:"support:read",close:"support:write",revoke:"support:write",
@@ -35,6 +35,13 @@ function integer(n:unknown){
   return n;
 }
 const reports:Record<string,string>={
+  gaps:`SELECT s.work_id,s.season_id,e.episode_id FROM catalog_episode_ref e JOIN catalog_season_ref s USING(season_id)
+    JOIN catalog_work_ref w USING(work_id) WHERE e.tombstoned_at IS NULL AND s.tombstoned_at IS NULL AND w.tombstoned_at IS NULL
+    AND NOT EXISTS(SELECT FROM media_asset a WHERE a.episode_id=e.episode_id AND a.media_kind='episode-video' AND a.is_active AND a.status='ready')
+    ORDER BY s.work_id,s.season_id,e.episode_id`,
+  orphans:`SELECT a.id,a.episode_id,a.media_kind,a.provider,a.status FROM media_asset a
+    JOIN catalog_episode_ref e USING(episode_id) JOIN catalog_season_ref s USING(season_id) JOIN catalog_work_ref w USING(work_id)
+    WHERE e.tombstoned_at IS NOT NULL OR s.tombstoned_at IS NOT NULL OR w.tombstoned_at IS NOT NULL ORDER BY a.id`,
   candidates:`SELECT id,provider_namespace,external_id,title,state,fetched_at FROM catalog_import_candidate
     ORDER BY (state='pending') DESC,fetched_at DESC,id`,
   rights:`SELECT id,work_id,episode_id,status,valid_from,valid_to FROM content_rights
@@ -60,10 +67,40 @@ const reports:Record<string,string>={
   subscriptions:`SELECT id,account_id,offer_version_id,state,period_starts_at,period_ends_at FROM commercial.subscription ORDER BY created_at DESC,id`,
   audit:`SELECT id,actor,action,target,reason,occurred_at FROM operations.audit ORDER BY id DESC`
 };
+const pending:Record<string,[string,string]>={
+  queue:["Falhas de ingestão","status='failed'"],
+  gaps:["Episódios sem vídeo pronto","TRUE"],
+  orphans:["Recursos de itens removidos","TRUE"],
+  candidates:["Importações para revisão","state='pending'"],
+  rights:["Licenças que vencem em até 30 dias","status='valid' AND valid_to>now() AND valid_to<=now()+interval '30 days'"],
+  schedule:["Estreias aguardando liberação","state='scheduled' AND scheduled_at<=now()"],
+  requests:["Solicitações abertas","status='open'"],
+  reconciliation:["Divergências financeiras","reconciliation IN ('Sem transação','Divergência')"]
+};
+function pendingQuery(op:string){return "SELECT * FROM ("+reports[op]+") items WHERE "+pending[op][1];}
+export async function tasks(c:PoolClient,grants:string[]){
+  const rows=[];
+  for(const [op,[title]] of Object.entries(pending)){
+    if(!grants.includes(scopeFor(op)!))continue;
+    const {total,checked_at}=(await c.query("SELECT count(*) AS total,now() AS checked_at FROM ("+pendingQuery(op)+") task")).rows[0];
+    rows.push({op,title,total,checked_at});
+  }
+  return {rows};
+}
 export async function handleDesk(pool:Pool,c:PoolClient,op:string,input:Input,actor:string,target:string|null,reason:string){
   const offset=integer(input.offset??0);
   const q=typeof input.q==="string"?input.q.trim().slice(0,100):"";
-  if(Object.hasOwn(reports,op))return {rows:(await c.query(reports[op]+" LIMIT 25 OFFSET $1",[offset])).rows};
+  if(op==="audit"&&q){
+    const rows=await c.query(`SELECT id,actor,action,target,reason,occurred_at FROM operations.audit
+      WHERE actor::text=$1 OR target::text=$1 OR action=$1 OR to_char(occurred_at AT TIME ZONE 'UTC','YYYY-MM-DD')=$1
+      ORDER BY id DESC LIMIT 25 OFFSET $2`,[q,offset]);
+    return {rows:rows.rows};
+  }
+  if(Object.hasOwn(reports,op)){
+    if(q==="pending"&&!Object.hasOwn(pending,op))throw new BadRequestException();
+    const query=q==="pending"?pendingQuery(op):reports[op];
+    return {rows:(await c.query(query+" LIMIT 25 OFFSET $1",[offset])).rows};
+  }
   if(op==="customers"){
     const rows=await c.query(`SELECT a.id,a.status,p.display_name,
       (SELECT count(*) FROM identity.sessions s WHERE s.account_id=a.id AND session_kind='consumer'
@@ -170,12 +207,12 @@ export async function handleDesk(pool:Pool,c:PoolClient,op:string,input:Input,ac
       const row=(await c.query("SELECT * FROM editorial_shelf WHERE id=$1 AND shelf_kind='curated' FOR UPDATE",[target])).rows[0];
       if(!row||row.status==="archived"||input.state!==(row.status==="draft"?"active":"draft"))throw new ConflictException();
       await saveEditorialShelf(pool,by,{id:row.id,universeId:row.universe_id,title:row.title,code:row.code,kind:row.shelf_kind,
-        config:row.config,status:input.state,position:row.position,revision},c);
+        config:row.config,status:row.status==="draft"?"active":"draft",position:row.position,revision},c);
     }else{
       const row=(await c.query("SELECT * FROM editorial_stage_placement WHERE id=$1 FOR UPDATE",[target])).rows[0];
       if(!row||input.state!==(row.state==="active"?"hidden":"active"))throw new ConflictException();
       await saveStagePlacement(pool,by,{id:row.id,universeId:row.universe_id,workId:row.work_id,position:row.position,
-        state:input.state,startsAt:row.starts_at,endsAt:row.ends_at,revision},c);
+        state:row.state==="active"?"hidden":"active",startsAt:row.starts_at,endsAt:row.ends_at,revision},c);
     }
     return {affected:1};
   }

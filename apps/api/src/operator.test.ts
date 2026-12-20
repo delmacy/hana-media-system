@@ -33,6 +33,8 @@ test("one use MFA, isolated roles, recent proof, revocation and transaction audi
     const result=await run("customers",{q:client}) as {rows:{id:string}[]};
     assert.equal(result.rows[0].id,client);
     await assert.rejects(run("payments"));
+    const limited=await run("tasks") as {rows:{op:string}[]};
+    assert.deepEqual(limited.rows.map(item=>item.op),["requests"]);
     await pool.query("UPDATE operations.operators SET grants=grants||ARRAY['finance:read','audit:read','media:read','media:write','curation:read','catalog:read','curation:write'] WHERE account_id=$1",[actor]);
     for(const op of ["payments","reconciliation","offers","subscriptions","stage","shelves","candidates","rights","schedule","queue","resources","audit","requests"]){
       assert.ok(Array.isArray((await run(op) as {rows:unknown[]}).rows),op);
@@ -51,6 +53,10 @@ test("one use MFA, isolated roles, recent proof, revocation and transaction audi
     await assert.rejects(run("resume",change),{status:409});
     await run("resume",{...change,revision:2});
     await pool.query("UPDATE operations.ingest SET status='failed',revision=4 WHERE id=$1",[job.id]);
+    const overview=await run("tasks") as {rows:{op:string;total:string}[]};
+    const failures=await run("queue",{q:"pending"}) as {rows:{id:string}[]};
+    assert.ok(failures.rows.some(row=>row.id===job.id));
+    assert.equal(failures.rows.length,Math.min(25,Number(overview.rows.find(row=>row.op==="queue")?.total)));
     await run("retry",{...change,revision:4});
     assert.deepEqual((await pool.query("SELECT status,attempt,revision FROM operations.ingest WHERE id=$1",[job.id])).rows[0],{status:"queued",attempt:2,revision:5});
     assert.equal((await pool.query("SELECT id FROM operations.audit WHERE actor=$1 AND target=$2",[actor,job.id])).rowCount,3);

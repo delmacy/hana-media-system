@@ -3,7 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { isHanaId } from "@hana/contracts";
 import { SESSION_POLICY } from "@hana/database";
 import type { Pool, PoolClient } from "pg";
-import { handleDesk, scopeFor } from "./operator-desk";
+import { handleDesk, scopeFor, tasks } from "./operator-desk";
 
 const digest=(value:string)=>createHash("sha256").update(value).digest();
 const opaque=/^[A-Za-z0-9_-]{43}$/;
@@ -67,6 +67,8 @@ export async function operate(pool:Pool,token:string|undefined,input:Record<stri
       await audit(c,actor,op,actor,"Saída");result={signedOut:true};
     }else if(op==="who"){
       result={grants,recent};
+    }else if(op==="tasks"){
+      result=await tasks(c,grants);
     }else{
       const required=scopeFor(op);
       if(!required||!grants.includes(required))throw new ForbiddenException();

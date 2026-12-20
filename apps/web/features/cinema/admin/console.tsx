@@ -6,14 +6,14 @@ import { Dialog } from "../ui";
 type Row=Record<string,string|number|boolean|null>;
 type Intent={op:string;title:string;values:Row;fields?:string[]};
 const sections=[
-  ["works","Acervo","catalog"],["candidates","Importações","catalog"],["queue","Ingestão","media"],["resources","Recursos","media"],
+  ["works","Acervo","catalog"],["candidates","Importações","catalog"],["queue","Ingestão","media"],["resources","Recursos","media"],["gaps","Lacunas","media"],["orphans","Órfãos","media"],
   ["stage","Destaques","curation"],["shelves","Prateleiras","curation"],["rights","Direitos","curation"],["schedule","Calendário","curation"],["customers","Clientes","support"],["requests","Atendimentos","support"],
   ["offers","Ofertas","finance"],["subscriptions","Assinaturas","finance"],["payments","Financeiro","finance"],
   ["reconciliation","Conciliação","finance"],["audit","Auditoria","audit"]
 ];
 const routes=["","works","works","tree","tree","queue","stage","offers","subscriptions","payments","customers","audit"];
 const labels:Record<string,string>={
-  episodeId:"Código do episódio",plan_id:"Plano de publicação",count:"Número de episódios a confirmar",
+  checked_at:"Consultado em",episodeId:"Código do episódio",plan_id:"Plano de publicação",count:"Número de episódios a confirmar",
   validFrom:"Início da licença",validTo:"Fim da licença",scheduledAt:"Data programada",
   licenseRef:"Referência da licença",evidenceRef:"Referência da documentação",
   works:"Obras em ordem, separadas por vírgula",code:"Identificador",shelf_kind:"Tipo de prateleira",provider_namespace:"Fonte",external_id:"Referência externa",
@@ -116,8 +116,8 @@ export function OperationsConsole({index,selection}:{index:number;selection?:str
   function action(title:string,op:string,values:Row,fields?:string[]){
     return <button disabled={pending} className="m-cta" onClick={()=>ask({title,op,values,fields})}>{title}</button>;
   }
-  const heading=tab==="tree"?"Temporadas e episódios":tab==="customer"?"Ficha de atendimento":sections.find(s=>s[0]===tab)?.[1];
-  const more=tab!=="customer";
+  const heading=tab==="tasks"?"Pendências":tab==="tree"?"Temporadas e episódios":tab==="customer"?"Ficha de atendimento":sections.find(s=>s[0]===tab)?.[1];
+  const more=tab!=="customer"&&tab!=="tasks";
   return <main className="cinema inset"><div className="member deskLive">
     <div className="m-meta"><span className="m-label">HANA · Operação</span>
       {grants&&<button className="pill" onClick={async()=>{
@@ -131,14 +131,16 @@ export function OperationsConsole({index,selection}:{index:number;selection?:str
       <label>Confirmação MFA de uso único<input type="password" name="proof" autoComplete="off" required maxLength={43} minLength={43}/></label>
       <button className="m-cta m-main" disabled={pending}>Entrar na operação</button></form>:<>
       <nav className="tabs" aria-label="Áreas da operação">
+        <button disabled={pending} aria-pressed={tab==="tasks"} onClick={()=>void list("tasks")}>Pendências</button>
         {sections.filter(s=>grants.includes(s[2]+":read")).map(([op,label])=>
           <button key={op} disabled={pending} aria-pressed={tab===op} onClick={()=>void list(op)}>{label}</button>)}
       </nav>
       <div className="m-meta"><h1>{heading}</h1>{tab&&<button className="pill" disabled={pending} onClick={()=>void list(tab,parent,offset,q)}>Atualizar</button>}</div>
       {parent&&<p>{parent}</p>}
-      {["works","customers"].includes(tab)&&<form key={tab} onSubmit={e=>{
+      {q==="pending"&&<button className="pill" disabled={pending} onClick={()=>void list(tab)}>Remover filtro de pendências</button>}
+      {["works","customers","audit"].includes(tab)&&<form key={tab} onSubmit={e=>{
         e.preventDefault();void list(tab,"",0,String(new FormData(e.currentTarget).get("q")||""));
-      }}><label>Pesquisar por nome ou código<input name="q" maxLength={100} defaultValue={q}/></label>
+      }}><label>{tab==="audit"?"Operador, alvo, ação ou dia UTC (AAAA-MM-DD)":"Pesquisar por nome ou código"}<input name="q" maxLength={100} defaultValue={q}/></label>
         <button className="pill" disabled={pending}>Pesquisar</button></form>}
       {tab==="works"&&can("catalog")&&action("Nova obra","work",{id:crypto.randomUUID(),revision:0},["title","slug"])}
       {tab==="tree"&&can("curation")&&action("Preparar publicação integral","plan",{id:crypto.randomUUID(),workId:parent,mode:"integral"},["count"])}
@@ -148,7 +150,8 @@ export function OperationsConsole({index,selection}:{index:number;selection?:str
       {tab==="stage"&&can("curation")&&action("Novo destaque","placement",{id:crypto.randomUUID(),state:"active",revision:0},["workId","universeId","position"])}
       <p role="status">{pending?"Consultando…":rows.length?rows.length+" registros nesta página":notice?"":"Nenhum registro."}</p>
       <div className="m-grid">{rows.map((row,i)=><article className="m-box m-pad" key={i}>
-        {Object.entries(row).map(([name,v])=><div className="deskField" key={name}><small>{labels[name]||name}</small><span>{display(name,v)}</span></div>)}
+        {tab==="tasks"&&<button className="m-cta" onClick={()=>void list(String(row.op),"",0,"pending")}>Ver pendências</button>}
+        {Object.entries(row).filter(([name])=>name!=="op").map(([name,v])=><div className="deskField" key={name}><small>{labels[name]||name}</small><span>{display(name,v)}</span></div>)}
         {tab==="works"&&<>
           <button className="m-cta" onClick={()=>void list("tree",String(row.id))}>Temporadas e episódios</button>
           {can("catalog")&&action("Editar identificação","work",{id:row.id,title:row.title,slug:row.slug,revision:Number(row.revision)},["title","slug"])}

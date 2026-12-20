@@ -195,6 +195,12 @@ try{
   await outsider.getByRole("heading",{name:"Clientes"}).waitFor();
   await btn(outsider,"Abrir atendimento").first().waitFor();
   assert.equal(await btn(outsider,"Financeiro").count(),0);
+  await btn(outsider,"Pendências").click();
+  await outsider.getByText("Solicitações abertas").waitFor();
+  assert.equal(await outsider.getByText("Divergências financeiras").count(),0);
+  await btn(outsider,"Ver pendências").click();
+  await outsider.getByText("Atendimento sintético",{exact:true}).first().waitFor();
+  await btn(outsider,"Remover filtro de pendências").click();
   assert.equal((await call(outsider,"operator",{op:"payments"})).status,403);
   await btn(outsider,"Encerrar sessão administrativa").click();
   await outsider.getByLabel("Confirmação MFA de uso único").waitFor();
