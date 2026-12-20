@@ -1,5 +1,6 @@
 // Run only with disposable CI PostgreSQL and a compiled Next standalone app.
 // No delivery endpoint, production contact, fixed code, screenshot or auth trace.
+import { fixture,exercise } from "./check-account-library.mjs";
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID, createHash } from "node:crypto";
 import { spawn } from "node:child_process";
@@ -23,7 +24,8 @@ const namespace="ci:"+randomUUID();
 const webLogin=createPreviewLogin(pool,channel,key,namespace);
 const secret=randomBytes(32).toString("base64url");
 process.env.HANA_WEB_API_SECRET=secret;
-const app=await createApi({webLogin});
+const media=await fixture();
+const app=await createApi({webLogin,delivery:media.delivery});
 const account=randomUUID(),other=randomUUID(),universe=randomUUID();
 let browserCookie;
 const phone="+15550100001";
@@ -64,6 +66,7 @@ try{
   // The Next child gets no database credentials or test delivery object.
   server=spawn(process.execPath,[fileURLToPath(new URL("server.js",cwd))],{cwd,stdio:"inherit",env:{
     PATH:process.env.PATH,NODE_ENV:"production",HOSTNAME:"127.0.0.1",PORT:"3198",
+    HANA_CATALOG_URL:media.base,HANA_MEDIA_ORIGIN:media.base,HANA_CATALOG_SCOPE:"doramas",HANA_CATALOG_TERRITORY:"BR",HANA_CATALOG_CHANNEL:"web",
     HANA_WEB_ORIGIN:origin,HANA_IDENTITY_API_URL:base,HANA_WEB_API_SECRET:secret
   }});
   for(let i=0;i<60;i++){try{await fetch(origin);break;}catch{await wait(250);}}
@@ -130,7 +133,9 @@ try{
   assert.equal((await call(await seeded(admin.token),"session")).status,401);
   const idle=await issue(account,"consumer",91*86400000);
   assert.equal((await call(await seeded(idle.token),"session")).status,401);
+  await exercise({page,remote,outsider,origin,account,other,firstId:list.data.sessions.find(s=>s.current).id,secondId:second.id,pool,base:media.base});
   assert.equal((await call(page,"revoke",{sessionId:second.id})).status,200);
+  assert.equal((await remote.evaluate(async()=> (await fetch("/api/library/preferences",{method:"POST",headers:{"Content-Type":"application/json","X-Hana-Request":"1"},body:"{}"})).status)),401);
   assert.equal((await call(remote,"session")).status,401);
   await page.reload();
   await btn(page,"Sair dos outros aparelhos").click();await btn(page,"Confirmar").click();
@@ -153,7 +158,7 @@ try{
   assert.equal(check.rows[0].revoked_at,null);
   console.log("Identity: owner-scoped sessions, pass, idle expiry, single, others and global logout passed");
 }finally{
-  server?.kill();
+  server?.kill();media.close();
   await browser.close();
   await app.close();
   for(const table of ["sessions","auth_challenges","external_identities"]){

@@ -53,7 +53,7 @@ jobs:
       - run: npm run test:components
       - name: Install isolated browser for integrated identity
         run: npx playwright install chromium --only-shell --with-deps
-      - name: Verify Next, Nest and PostgreSQL consumer identity
+      - name: Verify web identity, account library and cross-device playback
         env:
           NODE_ENV: test
         run: node scripts/check-web-identity.mjs

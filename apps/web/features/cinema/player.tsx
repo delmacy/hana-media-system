@@ -1,3 +1,4 @@
+import { useSync, type Playback } from "../account-library/sync";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Play, Pause, Maximize, Settings, SkipForward, ListVideo, Lock, Unlock, Volume2, VolumeX, MessageCircle, Ellipsis, ChevronLeft } from "lucide-react";
@@ -9,7 +10,7 @@ import { Gesture } from "./gesture";
 import { Notes, Extras } from "./extras";
 import { Episodes } from "./hub";
 
-export function Player({work:w}:{work:Work}) {
+export function Player({work:w,playback}:{work:Work;playback?:Playback}) {
   const {screen,viewer,update,watch,message}=useCinema();
   const all=w.seasons.flatMap(s=>s.episodes);
   const index=all.findIndex(e=>e.id===screen.episode);
@@ -22,7 +23,10 @@ export function Player({work:w}:{work:Work}) {
   const [muted,mute]=useState(false);
   const [duration,length]=useState(0);
   const [pos,position]=useState(0);
-  const [speed,rate]=useState(1);
+  const [speed,rate]=useState(playback?.settings.speed??1);
+  const sync=useSync(video,playback);
+  const captions=sync.settings?.captions??viewer.captions;
+  const autoplay=sync.settings?.autoplay??viewer.autoplay;
   const [light,brightness]=useState(100);
   const [volume,adjust]=useState(1);
   const [error,fail]=useState(false);
@@ -40,7 +44,7 @@ export function Player({work:w}:{work:Work}) {
     if(duration) v.currentTime=Math.max(0,Math.min(duration,v.currentTime+amount));
   }
   function progress(percent:number) {
-    if(local || percent===last.current || !screen.episode)return;
+    if(playback || local || percent===last.current || !screen.episode)return;
     last.current=percent;
     update({history:{...viewer.history,[w.id]:{episode:screen.episode,percent,at:Date.now()}}});
   }
@@ -59,28 +63,30 @@ export function Player({work:w}:{work:Work}) {
     else if(root.current?.requestFullscreen) void root.current.requestFullscreen().catch(()=>message("Tela cheia indisponível."));
     else message("Tela cheia indisponível.");
   }
-  if(process.env.NODE_ENV!=="development" || !screen.demo || !viewer.signed || viewer.pass!=="active" || index<0) return <section className="inset">
+  if(index<0 || (!playback && (process.env.NODE_ENV!=="development" || !screen.demo || !viewer.signed || viewer.pass!=="active"))) return <section className="inset">
     <h1>{index<0?"Episódio indisponível":"Acesso necessário"}</h1>
     <Link className="pill" href={pathFor(3,w)}>Voltar à obra</Link>
     {screen.demo && index>=0 && <button className="pill" onClick={()=>watch(w,screen.episode)}>Regularizar acesso</button>}
   </section>;
   const v=()=>video.current!;
   return <div className="theater" ref={root}>
+    {sync.warning && <div className="syncState" role="alert">{sync.warning} <button className="pill" onClick={()=>window.location.reload()}>Recarregar</button></div>}
     <video ref={video} autoPlay={screen.auto} playsInline preload="metadata" style={{filter:"brightness("+light+"%)"}}
-      src={local || "/api/dev/player-fixture?asset=video"}
+      src={playback?.access.source || local || "/api/dev/player-fixture?asset=video"}
       onLoadedMetadata={()=>{
         fail(false);length(v().duration);v().playbackRate=speed;
+        sync.restore();
         const saved=viewer.history[w.id];
         if(!local && saved?.episode===screen.episode && saved.percent<100)v().currentTime=v().duration*saved.percent/100;
-        if(v().textTracks[0])v().textTracks[0].mode=viewer.captions?"showing":"disabled";
+        if(v().textTracks[0])v().textTracks[0].mode=captions?"showing":"disabled";
       }}
-      onPlay={()=>play(true)} onPause={()=>play(false)} onError={()=>fail(true)}
+      onPlay={()=>{if(sync.warning)v().pause();else play(true);}} onPause={()=>{play(false);if(!v().ended && !v().seeking)void sync.flush();}} onSeeked={()=>void sync.flush()} onError={()=>fail(true)}
       onTimeUpdate={()=>{
         position(v().currentTime);
         if(duration && !v().ended && v().currentTime>0) progress(Math.min(99,Math.floor(100*v().currentTime/duration)));
       }}
-      onEnded={()=>{progress(100);hide(false);if(!local && viewer.autoplay && next)watch(w,next.id,true);}}>
-      {!local && <track kind="captions" src="/api/dev/player-fixture?asset=captions" srcLang="pt-BR" label="Português" default={viewer.captions}/>}
+      onEnded={async()=>{progress(100);hide(false);if(await sync.flush(true) && !local && autoplay && next)watch(w,next.id,true);}}>
+      {!playback && !local && <track kind="captions" src="/api/dev/player-fixture?asset=captions" srcLang="pt-BR" label="Português" default={viewer.captions}/>}
     </video>
     {!locked && <Gesture video={video} light={light} volume={volume} adjust={adjust} brightness={brightness}
       toggle={()=>hide(h=>!h)} seek={seek} notice={message}/>}
@@ -114,21 +120,21 @@ export function Player({work:w}:{work:Work}) {
         panel==="Extras"?<Extras work={w} local={!!local}/>:
         panel==="Episódios"?<Episodes work={w} current={screen.episode}/>:
         <div className="preferences">
-          <label>Velocidade<select value={speed} onChange={e=>{v().playbackRate=+e.target.value;rate(+e.target.value);}}>
+          <label>Velocidade<select value={speed} disabled={sync.saving} onChange={e=>{v().playbackRate=+e.target.value;rate(+e.target.value);void sync.change({speed:+e.target.value});}}>
             {[.5,.75,1,1.25,1.5,2].map(n=><option value={n} key={n}>{n}×</option>)}</select></label>
           <label>Brilho<input type="range" min={20} max={150} value={light} onChange={e=>brightness(+e.target.value)}/></label>
           <label>Volume<input type="range" min={0} max={1} step={.05} value={volume} onChange={e=>{adjust(+e.target.value);v().volume=+e.target.value;}}/></label>
-          <label>Legendas<input type="checkbox" disabled={!!local} checked={!local && viewer.captions} onChange={e=>{
+          <label>Legendas<input type="checkbox" disabled={!!local||sync.saving} checked={!local && captions} onChange={e=>{
             if(v().textTracks[0])v().textTracks[0].mode=e.target.checked?"showing":"disabled";
-            update({captions:e.target.checked});
+            if(playback)void sync.change({captions:e.target.checked});else update({captions:e.target.checked});
           }}/></label>
-          <label>Próximo automático<input type="checkbox" checked={viewer.autoplay} onChange={e=>update({autoplay:e.target.checked})}/></label>
+          <label>Próximo automático<input type="checkbox" disabled={sync.saving} checked={autoplay} onChange={e=>playback?void sync.change({autoplay:e.target.checked}):update({autoplay:e.target.checked})}/></label>
           <button className="pill" disabled={!document.pictureInPictureEnabled} onClick={()=>{
             const task=document.pictureInPictureElement?document.exitPictureInPicture():v().requestPictureInPicture();
             void task.catch(()=>message("Janela flutuante indisponível."));
           }}>Janela flutuante</button>
           {local && <button className="pill" onClick={()=>{source("");show("");}}>Voltar à série</button>}
-          <label>Vídeo local<input type="file" accept="video/*" onChange={e=>{const file=e.target.files?.[0];if(file){source(URL.createObjectURL(file));show("");}}}/></label>
+          {!playback && <label>Vídeo local<input type="file" accept="video/*" onChange={e=>{const file=e.target.files?.[0];if(file){source(URL.createObjectURL(file));show("");}}}/></label>}
         </div>}
     </Dialog>}
   </div>;
