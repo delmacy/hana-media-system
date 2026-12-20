@@ -32,5 +32,5 @@
   });
   panel.showModal();
   panel.querySelector("[aria-current]")?.scrollIntoView({block:"nearest"});
- });
+ },{capture:true});
 }

@@ -89,6 +89,13 @@ function mountPlayerLab(){
   levels.setExpanded(name==="levels");
   for(const p of tray.querySelectorAll("[data-pane]"))p.hidden=p.dataset.pane!==name;
   if(name){S.controls=true;syncPlayer()}
+  if(name==="episodes"){
+   const current=playlist.querySelector('[data-action="episode:'+S.episode+':'+S.season+'"]');
+   if(current){
+    current.innerHTML=ico(S.playing?"pause":"play");
+    current.setAttribute("aria-label",S.playing?"Pausar episódio":"Continuar episódio");
+   }
+  }
   for(const b of surface.querySelectorAll("[data-p=episodes],[data-p=notes],[data-p=more]"))b.setAttribute("aria-expanded",String(b.dataset.p===name));
   tray.scrollTop=0;deck.scrollTop=0;idle();
  }
