@@ -966,6 +966,7 @@ function activeOffer(){
  const active=Array.isArray(versions)&&versions.filter(v=>v&&Number.isSafeInteger(v.cents)&&v.cents>0&&v.start<=Date.now()).sort((a,b)=>b.start-a.start)[0];
  return active||{cents:offers[0].cents,start:0};
 }
+
 const profileKey=adminMode?"hana.preview.profile.v1":"hana.pages.profile.v1";
 let profile={name:"Visitante",autoNext:true,caption:"Desativadas",audio:"Original"};
 {

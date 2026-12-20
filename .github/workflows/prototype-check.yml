@@ -1,12 +1,12 @@
 name: HANA design prototype
 on:
   push:
-    branches: [design/hana-interactive-prototypes]
+    branches: [design/hana-interactive-prototypes, prototipo-v2]
     paths:
       - 'prototypes/hana/**'
       - '.github/workflows/prototype-check.yml'
   pull_request:
-    branches: [design/hana-interactive-prototypes]
+    branches: [design/hana-interactive-prototypes, prototipo-v2]
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -58,6 +58,8 @@ jobs:
           fi
       - name: Verify generated prototypes are synchronized
         run: node prototypes/hana/build-prototypes.mjs --check
+      - name: MVP journeys, admin operations and restricted customer edition
+        run: node prototypes/hana/mvp-journeys.smoke.mjs
       - name: Validate local photo fixture library
         run: node prototypes/hana/verify-media.mjs
       - name: Media library and shared viewer smoke

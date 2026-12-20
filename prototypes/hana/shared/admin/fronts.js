@@ -100,6 +100,7 @@ function decorateCards(){
  }
 }
 /* @include shared/fixtures/offers.js */
+/* @editor *//* @include shared/admin/operations.js *//* @end-editor */
 /* @include shared/admin/customer-profile.js */
 /* @include shared/admin/customer-publication.js */
 render=()=>{
@@ -108,7 +109,7 @@ render=()=>{
 /* @editor */ syncEditorHeader();
  if(adminMode&&R(S.route)[2]==="admin"){
   root.className="app admin";
-  root.innerHTML='<div class="body">'+(S.route==='PG-106'?queuePage():S.route==='PG-107'?curationPage():adminPage())+'</div>';
+  root.innerHTML='<div class="body">'+(S.route==='PG-106'?queuePage():S.route==='PG-107'?curationPage():deskPage())+'</div>';
   if(S.route==="PG-106")bindQueue();
   if(S.route==="PG-107")bindCuration();
   document.querySelector("#hana-bottom-nav")?.remove();

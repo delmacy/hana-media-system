@@ -125,3 +125,4 @@
  .hana-admin-mode .lab :is(#admin-area,#admin-mode-link){padding-inline:6px;font-size:11px}
 }
 /* @end-editor */
+/* @editor *//* @include shared/admin/operations.css *//* @end-editor */
