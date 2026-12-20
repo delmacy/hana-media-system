@@ -2,8 +2,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { pages, type PageId } from "../cinema/model";
 
-type Item={id:string;kind:string;status:string;createdAt:string;name:string;revision:number;amount:string;currency:string;period:string};
-type Result={items?:Item[];protocol?:string};
+type Item={id:string;checkoutReady:number;kind:string;status:string;createdAt:string;name:string;revision:number;amount:string;currency:string;period:string};
+type Result={checkout?:string;items?:Item[];protocol?:string};
 async function call(data:object,write=false):Promise<Result>{
   const r=await fetch("/api/identity/"+(write?"serviceChange":"service"),{method:"POST",redirect:"error",cache:"no-store",
     headers:{"X-Hana-Request":"1","Content-Type":"application/json"},body:JSON.stringify(data)});
@@ -19,6 +19,8 @@ export function CustomerService({id}:{id:PageId}){
   const [notice,notify]=useState("");
   const [busy,wait]=useState(false);
   const [guest,login]=useState(false);
+  const [requestId]=useState(()=>crypto.randomUUID());
+  const [payment,link]=useState<string>();
   const [version,refresh]=useState(0);
   useEffect(()=>{
     let active=true;
@@ -69,6 +71,25 @@ export function CustomerService({id}:{id:PageId}){
     {view==="offers"&&<>
       <h2>Single Pass · Doramas</h2>
       {items.length?<p>{money(items[0])} · {items[0].period}</p>:<p>Nenhuma oferta vigente disponível para contratação.</p>}
+      {items[0]?.checkoutReady===1&&<form onSubmit={async e=>{
+        e.preventDefault();if(busy)return;
+        wait(true);notify("");
+        const {id:offer,amount,revision}=items[0];
+        try{
+          const r=await call({kind:"checkout",offer,requestId,amount,revision},true);
+          if(!r.checkout)throw new Error();
+          link(r.checkout);notify("Pedido "+r.protocol+" criado. A liberação depende da confirmação do pagamento.");
+        }catch(err){
+          if(err===401)login(true);
+          else notify(err===409?"Confira a oferta, o passe vigente e os pedidos pendentes antes de continuar.":"Não foi possível abrir o pagamento. Consulte seus pedidos e tente novamente.");
+        }finally{wait(false);}
+      }}>
+        {payment?<a className="m-cta" href={payment} referrerPolicy="no-referrer">Continuar no provedor</a>:<>
+          <label><input type="checkbox" required/> Confirmo a oferta e o valor apresentados.</label>
+          <button className="m-cta" disabled={busy}>Preparar pagamento</button></>}
+      </form>}
+      {items.length>0&&!items[0].checkoutReady&&<p>Contratação indisponível neste ambiente.</p>}
+      <Link href="/conta/pagamentos" className="m-line">Consultar pedidos</Link>
       <p>Duo, Triplo e Full Pass ainda não estão disponíveis.</p>
     </>}
     {view==="orders"&&<>

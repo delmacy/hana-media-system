@@ -1,11 +1,57 @@
-import { BadRequestException, ConflictException, UnauthorizedException } from "@nestjs/common";
+import {createCheckoutIntent} from "@hana/database";
+import {isHanaId} from "@hana/contracts";
+import { ServiceUnavailableException, BadRequestException, ConflictException, UnauthorizedException } from "@nestjs/common";
 import type {Pool} from "pg";
 import type {ConsumerSessionPrincipal} from "./session-consumer";
 
+export type HostedCheckout={
+  provider:string;context:string;origin:string;
+  // Provider must retry the same order idempotently. Never use a redirect as proof of payment.
+  open:(order:{id:string;offer:string;amount:string;currency:string})=>Promise<string>;
+};
+const offers=`SELECT v.id,v.amount_minor::text AS amount,v.currency,v.billing_period AS period,v.revision
+        FROM commercial.offer_version v JOIN commercial.pass_group g ON v.pass_group_id=g.id
+        JOIN commercial.offer_universe_eligibility e ON v.id=e.offer_version_id
+        JOIN catalog_universe u ON u.id=e.universe_id
+        WHERE g.active AND g.code='SINGLE' AND v.state='active' AND e.available AND u.code='doramas' AND u.status='active'
+        AND u.visibility='public' AND v.effective_from<=now() AND (v.effective_to IS NULL OR v.effective_to>now())
+        AND v.eligible_count=1 AND v.currency='BRL' AND EXISTS(SELECT FROM commercial.provider_offer_mapping m
+          WHERE m.offer_version_id=v.id AND m.sync_state='synced')
+        ORDER BY v.effective_from DESC,v.revision DESC LIMIT 1`;
+async function checkout(pool:Pool,id:string,input:Record<string,unknown>,adapter:HostedCheckout|null){
+  fields(input,["kind","offer","requestId","amount","revision"]);
+  if(!adapter)throw new ServiceUnavailableException();
+  if(typeof input.offer!=="string"||!isHanaId(input.offer)||typeof input.requestId!=="string"||!isHanaId(input.requestId))throw new BadRequestException();
+  const c=await pool.connect();
+  let order;
+  try{
+    await c.query("BEGIN");
+    await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))",["checkout:"+id]);
+    const current=(await c.query(`SELECT o.*,m.provider_offer_id FROM (`+offers+`) o JOIN commercial.provider_offer_mapping m
+      ON m.offer_version_id=o.id AND m.provider=$1 AND m.provider_namespace=$2 AND m.sync_state='synced' FOR SHARE OF m`,
+      [adapter.provider,adapter.context])).rows[0];
+    if(!current||current.id!==input.offer||current.amount!==input.amount||current.revision!==input.revision)throw new ConflictException();
+    const active=await c.query(`SELECT 1 FROM commercial.entitlement WHERE account_id=$1 AND state='active'
+      AND period_starts_at<=now() AND period_ends_at>now() AND universe_id IN (SELECT id FROM catalog_universe WHERE code='doramas')`,[id]);
+    if(active.rowCount)throw new ConflictException();
+    const prior=await c.query("SELECT * FROM commercial.checkout_intent WHERE account_id=$1 AND status='pending' ORDER BY created_at DESC LIMIT 1 FOR UPDATE",[id]);
+    const priorOrder=prior.rows[0];
+    if(priorOrder&&(priorOrder.offer_version_id!==current.id||priorOrder.amount_minor!==current.amount||priorOrder.currency!==current.currency||
+      priorOrder.provider!==adapter.provider||priorOrder.provider_context!==adapter.context))throw new ConflictException();
+    const intent=priorOrder??await createCheckoutIntent(pool,{accountId:id,offerVersionId:current.id,amountMinor:Number(current.amount),
+      currency:current.currency,orderKey:"web:"+id+":"+input.requestId,provider:adapter.provider,providerContext:adapter.context},c);
+    if(intent.status!=="pending")throw new ConflictException();
+    order={id:intent.id,offer:current.provider_offer_id,amount:current.amount,currency:current.currency};
+    await c.query("COMMIT");
+  }catch(error){await c.query("ROLLBACK");throw error;}finally{c.release();}
+  const url=new URL(await adapter.open(order));
+  if(url.origin!==adapter.origin||url.protocol!=="https:"||url.username||url.password)throw new ServiceUnavailableException();
+  return {ok:true,protocol:order.id,checkout:url.href};
+}
 function fields(data:Record<string,unknown>,keys:string[]){
   if(Object.keys(data).length!==keys.length||keys.some(k=>!Object.hasOwn(data,k)))throw new BadRequestException();
 }
-export async function serveAccount(pool:Pool,actor:ConsumerSessionPrincipal,action:string,input:Record<string,unknown>){
+export async function serveAccount(pool:Pool,actor:ConsumerSessionPrincipal,action:string,input:Record<string,unknown>,adapter:HostedCheckout|null=null){
   const id=actor.accountId;
   if(action==="service"){
     fields(input,["view"]);
@@ -24,20 +70,14 @@ export async function serveAccount(pool:Pool,actor:ConsumerSessionPrincipal,acti
       return {items:r.rows};
     }
     if(input.view==="offers"){
-      const r=await pool.query(`SELECT v.id,v.amount_minor::text AS amount,v.currency,v.billing_period AS period,v.revision
-        FROM commercial.offer_version v JOIN commercial.pass_group g ON v.pass_group_id=g.id
-        JOIN commercial.offer_universe_eligibility e ON v.id=e.offer_version_id
-        JOIN catalog_universe u ON u.id=e.universe_id
-        WHERE g.active AND g.code='SINGLE' AND v.state='active' AND e.available AND u.code='doramas' AND u.status='active'
-        AND u.visibility='public' AND v.effective_from<=now() AND (v.effective_to IS NULL OR v.effective_to>now())
-        AND v.eligible_count=1 AND v.currency='BRL' AND EXISTS(SELECT FROM commercial.provider_offer_mapping m
-          WHERE m.offer_version_id=v.id AND m.sync_state='synced')
-        ORDER BY v.effective_from DESC,v.revision DESC LIMIT 1`);
-      return {items:r.rows};
+      const r=await pool.query(offers);
+      const available=adapter&&r.rows[0]&&await pool.query("SELECT 1 FROM commercial.provider_offer_mapping WHERE offer_version_id=$1 AND provider=$2 AND provider_namespace=$3 AND sync_state='synced'",[r.rows[0].id,adapter.provider,adapter.context]);
+      return {items:r.rows.map(row=>({...row,checkoutReady:available?.rowCount?1:0}))};
     }
     throw new BadRequestException();
   }
   const kind=input.kind;
+  if(kind==="checkout")return checkout(pool,id,input,adapter);
   const value=typeof input.value==="string"?input.value.trim():"";
   if(!value || value.length>400)throw new BadRequestException();
   if(kind==="profile"){

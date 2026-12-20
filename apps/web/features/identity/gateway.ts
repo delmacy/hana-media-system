@@ -133,11 +133,11 @@ export async function gateway(request:NextRequest,action:string,library=false) {
     if(!record(data))return reject(503);
     if(service){
       if(action==="service"&&Array.isArray(data.items)&&data.items.length<=25){
-        const keys=["id","kind","status","createdAt","name","revision","amount","currency","period"];
+        const keys=["id","kind","status","createdAt","name","revision","amount","currency","period","checkoutReady"];
         return reply({items:data.items.map(row=>record(row)?Object.fromEntries(Object.entries(row)
           .filter(([k,v])=>keys.includes(k)&&["string","number"].includes(typeof v))):{})});
       }
-      if(action==="serviceChange"&&data.ok===true)return reply({ok:true,protocol:typeof data.protocol==="string"?data.protocol:undefined});
+      if(action==="serviceChange"&&data.ok===true)return reply({ok:true,checkout:body.kind==="checkout"&&typeof data.checkout==="string"&&data.checkout.startsWith("https://")?data.checkout:undefined,protocol:typeof data.protocol==="string"?data.protocol:undefined});
       return reject(503);
     }
     if(operator){

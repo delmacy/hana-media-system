@@ -27,7 +27,14 @@ const secret=randomBytes(32).toString("base64url");
 process.env.HANA_WEB_API_SECRET=secret;
 process.env.HANA_OPERATIONS_ENABLED="1";
 const media=await fixture();
-const app=await createApi({webLogin,delivery:media.delivery,syntheticPlayback:media.policy});
+const offer=randomUUID(),group=randomUUID();
+const checkout={provider:"synthetic",context:namespace,origin:"https://checkout.invalid",
+  async open(order){
+    assert.equal(order.amount,"990");
+    assert.equal(order.offer,"single-test");
+    return "https://checkout.invalid/"+order.id;
+  }};
+const app=await createApi({checkout,webLogin,delivery:media.delivery,syntheticPlayback:media.policy});
 const account=randomUUID(),other=randomUUID(),universe=randomUUID();
 let browserCookie;
 const phone="+15550100001";
@@ -175,6 +182,26 @@ try{
     await page.goto(origin+path);await page.getByText("Nenhum pedido registrado.").waitFor();
   }
   await page.goto(origin+"/conta/planos");await page.getByText(/Nenhuma oferta vigente/).waitFor();
+  await pool.query("INSERT INTO commercial.pass_group(id,code,name,quantity_rule,active) VALUES($1,'SINGLE','Single','one',true)",[group]);
+  await pool.query("INSERT INTO commercial.offer_version(id,pass_group_id,revision,amount_minor,currency,billing_period,eligible_count,effective_from,state) VALUES($1,$2,1,990,'BRL','monthly',1,now(),'active')",[offer,group]);
+  await pool.query("INSERT INTO commercial.offer_universe_eligibility(offer_version_id,universe_id,available) SELECT $1,id,true FROM catalog_universe WHERE code='doramas'",[offer]);
+  await pool.query("INSERT INTO commercial.provider_offer_mapping(offer_version_id,provider,provider_namespace,provider_offer_id,sync_state) VALUES($1,'synthetic',$2,'single-test','synced')",[offer,namespace]);
+  const request={kind:"checkout",offer,amount:"990",revision:1,requestId:randomUUID()};
+  assert.equal((await call(page,"serviceChange",{...request,amount:"1"})).status,409);
+  assert.equal((await call(page,"serviceChange",{...request,accountId:other})).status,400);
+  await page.reload();
+  await page.getByLabel("Confirmo a oferta e o valor apresentados.").check();
+  await btn(page,"Preparar pagamento").click();
+  const provider=await page.getByRole("link",{name:"Continuar no provedor"}).getAttribute("href");
+  const repeat=await call(page,"serviceChange",request);
+  assert.equal(repeat.status,200);
+  assert.equal(provider,checkout.origin+"/"+repeat.data.protocol);
+  assert.equal((await call(page,"serviceChange",request)).data.protocol,repeat.data.protocol);
+  assert.equal((await call(page,"service",{view:"orders"})).data.items.length,1);
+  assert.equal((await call(outsider,"service",{view:"orders"})).data.items.length,0);
+  await page.goto(origin+"/conta/assinatura/retorno?status=paid");
+  await page.getByText(/Aguardando confirmação/).waitFor();
+  console.log("Checkout: amount, owner, retry, pending return and no entitlement passed");
   console.log("Customer: profile conflict, device, scoped tickets, erasure request and orders passed");
   await page.goto(origin+"/conta/assinatura");
   await page.getByText("Sem passe vigente").waitFor();
@@ -212,6 +239,11 @@ try{
   server?.kill();media.close();
   await browser.close();
   await app.close();
+  await pool.query("DELETE FROM commercial.checkout_intent WHERE offer_version_id=$1",[offer]);
+  await pool.query("DELETE FROM commercial.provider_offer_mapping WHERE offer_version_id=$1",[offer]);
+  await pool.query("DELETE FROM commercial.offer_universe_eligibility WHERE offer_version_id=$1",[offer]);
+  await pool.query("DELETE FROM commercial.offer_version WHERE id=$1",[offer]);
+  await pool.query("DELETE FROM commercial.pass_group WHERE id=$1",[group]);
   await pool.query("DELETE FROM operations.audit WHERE actor=$1",[other]);
   for(const table of ["sessions","devices","auth_challenges","external_identities"]){
     await pool.query("DELETE FROM identity."+table+" WHERE account_id IN ($1,$2)",[account,other]);

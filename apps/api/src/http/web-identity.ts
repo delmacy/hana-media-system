@@ -3,7 +3,7 @@ import {
   NotFoundException, Param, Post, Req, Res, ServiceUnavailableException, UnauthorizedException,
   type OnModuleDestroy
 } from "@nestjs/common";
-import { serveAccount } from "../service-account";
+import { serveAccount,type HostedCheckout } from "../service-account";
 import { operate } from "../operator";
 import { timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -19,6 +19,7 @@ export type WebLogin = {
 };
 import { PlaybackAuthorizationService, PlaybackModule, type SyntheticPlaybackRouteConfig } from "./playback";
 import { libraryAction, serveLibrary, type Delivery } from "./library";
+const CHECKOUT=Symbol("hosted-checkout");
 const DELIVERY=Symbol("web-media-delivery");
 const LOGIN=Symbol("web-login");
 type Input = Record<string,unknown>;
@@ -71,7 +72,7 @@ function identify(input:Input,namespace:string,req:IncomingMessage):LoginChannel
 class WebIdentityController implements OnModuleDestroy {
   private readonly pool=process.env.DATABASE_URL?new Pool({connectionString:process.env.DATABASE_URL,
     max:5,connectionTimeoutMillis:3000,statement_timeout:5000}):undefined;
-  constructor(@Inject(LOGIN) private readonly login:WebLogin|null,@Inject(DELIVERY) private readonly delivery:Delivery|null,
+  constructor(@Inject(CHECKOUT) private readonly checkout:HostedCheckout|null,@Inject(LOGIN) private readonly login:WebLogin|null,@Inject(DELIVERY) private readonly delivery:Delivery|null,
     private readonly playback:PlaybackAuthorizationService){}
   async onModuleDestroy(){await this.pool?.end();}
 
@@ -112,7 +113,7 @@ class WebIdentityController implements OnModuleDestroy {
     const principal=auth && await resolveConsumerSession(this.pool,auth[1],at);
     if(!principal)throw new UnauthorizedException();
     if(!permits(action,consumerGrants))throw new ForbiddenException();
-    if(action==="service"||action==="serviceChange")return serveAccount(this.pool,principal,action,input);
+    if(action==="service"||action==="serviceChange")return serveAccount(this.pool,principal,action,input,this.checkout);
     if(libraryAction(action))return serveLibrary(this.pool,principal,action,input,this.delivery,
       this.playback.configured && auth ? async episodeId=>{
         try{await this.playback.authorize(auth[1],episodeId);}
@@ -131,8 +132,8 @@ class WebIdentityController implements OnModuleDestroy {
 
 @Module({})
 export class WebIdentityModule {
-  static register(login?:WebLogin,delivery?:Delivery,playbackConfig?:SyntheticPlaybackRouteConfig):DynamicModule {
+  static register(login?:WebLogin,delivery?:Delivery,playbackConfig?:SyntheticPlaybackRouteConfig,checkout?:HostedCheckout):DynamicModule {
     if(login && !["test","development"].includes(process.env.NODE_ENV??""))throw new Error("Preview delivery is disabled");
-    return {module:WebIdentityModule,imports:[PlaybackModule.register(playbackConfig)],controllers:[WebIdentityController],providers:[{provide:DELIVERY,useValue:delivery??null},{provide:LOGIN,useValue:login??null}]};
+    return {module:WebIdentityModule,imports:[PlaybackModule.register(playbackConfig)],controllers:[WebIdentityController],providers:[{provide:CHECKOUT,useValue:checkout??null},{provide:DELIVERY,useValue:delivery??null},{provide:LOGIN,useValue:login??null}]};
   }
 }
