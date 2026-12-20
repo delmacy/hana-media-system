@@ -7,7 +7,7 @@ import neo4j from "neo4j-driver";
 const scopes:Record<string,string>={
   grantRights:"rights:write",withdrawRights:"rights:write",plan:"curation:write",release:"release:write",suspend:"release:write",
   shelfState:"curation:write",stageState:"curation:write",
-  candidates:"catalog:read",review:"catalog:write",associate:"catalog:write",
+  universes:"catalog:read",candidates:"catalog:read",review:"catalog:write",associate:"catalog:write",
   works:"catalog:read",tree:"catalog:read",work:"catalog:write",season:"catalog:write",episode:"catalog:write",
   gaps:"media:read",orphans:"media:read",queue:"media:read",resources:"media:read",enqueue:"media:write",pause:"media:write",resume:"media:write",retry:"media:write",
   shelves:"curation:read",shelf:"curation:write",compose:"curation:write",rights:"curation:read",schedule:"curation:read",
@@ -42,6 +42,7 @@ const reports:Record<string,string>={
   orphans:`SELECT a.id,a.episode_id,a.media_kind,a.provider,a.status FROM media_asset a
     JOIN catalog_episode_ref e USING(episode_id) JOIN catalog_season_ref s USING(season_id) JOIN catalog_work_ref w USING(work_id)
     WHERE e.tombstoned_at IS NOT NULL OR s.tombstoned_at IS NOT NULL OR w.tombstoned_at IS NOT NULL ORDER BY a.id`,
+  universes:`SELECT id,code,name,visibility,status FROM catalog_universe ORDER BY name,id`,
   candidates:`SELECT id,provider_namespace,external_id,title,state,fetched_at FROM catalog_import_candidate
     ORDER BY (state='pending') DESC,fetched_at DESC,id`,
   rights:`SELECT id,work_id,episode_id,status,valid_from,valid_to FROM content_rights
@@ -263,7 +264,7 @@ export async function handleDesk(pool:Pool,c:PoolClient,op:string,input:Input,ac
           WHERE w.tombstonedAt IS NULL AND s.tombstonedAt IS NULL
           OPTIONAL MATCH (s)-[:HAS_EPISODE]->(e:Episode) WHERE e.tombstonedAt IS NULL
           RETURN s.id AS season_id,s.number AS season,e.id AS episode_id,e.number AS episode,e.title AS title
-          ORDER BY season,episode,episode_id SKIP $offset LIMIT 25`,{work:uuid(target),offset:neo4j.int(offset)});
+          ORDER BY toInteger(s.number),toInteger(e.number),episode_id SKIP $offset LIMIT 25`,{work:uuid(target),offset:neo4j.int(offset)});
       return {rows:result.records.map(row=>row.toObject())};
     }
     const aggregateId=uuid(target),revision=integer(input.revision)+1;
@@ -272,6 +273,10 @@ export async function handleDesk(pool:Pool,c:PoolClient,op:string,input:Input,ac
     if(op==="work"){
       const slug=str(input.slug);
       if(!/^[\p{L}\p{N}_-][\p{L}\p{N}_.-]*$/u.test(slug))throw new BadRequestException();
+      if(isHanaId(slug))throw new BadRequestException();
+      await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",["catalog-slug:"+slug]);
+      const taken=await session.run("MATCH (w:Work {slug:$slug}) WHERE w.id<>$id RETURN w.id LIMIT 1",{slug,id:aggregateId});
+      if(taken.records.length)throw new ConflictException();
       const current=await session.run("MATCH (w:Work {id:$id}) RETURN w.aliases AS aliases",{id:aggregateId});
       const aliases=current.records[0]?.get("aliases")??[];
       await authorCatalogSnapshot(graph,author,{aggregateType:"Work",aggregateId,revision,canonicalTitle:title,slug,aliases});

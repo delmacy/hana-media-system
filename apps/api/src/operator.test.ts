@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID,createHash,randomBytes } from "node:crypto";
 import { Pool } from "pg";
-import { migratePostgres } from "@hana/database";
+import neo4j from "neo4j-driver";
+import { migrateGraph,readEditorialCuration,migratePostgres } from "@hana/database";
 import { afterVerifiedMfa,operate } from "./operator";
 import {scopeFor} from "./operator-desk";
 
@@ -16,6 +17,11 @@ test("one use MFA, isolated roles, recent proof, revocation and transaction audi
   const url=process.env.DATABASE_URL!;
   await migratePostgres(url);
   const pool=new Pool({connectionString:url});
+  const {GRAPH_URI,GRAPH_USER,GRAPH_PASSWORD}=process.env;
+  if(GRAPH_URI&&GRAPH_USER&&GRAPH_PASSWORD)await migrateGraph(GRAPH_URI,GRAPH_USER,GRAPH_PASSWORD);
+  const graph=GRAPH_URI&&GRAPH_USER&&GRAPH_PASSWORD?neo4j.driver(GRAPH_URI,neo4j.auth.basic(GRAPH_USER,GRAPH_PASSWORD)):null;
+  const universe=randomUUID(),shelf=randomUUID(),placement=randomUUID();
+  const home=async()=>readEditorialCuration(pool,graph!,universe,{scope:"streaming",territory:"BR",channel:"web"});
   const plan=randomUUID(),asset=randomUUID(),license=randomUUID();
   const before={...process.env};
   const work=randomUUID(),season=randomUUID(),episode=randomUUID();
@@ -35,13 +41,32 @@ test("one use MFA, isolated roles, recent proof, revocation and transaction audi
     await assert.rejects(run("payments"));
     const limited=await run("tasks") as {rows:{op:string}[]};
     assert.deepEqual(limited.rows.map(item=>item.op),["requests"]);
-    await pool.query("UPDATE operations.operators SET grants=grants||ARRAY['finance:read','audit:read','media:read','media:write','curation:read','catalog:read','curation:write'] WHERE account_id=$1",[actor]);
+    await pool.query("UPDATE operations.operators SET grants=grants||ARRAY['finance:read','audit:read','media:read','media:write','curation:read','catalog:read','catalog:write','curation:write'] WHERE account_id=$1",[actor]);
     for(const op of ["payments","reconciliation","offers","subscriptions","stage","shelves","candidates","rights","schedule","queue","resources","audit","requests"]){
       assert.ok(Array.isArray((await run(op) as {rows:unknown[]}).rows),op);
     }
-    await pool.query("INSERT INTO catalog_work_ref(work_id,source_revision) VALUES($1,1)",[work]);
-    await pool.query("INSERT INTO catalog_season_ref(season_id,work_id,source_revision) VALUES($1,$2,1)",[season,work]);
-    await pool.query("INSERT INTO catalog_episode_ref(episode_id,season_id,source_revision) VALUES($1,$2,1)",[episode,season]);
+    const common={reason:"Teste editorial",revision:0};
+    if(graph){
+      const data={...common,id:work,title:"Obra de teste",slug:"teste-"+work};
+      await run("work",data);
+      await assert.rejects(run("work",data),{status:409});
+      await assert.rejects(run("work",{...data,id:randomUUID()}),{status:409});
+      await run("season",{...common,id:season,parent:work,title:"Temporada",number:"1"});
+      await run("episode",{...common,id:episode,parent:season,title:"Piloto",number:"1"});
+      const tree=await run("tree",{id:work}) as {rows:{episode_id:string}[]};
+      assert.equal(tree.rows[0].episode_id,episode);
+    }else{
+      await pool.query("INSERT INTO catalog_work_ref(work_id,source_revision) VALUES($1,1)",[work]);
+      await pool.query("INSERT INTO catalog_season_ref(season_id,work_id,source_revision) VALUES($1,$2,1)",[season,work]);
+      await pool.query("INSERT INTO catalog_episode_ref(episode_id,season_id,source_revision) VALUES($1,$2,1)",[episode,season]);
+    }
+    await pool.query("INSERT INTO catalog_universe(id,code,name,theme_key,visibility,status) VALUES($1,$2,'Teste','test','public','active')",[universe,"test-"+universe]);
+    await run("associate",{...common,id:work,universeId:universe});
+    await run("placement",{...common,id:placement,workId:work,universeId:universe,state:"active",position:0});
+    await run("shelf",{...common,id:shelf,universeId:universe,title:"Seleção",code:"new",position:0});
+    await run("compose",{...common,id:shelf,works:work,revision:1});
+    await run("shelfState",{...common,id:shelf,state:"active",revision:2});
+    if(graph)assert.equal((await home()).stage.length,0);
     const file={id:episode,filename:"E01.mp4",reason:"Teste de mídia"};
     await assert.rejects(run("enqueue",{...file,id:work}),{status:409});
     await assert.rejects(run("enqueue",{...file,filename:"documento.txt"}),{status:400});
@@ -72,9 +97,20 @@ test("one use MFA, isolated roles, recent proof, revocation and transaction audi
     await pool.query("INSERT INTO media_asset(id,episode_id,media_kind,provider,status,is_active) VALUES ($1,$2,'episode-video','synthetic','ready',true)",[asset,episode]);
     await pool.query("INSERT INTO media_validation(id,asset_id,technical_status,rights_review_ref) VALUES($1,$2,'validated',$3)",[randomUUID(),asset,license]);
     assert.deepEqual(await run("release",publication),{affected:1});
+    if(graph){
+      assert.equal((await home()).stage[0].id,work);
+      assert.equal((await home()).shelves[0].items[0].title,"Obra de teste");
+      await run("stageState",{...common,id:placement,state:"hidden",revision:1});
+      assert.equal((await home()).stage.length,0);
+      await run("stageState",{...common,id:placement,state:"active",revision:2});
+    }
     await assert.rejects(run("suspend",publication),{status:409});
     await run("suspend",{...publication,revision:2});
     assert.equal((await pool.query("SELECT state FROM publication_item WHERE plan_id=$1",[plan])).rows[0].state,"suspended");
+    if(graph){
+      assert.equal((await home()).stage.length,0);
+      assert.equal((await home()).shelves[0].items.length,0);
+    }
     await run("withdrawRights",{id:license,reason:file.reason});
     assert.equal((await pool.query("SELECT status FROM content_rights WHERE id=$1",[license])).rows[0].status,"revoked");
     const data={id:client,reason:"Synthetic operator test",all:true};
@@ -92,6 +128,20 @@ test("one use MFA, isolated roles, recent proof, revocation and transaction audi
     for(const key of ["HANA_CATALOG_SCOPE","HANA_CATALOG_CHANNEL","HANA_CATALOG_TERRITORY"]){
       if(before[key]===undefined)delete process.env[key];else process.env[key]=before[key];
     }
+    if(graph){
+      const session=graph.session();
+      try{
+        await session.run("MATCH (n) WHERE n.id IN $ids DETACH DELETE n",{ids:[work,season,episode]});
+        await session.run("MATCH (n:CatalogOutbox) WHERE n.aggregateId IN $ids DELETE n",{ids:[work,season,episode]});
+      }finally{await session.close();await graph.close();}
+    }
+    await pool.query("DELETE FROM catalog_integration_inbox WHERE aggregate_id IN ($1,$2,$3)",[work,season,episode]);
+    await pool.query("DELETE FROM catalog_integration_outbox WHERE payload->>'workId'=$1::text",[work]);
+    await pool.query("DELETE FROM editorial_shelf_item WHERE shelf_id=$1",[shelf]);
+    await pool.query("DELETE FROM editorial_shelf WHERE id=$1",[shelf]);
+    await pool.query("DELETE FROM editorial_stage_placement WHERE id=$1",[placement]);
+    await pool.query("DELETE FROM catalog_work_universe WHERE work_id=$1",[work]);
+    await pool.query("DELETE FROM catalog_universe WHERE id=$1",[universe]);
     await pool.query("DELETE FROM catalog_admin_audit WHERE actor_id=$1",[actor]);
     await pool.query("DELETE FROM catalog_work_editorial WHERE work_id=$1",[work]);
     await pool.query("DELETE FROM publication_event WHERE plan_id=$1",[plan]);

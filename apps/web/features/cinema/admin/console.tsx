@@ -6,14 +6,14 @@ import { Dialog } from "../ui";
 type Row=Record<string,string|number|boolean|null>;
 type Intent={op:string;title:string;values:Row;fields?:string[]};
 const sections=[
-  ["works","Acervo","catalog"],["candidates","Importações","catalog"],["queue","Ingestão","media"],["resources","Recursos","media"],["gaps","Lacunas","media"],["orphans","Órfãos","media"],
+  ["works","Acervo","catalog"],["universes","Universos","catalog"],["candidates","Importações","catalog"],["queue","Ingestão","media"],["resources","Recursos","media"],["gaps","Lacunas","media"],["orphans","Órfãos","media"],
   ["stage","Destaques","curation"],["shelves","Prateleiras","curation"],["rights","Direitos","curation"],["schedule","Calendário","curation"],["customers","Clientes","support"],["requests","Atendimentos","support"],
   ["offers","Ofertas","finance"],["subscriptions","Assinaturas","finance"],["payments","Financeiro","finance"],
   ["reconciliation","Conciliação","finance"],["audit","Auditoria","audit"]
 ];
-const routes=["","works","works","tree","tree","queue","stage","offers","subscriptions","payments","customers","audit"];
+const routes=["","universes","works","tree","tree","queue","stage","offers","subscriptions","payments","customers","audit"];
 const labels:Record<string,string>={
-  checked_at:"Consultado em",episodeId:"Código do episódio",plan_id:"Plano de publicação",count:"Número de episódios a confirmar",
+  name:"Nome",visibility:"Visibilidade",checked_at:"Consultado em",episodeId:"Código do episódio",plan_id:"Plano de publicação",count:"Número de episódios a confirmar",
   validFrom:"Início da licença",validTo:"Fim da licença",scheduledAt:"Data programada",
   licenseRef:"Referência da licença",evidenceRef:"Referência da documentação",
   works:"Obras em ordem, separadas por vírgula",code:"Identificador",shelf_kind:"Tipo de prateleira",provider_namespace:"Fonte",external_id:"Referência externa",
