@@ -216,6 +216,8 @@ try{
  await p.locator('dialog[open] [type=submit]').click();
  await p.reload();
  await p.getByText('Teste',{exact:true}).waitFor();
+ assert.equal(await p.locator(".member-identity b").innerText(),"Teste");
+ await p.getByText("Editar nome de exibição",{exact:true}).waitFor();
  await p.getByText('Reprodução',{exact:true}).click();
  await p.locator('#profile-next').uncheck();
  await p.locator('dialog[open] [type=submit]').click();

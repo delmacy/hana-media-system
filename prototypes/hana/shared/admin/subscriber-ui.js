@@ -8,7 +8,7 @@ function subscriberUI(){
   const tag=task?"button":"a",attr=task?`data-action="profile:${task}"`:`href="${url(id)}"`;
   return `<${tag} class="m-line" ${attr}>${ico(icon)}<span><strong>${esc(label)}</strong>${detail?`<small>${esc(detail)}</small>`:""}</span>${ico("chevron")}</${tag}>`;
  };
- const details=()=>line("020",profile.name,"Dados pessoais","identity","user");
+ const details=()=>line("020",S.route==="PG-009"?"Editar nome de exibição":profile.name,"Dados pessoais","identity","user");
  const playback=()=>line("021","Áudio, legendas e próximo episódio","Reprodução","playback","play");
  const box=html=>`<section class="m-box">${html}</section>`;
  const pad=html=>`<section class="m-box m-pad">${html}</section>`;
