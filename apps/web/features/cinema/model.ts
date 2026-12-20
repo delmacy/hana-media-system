@@ -43,7 +43,7 @@ export function pathFor(id: PageId, work?: Work, episode?: string) {
   if (id !== 3 && id !== 4) return pages[id].path;
   if (!work) return pages[2].path;
   const slug = encodeURIComponent(work.slug);
-  const chosen = episode || work.seasons[0]?.episodes[0]?.id;
+  const chosen = episode || work.seasons.find(s=>s.episodes.length)?.episodes[0]?.id;
   return (id === 4 && chosen ? "/assistir/" + slug + "/" + encodeURIComponent(chosen) : "/obra/" + slug)
     + "?id=" + encodeURIComponent(work.id);
 }

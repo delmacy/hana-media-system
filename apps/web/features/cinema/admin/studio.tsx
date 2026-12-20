@@ -5,10 +5,10 @@ import { Cinema } from "../shell";
 import { Dialog } from "../ui";
 import { publishedKey } from "../state";
 import { season, type Work } from "../model";
-import { labels, project, sections, seed, validWindow, type Desk, type RecordItem } from "./desk";
+import { labels, project, sections, seed, validWindow, type Desk, type RecordItem, type Job } from "./desk";
 import { Operations } from "./operations";
 
-const key="hana.preview.studio.v1";
+const key="hana.preview.studio.v2";
 type Change={ action:string; patch:Partial<Desk> };
 export type Propose=(action:string,patch:Partial<Desk>)=>void;
 function link(w:Work){return "/admin/obras/"+encodeURIComponent(w.slug);}
@@ -63,22 +63,39 @@ function EditorForm({item,save}:{item?:RecordItem;save:(r:RecordItem)=>void}){
     {error && <p role="alert">{error}</p>}<button className="m-cta m-main">Salvar obra</button>
   </form>;
 }
-function Seasons({item,save}:{item:RecordItem;save:(r:RecordItem)=>void}){
+function Seasons({item,save}:{item:RecordItem;save:(r:RecordItem,jobs:Job[])=>void}){
   const w=item.work;
+  const [error,setError]=useState("");
   const [n,choose]=useState(w.seasons.length+1);
   return <form className="m-box m-pad" onSubmit={e=>{
     e.preventDefault();
-    const count=Number(new FormData(e.currentTarget).get("count"));
+    const form=new FormData(e.currentTarget);
+    const files=form.getAll("files").filter((f):f is File=>typeof f!=="string" && f.size>0);
+    const count=files.length?(w.seasons[n-1]?.episodes.length||0)+files.length:Number(form.get("count"));
+    if(count>120 || files.some(f=>!f.type.startsWith("video/") && !f.name.toLowerCase().endsWith(".mkv"))){
+      setError("Selecione vídeos válidos, até 120 episódios por temporada.");return;
+    }
     const seasons=w.seasons.slice();
     const next=season(n,count);
     const old=seasons[n-1];
-    seasons[n-1]={...next,episodes:next.episodes.map((ep,i)=>old?.episodes[i]||ep)};
-    save({...item,work:{...w,seasons}});
+    const jobs:Job[]=[];
+    seasons[n-1]={...next,episodes:next.episodes.map((ep,i)=>{
+      if(old?.episodes[i])return old.episodes[i];
+      const file=files[i-(old?.episodes.length||0)];
+      if(!file)return ep;
+      jobs.push({name:file.name,status:"Na fila",start:Date.now()+jobs.length*8000,attempt:1,workId:w.id,episodeId:ep.id});
+      return {...ep,title:file.name.replace(/\.[^.]+$/,"")};
+    })};
+    save({...item,work:{...w,seasons}},jobs);
   }}>
     <label>Temporada<select value={n} onChange={e=>choose(+e.target.value)}>
       {w.seasons.map((s,i)=><option value={i+1} key={s.number}>{s.number} · {s.episodes.length} episódios</option>)}
       <option value={w.seasons.length+1}>Nova temporada</option></select></label>
     <label>Quantidade de episódios<input key={n} name="count" type="number" min={w.seasons[n-1]?.episodes.length||1} max={120} defaultValue={w.seasons[n-1]?.episodes.length||1} required/></label>
+    <label>Arquivos de vídeo<input name="files" type="file" multiple accept="video/*,.mkv"/></label>
+    <small>Com arquivos, cada nome adiciona um episódio à fila e substitui a quantidade indicada. Nenhum vídeo é enviado.</small>
+    {error && <p role="alert">{error}</p>}
+    <Link className="m-line" href="/admin/ingestao">Ver fila de ingestão</Link>
     <button className="m-cta m-main">Salvar temporada</button>
   </form>;
 }
@@ -109,9 +126,9 @@ export function Studio({works,index,slug}:{works:Work[];index:number;slug?:strin
     {index===2 && <button onClick={()=>edit("new")}>Nova obra</button>}
     {current && <Link href={link(current.work)+"/episodios"}>Gerir episódios</Link>}
     <span>Prévia local</span></div>;
-  function save(item:RecordItem){
+  function save(item:RecordItem,jobs:Job[]=[]){
     const items=data.items.some(r=>r.work.id===item.work.id)?data.items.map(r=>r.work.id===item.work.id?item:r):[...data.items,item];
-    propose(item.work.title+" · "+item.state,{items});
+    propose(item.work.title+" · "+item.state,{items,queue:[...jobs,...data.queue]});
   }
   const editor={href:link,menu,tools:(w:Work)=><button onClick={()=>edit(data.items.find(r=>r.work.id===w.id))}>Editar obra</button>};
   const page=(body:ReactNode)=><div className="cinema inset">{menu}<div className="member">
@@ -119,7 +136,7 @@ export function Studio({works,index,slug}:{works:Work[];index:number;slug?:strin
   if(!ready)return <p>{error||"Carregando…"}</p>;
   return <div className="studio" data-admin-page={"PG-"+(101+index)}>
     {index===2 || index===3 && current ? <Cinema screen={{id:index===2?2:3,demo:true,works:data.items.map(r=>r.work),slug}} editor={editor}/> :
-      page(index===4 && current?<><h2>{current.work.title}</h2><Seasons item={current} save={save}/></>:slug?<p>Obra não encontrada.</p>:
+      page(index===4 && current?<><h2>{current.work.title}</h2><Seasons key={data.log.length} item={current} save={save}/></>:slug?<p>Obra não encontrada.</p>:
         index===0?<div className="m-grid">{labels.map((label,i)=>{
           const w=data.items[0]?.work;
           return i>0 && <Link key={i} className="m-cta" href={i===3||i===4?link(w)+(i===4?"/episodios":""):"/admin/"+sections[i]}>{label}</Link>;

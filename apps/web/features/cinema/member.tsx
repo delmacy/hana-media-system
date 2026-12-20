@@ -40,17 +40,20 @@ function Access() {
 const status={active:"Ativa",expired:"Expirada",pending:"Pagamento pendente",failed:"Pagamento recusado"};
 function Subscription(){
   const {viewer,screen,update,router,edition}=useCinema();
-  const price=(edition.cents/100).toFixed(2).replace(".",",");
+  const current=viewer.pass==="active" || viewer.pass==="pending";
+  const contracted=current ? viewer.agreedCents??edition.cents : edition.cents;
+  const price=((screen.id===23?edition.cents:contracted)/100).toFixed(2).replace(".",",");
   const [confirm,ask]=useState(false);
   const id=screen.id;
   function checkout(){
-    update({pass:"pending",destination:screen.destination!=="/"?screen.destination:viewer.destination});
+    if(current)return;
+    update({pass:"pending",agreedCents:edition.cents,destination:screen.destination!=="/"?screen.destination:viewer.destination});
     router.push(pages[19].path);
   }
   if(id===23)return <div className="m-grid">{["Single · R$ "+price,"Duo · R$ 17,90","Triplo · R$ 21,90","Full Pass · R$ 24,99"].map((label,i)=>
     <section className="m-pass" key={label}><span className="m-label">{i?"Em breve":"Doramas"}</span><h2>{label}</h2>
-      <button className="m-cta m-main" disabled={i>0 || viewer.pass==="active"} onClick={checkout}>
-        {i?"Indisponível":viewer.pass==="active"?"Plano atual":"Escolher Single"}</button></section>)}</div>;
+      <button className="m-cta m-main" disabled={i>0 || current} onClick={checkout}>
+        {i?"Indisponível":viewer.pass==="active"?"Plano atual":current?"Pagamento pendente":"Escolher Single"}</button></section>)}</div>;
   return <div className="m-grid">
     <div className="m-pass"><span className="m-label">{edition.universe} · {status[viewer.pass]}</span>
       <h2>Single Pass</h2><p>R$ {price} por mês</p>

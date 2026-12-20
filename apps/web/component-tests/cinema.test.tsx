@@ -3,8 +3,8 @@ import { render, screen } from "@testing-library/react";
 import { Meta } from "../features/cinema/ui";
 import { demoWorks } from "../features/cinema/demo";
 import { ids, matches, safeDestination, resolve, pathFor, artworkOffset } from "../features/cinema/model";
-import { seed, project, validWindow } from "../features/cinema/admin/desk";
-import { visible } from "../features/cinema/publication";
+import { mediaState, seed, project, validWindow } from "../features/cinema/admin/desk";
+import { effectivePrice, visible } from "../features/cinema/publication";
 
 const works=demoWorks();
 describe("Cinema",()=>{
@@ -45,5 +45,24 @@ describe("Cinema",()=>{
     expect(visible(entries,1)[0].seasons[0].episodes).toHaveLength(1);
     expect(visible(entries,1+8*86400000)[0].seasons[1].episodes).toHaveLength(1);
     expect(works[0].seasons[1].episodes).toHaveLength(4);
+  });
+  it("fila segura mídia até a aprovação e preserva a ordem",()=>{
+    const data=seed(works);
+    const job={workId:works[0].id,episodeId:"t1e1",name:"Primeiro",status:"Na fila",start:100};
+    data.queue.push(job);
+    expect(mediaState(job,99).label).toBe("Na fila");
+    expect(mediaState(job,4100)).toEqual({label:"Enviando",percent:50});
+    expect(mediaState({...job,paused:4000},9000).label).toBe("Pausado");
+    expect(mediaState(job,8100).label).toBe("Processando");
+    expect(mediaState(job,13100).label).toBe("Pronto para revisão");
+    expect(project(data).entries[0].work.seasons[0].episodes[0].id).toBe("t1e2");
+    job.status="Concluído";
+    expect(project(data).entries[0].work.seasons[0].episodes[0].id).toBe("t1e1");
+  });
+  it("oferta futura não substitui o preço de lançamento antes da vigência",()=>{
+    const prices=[{start:100,cents:1190},{start:0,cents:990}];
+    expect(effectivePrice(prices,99).cents).toBe(990);
+    expect(effectivePrice(prices,100).cents).toBe(1190);
+    expect(prices[0].start).toBe(100);
   });
 });

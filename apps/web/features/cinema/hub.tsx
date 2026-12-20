@@ -11,14 +11,14 @@ export function Episodes({work,current}:{work:Work;current?:string}) {
   const {viewer,watch,screen}=useCinema();
   const [index,pick]=useState(Math.max(0,work.seasons.findIndex(s=>s.episodes.some(e=>e.id===(current||viewer.history[work.id]?.episode)))));
   const [open,toggle]=useState(false);
-  const season=work.seasons[index] || work.seasons[0];
+  const season=work.seasons[index]?.episodes.length ? work.seasons[index] : work.seasons.find(s=>s.episodes.length);
   if(!season || !available(work))return <p>Em breve</p>;
   return <div className="episodes">
     {!work.film && <button className="season" onClick={()=>toggle(true)} aria-haspopup="dialog">
       <Layers size={19}/>Temporada {season.number}<ChevronDown size={18}/></button>}
     {open && <Dialog label="Escolha a temporada" close={()=>toggle(false)}>
-      {work.seasons.map((s,i)=><button className="season" key={s.number} aria-pressed={i===index} onClick={()=>{pick(i);toggle(false);}}>
-        Temporada {s.number} <small>{s.episodes.length} episódios</small>{i===index && <Check/>}</button>)}
+      {work.seasons.map((s,i)=><button className="season" key={s.number} disabled={!s.episodes.length} aria-pressed={s===season} onClick={()=>{pick(i);toggle(false);}}>
+        Temporada {s.number} <small>{s.episodes.length} episódios</small>{s===season && <Check/>}</button>)}
     </Dialog>}
     <div className="episodeGrid">{season.episodes.map((ep,i)=>
       <button key={ep.id} aria-current={current===ep.id?"true":undefined} disabled={!screen.demo}

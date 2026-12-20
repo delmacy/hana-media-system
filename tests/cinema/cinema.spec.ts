@@ -107,7 +107,7 @@ test("publicação só após confirmação e motivo privado",async({page})=>{
   await page.getByLabel("Motivo").fill("Nota interna exclusiva");
   await button(page,"Confirmar").click();await expect(page.locator(".vhero h1")).toHaveText("Flor de teste");
   await open(page,"/");await expect(page.locator(".vhero h1")).toHaveText("Flor de teste");
-  expect(await page.evaluate(()=>localStorage.getItem("hana.preview.catalog.v1"))).not.toContain("Nota interna exclusiva");
+  expect(await page.evaluate(()=>localStorage.getItem("hana.preview.catalog.v2"))).not.toContain("Nota interna exclusiva");
   await expect(button(page,"Editar obra")).toHaveCount(0);
   await page.goto("/admin/operacao");await expect(page.getByText("Nota interna exclusiva")).toBeVisible();
 });
@@ -159,4 +159,51 @@ test("admin cria rascunho, adiciona temporada e publica",async({page})=>{
   await button(page,"Salvar obra").click();await confirm();
   await open(page,"/buscar");await button(page,"Obra sintética").click();await button(page,"Ver ficha").click();
   await expect(page.locator(".episodeGrid button")).toHaveCount(3);
+});
+
+test("vigência de oferta preserva contrato e bloqueia planos futuros",async({page})=>{
+  await page.goto("/admin/comercial");
+  await page.getByLabel("Preço para novas assinaturas").fill("11.90");
+  await button(page,"Nova versão").click();await page.getByLabel("Motivo").fill("Revisão de exemplo");
+  await button(page,"Confirmar").click();
+  await expect(page.getByText(/v2 · R\$ 11,90/)).toBeVisible();
+  await open(page,"/conta/planos");
+  await expect(page.getByRole("heading",{name:"Single · R$ 11,90"})).toBeVisible();
+  await expect(button(page,"Indisponível")).toHaveCount(3);
+  await expect(button(page,"Indisponível").first()).toBeDisabled();
+  await open(page,"/conta/assinatura");
+  await expect(page.getByText("R$ 9,90 por mês")).toBeVisible();
+});
+test("fila em lote, falha, reprocessamento, revisão e mídia publicada",async({page})=>{
+  test.setTimeout(60000);
+  async function confirm(){
+    await page.getByLabel("Motivo").fill("Homologação de mídia sintética");
+    await button(page,"Confirmar").click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  }
+  await page.goto("/admin/obras/quando-floresce/episodios");
+  await page.getByLabel("Arquivos de vídeo").setInputFiles({name:"Flores do teste.mp4",mimeType:"video/mp4",buffer:Buffer.from("fixture")});
+  await button(page,"Salvar temporada").click();await confirm();
+  await page.goto("/admin/ingestao");
+  const job=page.locator(".m-box").filter({has:page.getByRole("heading",{name:"Flores do teste.mp4"})});
+  await job.getByText("Simular falha").click();await confirm();
+  await job.getByText("Tentar novamente").click();await confirm();
+  await expect(job.getByText(/tentativa 2/)).toBeVisible();
+  await expect(job.getByText("Aprovar mídia")).toBeVisible({timeout:20000});
+  await job.getByText("Aprovar mídia").click();await confirm();
+  await open(page,"/obra/quando-floresce");await button(page,"Temporada 1").click();
+  await page.getByRole("button",{name:/Temporada 3/}).click();
+  await expect(button(page,"Flores do teste")).toBeVisible();
+});
+test("comentários, extras e controle de mídia com a janela estreita",async({page})=>{
+  await page.setViewportSize({width:320,height:640});
+  await open(page,"/assistir/quando-floresce/t1e1");
+  await button(page,"Comentários").click();
+  await page.getByLabel("Comentário",{exact:true}).fill("Meu ponto de teste");
+  await button(page,"Adicionar").click();await page.getByText(/Meu ponto de teste/).click();
+  await button(page,"Extras").click();await page.getByText("Pergunte à HANA").click();
+  await page.getByText("Qual é a história?").click();await expect(page.getByText(/De volta a Seul/)).toBeVisible();
+  await button(page,"Fechar").click();
+  await button(page,"Voltar 10 segundos").click();
+  await expect.poll(()=>page.locator("video").evaluate((v:HTMLVideoElement)=>v.currentTime)).toBe(0);
 });
