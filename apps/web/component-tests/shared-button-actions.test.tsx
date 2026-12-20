@@ -127,7 +127,7 @@ test("ENG-004 player control buttons dispatch the matching actions", async () =>
     state: { ...initialPlaybackState, duration: 90 },
     settingsOpen: false,
     playlistOpen: true,
-    captionsEnabled: false,
+    captionsAvailable: true, captionsEnabled: false,
     volume: 1,
     errorMessage: null,
     buffering: false,
