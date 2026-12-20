@@ -1,0 +1,48 @@
+import { spawn } from "node:child_process";
+import { createRequire } from "node:module";
+import { createServer } from "node:http";
+import { once } from "node:events";
+import { setTimeout as wait } from "node:timers/promises";
+import assert from "node:assert/strict";
+
+const cwd=new URL("../apps/web/",import.meta.url);
+const require=createRequire(new URL("package.json",cwd));
+const item={id:"11111111-1111-4111-8111-111111111111",slug:"obra-ci",title:"Exemplo publicado CI"};
+const stub=createServer((req,res)=>{
+  const url=new URL(req.url,"http://localhost");
+  assert.equal(url.searchParams.get("territory"),"BR");
+  assert.equal(url.searchParams.get("scope"),"doramas");
+  assert.equal(url.searchParams.get("channel"),"web");
+  res.setHeader("Content-Type","application/json");
+  res.end(JSON.stringify(url.pathname==="/api/v1/search"?{items:[item],nextCursor:null}:{...item,seasons:[]}));
+});
+stub.listen(0,"127.0.0.1");
+await once(stub,"listening");
+const server=spawn(process.execPath,[require.resolve("next/dist/bin/next"),"start","-H","127.0.0.1","-p","3197"],
+  {cwd,stdio:"inherit",env:{...process.env,NODE_ENV:"production",HANA_CLASSIC_PREVIEW:"1",
+    HANA_CATALOG_URL:"http://127.0.0.1:"+stub.address().port,HANA_CATALOG_SCOPE:"doramas",HANA_CATALOG_CHANNEL:"web",HANA_CATALOG_TERRITORY:"BR"}});
+const get=path=>fetch("http://127.0.0.1:3197"+path,{redirect:"manual",signal:AbortSignal.timeout(12000)});
+try {
+  for(let i=0;i<60;i++){try{await get("/");break;}catch{await wait(250);}}
+  for(const path of ["/admin","/admin/obras","/dev/home","/api/dev/cinema/blossom.webp","/api/dev/player-fixture?asset=video","/catalogo/animes"]){
+    assert.equal((await get(path)).status,404,path);
+  }
+  for(const path of ["/","/login","/conta/pagamentos","/assistir/obra-ci/t1e1","/buscar?q=teste","/obra/obra-ci?id="+item.id]){
+    const response=await get(path);
+    assert.equal(response.status,200,path);
+    const html=await response.text();
+    assert.doesNotMatch(html,/Quando Floresce|Central editorial|Editar obra|Simular aprovação|<video|123456/,path);
+    if(path.startsWith("/buscar")||path.startsWith("/obra")) assert.ok(html.includes(item.title),path);
+    if(path==="/") {
+      assert.ok(html.includes("Obras publicadas aparecerão aqui"));
+      const scripts=[...html.matchAll(/<script[^>]* src="([^"]+)"/g)];
+      assert.ok(scripts.length);
+      for(const [,src] of scripts) {
+        const script=await get(src);
+        assert.equal(script.status,200,src);
+        assert.doesNotMatch(await script.text(),/Central editorial|Editar obra|Registrar atendimento|hana.preview.studio/,src);
+      }
+    }
+  }
+  console.log("Cinema production checks passed");
+} finally {server.kill();stub.close();}
