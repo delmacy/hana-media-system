@@ -38,7 +38,7 @@ function mountWorkPage(){
  if(workLab)mast.insertAdjacentHTML("beforebegin",workComparison());
  const top=mast.querySelector(".top"),heading=mast.querySelector("h1"),copy=mast.querySelector(".hero-copy");
  mast.prepend(top);
- mast.querySelector(".hero-illustration").innerHTML='<img class="wh-still" src="'+img(i,true)+'" alt="">';
+ mast.querySelector(".hero-illustration").innerHTML='<img class="wh-still'+(adminData[i].wallpaperUrl?' admin-thumb-overlay':'')+'" src="'+img(i,true)+'" alt="">';
  const lead=document.createElement("div");
  lead.className="wh-lead";
  lead.innerHTML='<img class="wh-poster" alt="" src="'+img(i,false)+'"><div class="wh-title">'+meta(i)+'</div><p>'+esc(synopsis(i)||"")+'</p>'+actions(i,false,true);

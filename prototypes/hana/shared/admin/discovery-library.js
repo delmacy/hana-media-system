@@ -1,6 +1,7 @@
-// Only the two consumer labs get these in-memory records.
-const discoveryPreview=!adminMode&&params.get("v")==="2"&&["catalogo","pesquisa"].includes(params.get("lab"));
-if(discoveryPreview){
+// Same V2 screens with or without the supplemental demonstration library.
+const discoveryPreview=params.get("v")!=="1"&&params.get("lab")!=="classico";
+const sampleLibrary=discoveryPreview&&["catalogo","pesquisa"].includes(params.get("lab"));
+if(sampleLibrary){
  const talent={
   Coreia:["Han Yuna","Seo Jiho","Park Nari","Kang Doyun","Lee Sora","Min Taewon","Jin Ara","Oh Sejin","Yu Haneul","Choi Iseul"],
   China:["Lin Yue","Chen Wei","Su Lan","Luo Ming","Zhou Yan","Guo Qiao","Wen Li","Jiang Tao","Bai Ning","He Rui"],

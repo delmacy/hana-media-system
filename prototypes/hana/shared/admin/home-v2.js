@@ -1,5 +1,5 @@
-// V2 consumer entry. Pages own their state. Shared components render their controls and collections.
-if (!adminMode && params.get("v")==="2") {
+// One V2 layout for both editions. Pages own their state. Shared components render their controls and collections.
+if (params.get("v")!=="1") {
  const style=document.createElement("style");
  style.textContent=`/* @include shared/admin/home-v2.css */`;
  document.head.append(style);
@@ -38,7 +38,17 @@ if (!adminMode && params.get("v")==="2") {
   else paintHome();
   mountNavigation();
  }
- render=()=>{syncMenu(false);delete root.dataset.navigation;delete root.dataset.route;stopReview();if(playerLab&&S.route!=='PG-004')restoreEpisode();document.body.classList.toggle('pl-lab',playerLab&&S.route==='PG-004');if(panel)closeCard(false);const active=S.route==="PG-001"||inCatalog()||inSearch();document.body.classList.toggle("hv",active);if(active){paint();restoreSheet()}else{
+ render=()=>{syncMenu(false);
+   /* @editor */
+   syncEditorHeader();
+   if(R(S.route)?.[2]==="admin"){
+    stopReview();if(panel)closeCard(false);
+    document.body.classList.remove("hv","pl-lab");
+    delete root.dataset.navigation;delete root.dataset.route;
+    original();return;
+   }
+   /* @end-editor */
+   delete root.dataset.navigation;delete root.dataset.route;stopReview();if(playerLab&&S.route!=='PG-004')restoreEpisode();document.body.classList.toggle('pl-lab',playerLab&&S.route==='PG-004');if(panel)closeCard(false);const active=S.route==="PG-001"||inCatalog()||inSearch();document.body.classList.toggle("hv",active);if(active){paint();restoreSheet()}else{
    original();if(playerLab&&S.route==='PG-004')mountPlayerLab();if(S.route==="PG-003")mountWorkPage();mountNavigation();queueArtwork();
    if(resumeSheet&&S.route==="PG-003")root.querySelector(".work-mast")?.classList.add("lc-return");
    else if(resumeSheet&&S.route!=="PG-004")resumeSheet=null;

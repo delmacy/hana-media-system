@@ -34,7 +34,7 @@ function mountNavigation(){
  root.querySelectorAll(".vnav,.hana-menu-toggle,#edge-handle").forEach(el=>el.remove());
  root.querySelector(".hana-menu-slot")?.classList.remove("hana-menu-slot");
  delete root.dataset.navigation;
- if(S.route==="PG-004")return;
+ if(S.route==="PG-004"||R(S.route)?.[2]!=="consumer")return;
  const mobile=compactMenu.matches;
  root.dataset.navigation=mobile?"mobile":"desktop";
  root.dataset.route=S.route;

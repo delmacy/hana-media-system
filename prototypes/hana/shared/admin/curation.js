@@ -10,10 +10,10 @@ function curatedHome(){
  return hero(S.pce??featured,S.pce!==null)+countryChips()+homeOrder().map(key=>
   lists[key].length?shelf(shelfNames[key],lists[key],key==="resume"):"").join("");
 }
-function curationPage(){
+/* @editor */function curationPage(){
  const r=adminData[S.work];
- const choices=works.map((w,i)=>'<option value="'+i+'" '+(i===S.work?"selected":"")+'>'+esc(w[0])+'</option>').join("");
- const featured=works.map((w,i)=>adminData[i].visible&&!adminData[i].deleted&&!adminData[i].suspended?
+ const choices=works.map((w,i)=>adminData[i].preview?"":'<option value="'+i+'" '+(i===S.work?"selected":"")+'>'+esc(w[0])+'</option>').join("");
+ const featured=works.map((w,i)=>!adminData[i].preview&&adminData[i].visible&&!adminData[i].deleted&&!adminData[i].suspended?
   '<option value="'+esc(adminData[i].workId)+'" '+(adminData.home?.featured===adminData[i].workId?"selected":"")+'>'+esc(w[0])+'</option>':"").join("");
  return '<section class="curation"><button class="transfer-link" data-action="nav:PG-002">← Obras</button>'+
   '<h1>Curadoria</h1><label>Obra<select id="editor-work">'+choices+'</select></label>'+
@@ -50,4 +50,4 @@ function bindCuration(){
   if(!adminSave()){adminData.home=before;return}
   toast("Início atualizado");
  };
-}
+}/* @end-editor */

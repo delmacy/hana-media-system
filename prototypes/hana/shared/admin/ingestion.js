@@ -1,9 +1,9 @@
-// PG-106 · Local timeline. Only metadata and time offsets survive a reload.
+// Local timeline. Only metadata and time offsets survive a reload.
 const uploadMs=8000, encodingMs=5000;
-function scheduleVideo(asset,starts=Date.now()){
+/* @editor */function scheduleVideo(asset,starts=Date.now()){
  asset.job={guid:crypto.randomUUID(),starts,attempt:1};
  return asset;
-}
+}/* @end-editor */
 function mediaState(asset,now=Date.now()){
  const j=asset.job;
  if(!j)return {label:asset.status,percent:asset.status==="Pronto"?100:0};
@@ -16,7 +16,7 @@ function mediaState(asset,now=Date.now()){
  if(elapsed<uploadMs+encodingMs)return {label:"Processando",percent,status:2};
  return {label:"Pronto para revisão",percent,status:3};
 }
-// Match the synthetic MediaMock event envelope for the visual lab.
+/* @editor */// Match the synthetic MediaMock event envelope for the visual lab.
 function simulatedEvent(asset,status){
  const j=asset.job;
  return {VideoLibraryId:123456,VideoGuid:j.guid,Status:status,
@@ -40,7 +40,7 @@ function queuePage(){
  }).join("");
  return '<section class="ingestion"><button class="transfer-link" data-action="nav:PG-002">← Obras</button>'+
   '<h1>Ingestão</h1><p class="muted">Bunny Stream · Simulação local. Nenhum arquivo é enviado. A conclusão aguarda revisão editorial.</p>'+
-  '<form id="queue-form"><label>Obra<select id="queue-work">'+works.map((w,i)=>adminData[i].deleted?"":'<option value="'+i+'" '+(i===S.work?"selected":"")+'>'+esc(w[0])+'</option>').join("")+
+  '<form id="queue-form"><label>Obra<select id="queue-work">'+works.map((w,i)=>adminData[i].preview||adminData[i].deleted?"":'<option value="'+i+'" '+(i===S.work?"selected":"")+'>'+esc(w[0])+'</option>').join("")+
   '</select></label><button class="btn">+ Episódios</button></form>'+
   (rows||'<p class="empty">Ainda não há envios. Escolha uma obra para iniciar um lote.</p>')+'</section>';
 }
@@ -94,4 +94,4 @@ if(adminMode){
   refreshQueue();
   row.querySelector(".transfer-actions button")?.focus();
  });
-}
+}/* @end-editor */

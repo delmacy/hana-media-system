@@ -4,6 +4,7 @@ if(!adminMode){
  const baseAction=action,baseEpisodes=episodes;
  action=a=>{
   const [key,value,season]=a.split(":");
+  if(["hub","work","resume","save"].includes(key)&&!listed(+value))return;
   if(key==="episode"&&!canWatch(S.work,Number(value),season===undefined?S.season:Number(season)))return toast("Episódio indisponível");
   if(key==="resume"){
    const point=resumePoint(+value);

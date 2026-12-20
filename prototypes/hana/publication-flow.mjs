@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 
 export async function publicationFlow(p){
- const hub=p.url(),client=hub.replace('mode=admin','mode=client');
+ const hub=p.url(),client=hub.replace('admin.html','client.html');
  const openEditor=async()=>{
   await p.goto(hub);
   await p.locator('.admin-open-panel > summary').click();

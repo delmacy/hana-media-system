@@ -1,3 +1,13 @@
+## Admin e cliente do protótipo
+
+Abra [Admin](admin.html#PG-001) e [Cliente](client.html#PG-001). O admin é a composição de referência. O gerador usa o mesmo template, páginas, componentes e tokens em ambos. Blocos exclusivos delimitados por `/* @editor */ … /* @end-editor */` são retirados antes de expandir os includes do cliente. Use `/* @client */ … /* @end-client */` apenas para adaptações exclusivas de leitura. Não aninhe os delimitadores. Mantenha a interface comum fora desses blocos. `admin-catalog.html` redireciona favoritos antigos.
+
+V2 é padrão. O seletor administrativo abre o acervo e a curadoria. **Ver como cliente** preserva a tela compartilhada e a obra. Telas internas retornam ao catálogo. O filtro de publicação pode impedir a abertura de uma obra ou episódio. O parâmetro `lab=pesquisa` inclui amostras temporárias de descoberta. `v=1` mantém a versão anterior para regressão.
+
+O admin projeta o acervo sintético em `hana.pages.public-catalog.v1` no navegador. Para aproveitar alterações locais da versão anterior, abra o admin uma vez. Os dois HTML são públicos no laboratório e compartilham a origem. Esta separação não protege armazenamento nem substitui autenticação, autorização por ação e recurso na API ou hospedagem restrita do admin. **Somente dados fictícios.**
+
+Gere com `node prototypes/hana/build-prototypes.mjs`. Verifique com `--check`, `consumer-admin.smoke.mjs` (inclui paridade das edições e rotas negativas), `playback-authorization.smoke.mjs` e `preview.smoke.mjs`.
+
 # HANA — Estúdio de design
 
 ## UI-05 · Curadoria e publicação visual
@@ -69,7 +79,7 @@ Open [spectator-experience.html](spectator-experience.html), dedicated to the 19
 
 ## Public visual review (GitHub Pages)
 
-Expected site: https://delmacy.github.io/hana-media-system/ . The Pages source must be GitHub Actions. The design branch workflow `prototype-check.yml` runs all browser smoke checks before staging an allowlist of seven static HTML pages (landing, spectator, spatial navigation, Soft Cinematic, glow, timed, legacy). No application bundle, repository documents, media, fixtures with personal data, environment variables or credentials are published. The original `index.html` is preserved and published as `legacy.html`; `pages-index.html` becomes the public homepage. Relative links support repository project-site URLs.
+Expected site: https://delmacy.github.io/hana-media-system/ . The Pages source must be GitHub Actions. The design branch workflow `prototype-check.yml` runs all browser smoke checks before staging an explicit allowlist of static HTML pages, including the separate admin and client editions. No application bundle, repository documents, media, fixtures with personal data, environment variables or credentials are published. The original `index.html` is preserved and published as `legacy.html`; `pages-index.html` becomes the public homepage. Relative links support repository project-site URLs.
 
 Deployment is restricted to the exact design branch via workflow conditions and the `github-pages` environment. If GitHub's environment branch protection blocks deployment, configure that environment to permit this exact branch only (do not disable protection globally). Repository visibility is public: use synthetic content exclusively. GitHub Pages is visual review, not application hosting or production. Spectator browser smoke passed at run 49394963632. First Pages deployment must be verified separately before claiming that URLs are live.
 

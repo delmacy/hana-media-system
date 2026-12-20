@@ -1,3 +1,4 @@
+import {verifyEditions} from './editions.smoke.mjs';
 import {publicationFlow} from './publication-flow.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from '@playwright/test';
@@ -7,13 +8,14 @@ try{
   const {compareScreens}=await import('./visual-check.mjs');
   await compareScreens(browser);
  }
+ await verifyEditions(browser);
  const p=await browser.newPage({viewport:{width:1280,height:900}}),errors=[];p.setDefaultTimeout(6000);
  p.on('pageerror',e=>errors.push(e.message));
  for(const [width,height] of [[320,568],[390,844],[412,915]]){
   const v=await browser.newPage({viewport:{width,height},isMobile:true,hasTouch:true,reducedMotion:"reduce"});
   v.setDefaultTimeout(4000);
   v.on("pageerror",e=>{console.log(e.stack);errors.push(e.message)});
-  await v.goto(new URL("./admin-catalog.html?mode=client&v=2&lab=pesquisa#PG-001",import.meta.url).href);
+  await v.goto(new URL("./client.html?v=2&lab=pesquisa#PG-001",import.meta.url).href);
   const tap=selector=>v.locator(selector).tap();
   await tap('.vhero [data-v="hub:0"]');
   await tap('.season-trigger');await tap('[data-season="1"]');
@@ -49,7 +51,7 @@ try{
   const v=await browser.newPage({viewport:{width,height},hasTouch:touch,isMobile:touch,reducedMotion:"reduce"});
   v.setDefaultTimeout(3800);
   v.on("pageerror",e=>{console.log(e.stack);errors.push(e.message)});
-  const open=id=>v.goto(new URL("./admin-catalog.html?mode=client&v=2&lab=pesquisa#PG-"+id,import.meta.url).href);
+  const open=id=>v.goto(new URL("./client.html?v=2&lab=pesquisa#PG-"+id,import.meta.url).href);
   const page=id=>v.locator('.member[data-page="'+id+'"]').waitFor();
   const hit=s=>v.locator(s).first().click();
   const follow=id=>hit('.member a[href="#PG-'+id+'"]:not(.m-back)');
@@ -90,7 +92,7 @@ try{
   const routes=["001","002","005","003","006","009","010","011"];
   let baseline,barBase;const comparisons=[];
   for(const [id,lab] of [...routes.map(id=>[id,"pesquisa"]),["003","obra"],["001","cards"],["002","catalogo"]]){
-   await v.goto(new URL("./admin-catalog.html?mode=client&v=2&lab="+lab+"&case="+id+"#PG-"+id,import.meta.url).href);
+   await v.goto(new URL("./client.html?v=2&lab="+lab+"&case="+id+"#PG-"+id,import.meta.url).href);
    console.log("Testing navigation",width,id,lab);
    const layout=touch?"mobile":"desktop";
    await v.locator('#app[data-route="PG-'+id+'"][data-navigation="'+layout+'"]').waitFor();
@@ -133,7 +135,7 @@ try{
   for(const pair of comparisons)assert.deepEqual(...pair);
   console.log("Cinema navigation passed",width,height,baseline[0]);await v.close();
  }
- await p.goto(new URL('./admin-catalog.html?mode=admin#PG-002',import.meta.url).href);
+ await p.goto(new URL('./admin.html?v=1#PG-002',import.meta.url).href);
  await p.locator('.admin-mode-indicator').waitFor();
  await p.getByRole('link',{name:'Ver como cliente'}).waitFor();
  assert.ok(await p.locator('[data-admin=manage]').count()>0);
@@ -174,21 +176,21 @@ try{
  await p.locator('[data-admin=visibility][data-work="0"]').click();
  await p.getByRole('link',{name:'Ver como cliente'}).click();
  await p.waitForLoadState('domcontentloaded');
- assert.match(p.url(),/mode=client/);
+ assert.match(p.url(),/client\.html/);
  assert.equal(await p.getByText('Quando Floresce Atualizada',{exact:true}).count(),0);
- await p.goto(new URL('./admin-catalog.html?mode=admin#PG-002',import.meta.url).href);
+ await p.goto(new URL('./admin.html?v=1#PG-002',import.meta.url).href);
  await p.locator('[data-admin=manage][data-work="0"]').first().click();
  await p.locator('.admin-open-panel > summary').click();
  await p.locator('[data-admin=archive][data-work="0"]').click();
  await p.getByRole('dialog').getByRole('button',{name:'Arquivar obra'}).click();
- await p.goto(new URL('./admin-catalog.html?mode=admin#PG-002',import.meta.url).href);
+ await p.goto(new URL('./admin.html?v=1#PG-002',import.meta.url).href);
  await p.locator('.admin-card-state').filter({hasText:'Arquivada'}).waitFor();
  await p.locator('[data-admin=manage][data-work="0"]').first().click();
  await p.locator('.admin-open-panel > summary').click();
  await p.locator('[data-admin=restore][data-work="0"]').click();
- await p.goto(new URL('./admin-catalog.html?mode=admin#PG-002',import.meta.url).href);
+ await p.goto(new URL('./admin.html?v=1#PG-002',import.meta.url).href);
  await p.locator('.admin-card-controls:has([data-work="0"]) .admin-card-state').filter({hasText:'Oculta'}).waitFor();
- await p.goto(new URL('./admin-catalog.html?mode=admin#PG-003',import.meta.url).href);
+ await p.goto(new URL('./admin.html?v=1#PG-003',import.meta.url).href);
  await p.reload();
  await p.locator('.admin-open-panel').waitFor();
  await p.locator('[data-admin=episode-media]').first().click();
@@ -202,7 +204,7 @@ try{
  await p.locator('.admin-open-panel > summary').click();
  await p.locator('.admin-identifiers > summary').click();
  await p.locator('[data-admin-catalog-list]').getByText(/Episódio · Episódio de teste · episode\.mp4/).waitFor();
- const visit=(mode,route)=>p.goto(new URL('./admin-catalog.html?mode='+mode+'#'+route,import.meta.url).href);
+ const visit=(mode,route)=>p.goto(new URL('./'+mode+'.html?v=1#'+route,import.meta.url).href);
  await visit('client','PG-001');
  await p.locator('#hana-bottom-nav [data-action="nav:PG-009"]').click();
  await p.getByText('Dados pessoais',{exact:true}).click();
@@ -226,7 +228,7 @@ try{
  const url=p.url();
  await p.reload();
  await p.locator('h1').filter({hasText:'Primavera de teste'}).waitFor();
- await p.goto(url.replace('mode=admin','mode=client'));
+ await p.goto(url.replace('admin.html','client.html'));
  assert.equal(await p.locator('[data-admin]').count(),0);
  assert.equal(await p.getByText('Primavera de teste',{exact:true}).count(),0);
  await p.goto(url);
@@ -238,6 +240,9 @@ try{
  await p.locator('.admin-open-panel > summary').click();
  await p.locator('[data-admin=visibility]').click();
  await p.getByRole('link',{name:'Ver como cliente'}).click();
+ await p.locator('.work-mast').waitFor();
+ assert.match(p.url(),/client\.html.*#PG-003/);
+ await visit('client','PG-002');
  await p.locator('[data-action="work:9"]').click();
  await p.locator('[data-action="hub:9"]').click();
  await p.getByText('Piloto de teste',{exact:true}).first().waitFor();
@@ -300,7 +305,7 @@ try{
   const v=await browser.newPage({viewport:{width,height:844},reducedMotion:'reduce'});
   v.setDefaultTimeout(6000);
   v.on('pageerror',e=>errors.push(e.message));
-  await v.goto(new URL('./admin-catalog.html?mode=client&v=2#PG-001',import.meta.url).href);
+  await v.goto(new URL('./client.html?v=2#PG-001',import.meta.url).href);
   const title=v.locator('#v2 .vhero h1');
   assert.equal(await title.textContent(),'Quando Floresce');
   assert.equal(await v.locator(".lc-switch").count(),0);
@@ -315,7 +320,7 @@ try{
   await v.locator('[data-v="country:0"]').click();
   await v.locator('#v2 .vhero [data-v="play:0"]').click();
   await v.waitForURL(/#PG-004$/);
-  await v.goto(new URL('./admin-catalog.html?mode=client#PG-001',import.meta.url).href);
+  await v.goto(new URL('./client.html?v=1#PG-001',import.meta.url).href);
   await v.locator('.hero').first().waitFor();
   assert.equal(await v.locator('#v2').count(),0);
   await v.close();
@@ -325,7 +330,7 @@ try{
   const v=await browser.newPage({viewport:{width,height:width===844?390:width===320?568:844},hasTouch:true,isMobile:true,reducedMotion:"reduce"});
   v.setDefaultTimeout(4500);
   v.on("pageerror",e=>errors.push(e.message));
-  await v.goto(new URL("./admin-catalog.html?mode=client&v=2&lab=cards#PG-001",import.meta.url).href);
+  await v.goto(new URL("./client.html?v=2&lab=cards#PG-001",import.meta.url).href);
   const box=v.locator(".lc-panel");
   const mode=n=>box.locator("select").selectOption(String(n));
   const touch=sel=>v.locator(sel).first().tap();
@@ -370,7 +375,7 @@ try{
   const v=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:"no-preference"});
   v.setDefaultTimeout(5000);
   v.on("pageerror",e=>errors.push(e.message));
-  await v.goto(new URL("./admin-catalog.html?mode=client&v=2&lab=cards&card=7#PG-001",import.meta.url).href);
+  await v.goto(new URL("./client.html?v=2&lab=cards&card=7#PG-001",import.meta.url).href);
   const movement=async img=>img.evaluate(async el=>{
    await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())));
    const m=new DOMMatrixReadOnly(getComputedStyle(el).transform);
@@ -434,7 +439,7 @@ try{
   await v.emulateMedia({reducedMotion:"no-preference"});
   // The fixture can fit at 844px. Use a scrollable viewport for vertical travel.
   await v.setViewportSize({width:390,height:600});
-  await v.goto(new URL("./admin-catalog.html?mode=client&v=2#PG-002",import.meta.url).href);
+  await v.goto(new URL("./client.html?v=2&lab=classico#PG-002",import.meta.url).href);
   const thumb=v.locator(".gridworks .work .hc-media img.poster-scene").nth(2);
   await thumb.evaluate(el=>el.scrollIntoView({block:"center"}));
   const before=await movement(thumb);
@@ -452,13 +457,13 @@ try{
   const v=await browser.newPage({viewport:{width,height:width===844?390:844},hasTouch:true,isMobile:true,reducedMotion:"reduce"});
   v.setDefaultTimeout(4800);
   v.on("pageerror",e=>errors.push(e.message));
-  await v.goto(new URL("./admin-catalog.html?mode=client&v=2#PG-003",import.meta.url).href);
+  await v.goto(new URL("./client.html?v=2#PG-003",import.meta.url).href);
   assert.equal(await v.locator("[data-ficha]").getAttribute("data-ficha"),"cinema");
   await v.locator('.wh-tabs [data-action="tab:Elenco"]').tap();
   await v.locator(".hc-artist-grid").waitFor();
   assert.equal(await v.locator(".wh-tabs button svg").count(),4);
   assert.equal(await v.locator(".wh-compare").count(),0);
-  await v.goto(new URL("./admin-catalog.html?mode=client&v=2&lab=obra#PG-003",import.meta.url).href);
+  await v.goto(new URL("./client.html?v=2&lab=obra#PG-003",import.meta.url).href);
   const mode=v.locator(".wh-compare select"),lead=v.locator(".wh-lead");
   assert.equal(await mode.inputValue(),"cinema");
   await lead.locator('[data-v="save:0"]').tap();
@@ -507,7 +512,7 @@ try{
   const v=await browser.newPage({viewport:{width,height:width===844?390:width===320?568:844},isMobile:true,hasTouch:true,reducedMotion:"reduce"});
   v.setDefaultTimeout(5000);
   v.on("pageerror",e=>errors.push(e.message));
-  await v.goto(new URL("./admin-catalog.html?mode=client&v=2#PG-001",import.meta.url).href);
+  await v.goto(new URL("./client.html?v=2#PG-001",import.meta.url).href);
   await v.locator(".hana-menu-toggle").tap();
   await v.locator("dialog[open][data-menu=cinema] .wh-context").waitFor();
   assert.equal(await v.locator("#dock [data-side]").count(),0);
@@ -520,7 +525,7 @@ try{
   await v.locator(".wh-tools [data-action=close-dock]").tap();
   await v.locator("#edge-handle").tap();
   await v.locator("#app[data-dock='2'] #dock[data-menu=cinema] .wh-context").waitFor();
-  await v.goto(new URL("./admin-catalog.html?mode=client&v=2&lab=menu#PG-003",import.meta.url).href);
+  await v.goto(new URL("./client.html?v=2&lab=menu#PG-003",import.meta.url).href);
   const drawer=v.locator("#dock"),original=await drawer.elementHandle();
   await drawer.locator(".wh-menu").waitFor();
   for(const key of ["grade","cinema","lista","cinema"]){
@@ -547,7 +552,7 @@ try{
   const v=await browser.newPage({viewport:{width,height:width===844?390:width===320?568:844},hasTouch:true,isMobile:true,reducedMotion:"reduce"});
   v.setDefaultTimeout(5000);
   v.on("pageerror",e=>errors.push(e.message));
-  await v.goto(new URL("./admin-catalog.html?mode=client&v=2&lab=catalogo#PG-002",import.meta.url).href);
+  await v.goto(new URL("./client.html?v=2&lab=catalogo#PG-002",import.meta.url).href);
   const mode=v.locator("#ct-mode"),input=v.locator(".ct-search input"),cards=v.locator(".ct-results .vface");
   const first=await mode.elementHandle();
   const titles=async()=> (await cards.locator("strong").allTextContents()).sort();
@@ -618,7 +623,7 @@ try{
   const v=await browser.newPage({viewport:{width,height},hasTouch:false,isMobile:false,reducedMotion:"no-preference"});
   v.setDefaultTimeout(5500);
   v.on("pageerror",e=>errors.push(e.message));
-  await v.goto(new URL("./admin-catalog.html?mode=client&v=2&lab=catalogo&vista=lista#PG-002",import.meta.url).href);
+  await v.goto(new URL("./client.html?v=2&lab=catalogo&vista=lista#PG-002",import.meta.url).href);
   const card=v.locator(".vlist .vface").nth(3);
   const measure=()=>card.evaluate(async el=>{
    await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())));
@@ -660,7 +665,7 @@ try{
   const v=await browser.newPage({viewport:{width,height},hasTouch:true,isMobile:width<1000,reducedMotion:"reduce"});
   v.setDefaultTimeout(5500);
   v.on("pageerror",e=>errors.push(e.message));
-  await v.goto(new URL("./admin-catalog.html?mode=client&v=2&lab=player#PG-004",import.meta.url).href);
+  await v.goto(new URL("./client.html?v=2&lab=player#PG-004",import.meta.url).href);
   const menu=v.locator("#pl-mode"),media=v.locator("#local-video"),play=v.locator("#play-button");
   const first=await media.elementHandle();
   const setMode=async key=>{
@@ -814,7 +819,7 @@ try{
  for(const width of [320,390,844,1366]){
   const v=await browser.newPage({viewport:{width,height:width===844?390:800},hasTouch:true});
   v.setDefaultTimeout(4000);v.on("pageerror",e=>{console.log(e.stack);errors.push(e.message)});
-  await v.goto(new URL("./admin-catalog.html?mode=client&v=2&lab=pesquisa#PG-005",import.meta.url).href);
+  await v.goto(new URL("./client.html?v=2&lab=pesquisa#PG-005",import.meta.url).href);
   const mode=v.locator("#ds-mode"),input=v.locator(".ds-top input");
   await mode.waitFor();
   const field=await input.elementHandle();
@@ -849,7 +854,7 @@ try{
  {
   const v=await browser.newPage({viewport:{width:390,height:844},hasTouch:true});
   v.setDefaultTimeout(5000);v.on("pageerror",e=>{console.log(e.stack);errors.push(e.message)});
-  await v.goto(new URL("./admin-catalog.html?mode=client&v=2&lab=pesquisa&vista=minimal#PG-005",import.meta.url).href);
+  await v.goto(new URL("./client.html?v=2&lab=pesquisa&vista=minimal#PG-005",import.meta.url).href);
   const input=v.locator(".ds-top input"),titles=v.locator(".ds-out .vface strong");
   await input.waitFor();
   const all=(await titles.allTextContents()).sort();
@@ -877,14 +882,14 @@ try{
   await v.reload();
   await v.locator(".wh-title").waitFor();
   assert.ok((await v.locator(".wh-title").innerText()).includes("Chuva de Abril"));
-  assert.ok(await v.evaluate(()=>!localStorage.getItem("hana.consumer-catalog-admin.v1").includes("demo-discovery-")));
+  assert.ok(await v.evaluate(()=>!localStorage.getItem("hana.consumer-catalog-admin.v1")&&!localStorage.getItem("hana.pages.public-catalog.v1")));
   console.log("Discovery library passed: 39 titles, 7 films, 35 available, shared cast and reload");await v.close();
  }
  // Compare the rendered image transform independently of the hover scale of its tile.
  {
   const v=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:"no-preference"});
   v.setDefaultTimeout(4500);v.on("pageerror",e=>errors.push(e.message));
-  const visit=async path=>v.goto(new URL("./admin-catalog.html?mode=client&v=2&"+path,import.meta.url).href);
+  const visit=async path=>v.goto(new URL("./client.html?v=2&"+path,import.meta.url).href);
   async function verify(selector,horizontal){
    const image=v.locator(selector).first();
    await image.waitFor();
@@ -962,7 +967,7 @@ try{
   const v=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:"reduce"});
   v.setDefaultTimeout(5000);
   v.on("pageerror",e=>errors.push(e.message));
-  await v.goto(new URL("./admin-catalog.html?mode=client&v=2&lab=pesquisa&vista=minimal#PG-005",import.meta.url).href);
+  await v.goto(new URL("./client.html?v=2&lab=pesquisa&vista=minimal#PG-005",import.meta.url).href);
   await v.locator(".ds-top input").fill("Caminhos de Seda");
   await v.locator(".ds-out .vface").first().tap();
   const save=v.locator('.lc-panel [data-v="save:7"]');
@@ -981,7 +986,7 @@ try{
   const v=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1366,height:768},isMobile:mobile,hasTouch:mobile,reducedMotion:"no-preference"});
   v.setDefaultTimeout(5000);
   v.on("pageerror",e=>errors.push(e.message));
-  await v.goto(new URL("./admin-catalog.html?mode=client&v=2&lab=pesquisa#PG-001",import.meta.url).href);
+  await v.goto(new URL("./client.html?v=2&lab=pesquisa#PG-001",import.meta.url).href);
   const rail=v.locator(".vtrack[data-inertia]");
   assert.equal(await rail.count(),1);
   assert.equal(await rail.evaluate(el=>el.previousElementSibling.querySelector("h2").textContent),"Novidades");
