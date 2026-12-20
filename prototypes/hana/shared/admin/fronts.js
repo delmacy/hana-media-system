@@ -99,9 +99,11 @@ function decorateCards(){
   if(ep&&title&&title.textContent!==ep.title)title.textContent=ep.title;
  }
 }
+/* @include shared/fixtures/offers.js */
 /* @include shared/admin/customer-profile.js */
 /* @include shared/admin/customer-publication.js */
 render=()=>{
+ if(S.route==="PG-004"&&S.requireAccess())return;
  if(!adminMode&&S.route==="PG-004"&&!canWatch()){navigate("PG-003");return}
 /* @editor */ syncEditorHeader();
  if(adminMode&&R(S.route)[2]==="admin"){
@@ -138,6 +140,17 @@ if(["PG-003","PG-004"].includes(S.route)){
  }
 }
 if(!listed(S.work))S.work=works.findIndex((_,i)=>listed(i))<0?0:works.findIndex((_,i)=>listed(i));
+/* @include shared/pages/member-library.js */
+const library=memberLibrary();
+const priorPage=consumerPage;
+consumerPage=()=>S.route==="PG-006"?library.page():priorPage();
+const priorAction=action;
+action=cmd=>{
+ if(cmd.startsWith("episode:"))library.remember();
+ const result=priorAction(cmd);
+ if(cmd.startsWith("save:"))library.saveList();
+ return result;
+};
 let restoringPage=false;
 {
  const restore=()=>{
@@ -162,10 +175,12 @@ let restoringPage=false;
  window.addEventListener("hashchange",restore);
 }
 navigate=id=>{
+ if(S.route==="PG-004"&&id!==S.route)library.remember();
 /* @editor */ if(adminMode&&["PG-104","PG-105"].includes(id))id="PG-003";
  if(adminMode&&id==="PG-103")id="PG-002";/* @end-editor */
  if(!spectatorRoutes.some(r=>r[0]===id))return;
  if(["PG-003","PG-004"].includes(id)&&!listed(S.work))id="PG-002";
+ if(id==="PG-004"&&S.requireAccess())return;
  if(id==="PG-004"&&(!adminData[S.work].episodes.length||(!adminMode&&!canWatch())))return;
  if(!restoringPage&&id!==S.route&&spectatorRoutes.some(r=>r[0]===id)){
   history.pushState(null,"",location.href);

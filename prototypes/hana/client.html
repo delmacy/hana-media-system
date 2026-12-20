@@ -345,9 +345,26 @@ html:has(.viewer.spatial),.spatial-canvas :is(.shelf,.chips){overscroll-behavior
 .member .m-cost{font-size:24px;letter-spacing:-.03em}
 .member .m-span{grid-column:1/-1}
 .member .m-solo{max-width:620px;margin:auto}
-@media(min-width:760px){.member .m-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}.member .m-plans{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:760px){.member .m-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}.member .m-plans{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 #catalog-admin-dialog .admin-dialog-fields input:is([type=radio],[type=checkbox]){display:inline-block;width:20px;height:20px;vertical-align:middle;margin:6px 8px 6px 0;accent-color:#c8abff}
+
+.member.library{max-width:1240px}
+.library-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 28px}
+.library-tabs button,.library-empty button,.library-item>button{background:#231d30;color:#d5c2ff;padding:9px 14px;border-radius:6px;font-weight:600}
+.library-tabs button[aria-pressed=true]{background:#d1b9ff;color:#190f2b}
+.library-group{margin-bottom:36px}
+.library-group h2{font-size:20px}
+.library-group h2 small{display:inline;margin-left:6px}
+.library-empty{padding:20px;border:1px solid #ffffff16;background:#17131f;border-radius:12px}
+.library-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,100%),1fr));gap:16px 12px}
+[data-library=resume] .library-grid{grid-template-columns:repeat(auto-fill,minmax(min(256px,100%),1fr))}
+.library-item{min-width:0;display:flex;flex-direction:column;gap:4px}
+.library-item>.hana-card{width:100%;min-width:0;max-width:none}
+.library-item>small{margin:5px 0}
+.library-item>button{color:#c3b6d9;background:transparent;text-align:left;font-size:13px;margin-top:auto;padding:4px}
+.library-item>button:hover{color:white;text-decoration:underline}
+@media(max-width:480px){.library-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.library-tabs button{font-size:13px;padding:6px 10px}}
 
 /* HANA typography tokens — shared across every active generated prototype.
    Original Google Fonts files, locally hosted; licenses in assets/fonts. */
@@ -934,6 +951,21 @@ function decorateCards(){
   if(ep&&title&&title.textContent!==ep.title)title.textContent=ep.title;
  }
 }
+// PROD-002. Price in cents, number of universes and launch eligibility.
+const offers=[
+ {name:"Single Pass",cents:990,slots:1,enabled:true},
+ {name:"Duo",cents:1790,slots:2,enabled:false},
+ {name:"Triple",cents:2190,slots:3,enabled:false},
+ {name:"Full Pass",cents:2499,slots:4,enabled:false}
+];
+const priceLabel=cents=>(cents/100).toFixed(2).replace(".",",");
+const offerKey="hana.pages.single.versions.v1";
+function activeOffer(){
+ let versions=[];
+ try{versions=JSON.parse(localStorage.getItem(offerKey)||"[]")}catch{}
+ const active=Array.isArray(versions)&&versions.filter(v=>v&&Number.isSafeInteger(v.cents)&&v.cents>0&&v.start<=Date.now()).sort((a,b)=>b.start-a.start)[0];
+ return active||{cents:offers[0].cents,start:0};
+}
 const profileKey=adminMode?"hana.preview.profile.v1":"hana.pages.profile.v1";
 let profile={name:"Visitante",autoNext:true,caption:"Desativadas",audio:"Original"};
 {
@@ -978,14 +1010,60 @@ function subscriberUI(){
  const grid=(...items)=>`<div class="m-grid">${items.join("")}</div>`;
  const title=(h,text)=>`<h2>${esc(h)}</h2><p>${esc(text)}</p>`;
  const form=(task,fields,label)=>`<form data-member-form="${task}">${fields}<button class="m-cta m-main" type="submit">${label}</button></form>`;
- const plans=[["Single Pass","9,90",1],["Duplo","19,80",2],["Full Pass","24,99",3]];
- const worlds=["Doramas","Animes","Filmes e séries"];
+ const plans=offers.map((o,i)=>[o.name,priceLabel(i?o.cents:activeOffer().cents),o.slots]);
+ const worlds=["Doramas","Animes","Webnovelas","Filmes e séries"];
  const key=adminMode?"hana.preview.subscription.demo.v1":"hana.pages.subscription.demo.v1";
- let state={plan:0,worlds:[0],renew:true,device:true,result:"idle",bills:[]},draft=null,channel="",signed=false;
+ let state={plan:0,worlds:[0],renew:true,device:true,result:"idle",bills:[]},draft=null,channel="",signed=true;
  try{Object.assign(state,JSON.parse(localStorage.getItem(key)||"{}"))}catch{}
- draft=state.draft||null;
+ // Discard incompatible drafts from the former multi-pass experiment.
+ state.plan=0;state.worlds=[0];
+ if(!Array.isArray(state.bills))state.bills=[];
+ draft=state.draft?.plan===0&&state.draft?.worlds?.length===1&&state.draft.worlds[0]===0?state.draft:null;
+ if(!draft&&state.result==="pending")state.result="idle";
+ signed=state.signed!==false;
+ channel=state.channel==="Telegram"?"Telegram":"WhatsApp";
  const save=()=>{state.draft=draft;try{localStorage.setItem(key,JSON.stringify(state))}catch{toast("Alteração válida apenas nesta página")}};
- const current=()=>plans[state.plan];
+ const current=()=>[offers[0].name,priceLabel(state.paidCents||offers[0].cents),1];
+ const access=()=>adminMode?"":!signed?"007":state.expired?"025":"";
+ S.requireAccess=()=>{
+  const route=access();if(!route)return false;
+  const {work,episode,season}=S;
+  state.intent={id:adminData[work]?.workId,episode,season};save();
+  go(route);toast(route==="007"?"Entre para continuar assistindo":"Regularize o passe para continuar");return true;
+ };
+ function resumeIntent(){
+  const point=state.intent;
+  if(!point)return false;
+  if(access()){go(access());return true}
+  delete state.intent;save();
+  const i=works.findIndex((_,i)=>listed(i)&&adminData[i].workId===point.id);
+  if(i<0){go("002");return true}
+  if(!Number.isInteger(point.episode)||!Number.isInteger(point.season)||!canWatch(i,point.episode,point.season)){openWork(i);return true}
+  chooseSeason(i,point.season);
+  if(S.episode!==point.episode)S.position=0;
+  S.episode=point.episode;S.returnRoute="PG-003";go("004");return true;
+ }
+ function challenge(){
+  state.until=Date.now()+300000;state.attempts=0;state.channel=channel;save();
+ }
+ function verify(f){
+  const error=f.querySelector("[role=alert]");
+  if(!state.until||Date.now()>=state.until){error.textContent="Código expirado. Solicite outro.";return}
+  if(state.attempts>=3){error.textContent="Limite da demonstração atingido. Solicite outro código.";return}
+  if(f.elements.code.value!=="123456"){
+   state.attempts++;save();error.textContent=state.attempts>=3?"Limite de tentativas atingido. Solicite outro código.":"Código incorreto. Confira os seis dígitos.";return;
+  }
+  signed=state.signed=true;state.until=0;save();if(!resumeIntent())go("009");toast("Acesso simulado");
+ }
+ window.addEventListener("storage",e=>{
+  if(e.key===offerKey){plans[0][1]=priceLabel(activeOffer().cents);if(S.route==="PG-023")render()}
+  if(e.key!==key)return;
+  try{const next=JSON.parse(e.newValue||"null");if(next)Object.assign(state,next);
+   signed=!!next&&state.signed!==false;draft=next?.draft||null;
+   if(S.route==="PG-004"&&access()){S.playing=false;S.requireAccess()}
+   else if(subscriberIds.has(S.route))render();
+  }catch{}
+ });
  const selection=list=>list.map(i=>worlds[i]).join(" · ");
  const pass=()=>`<section class="m-pass"><div class="m-meta"><strong class="m-label">hana. &nbsp; / &nbsp; passe</strong><span class="m-tag">${state.expired?"Vencida":state.renew?"Ativa":"Sem renovação"}</span></div>
  <h2>${current()[0]}</h2><p>${selection(state.worlds)}</p><div class="m-meta"><b>R$ ${current()[1]} / mês</b><small>${state.expired?"Pagamento em aberto":state.renew?"Renova em 19 jan":"Acesso até 19 jan"}</small></div>
@@ -996,9 +1074,11 @@ function subscriberUI(){
   box(line("027","Dúvidas, suporte e privacidade")+line("032")+(signed?line("020","Sessão demonstrativa","Acesso"):line("007","WhatsApp ou Telegram"))));
  function billing(id){
   switch(id){
-   case "010":return grid(pass(),box(line("023","Escolha os universos do seu passe")+line("024")+line("027")),pad(title("Renovação automática",state.expired?"Regularize o pagamento para reativar seu passe.":state.renew?"Cancele a próxima cobrança e mantenha o acesso até o fim do período.":"Não haverá outra cobrança ao fim do período.")+(state.expired?link("025"):command("renew",state.renew?"Cancelar renovação":"Reativar renovação"))));
-   case "022":return grid(pad(title(current()[0],"Universos do seu plano")+worlds.map((w,i)=>`<div class="m-meta">${w}<small class="m-tag">${state.worlds.includes(i)?state.expired?"Suspenso":"Incluído":"Disponível em outro passe"}</small></div>`).join("")+link("023")),box(line("010")+line("024")));
-   case "023":return `<div class="m-grid m-plans">${plans.map(([plan,price,n],i)=>pad(`<div class="m-meta"><strong class="m-label">${plan}</strong>${i===state.plan?'<span class="m-tag">Atual</span>':""}</div><b class="m-cost">R$ ${price}</b> / mês<p>${n===3?"Todos os universos":n===2?"Escolha dois universos":"Escolha um universo"}</p>`+command("plan-"+i,"Escolher "+plan,"m-main"))).join("")}</div>`;
+   case "010":return grid(pass(),box(line("023","Ver ofertas e condições")+line("024")+line("027")),pad(title("Renovação automática",state.expired?"Regularize o pagamento para reativar seu passe.":state.renew?"Cancele a próxima cobrança e mantenha o acesso até o fim do período.":"Não haverá outra cobrança ao fim do período.")+(state.expired?link("025"):command("renew",state.renew?"Cancelar renovação":"Reativar renovação"))));
+   case "022":return grid(pad(title(current()[0],"Universos do seu plano")+worlds.map((w,i)=>`<div class="m-meta">${w}<small class="m-tag">${state.worlds.includes(i)?state.expired?"Suspenso":"Incluído":"Em breve"}</small></div>`).join("")+link("023")),box(line("010")+line("024")));
+   case "023":return '<div class="m-grid m-plans">'+offers.map((o,i)=>pad(
+    '<div class="m-meta"><strong>'+o.name+'</strong><span class="m-tag">'+(o.enabled?"Disponível":"Em breve")+'</span></div><b class="m-cost">R$ '+priceLabel(i?o.cents:activeOffer().cents)+'</b> / mês<p>'+(i===0?"Doramas · Renovação mensal":o.slots+" universos · Indisponível no lançamento")+'</p>'+
+    (o.enabled?command("plan-"+i,"Escolher "+o.name,"m-main"):""))).join("")+"</div>";
    case "024":return grid(pad(title("Histórico","Cobranças de demonstração")+[...state.bills,"Single Pass · R$ 9,90 · 19 dez"].map(b=>`<div class="m-meta"><span>${esc(b)}</span><small class="m-tag">Pago</small></div>`).join("")+(state.expired?link("025"):link("010","Minha assinatura",""))),box(line("019","Consultar a última tentativa")+line("027","Dúvidas sobre cobranças"))+(!state.expired?command("expire","Simular vencimento"):""));
    case "025":return pad(state.expired?title("Pagamento em aberto",current()[0]+" · R$ "+current()[1]+" por mês. Confira a cobrança antes de tentar novamente.")+command("retry","Simular pagamento","m-main")+link("027","Preciso de ajuda",""):title("Tudo em dia","Não há pagamentos em aberto.")+link("010"));
    case "019":{
@@ -1006,7 +1086,7 @@ function subscriberUI(){
     if(state.result==="idle"||state.result==="pending"&&!draft)return pad(title("Nenhum pedido em andamento","Seu histórico está em Pagamentos.")+link("024")+link("023","Comparar planos",""));
     const success=state.result==="ok",failed=state.result==="failed";
     return pad(title(success?"Pagamento confirmado":failed?"Pagamento recusado":"Aguardando confirmação",success?"A alteração foi registrada apenas na demonstração.":failed?"Nenhuma cobrança foi feita. Tente novamente ou escolha outro plano.":"O retorno do checkout por si só não libera o acesso.")+
-    (draft?`<p>${plans[draft.plan][0]} · R$ ${plans[draft.plan][1]} / mês<br>${selection(draft.worlds)}</p>`:"")+
+    (draft?`<p>${plans[draft.plan][0]} · R$ ${priceLabel(draft.cents||offers[0].cents)} / mês<br>${selection(draft.worlds)}</p>`:"")+
     (draft&&!failed?command("approve","Simular aprovação","m-main")+command("fail","Simular recusa"):failed&&draft?command("retry","Tentar novamente","m-main"):link(success?"010":"023"))+link("024","Ver pagamentos",""));
    }
   }
@@ -1018,13 +1098,13 @@ function subscriberUI(){
    case "021":return grid(box(playback()+line("011")+line("029")),pad(title("Preferências atuais",profile.audio+" · Legendas "+profile.caption.toLowerCase())+`<p>Próximo episódio automático ${profile.autoNext?"ativado":"desativado"}</p>`+link("027","Ajuda com reprodução","")));
    case "011":return grid(pad(title("Este dispositivo","Sessão atual · navegador")+(state.device?title("TV da sala","Sessão simulada")+command("revoke","Encerrar sessão da TV"):"<p>Não há outras sessões.</p>")),box(line("008")+line("027")));
    case "008":return pad(title("Conectar a TV","Use o código de exemplo 428132 para vincular a TV da sala.")+form("device",'<label>Código da TV<input required inputmode="numeric" pattern="428132" maxlength="6" title="Digite 428132"></label>',"Vincular TV"));
-   case "007":return pad(title("Entrar no HANA","Número fictício. Nenhuma mensagem será enviada.")+form("login",'<label>Celular<input value="+55 11 90000-0000" readonly></label><label>Receber código por<select name="channel"><option>WhatsApp</option><option>Telegram</option></select></label>',"Simular envio")+link("030","Termos de uso","")+link("029","Privacidade",""));
-   case "026":return pad(title("Confirme seu acesso","Código de teste "+(channel?"via "+channel:"")+" · 123456")+form("verify",'<label>Código de seis dígitos<input required inputmode="numeric" maxlength="6" pattern="123456" title="Digite 123456"></label>',"Verificar código")+command("resend","Reenviar código"));
-   case "027":return grid(box(faq("Como altero meu passe?","Em Meus passes, abra Comparar planos e escolha seus universos."+link("023"))+faq("Como cancelo a renovação?","Acesse Assinatura e confirme o cancelamento da renovação."+link("010"))+faq("Como troco áudio e legendas?","Abra Reprodução nas configurações."+link("021"))+faq("O pagamento ainda está pendente","Confira a última tentativa antes de repetir a operação."+link("019"))),box(line("028","Reprodução, acesso ou cobrança")+line("029")+line("030")+line("031")));
+   case "007":return pad(title("Entrar no HANA","Número fictício. Nenhuma mensagem será enviada.")+form("login",'<label>Celular<input value="+55 11 90000-0000" readonly></label><label>Receber código por<select name="channel"><option>WhatsApp</option><option>Telegram</option></select></label>',"Simular envio")+link("027","Não consigo acessar minha conta","")+link("030","Termos de uso","")+link("029","Privacidade",""));
+   case "026":return pad(title("Confirme seu acesso","Código de teste "+(channel?"via "+channel:"")+" · 123456")+form("verify",'<label>Código de seis dígitos<input name="code" required inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}"></label><p role="alert"></p>',"Verificar código")+command("resend","Reenviar código")+link("007","Usar outro canal","")+link("027","Recuperar acesso",""));
+   case "027":return grid(box(faq("Como recupero o acesso?","Solicite um novo código no canal vinculado. Se o canal estiver indisponível, procure o suporte."+link("007","Tentar outro canal","")+link("028","Relatar problema",""))+faq("Como altero meu passe?","Em Meus passes, abra Comparar planos e escolha seus universos."+link("023"))+faq("Como cancelo a renovação?","Acesse Assinatura e confirme o cancelamento da renovação."+link("010"))+faq("Como troco áudio e legendas?","Abra Reprodução nas configurações."+link("021"))+faq("O pagamento ainda está pendente","Confira a última tentativa antes de repetir a operação."+link("019"))),box(line("028","Reprodução, acesso ou cobrança")+line("029")+line("030")+line("031")));
    case "028":return pad(title("Detalhes do problema","Use apenas um exemplo. O relato não será armazenado nem enviado.")+form("support",'<label>Assunto<select><option>Reprodução</option><option>Pagamento</option><option>Acesso</option></select></label><label>O que aconteceu?<textarea required maxlength="600" rows="4"></textarea></label>',"Simular envio"));
    case "029":return pad(title("Privacidade da demonstração","Nome de exibição, preferências e planos de teste ficam neste navegador. Use apenas dados fictícios. Limpe os dados do site para apagar todo o armazenamento local.")+title("Antes do lançamento","A política definitiva deverá informar responsáveis, finalidades, retenção e canais de contato.")+link("031","Excluir conta","")+link("027"));
    case "030":return pad(title("Termos da demonstração","Esta versão serve para avaliar a interface. Planos, valores, dispositivos e pagamentos são exemplos. Nenhuma contratação ou assinatura real é realizada.")+title("Conteúdo de teste","A disponibilidade de obras e os recursos do player são ilustrativos. Os termos comerciais definitivos ainda estão em preparação.")+link("029"));
-   case "031":return pad(title("Excluir perfil de teste","Esta ação apaga o nome, as preferências e a assinatura simulada deste navegador. Não afeta o acervo, favoritos ou dados administrativos.")+command("delete","Excluir dados de teste","m-alert")+link("020","Manter perfil",""));
+   case "031":return pad(title("Excluir perfil de teste","Esta ação apaga o nome, as preferências e a assinatura simulada deste navegador. A lista e o histórico locais também serão removidos.")+command("delete","Excluir dados de teste","m-alert")+link("020","Manter perfil",""));
    case "032":return grid(...[["Explorar",0,6],["Minha área",6,11],["Assinatura",11,17],["Acesso e ajuda",17,24]].map(([h,a,b])=>box(`<div class="m-pad"><strong>${h}</strong></div>`+hanaPages.slice(a,b).map(([k])=>line(k)).join(""))));
    case "033":return pad(title("Este endereço não está disponível.","Consulte o mapa para encontrar a página desejada.")+link("032")+link("001","Voltar ao início",""));
    default:return billing(id);
@@ -1040,8 +1120,8 @@ function subscriberUI(){
   const f=e.target.closest("[data-member-form]");if(!f)return;
   e.preventDefault();
   switch(f.dataset.memberForm){
-   case "login":channel=f.elements.channel.value;go("026");break;
-   case "verify":signed=true;go("009");toast("Acesso simulado");break;
+   case "login":channel=f.elements.channel.value;challenge();go("026");break;
+   case "verify":verify(f);break;
    case "device":state.device=true;save();go("011");toast("TV vinculada na demonstração");break;
    case "support":go("027");toast("Simulação concluída. Nenhum relato enviado.");break;
   }
@@ -1057,7 +1137,8 @@ function subscriberUI(){
   d.showModal();
  }
  function checkout(plan,ids){
-  draft={plan,worlds:ids};
+  if(plan!==0||ids.length!==1||ids[0]!==0||!offers[plan].enabled)return;
+  draft={plan,worlds:ids,cents:activeOffer().cents};
   state.result="pending";save();go("019");
  }
  root.addEventListener("click",e=>{
@@ -1075,12 +1156,11 @@ function subscriberUI(){
   const task=e.target.closest("[data-member]")?.dataset.member;
   if(!task)return;
   if(task.startsWith("plan-")){
-   const plan=Number(task.slice(-1)),[label,price,n]=plans[plan];
-   const fields=`<p>R$ ${price} / mês · Simulação sem cobrança.</p>`+(n===3?"<p>Todos os universos incluídos.</p>":`<p>Selecione ${n===1?"um universo":"dois universos"}.</p>`+worlds.map((w,i)=>`<label><input type="${n===1?"radio":"checkbox"}" name="universe" value="${i}" ${state.worlds.slice(0,n).includes(i)?"checked":""}> ${w}</label>`).join(""));
-   confirmChange(label,fields,"Conferir pedido",d=>{
-    const ids=n===3?[0,1,2]:[...d.querySelectorAll("[name=universe]:checked")].map(i=>+i.value);
-    if(ids.length!==n)return "Confira o número de universos selecionados.";
-    checkout(plan,ids);
+   if(task!=="plan-0"||!offers[0].enabled)return;
+   const cents=activeOffer().cents;
+   confirmChange(offers[0].name,"<p>Doramas · R$ "+priceLabel(cents)+" por mês. Renovação mensal. Simulação sem cobrança.</p>","Conferir pedido",()=>{
+    if(activeOffer().cents!==cents)return "O preço mudou. Feche e confira a nova oferta.";
+    checkout(0,[0]);
    });
    return;
   }
@@ -1090,15 +1170,15 @@ function subscriberUI(){
    case "retry":checkout(draft?.plan??state.plan,draft?.worlds??state.worlds);break;
    case "fail":state.result="failed";save();render();break;
    case "approve":
-    if(!draft)return;
-    Object.assign(state,draft,{result:"ok",renew:true,expired:false});
+    if(!draft||draft.plan!==0||state.result!=="pending")return;
+    Object.assign(state,{plan:0,worlds:[0],paidCents:draft.cents||offers[0].cents,result:"ok",renew:true,expired:false});
     state.bills.unshift(current()[0]+" · R$ "+current()[1]+" · Simulação");
-    draft=null;save();render();break;
-   case "resend":toast("Código de teste · 123456");break;
-   case "logout":signed=false;go("007");break;
+    draft=null;save();if(!resumeIntent())render();break;
+   case "resend":challenge();toast("Código de teste · 123456");break;
+   case "logout":signed=state.signed=false;state.until=0;delete state.intent;save();go("007");break;
    case "revoke":confirmChange("Encerrar sessão da TV?","<p>Você poderá vinculá-la novamente.</p>","Encerrar sessão",()=>{state.device=false;save();render()});break;
    case "delete":confirmChange("Apagar dados de teste?","<p>Não é possível desfazer esta operação.</p>","Apagar dados",()=>{
-    try{localStorage.removeItem(profileKey);localStorage.removeItem(key)}catch{return "Não foi possível limpar os dados."}
+    try{localStorage.removeItem(profileKey);localStorage.removeItem(library.key);localStorage.removeItem(key)}catch{return "Não foi possível limpar os dados."}
     location.replace("#PG-007");location.reload();
    });break;
   }
@@ -1185,6 +1265,7 @@ if(!adminMode){
  },1000);
 }
 render=()=>{
+ if(S.route==="PG-004"&&S.requireAccess())return;
  if(!adminMode&&S.route==="PG-004"&&!canWatch()){navigate("PG-003");return}
 
  viewer.render();
@@ -1267,6 +1348,111 @@ if(["PG-003","PG-004"].includes(S.route)){
  }
 }
 if(!listed(S.work))S.work=works.findIndex((_,i)=>listed(i))<0?0:works.findIndex((_,i)=>listed(i));
+// One record per stable work ID. Demo profiles stay independent.
+function memberLibrary(){
+ const key=profileKey+".library.v1";
+ const id=i=>adminData[i]?.workId;
+ let saved=new Set([id(2)]),points=new Map(),tab="all";
+ const active=i=>listed(i)&&id(i);
+ const visible=()=>works.map((_,i)=>i).filter(active);
+ const standard=resumePoint;
+ for(const i of [0,3])if(active(i)){
+  const {episode,season,position}=standard(i);
+  points.set(id(i),{episode,season,position,at:0,done:false});
+ }
+ try{
+  const raw=JSON.parse(localStorage.getItem(key));
+  if(raw&&Array.isArray(raw.saved)&&Array.isArray(raw.points)){
+   saved=new Set(raw.saved);points=new Map(raw.points);
+  }
+ }catch{}
+ S.saved=new Set(visible().filter(i=>saved.has(id(i))));
+ function write(){
+  try{localStorage.setItem(key,JSON.stringify({saved:[...saved],points:[...points]}))}
+  catch{toast("Biblioteca disponível somente nesta aba.")}
+ }
+ function saveList(){
+  for(const i of visible())if(S.saved.has(i))saved.add(id(i));else saved.delete(id(i));
+  write();
+ }
+ function point(i){
+  const p=points.get(id(i));
+  return p&&Number.isInteger(p.season)&&p.season>=0&&Number.isInteger(p.episode)&&p.episode>0&&
+   p.episode<=seasons(i)[p.season]&&Number.isFinite(p.position)&&p.position>=0?p:null;
+ }
+ for(const i of visible()){
+  const p=point(i);if(!p)continue;
+  lastSeason.set(i,p.season);
+  seasonPositions.set(i+":"+p.season,{season:p.season,episode:p.episode,position:p.done?0:p.position});
+ }
+ const initial=point(S.work);
+ if(initial)Object.assign(S,{season:initial.season,episode:initial.episode,position:initial.done?0:initial.position});
+ else if(!points.has(id(S.work)))Object.assign(S,{episode:1,position:0});
+ resumePoint=(i,s=lastSeason.get(i)??0)=>{
+  if(!point(i)&&i!==S.work&&!seasonPositions.has(i+":"+s))return {episode:1,season:s,position:0};
+  return standard(i,s);
+ };
+ function remember(){
+  if(S.route!=="PG-004"||S.localURL||!active(S.work)||!canWatch()||S.position<=0)return;
+  const {work,season,episode,position,duration}=S;
+  const p=point(work);
+  if(p&&p.position===position&&p.episode===episode&&p.season===season)return;
+  const done=position>=duration&&episode===episodeCount()&&season===seasons().length-1;
+  points.set(id(work),{season,episode,position,done,at:Date.now()});write();
+ }
+ const sync=syncPlayer;
+ syncPlayer=()=>{sync();if(!S.playing||S.position%5===0)remember()};
+ window.addEventListener("pagehide",remember);
+ document.addEventListener("visibilitychange",()=>{if(document.hidden)remember()});
+ const history=()=>visible().filter(point).sort((a,b)=>point(b).at-point(a).at);
+ const continuing=()=>history().filter(i=>{
+  const p=point(i);return !p.done&&p.position>0&&canWatch(i,p.episode,p.season);
+ });
+ function page(){
+  const groups=[
+   ["resume","Continuar assistindo",continuing()],["list","Minha lista",visible().filter(i=>S.saved.has(i))],
+   ["history","Histórico",history()],["done","Concluídas",history().filter(i=>point(i).done)]
+  ];
+  const buttons=[["all","Tudo"],...groups].map(([k,label])=>'<button data-library-tab="'+k+'" aria-pressed="'+(tab===k)+'">'+label+'</button>').join("");
+  const content=groups.filter(([k])=>tab==="all"||tab===k).map(([k,label,ids])=>{
+   const items=ids.map(i=>{
+    const p=point(i),remove=k==="list"?"Remover da lista":"Remover do histórico";
+    const detail=p?"T"+(p.season+1)+" · E"+p.episode+" · "+(p.done?"Concluída":Math.floor(p.position/60)+" min"):"";
+    return '<div class="library-item">'+card(i,k==="resume")+'<small>'+detail+'</small><button data-library-remove="'+k+":"+i+'" aria-label="'+remove+" · "+esc(works[i][0])+'">'+remove+'</button></div>';
+   }).join("");
+   return '<section class="library-group" data-library="'+k+'"><h2>'+label+' <small>'+ids.length+'</small></h2>'+
+    (items?'<div class="library-grid">'+items+'</div>':'<div class="library-empty"><p>'+({resume:"Inicie um episódio para continuar daqui.",list:"Salve obras para encontrá-las aqui.",history:"Ainda não há reproduções.",done:"As obras finalizadas aparecerão aqui."})[k]+'</p><button data-action="nav:PG-002">Explorar catálogo</button></div>')+'</section>';
+  }).join("");
+  return '<div class="member library"><h1>Meu HANA</h1><div class="library-tabs" role="group" aria-label="Filtrar biblioteca">'+buttons+'</div>'+content+'</div>';
+ }
+ function refresh(){render();root.querySelector('[data-library-tab="'+tab+'"]')?.focus({preventScroll:true})}
+ root.addEventListener("click",e=>{
+  const b=e.target.closest("[data-library-tab],[data-library-remove]");if(!b)return;
+  if(b.dataset.libraryTab){tab=b.dataset.libraryTab;refresh();return}
+  const [k,n]=b.dataset.libraryRemove.split(":"),i=Number(n);
+  if(!active(i))return;
+  if(k==="list"){S.saved.delete(i);saveList();refresh();toast("Obra removida da lista");return}
+  const d=adminDialog("Remover do histórico?","<p>O progresso de "+esc(works[i][0])+" também será apagado neste navegador.</p>","Remover");
+  d.querySelector("form").onsubmit=event=>{
+   event.preventDefault();d.close();points.delete(id(i));lastSeason.delete(i);
+   for(const k of seasonPositions.keys())if(k.startsWith(i+":"))seasonPositions.delete(k);
+   if(S.work===i)Object.assign(S,{season:0,episode:1,position:0});
+   write();refresh();toast("Histórico atualizado");
+  };
+  d.showModal();
+ });
+ return {remember,continuing,saveList,page,key};
+}
+const library=memberLibrary();
+const priorPage=consumerPage;
+consumerPage=()=>S.route==="PG-006"?library.page():priorPage();
+const priorAction=action;
+action=cmd=>{
+ if(cmd.startsWith("episode:"))library.remember();
+ const result=priorAction(cmd);
+ if(cmd.startsWith("save:"))library.saveList();
+ return result;
+};
 let restoringPage=false;
 {
  const restore=()=>{
@@ -1289,9 +1475,11 @@ let restoringPage=false;
  window.addEventListener("hashchange",restore);
 }
 navigate=id=>{
+ if(S.route==="PG-004"&&id!==S.route)library.remember();
 
  if(!spectatorRoutes.some(r=>r[0]===id))return;
  if(["PG-003","PG-004"].includes(id)&&!listed(S.work))id="PG-002";
+ if(id==="PG-004"&&S.requireAccess())return;
  if(id==="PG-004"&&(!adminData[S.work].episodes.length||(!adminMode&&!canWatch())))return;
  if(!restoringPage&&id!==S.route&&spectatorRoutes.some(r=>r[0]===id)){
   history.pushState(null,"",location.href);
@@ -1554,6 +1742,7 @@ function saveButton(i,state){
 }
 function toggleSavedWork(i){
  if(S.saved.has(i))S.saved.delete(i);else S.saved.add(i);
+ library.saveList();
  const state=saveState(i);
  for(const button of root.querySelectorAll('[data-v="save:'+i+'"]')){
   button.setAttribute("aria-pressed",String(state.saved));
@@ -1574,7 +1763,7 @@ function actions(i,detail=false,workPage=false){
  // Shared queries use the public catalog only. Each page owns its selected filters.
 const foldTitle=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("pt-BR").trim();
  const list=()=>works.map((_,i)=>i).filter(listed);
- const historyIds=()=>list().filter(i=>{const p=resumePoint(i);return !hidden.has(i)&&p.position>0&&canWatch(i,p.episode,p.season)});
+ const historyIds=()=>library.continuing().filter(i=>!hidden.has(i));
  const countries=["Todos","Coreia","China","Japão"];
  const countryButtons=()=>countries.map((v,j)=>btn("country:"+j,"",v,v,'aria-pressed="'+(v===country)+'"')).join("");
  const filters=()=>`<div class="vbar"><div class="vgroup">${countryButtons()}</div>
