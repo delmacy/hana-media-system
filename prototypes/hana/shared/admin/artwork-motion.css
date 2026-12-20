@@ -43,3 +43,12 @@
   transform:translate(calc(var(--hana-hover-x) * .032),calc(var(--hana-base-y,0%) * .4 + var(--hana-hover-y) * .032))
  }
 }
+
+/* The 145% artwork leaves 15.5% of its own width on either side.
+   Reserve a small bleed and limit only the extra displacement. */
+@media(prefers-reduced-motion:no-preference){
+ #v2 .vtrack[data-inertia] .vface>img{
+  --rest-x:calc(var(--pan-x,var(--travel,0%)) / 1.45);
+  translate:clamp(calc(-15.2% - var(--rest-x)),var(--shelf-lag,0px),calc(15.2% - var(--rest-x))) 0;
+ }
+}

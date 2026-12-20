@@ -901,6 +901,60 @@ try{
   assert.ok((await v.locator("#viewer-content").innerText()).includes("Caminhos de Seda"));
   await v.close();
  }
+ // Check real travel relative to a fixed card during paging and touch momentum.
+ for(const mobile of [false,true]){
+  const v=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1366,height:768},isMobile:mobile,hasTouch:mobile,reducedMotion:"no-preference"});
+  v.setDefaultTimeout(5000);
+  v.on("pageerror",e=>errors.push(e.message));
+  await v.goto(new URL("./admin-catalog.html?mode=client&v=2&lab=pesquisa#PG-001",import.meta.url).href);
+  const rail=v.locator(".vtrack[data-inertia]");
+  assert.equal(await rail.count(),1);
+  assert.equal(await rail.evaluate(el=>el.previousElementSibling.querySelector("h2").textContent),"Novidades");
+  await rail.evaluate(el=>el.scrollIntoView({block:"center",behavior:"instant"}));
+  const move=async forward=>{
+   if(!mobile){
+    await rail.locator("..").locator(forward?'[data-v="right"]':'[data-v="left"]').click();
+    return;
+   }
+   const session=await v.context().newCDPSession(v);
+   const box=await rail.boundingBox(),y=box.y+box.height/2;
+   const touch=(type,x)=>session.send("Input.dispatchTouchEvent",{type,touchPoints:x==null?[]:[{x,y}]});
+   const x=forward?305:75,step=forward?-22:22;
+   await touch("touchStart",x);
+   for(let i=1;i<=10;i++){await touch("touchMove",x+step*i);await v.waitForTimeout(19)}
+   await touch("touchEnd");await session.detach();
+  };
+  for(const dir of [1,-1]){
+   await rail.evaluate(el=>{
+    window.motionSamples=[];
+    const sample=()=>{
+     const bounds=el.getBoundingClientRect();
+     const card=[...el.querySelectorAll(".vface")].find(c=>{
+      const b=c.getBoundingClientRect();return b.left>=bounds.left&&b.right<=bounds.right;
+     });
+     if(card){
+      const rect=card.getBoundingClientRect(),img=card.querySelector("img"),pic=img.getBoundingClientRect();
+      const base=new DOMMatrixReadOnly(getComputedStyle(img).transform).m41;
+      motionSamples.push({x:el.scrollLeft,extra:pic.left-rect.left+.225*rect.width-base,covered:pic.left<=rect.left+.5&&pic.right>=rect.right-.5});
+     }
+     window.frameCheck=requestAnimationFrame(sample);
+    };sample();
+   });
+   await move(dir===1);
+   await v.waitForFunction(d=>motionSamples.some(t=>t.extra*d>4),dir);
+   await v.waitForFunction(()=>!document.querySelector("[data-inertia]").style.getPropertyValue("--shelf-lag"));
+   const series=await v.evaluate(()=>{cancelAnimationFrame(frameCheck);return motionSamples});
+   const end=series.at(-1);
+   assert.ok(dir*(end.x-series[0].x)>60&&Math.abs(end.extra)<.5,JSON.stringify(end));
+   assert.ok(series.every(t=>t.covered));
+   assert.ok(series.some(t=>Math.abs(t.x-end.x)<1&&dir*t.extra>1),"Image should settle after the rail");
+   console.log("Shelf inertia",mobile?"touch":"mouse",dir,Math.round(Math.max(...series.map(t=>dir*t.extra))));
+  }
+  await v.emulateMedia({reducedMotion:"reduce"});
+  await rail.evaluate(el=>el.scrollBy({left:200,behavior:"instant"}));
+  assert.equal(await rail.locator(".vface img").first().evaluate(el=>getComputedStyle(el).translate),"none");
+  await v.close();
+ }
  assert.deepEqual(errors,[]);
  console.log('Shared customer catalog, compact management entry, work hub controls, reversible archive, thumbnails and episode media passed.');
 }finally{await browser.close()}

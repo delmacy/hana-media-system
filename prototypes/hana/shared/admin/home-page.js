@@ -15,7 +15,7 @@
   if(featured>=slides.length)featured=0;
   const ids=filterWorks(pool);
   const resume=historyIds(),latest=ids.filter(i=>!resume.includes(i)&&availableEpisode(i)),popular=byPopularity(ids.filter(i=>availableEpisode(i)&&data(i).views)).slice(0,5);
-  const groups={resume:row("Continuar assistindo",resume,"wide"),latest:row("Novidades",latest),popular:popular.length>2?row("Top "+popular.length+" em destaque",popular,"rank"):""};
+  const groups={resume:row("Continuar assistindo",resume,"wide"),latest:row("Novidades",latest,"",{inertia:true}),popular:popular.length>2?row("Top "+popular.length+" em destaque",popular,"rank"):""};
   const discovery=layout==="rows"?homeOrder().map(k=>groups[k]).join("")+row("Em breve",ids.filter(i=>!availableEpisode(i))):groups.resume+row("Explorar · "+ids.length,ids,layout);
   const glow=["#42214388","#12385288","#49334288","#41366088"][featured];
   mountDiscoveryPage(`${labCards?switcher():""}${slide(slides[featured],slides.length)}${filters()}${discovery}
