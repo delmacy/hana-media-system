@@ -702,6 +702,17 @@ const relationalMigrations = [{
     account_id UUID PRIMARY KEY REFERENCES operations.operators(account_id) ON DELETE CASCADE,
     last_step BIGINT NOT NULL CHECK(last_step>=0)
   );`,
+}, {
+  version: 22,
+  source: "deduplicate minimized delivery receipts independently of arrival order",
+  sql: `CREATE TABLE identity.delivery_event (
+    provider_ref BYTEA NOT NULL CHECK(octet_length(provider_ref)=32),
+    status TEXT NOT NULL CHECK(status IN ('sent','delivered','read','failed')),
+    received_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY(provider_ref,status)
+  );
+  CREATE INDEX delivery_event_received ON identity.delivery_event(received_at);
+  CREATE INDEX challenge_receipt_key ON identity.challenge_delivery(provider_ref) WHERE provider_ref IS NOT NULL;`,
 }];
 
 export type PostgreSqlMigrationRecord = { readonly version: number; readonly checksum: string };

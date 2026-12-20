@@ -29,6 +29,9 @@ const webLogin=createPreviewLogin(pool,channel,key,namespace);
 const secret=randomBytes(32).toString("base64url");
 process.env.HANA_WEB_API_SECRET=secret;
 process.env.HANA_OPERATIONS_ENABLED="1";
+const appSecret=randomBytes(32).toString("hex"),webhookToken=randomBytes(32).toString("hex");
+Object.assign(process.env,{HANA_META_APP_SECRET:appSecret,HANA_META_VERIFY_TOKEN:webhookToken,HANA_LOGIN_KEY:key.toString("base64url"),
+  HANA_WHATSAPP_BUSINESS_ID:"11111",HANA_WHATSAPP_SENDER_ID:"22222",HANA_WHATSAPP_RECEIPTS_ENABLED:"1"});
 const tgToken="100009:"+randomBytes(32).toString("base64url");
 process.env.HANA_TELEGRAM_ENABLED="1";
 process.env.HANA_TELEGRAM_BOT_TOKEN=tgToken;
@@ -281,9 +284,12 @@ try{
   const secondPhone="+15550100002";
   await pool.query("INSERT INTO identity.external_identities(account_id,provider,provider_namespace,subject,verified_at,status) VALUES ($1,'whatsapp',$2,$3,now(),'active')",[other,namespace,secondPhone]);
   const firstLaunch=launch();
-  await tg.goto(origin+"/telegram#tgWebAppData="+encodeURIComponent(firstLaunch));
+  const entry=await tg.goto(origin+"/telegram#tgWebAppData="+encodeURIComponent(firstLaunch));
+  assert.equal(entry.status(),200);
+  assert.equal((await call(tg,"methods")).data.telegram,true);
   await btn(tg,"Entrar com Telegram").click();
   await tg.getByText(/O perfil Perfil de teste/).waitFor();
+  console.log("Channels: Mini App page, enabled method and signed launch passed");
   assert.equal(new URL(tg.url()).hash,"");
   assert.equal((await call(tg,"session")).status,401);
   await tg.getByLabel("Celular com código do país").fill(secondPhone);
@@ -311,6 +317,31 @@ try{
   const exchanges=await Promise.all([call(tg,"telegram",{initData:simultaneous}),call(tg,"telegram",{initData:simultaneous})]);
   assert.deepEqual(exchanges.map(x=>x.status).sort(),[200,401]);
   await tg.close();
+  const hook=base+"/api/webhooks/whatsapp";
+  const verification=await fetch(hook+"?hub.mode=subscribe&hub.challenge=421&hub.verify_token="+webhookToken);
+  assert.equal(await verification.text(),"421");
+  assert.equal((await fetch(hook+"?hub.mode=subscribe&hub.challenge=421&hub.verify_token=wrong")).status,403);
+  const notify=async(status,sender="22222",secret=appSecret)=>{
+    const body=JSON.stringify({object:"whatsapp_business_account",entry:[{id:"11111",changes:[{field:"messages",value:{
+      metadata:{phone_number_id:sender},statuses:[{id:"mock-delivery-"+channel.messages.length,status}]
+    }}]}]});
+    return (await fetch(hook,{method:"POST",headers:{"Content-Type":"application/json","X-Hub-Signature-256":"sha256="+createHmac("sha256",secret).update(body).digest("hex")},body})).status;
+  };
+  const receiptPhone="+15550100003";
+  await pool.query("INSERT INTO identity.external_identities(account_id,provider,provider_namespace,subject,verified_at,status) VALUES ($1,'whatsapp',$2,$3,now(),'active')",[other,namespace,receiptPhone]);
+  const client=await browser.newPage({viewport:{width:390,height:844},userAgent:"WhatsApp WebView Synthetic"});
+  await client.goto(origin+"/login");
+  assert.equal((await call(client,"challenge",{phone:receiptPhone})).status,200);
+  assert.equal(await notify("failed","22222","bad"),403);
+  assert.equal(await notify("failed","33333"),403);
+  for(const status of ["sent","failed","failed","delivered"])assert.equal(await notify(status),200);
+  const ref=createHmac("sha256",key).update("delivery").update("\0").update("mock-delivery-"+channel.messages.length).digest();
+  assert.equal((await pool.query("SELECT 1 FROM identity.delivery_event WHERE provider_ref=$1",[ref])).rowCount,3);
+  assert.equal((await call(client,"verify",{phone:receiptPhone,code:channel.messages.at(-1).message.slice(-6)})).status,401);
+  assert.equal((await call(client,"session")).status,401);
+  await client.close();
+  await pool.query("DELETE FROM identity.delivery_event WHERE provider_ref=$1",[ref]);
+  console.log("Receipts: signed sender, deduplication and delayed delivery failure passed");
   console.log("Channels: explicit Telegram binding, isolated cookies, repeat and concurrent exchange passed");
   console.log("Operations: independent sign-in, read grants, finance denial and operator-only logout passed");
   console.log("Identity: owner-scoped sessions, pass, idle expiry, single, others and global logout passed");
