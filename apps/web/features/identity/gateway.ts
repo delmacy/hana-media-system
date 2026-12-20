@@ -10,7 +10,7 @@ const cookie={httpOnly:true,secure:true,sameSite:"lax",path:"/"} as const;
 const uuid=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
 const token=/^[a-zA-Z0-9_-]{43}$/;
 const operatorCookie="__Host-hana-operator";
-const allowed=["operator","service","serviceChange","methods","challenge","verify","session","sessions","logout","revoke","others","all","pass"];
+const allowed=["operator","telegram","service","serviceChange","methods","challenge","verify","session","sessions","logout","revoke","others","all","pass"];
 const headers={"Cache-Control":"private, no-store","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"};
 
 function reply(body:object,status=200) {
@@ -56,9 +56,9 @@ export async function checkOperator(bearer:string|undefined,path:string[]){
 function record(value:unknown):value is Record<string,unknown>{
   return !!value && typeof value==="object" && !Array.isArray(value);
 }
-async function input(request:NextRequest){
+async function input(request:NextRequest,limit:number){
   const bytes=Number(request.headers.get("content-length"));
-  if(!Number.isInteger(bytes)||bytes<2||bytes>1024||request.headers.has("transfer-encoding")||
+  if(!Number.isInteger(bytes)||bytes<2||bytes>limit||request.headers.has("transfer-encoding")||
     request.headers.get("content-type")!=="application/json")return null;
   try{
     const data:unknown=await request.json();
@@ -75,13 +75,14 @@ function expired(){
 }
 function publicResult(action:string,data:Record<string,unknown>) {
   // Whitelist projections. Never relay upstream headers, errors or arbitrary JSON.
-  if(action==="methods" && typeof data.whatsapp==="boolean")return reply({whatsapp:data.whatsapp});
+  if(action==="methods" && typeof data.whatsapp==="boolean")return reply({whatsapp:data.whatsapp,telegram:data.telegram===true});
   if(action==="challenge" && data.accepted===true && typeof data.challengeId==="string" && uuid.test(data.challengeId)){
     const result=reply({accepted:true});
     result.cookies.set(challenge,data.challengeId,{...cookie,sameSite:"strict",maxAge:300});
     return result;
   }
-  if(action==="verify" && typeof data.token==="string" && token.test(data.token) && typeof data.expiresAt==="string"){
+  if(action==="telegram"&&data.needsLink===true&&typeof data.label==="string")return reply({needsLink:true,label:data.label});
+  if((action==="verify"||action==="telegram") && typeof data.token==="string" && token.test(data.token) && typeof data.expiresAt==="string"){
     const expires=new Date(data.expiresAt);
     if(!(expires.getTime()>Date.now()))return reject(503);
     const result=reply({signedIn:true});
@@ -123,17 +124,18 @@ export async function gateway(request:NextRequest,action:string,library=false) {
   if(request.headers.get("origin")!==web.origin || request.headers.get("host")!==web.host ||
      (site && site!=="same-origin") || request.headers.get("x-hana-request")!=="1" ||
      request.headers.has("authorization") || request.nextUrl.search)return reject(403);
-  const body=await input(request);
+  const body=await input(request,["telegram","challenge","verify"].includes(action)?8192:1024);
   if(!body)return reject(400);
   const operator=action==="operator";
   const service=action==="service"||action==="serviceChange";
   if(operator && (process.env.HANA_OPERATIONS_ENABLED!=="1"||typeof body.op!=="string"))return reject(404);
-  const keys=action==="challenge"?["phone"]:action==="verify"?["phone","code"]:action==="revoke"?["sessionId"]:[];
+  const keys=action==="telegram"?["initData"]:action==="challenge"?["phone"]:action==="verify"?["phone","code"]:action==="revoke"?["sessionId"]:[];
+  if((action==="challenge"||action==="verify")&&Object.hasOwn(body,"linkTelegram"))keys.push("linkTelegram");
   if(!operator && !service && (isOperation(action)?!validKeys(action,body):Object.keys(body).length!==keys.length || keys.some(k=>typeof body[k]!=="string")))return reject(400);
   const internal:Record<string,string>={"Content-Type":"application/json","X-Hana-Web-Key":secret};
   const previous=request.cookies.get(context)?.value;
   const bucket=previous && token.test(previous)?previous:randomBytes(32).toString("base64url");
-  if(action==="challenge"||action==="verify"){
+  if(action==="challenge"||action==="verify"||action==="telegram"){
     internal["X-Hana-Context"]=bucket;
     if(action==="verify"){
       const id=request.cookies.get(challenge)?.value;
@@ -151,7 +153,7 @@ export async function gateway(request:NextRequest,action:string,library=false) {
     const upstream=await fetch(url,{method:pass?"GET":"POST",body:pass?undefined:JSON.stringify(body),
       headers:pass?{Authorization:internal.Authorization}:internal,cache:"no-store",redirect:"error",
       signal:AbortSignal.timeout(6000)});
-    if(upstream.status===401 && action!=="verify"){
+    if(upstream.status===401 && !["verify","telegram","challenge"].includes(action)){
       if(!operator)return expired();
       const denied=reject(401);forget(denied,operatorCookie);return denied;
     }

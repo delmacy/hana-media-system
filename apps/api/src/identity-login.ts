@@ -1,3 +1,6 @@
+import { WhatsAppCloud } from "./whatsapp-cloud";
+import { consumeTelegram,type TelegramProof } from "./telegram-login";
+import { UnauthorizedException } from "@nestjs/common";
 import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import type { Pool } from "pg";
 import { parseHanaId } from "@hana/contracts";
@@ -10,6 +13,7 @@ export type LoginChannelIdentity = {
   readonly subject: string;
   /** Resolve from verified server-side channel context or normalized login input; never copy an untrusted username/chat claim. */
   readonly recipient: string;
+  readonly telegramLink?: TelegramProof;
   /** Stable opaque bucket from trusted server context; never a raw/client-controlled IP or unique request ID. */
   readonly requestContext: string;
 };
@@ -26,6 +30,7 @@ export type LoginChallengePolicy = {
   readonly sessionTtlMs?: number;
   readonly maxAttempts: number;
   readonly codeDigits: number;
+  readonly replacePrevious?: boolean;
 };
 
 export type LoginChallengeAccepted = { readonly accepted: true; readonly challengeId: string };
@@ -51,8 +56,8 @@ function reference(serverKey: Uint8Array, identity: LoginChannelIdentity): strin
   return hmac(serverKey, "hana:identity-target:v1", value).toString("hex");
 }
 
-function proofDigest(serverKey: Uint8Array, challengeId: string, code: string): Buffer {
-  return hmac(serverKey, "hana:identity-challenge:v1", `${challengeId}\0${code}`);
+function proofDigest(serverKey: Uint8Array, challengeId: string, code: string,identity:LoginChannelIdentity): Buffer {
+  return hmac(serverKey, "hana:identity-challenge:v1", JSON.stringify([challengeId,code,identity.requestContext,identity.telegramLink?.digest.toString("hex")??"login"]));
 }
 
 function matchesDigest(stored: Buffer, provided: Buffer): boolean {
@@ -71,7 +76,7 @@ export class IdentityLoginService {
     private readonly policy: LoginChallengePolicy,
   ) {
     assertProviderAllowed(environment, channelName);
-    if (channelName !== "mock") throw new Error("Only the mock channel adapter is enabled in this implementation slice");
+    if (channelName !== "mock" && !(channelName==="whatsapp-cloud" && channel instanceof WhatsAppCloud)) throw new Error("Only the mock channel adapter or the official WhatsApp adapter may be used");
     if (!(policy.serverKey instanceof Uint8Array) || policy.serverKey.byteLength < 32) throw new TypeError("Identity server key must contain at least 32 bytes");
     if (!Number.isSafeInteger(policy.challengeTtlMs) || policy.challengeTtlMs <= 0) throw new TypeError("Challenge lifetime must be configured");
     if (policy.sessionTtlMs !== undefined && (!Number.isSafeInteger(policy.sessionTtlMs) || policy.sessionTtlMs <= 0)) throw new TypeError("Session lifetime must be configured");
@@ -103,17 +108,32 @@ export class IdentityLoginService {
     const challengeId = randomUUID();
     const code = randomInt(0, 10 ** this.policy.codeDigits).toString().padStart(this.policy.codeDigits, "0");
     const expiresAt = new Date(now.getTime() + this.policy.challengeTtlMs);
-    await this.pool.query(
-      `INSERT INTO identity.auth_challenges(id, account_id, purpose, target_ref, secret_digest, expires_at)
-       VALUES ($1, $2, 'login', $3, $4, $5)`,
-      [challengeId, linked.rows[0]?.account_id ?? null, targetRef, proofDigest(this.serverKey, challengeId, code), expiresAt],
-    );
-    try {
-      await this.channel.send(identity.recipient, `Código de acesso HANA: ${code}`);
-    } catch {
-      await this.pool.query("UPDATE identity.auth_challenges SET consumed_at = $2 WHERE id = $1 AND consumed_at IS NULL", [challengeId, now]);
-    }
-    return { accepted: true, challengeId };
+    const c=await this.pool.connect();
+    const purpose=identity.telegramLink?"telegram-link":"login";
+    try{
+      await c.query("BEGIN");
+      if(this.policy.replacePrevious){
+        await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))",[targetRef]);
+        await c.query("UPDATE identity.auth_challenges SET consumed_at=$2 WHERE target_ref=$1 AND purpose IN ('login','telegram-link') AND consumed_at IS NULL",[targetRef,now]);
+      }
+      await c.query(
+        `INSERT INTO identity.auth_challenges(id,account_id,purpose,target_ref,secret_digest,expires_at)
+         VALUES($1,$2,$3,$4,$5,$6)`,
+        [challengeId,linked.rows[0]?.account_id??null,purpose,targetRef,proofDigest(this.serverKey,challengeId,code,identity),expiresAt]);
+      await c.query("COMMIT");
+    }catch(err){await c.query("ROLLBACK");throw err;}finally{c.release();}
+    let receipt:Buffer|null=null;
+    try{
+      const result=await this.channel.send(identity.recipient, `Código de acesso HANA: ${code}`);
+      receipt=hmac(this.serverKey,"delivery",result.deliveryId);
+    }catch{/* Failure is recorded without the provider response. */}
+    await this.pool.query(`WITH receipt AS (
+      INSERT INTO identity.challenge_delivery(challenge_id,state,provider_ref) VALUES($1,$2,$3)
+      RETURNING challenge_id,state)
+      UPDATE identity.auth_challenges SET consumed_at=$4 FROM receipt
+      WHERE id=receipt.challenge_id AND receipt.state='failed' AND consumed_at IS NULL`,
+      [challengeId,receipt?"accepted":"failed",receipt,now]);
+    return {accepted:true,challengeId};
   }
 
   /** Consumes proof and creates the opaque server-side session in one SQL transaction. */
@@ -129,16 +149,16 @@ export class IdentityLoginService {
     try {
       await client.query("BEGIN");
       const result = await client.query<ChallengeRow>(
-        "SELECT account_id, purpose, target_ref, secret_digest, expires_at, attempts, consumed_at FROM identity.auth_challenges WHERE id = $1 FOR UPDATE",
+        "SELECT account_id, purpose, target_ref, secret_digest, expires_at, attempts, consumed_at FROM identity.auth_challenges WHERE id = $1 AND EXISTS(SELECT FROM identity.challenge_delivery WHERE challenge_id=$1 AND state=\'accepted\') FOR UPDATE",
         [identity.challengeId],
       );
       const challenge = result.rows[0];
-      if (!challenge || challenge.purpose !== "login" || challenge.target_ref !== targetRef || challenge.consumed_at || challenge.expires_at <= now || challenge.attempts >= this.policy.maxAttempts) {
+      if (!challenge || challenge.purpose !== (identity.telegramLink?"telegram-link":"login") || challenge.target_ref !== targetRef || challenge.consumed_at || challenge.expires_at <= now || challenge.attempts >= this.policy.maxAttempts) {
         await client.query("COMMIT");
         return null;
       }
 
-      const digest = proofDigest(this.serverKey, identity.challengeId, identity.code);
+      const digest = proofDigest(this.serverKey, identity.challengeId, identity.code,identity);
       if (!matchesDigest(challenge.secret_digest, digest)) {
         await client.query("UPDATE identity.auth_challenges SET attempts = attempts + 1 WHERE id = $1", [identity.challengeId]);
         await client.query("COMMIT");
@@ -159,6 +179,16 @@ export class IdentityLoginService {
         return null;
       }
 
+      if(identity.telegramLink){
+        const proof=identity.telegramLink;
+        await consumeTelegram(client,proof);
+        await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))",["telegram:"+challenge.account_id]);
+        const bound=await client.query(`INSERT INTO identity.external_identities(account_id,provider,provider_namespace,subject,status,verified_at)
+          SELECT $1,'telegram',$2,$3,'active',clock_timestamp()
+          WHERE NOT EXISTS(SELECT FROM identity.external_identities WHERE account_id=$1 AND provider='telegram' AND provider_namespace=$2 AND status='active')
+          ON CONFLICT DO NOTHING`,[challenge.account_id,proof.namespace,proof.subject]);
+        if(!bound.rowCount)throw new UnauthorizedException();
+      }
       const sessionId = randomUUID();
       const token = randomBytes(32).toString("base64url");
       const tokenDigest = createHash("sha256").update(token).digest();

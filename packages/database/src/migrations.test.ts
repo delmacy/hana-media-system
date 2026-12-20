@@ -10,7 +10,7 @@ import { authorCatalogSnapshot, authorUniverse, authorWorkEditorialState, author
 import { parseHanaId, type IntegrationEvent } from "@hana/contracts";
 
 test("PostgreSQL rejects unknown, gapped, and checksum-divergent full histories before migration", () => {
-  assert.throws(() => validatePostgresMigrationHistory([{ version: 21, checksum: "unknown" }]), /Unknown PostgreSQL migration version/);
+  assert.throws(() => validatePostgresMigrationHistory([{ version: 22, checksum: "unknown" }]), /Unknown PostgreSQL migration version/);
   assert.throws(() => validatePostgresMigrationHistory([
     { version: 1, checksum: postgresMigrationChecksum(1) },
     { version: 3, checksum: postgresMigrationChecksum(3) },
@@ -52,7 +52,7 @@ test("PostgreSQL disposable database proves fresh, invalid history, v16 failure 
       ], /history gap at 2/);
       await assertRejectedHistoryWithoutWrites([
         { version: 1, checksum: postgresMigrationChecksum(1) },
-        { version: 21, checksum: "unknown-version-checksum" },
+        { version: 22, checksum: "unknown-version-checksum" },
       ], /Unknown PostgreSQL migration version 21/);
       await assertRejectedHistoryWithoutWrites([{ version: 1, checksum: "deliberately-divergent" }], /checksum mismatch at 1/);
 
@@ -125,8 +125,8 @@ test("PostgreSQL disposable database proves fresh, invalid history, v16 failure 
 
 test("PostgreSQL fresh migration and repeat upgrade are idempotent", { skip: !process.env.DATABASE_URL }, async () => {
   assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!, 1), [1]);
-  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
-  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
+  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]);
+  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]);
 });
 
 test("PostgreSQL disposable database upgrades from v17, rolls back failed v18, and replays v18 idempotently", { skip: !process.env.DATABASE_URL }, async () => {
@@ -156,8 +156,12 @@ test("PostgreSQL disposable database upgrades from v17, rolls back failed v18, a
       await client.query(`DROP FUNCTION public.${functionName}()`);
       await migratePostgres(databaseUrl.toString(), 18);
       assert.equal((await client.query("SELECT to_regclass('engagement.library_item') AS tab")).rows[0].tab, null);
-      assert.deepEqual(await migratePostgres(databaseUrl.toString()), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
-      assert.deepEqual(await migratePostgres(databaseUrl.toString()), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
+      await migratePostgres(databaseUrl.toString(),20);
+      assert.equal((await client.query("SELECT to_regclass('operations.mfa_use') AS tab")).rows[0].tab,null);
+      assert.deepEqual(await migratePostgres(databaseUrl.toString()), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]);
+      assert.deepEqual(await migratePostgres(databaseUrl.toString()), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]);
+      const channelsUpgrade=await client.query("SELECT checksum FROM hana_schema_migrations WHERE version=21");
+      assert.equal(channelsUpgrade.rows[0].checksum,postgresMigrationChecksum(21));
       const operationsUpgrade=await client.query("SELECT checksum FROM hana_schema_migrations WHERE version=20");
       assert.equal(operationsUpgrade.rows[0].checksum,postgresMigrationChecksum(20));
       const accountUpgrade = await client.query("SELECT version, checksum FROM hana_schema_migrations WHERE version = 19");
