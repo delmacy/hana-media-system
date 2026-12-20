@@ -1,12 +1,19 @@
 import { spawn } from "node:child_process";
-import { createRequire } from "node:module";
+import { cpSync, existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { setTimeout as wait } from "node:timers/promises";
 import assert from "node:assert/strict";
 
 const cwd=new URL("../apps/web/",import.meta.url);
-const require=createRequire(new URL("package.json",cwd));
+const bundle=new URL(".next/standalone/",cwd);
+const output=existsSync(new URL("apps/web/server.js",bundle)) ? new URL("apps/web/",bundle) : bundle;
+const entry=new URL("server.js",output);
+assert.ok(existsSync(entry),"Next standalone entry point missing");
+for(const folder of ["public",".next/static"]){
+  cpSync(new URL(folder,cwd),new URL(folder,output),{recursive:true});
+}
 const item={id:"11111111-1111-4111-8111-111111111111",slug:"obra-ci",title:"Exemplo publicado CI"};
 const stub=createServer((req,res)=>{
   const url=new URL(req.url,"http://localhost");
@@ -18,12 +25,13 @@ const stub=createServer((req,res)=>{
 });
 stub.listen(0,"127.0.0.1");
 await once(stub,"listening");
-const server=spawn(process.execPath,[require.resolve("next/dist/bin/next"),"start","-H","127.0.0.1","-p","3197"],
-  {cwd,stdio:"inherit",env:{...process.env,NODE_ENV:"production",HANA_CLASSIC_PREVIEW:"1",
+const server=spawn(process.execPath,[fileURLToPath(entry)],
+  {cwd:output,stdio:"inherit",env:{...process.env,HOSTNAME:"127.0.0.1",PORT:"3197",NODE_ENV:"production",HANA_CLASSIC_PREVIEW:"1",
     HANA_CATALOG_URL:"http://127.0.0.1:"+stub.address().port,HANA_CATALOG_SCOPE:"doramas",HANA_CATALOG_CHANNEL:"web",HANA_CATALOG_TERRITORY:"BR"}});
 const get=path=>fetch("http://127.0.0.1:3197"+path,{redirect:"manual",signal:AbortSignal.timeout(12000)});
 try {
   for(let i=0;i<60;i++){try{await get("/");break;}catch{await wait(250);}}
+  assert.equal((await get("/cinema/fonts/inter.ttf")).status,200);
   for(const path of ["/admin","/admin/obras","/dev/home","/api/dev/cinema/blossom.webp","/api/dev/player-fixture?asset=video","/catalogo/animes"]){
     assert.equal((await get(path)).status,404,path);
   }
