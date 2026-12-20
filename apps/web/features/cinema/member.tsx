@@ -1,3 +1,4 @@
+import { Account } from "../identity/access";
 import Link from "next/link";
 import { useState } from "react";
 import { ChevronRight } from "lucide-react";
@@ -124,6 +125,7 @@ export function Member(){
   const page=pages[id];
   const body=id===32?<Links list={ids.filter(i=>i!==32 && (works.length || (i!==3 && i!==4)))}/>:
     id===27?<Help/>:id===29 || id===30?<p>{screen.demo?(id===29?"A prévia armazena preferências e histórico neste navegador. Use dados fictícios.":"Ambiente de demonstração. As operações não geram cobranças ou direitos de acesso reais."):"Documento em revisão. Consulte a Central de ajuda."}</p>:
+    !screen.demo && [7,9,10,11,20,22,26].includes(id)?<Account screen={screen}/>:
     !screen.demo?<div className="m-box m-pad"><p role="status">Serviço indisponível no momento. Nenhuma operação foi realizada.</p><Links list={[27,32]}/></div>:
     id===7 || id===26?<Access/>:!viewer.signed?<Link className="m-cta" href={"/login?voltar="+encodeURIComponent(screen.destination||"/")}>Entrar</Link>:
     [10,19,22,23,24,25].includes(id)?<Subscription/>:id===28?<Help/>:<Settings/>;

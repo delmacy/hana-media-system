@@ -42,11 +42,6 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - name: Read installed App Router route and cookie guides
-        run: |
-          cd apps/web
-          dir=$(node -p 'require.resolve("next/package.json").replace("package.json","dist/docs/app")')
-          find "$dir" -name 'route.md' -o -name 'route-handlers.md' -o -name 'cookies.md' | while read f; do head -n 130 "$f"; done
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build

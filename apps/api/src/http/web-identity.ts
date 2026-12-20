@@ -1,0 +1,121 @@
+import {
+  BadRequestException, Controller, DynamicModule, ForbiddenException, HttpCode, Inject, Module,
+  NotFoundException, Param, Post, Req, Res, ServiceUnavailableException, UnauthorizedException,
+  type OnModuleDestroy
+} from "@nestjs/common";
+import { timingSafeEqual } from "node:crypto";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { Pool } from "pg";
+import { isHanaId } from "@hana/contracts";
+import type { LoginChannelIdentity, IdentityLoginService } from "../identity-login";
+import { resolveConsumerSession } from "../session-consumer";
+import { consumerGrants, listSessions, permits, revokeSessions } from "../web-sessions";
+
+export type WebLogin = {
+  readonly namespace:string;
+  readonly service:Pick<IdentityLoginService,"requestChallenge"|"verifyChallenge">;
+};
+const LOGIN=Symbol("web-login");
+type Input = Record<string,unknown>;
+
+function fields(input:Input,...names:string[]) {
+  if(Object.keys(input).length!==names.length || names.some(n=>!Object.hasOwn(input,n)))
+    throw new BadRequestException();
+}
+function authenticateWeb(req:IncomingMessage) {
+  const expected=process.env.HANA_WEB_API_SECRET;
+  if(!expected || !/^[A-Za-z0-9_-]{43,128}$/.test(expected)) throw new ServiceUnavailableException();
+  const supplied=req.headers["x-hana-web-key"];
+  const seen=new Set<string>();
+  for(let i=0;i<req.rawHeaders.length;i+=2){
+    const key=req.rawHeaders[i].toLowerCase();
+    if(seen.has(key))throw new ForbiddenException();
+    seen.add(key);
+  }
+  if(typeof supplied!=="string" || Buffer.byteLength(supplied)!==Buffer.byteLength(expected)
+    || !timingSafeEqual(Buffer.from(supplied),Buffer.from(expected)) || req.headers.cookie || req.headers.origin)
+    throw new ForbiddenException();
+}
+async function json(req:IncomingMessage):Promise<Input> {
+  const length=Number(req.headers["content-length"]);
+  if(req.url?.includes("?") || req.headers["content-type"]!=="application/json" ||
+    req.headers["transfer-encoding"] || !Number.isInteger(length) || length<2 || length>1024)
+    throw new BadRequestException();
+  const chunks:Buffer[]=[];
+  let size=0;
+  for await (const chunk of req) {
+    size+=chunk.length;
+    if(size>1024)throw new BadRequestException();
+    chunks.push(chunk);
+  }
+  if(size!==length)throw new BadRequestException();
+  try{
+    const value=JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    if(value && typeof value==="object" && !Array.isArray(value))return value;
+  }catch{/* Malformed JSON is never reflected. */}
+  throw new BadRequestException();
+}
+function identify(input:Input,namespace:string,req:IncomingMessage):LoginChannelIdentity {
+  const phone=input.phone;
+  if(typeof phone!=="string" || !/^\+[1-9][0-9]{7,14}$/.test(phone))throw new BadRequestException();
+  const context=req.headers["x-hana-context"];
+  if(typeof context!=="string" || !/^[a-zA-Z0-9_-]{43}$/.test(context))throw new BadRequestException();
+  return {provider:"whatsapp",namespace,subject:phone,recipient:phone,requestContext:context};
+}
+@Controller("api/v1/web-identity")
+class WebIdentityController implements OnModuleDestroy {
+  private readonly pool=process.env.DATABASE_URL?new Pool({connectionString:process.env.DATABASE_URL,
+    max:5,connectionTimeoutMillis:3000,statement_timeout:5000}):undefined;
+  constructor(@Inject(LOGIN) private readonly login:WebLogin|null){}
+  async onModuleDestroy(){await this.pool?.end();}
+
+  @Post(":action")
+  @HttpCode(200)
+  async handle(@Req() req:IncomingMessage,@Res({passthrough:true}) response:ServerResponse,@Param("action") action:string){
+    response.setHeader("Cache-Control","private, no-store");
+    response.statusCode=200;
+    authenticateWeb(req);
+    if(!this.pool)throw new ServiceUnavailableException();
+    const input=await json(req);
+    const at=new Date();
+    if(action==="methods" || action==="challenge" || action==="verify"){
+      if(req.headers.authorization!==undefined)throw new BadRequestException();
+      if(action==="methods"){
+        fields(input);
+        return {whatsapp:!!this.login};
+      }
+      if(!this.login)throw new ServiceUnavailableException();
+      if(action==="challenge"){
+        fields(input,"phone");
+        return this.login.service.requestChallenge(identify(input,this.login.namespace,req),at);
+      }
+      fields(input,"phone","challengeId","code");
+      const {challengeId,code}=input;
+      if(typeof challengeId!=="string" || !isHanaId(challengeId) || typeof code!=="string" || !/^\d{6}$/.test(code))
+        throw new BadRequestException();
+      const session=await this.login.service.verifyChallenge({...identify(input,this.login.namespace,req),challengeId,code},at);
+      if(!session)throw new UnauthorizedException();
+      // This response is internal. Only Next receives the opaque credential.
+      return {token:session.token,expiresAt:session.expiresAt.toISOString()};
+    }
+    const auth=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??"");
+    const principal=auth && await resolveConsumerSession(this.pool,auth[1],at);
+    if(!principal)throw new UnauthorizedException();
+    if(!permits(action,consumerGrants))throw new ForbiddenException();
+    fields(input,...(action==="revoke"?["sessionId"]:[]));
+    if(action==="session")return {kind:"consumer",permissions:consumerGrants};
+    if(action==="sessions")return {sessions:await listSessions(this.pool,principal,at)};
+    const target=input.sessionId;
+    if(action==="revoke" && (typeof target!=="string" || !isHanaId(target)))throw new BadRequestException();
+    const count=await revokeSessions(this.pool,principal,action,typeof target==="string"?target:undefined,at);
+    if(action==="revoke" && !count)throw new NotFoundException();
+    return {signedOut:action==="all" || action==="logout" || target===principal.sessionId};
+  }
+}
+
+@Module({})
+export class WebIdentityModule {
+  static register(login?:WebLogin):DynamicModule {
+    return {module:WebIdentityModule,controllers:[WebIdentityController],providers:[{provide:LOGIN,useValue:login??null}]};
+  }
+}

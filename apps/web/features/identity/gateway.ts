@@ -1,0 +1,129 @@
+import { randomBytes } from "node:crypto";
+import { NextResponse, type NextRequest } from "next/server";
+
+const session="__Host-hana";
+const challenge="__Host-hana-challenge";
+const context="__Host-hana-context";
+const cookie={httpOnly:true,secure:true,sameSite:"lax",path:"/"} as const;
+const uuid=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
+const token=/^[a-zA-Z0-9_-]{43}$/;
+const allowed=["methods","challenge","verify","session","sessions","logout","revoke","others","all","pass"];
+const headers={"Cache-Control":"private, no-store","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"};
+
+function reply(body:object,status=200) {
+  return NextResponse.json(body,{status,headers});
+}
+function reject(status:number) { return reply({ok:false},status); }
+function origin(value:string|undefined) {
+  if(!value)return null;
+  try{
+    const url=new URL(value);
+    const local=["localhost","127.0.0.1","[::1]"].includes(url.hostname);
+    if((url.protocol!=="https:" && !(local && url.protocol==="http:")) || url.origin!==value)return null;
+    return url;
+  }catch{return null;}
+}
+function record(value:unknown):value is Record<string,unknown>{
+  return !!value && typeof value==="object" && !Array.isArray(value);
+}
+async function input(request:NextRequest){
+  const bytes=Number(request.headers.get("content-length"));
+  if(!Number.isInteger(bytes)||bytes<2||bytes>1024||request.headers.has("transfer-encoding")||
+    request.headers.get("content-type")!=="application/json")return null;
+  try{
+    const data:unknown=await request.json();
+    return record(data)?data:null;
+  }catch{return null;}
+}
+function forget(response:NextResponse,name:string){
+  response.cookies.set(name,"",{...cookie,maxAge:0});
+}
+function expired(){
+  const r=reject(401);
+  forget(r,session);
+  return r;
+}
+function publicResult(action:string,data:Record<string,unknown>) {
+  // Whitelist projections. Never relay upstream headers, errors or arbitrary JSON.
+  if(action==="methods" && typeof data.whatsapp==="boolean")return reply({whatsapp:data.whatsapp});
+  if(action==="challenge" && data.accepted===true && typeof data.challengeId==="string" && uuid.test(data.challengeId)){
+    const result=reply({accepted:true});
+    result.cookies.set(challenge,data.challengeId,{...cookie,sameSite:"strict",maxAge:300});
+    return result;
+  }
+  if(action==="verify" && typeof data.token==="string" && token.test(data.token) && typeof data.expiresAt==="string"){
+    const expires=new Date(data.expiresAt);
+    if(!(expires.getTime()>Date.now()))return reject(503);
+    const result=reply({signedIn:true});
+    result.cookies.set(session,data.token,{...cookie,expires});
+    forget(result,challenge);
+    return result;
+  }
+  if(action==="session" && data.kind==="consumer" && Array.isArray(data.permissions)){
+    const permissions=data.permissions.filter(s=>["account:read:self","pass:read:self","sessions:list:self","sessions:revoke:self"].includes(s));
+    if(permissions.includes("account:read:self"))return reply({kind:"consumer",permissions});
+  }
+  if(action==="sessions" && Array.isArray(data.sessions)){
+    const sessions=data.sessions.map(raw=>{
+      if(!record(raw)||typeof raw.id!=="string" || !uuid.test(raw.id) || typeof raw.current!=="boolean" ||
+        typeof raw.lastSeenAt!=="string" || !Number.isFinite(Date.parse(raw.lastSeenAt)) ||
+        typeof raw.expiresAt!=="string" || !Number.isFinite(Date.parse(raw.expiresAt)))throw Error("session");
+      return {id:raw.id,current:raw.current,lastSeenAt:raw.lastSeenAt,expiresAt:raw.expiresAt};
+    });
+    return reply({sessions});
+  }
+  if(action==="pass" && ((data.active===false && data.validUntil===null) ||
+    (data.active===true && typeof data.validUntil==="string" && Number.isFinite(Date.parse(data.validUntil)))))
+    return reply({active:data.active,validUntil:data.validUntil});
+  if(["logout","revoke","others","all"].includes(action) && typeof data.signedOut==="boolean"){
+    const result=reply({signedOut:data.signedOut});
+    if(data.signedOut){forget(result,session);forget(result,challenge);}
+    return result;
+  }
+  return reject(503);
+}
+
+export async function gateway(request:NextRequest,action:string) {
+  if(!allowed.includes(action))return reject(404);
+  const web=origin(process.env.HANA_WEB_ORIGIN);
+  const api=origin(process.env.HANA_IDENTITY_API_URL);
+  const secret=process.env.HANA_WEB_API_SECRET;
+  if(!web || !api || !secret || !/^[A-Za-z0-9_-]{43,128}$/.test(secret))return reject(503);
+  const site=request.headers.get("sec-fetch-site");
+  if(request.headers.get("origin")!==web.origin || request.headers.get("host")!==web.host ||
+     (site && site!=="same-origin") || request.headers.get("x-hana-request")!=="1" ||
+     request.headers.has("authorization") || request.nextUrl.search)return reject(403);
+  const body=await input(request);
+  if(!body)return reject(400);
+  const keys=action==="challenge"?["phone"]:action==="verify"?["phone","code"]:action==="revoke"?["sessionId"]:[];
+  if(Object.keys(body).length!==keys.length || keys.some(k=>typeof body[k]!=="string"))return reject(400);
+  const internal:Record<string,string>={"Content-Type":"application/json","X-Hana-Web-Key":secret};
+  const previous=request.cookies.get(context)?.value;
+  const bucket=previous && token.test(previous)?previous:randomBytes(32).toString("base64url");
+  if(action==="challenge"||action==="verify"){
+    internal["X-Hana-Context"]=bucket;
+    if(action==="verify"){
+      const id=request.cookies.get(challenge)?.value;
+      if(!previous || !id || !uuid.test(id))return reject(401);
+      body.challengeId=id;
+    }
+  }else if(action!=="methods"){
+    const bearer=request.cookies.get(session)?.value;
+    if(!bearer || !token.test(bearer))return expired();
+    internal.Authorization="Bearer "+bearer;
+  }
+  try {
+    const pass=action==="pass";
+    const url=new URL(pass?"/api/v1/me/passes/doramas":"/api/v1/web-identity/"+action,api);
+    const upstream=await fetch(url,{method:pass?"GET":"POST",body:pass?undefined:JSON.stringify(body),
+      headers:pass?{Authorization:internal.Authorization}:internal,cache:"no-store",redirect:"error",
+      signal:AbortSignal.timeout(6000)});
+    if(upstream.status===401 && action!=="verify")return expired();
+    if(!upstream.ok)return reject([400,401,403,404,429].includes(upstream.status)?upstream.status:503);
+    const data:unknown=await upstream.json();
+    if(!record(data))return reject(503);
+    const result=publicResult(action,data);
+    if(action==="challenge" && result.ok)result.cookies.set(context,bucket,{...cookie,sameSite:"strict",maxAge:86400});
+    return result;
+  }catch{return reject(503);}
+}
