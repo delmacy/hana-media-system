@@ -99,14 +99,17 @@ function decorateCards(){
   if(ep&&title&&title.textContent!==ep.title)title.textContent=ep.title;
  }
 }
+/* @include shared/fixtures/offers.js */
+/* @editor *//* @include shared/admin/operations.js *//* @end-editor */
 /* @include shared/admin/customer-profile.js */
 /* @include shared/admin/customer-publication.js */
 render=()=>{
+ if(S.route==="PG-004"&&S.requireAccess())return;
  if(!adminMode&&S.route==="PG-004"&&!canWatch()){navigate("PG-003");return}
 /* @editor */ syncEditorHeader();
  if(adminMode&&R(S.route)[2]==="admin"){
   root.className="app admin";
-  root.innerHTML='<div class="body">'+(S.route==='PG-106'?queuePage():S.route==='PG-107'?curationPage():adminPage())+'</div>';
+  root.innerHTML='<div class="body">'+(S.route==='PG-106'?queuePage():S.route==='PG-107'?curationPage():deskPage())+'</div>';
   if(S.route==="PG-106")bindQueue();
   if(S.route==="PG-107")bindCuration();
   document.querySelector("#hana-bottom-nav")?.remove();
@@ -118,10 +121,14 @@ render=()=>{
 };
 new MutationObserver(decorateCards).observe(root,{childList:true,subtree:true});
 const params=new URLSearchParams(location.search);
-const requested=({"PG-012":"PG-005","PG-018":"PG-006",/* @editor */"PG-104":"PG-003","PG-105":"PG-003"/* @end-editor */})[location.hash.slice(1)]||location.hash.slice(1);
+function resolveRoute(hash){
+ const routesByAlias={"PG-012":"PG-005","PG-018":"PG-006",/* @editor */"PG-103":"PG-002","PG-104":"PG-003","PG-105":"PG-003"/* @end-editor */};
+ return Object.hasOwn(routesByAlias,hash)?routesByAlias[hash]:hash;
+}
+const requested=resolveRoute(location.hash.slice(1));
 /* @include shared/admin/discovery-library.js */
 
-S.route=spectatorRoutes.some(r=>r[0]===requested)/* @editor */&&requested!=="PG-103"/* @end-editor */?requested:/* @editor */requested==="PG-103"?"PG-002":/* @end-editor */requested?"PG-033":"PG-001";
+S.route=spectatorRoutes.some(r=>r[0]===requested)?requested:requested?"PG-033":"PG-001";
 /* @editor */if(S.route==="PG-107"&&params.has("id")){
  const idx=works.findIndex((_,i)=>adminData[i].workId===params.get("id"));
  if(idx>=0&&!adminData[idx].preview)chooseSeason(idx);else S.route="PG-002";
@@ -138,10 +145,21 @@ if(["PG-003","PG-004"].includes(S.route)){
  }
 }
 if(!listed(S.work))S.work=works.findIndex((_,i)=>listed(i))<0?0:works.findIndex((_,i)=>listed(i));
+/* @include shared/pages/member-library.js */
+const library=memberLibrary();
+const priorPage=consumerPage;
+consumerPage=()=>S.route==="PG-006"?library.page():priorPage();
+const priorAction=action;
+action=cmd=>{
+ if(cmd.startsWith("episode:"))library.remember();
+ const result=priorAction(cmd);
+ if(cmd.startsWith("save:"))library.saveList();
+ return result;
+};
 let restoringPage=false;
 {
  const restore=()=>{
-  const target=location.hash.slice(1)||"PG-001";
+  const target=resolveRoute(location.hash.slice(1))||"PG-001";
   if(target===S.route)return;
   const id=spectatorRoutes.some(r=>r[0]===target)?target:"PG-033";/* @editor */
    if(id==="PG-107"&&adminData[S.work]?.preview)chooseSeason(0);
@@ -162,10 +180,11 @@ let restoringPage=false;
  window.addEventListener("hashchange",restore);
 }
 navigate=id=>{
-/* @editor */ if(adminMode&&["PG-104","PG-105"].includes(id))id="PG-003";
- if(adminMode&&id==="PG-103")id="PG-002";/* @end-editor */
+ if(S.route==="PG-004"&&id!==S.route)library.remember();
+ id=resolveRoute(id);
  if(!spectatorRoutes.some(r=>r[0]===id))return;
  if(["PG-003","PG-004"].includes(id)&&!listed(S.work))id="PG-002";
+ if(id==="PG-004"&&S.requireAccess())return;
  if(id==="PG-004"&&(!adminData[S.work].episodes.length||(!adminMode&&!canWatch())))return;
  if(!restoringPage&&id!==S.route&&spectatorRoutes.some(r=>r[0]===id)){
   history.pushState(null,"",location.href);

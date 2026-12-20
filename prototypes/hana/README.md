@@ -1,3 +1,5 @@
+[Plano do MVP, critérios de aceite e inventário das branches](MVP-FRONTENDS.md)
+
 ## Admin e cliente do protótipo
 
 Abra [Admin](admin.html#PG-001) e [Cliente](client.html#PG-001). O admin é a composição de referência. O gerador usa o mesmo template, páginas, componentes e tokens em ambos. Blocos exclusivos delimitados por `/* @editor */ … /* @end-editor */` são retirados antes de expandir os includes do cliente. Use `/* @client */ … /* @end-client */` apenas para adaptações exclusivas de leitura. Não aninhe os delimitadores. Mantenha a interface comum fora desses blocos. `admin-catalog.html` redireciona favoritos antigos.

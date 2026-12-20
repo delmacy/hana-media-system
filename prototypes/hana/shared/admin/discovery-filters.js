@@ -1,7 +1,7 @@
 // Shared queries use the public catalog only. Each page owns its selected filters.
 const foldTitle=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("pt-BR").trim();
  const list=()=>works.map((_,i)=>i).filter(listed);
- const historyIds=()=>list().filter(i=>{const p=resumePoint(i);return !hidden.has(i)&&p.position>0&&canWatch(i,p.episode,p.season)});
+ const historyIds=()=>library.continuing().filter(i=>!hidden.has(i));
  const countries=["Todos","Coreia","China","Japão"];
  const countryButtons=()=>countries.map((v,j)=>btn("country:"+j,"",v,v,'aria-pressed="'+(v===country)+'"')).join("");
  const filters=()=>`<div class="vbar"><div class="vgroup">${countryButtons()}</div>

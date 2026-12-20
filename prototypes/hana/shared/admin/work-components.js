@@ -21,6 +21,7 @@ function saveButton(i,state){
 }
 function toggleSavedWork(i){
  if(S.saved.has(i))S.saved.delete(i);else S.saved.add(i);
+ library.saveList();
  const state=saveState(i);
  for(const button of root.querySelectorAll('[data-v="save:'+i+'"]')){
   button.setAttribute("aria-pressed",String(state.saved));

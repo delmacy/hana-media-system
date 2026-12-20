@@ -68,10 +68,14 @@ try{
   }
   await follow("009");await follow("021");await page("021");
   await v.goBack();await page("009");
-  await follow("010");await follow("023");await act("plan-2");
+  await follow("010");await follow("023");assert.equal(await v.locator('[data-member^="plan-"]').count(),1);
+  await v.getByText('R$ 17,90',{exact:true}).waitFor();
+  await v.getByText('R$ 21,90',{exact:true}).waitFor();
+  await v.getByText('R$ 24,99',{exact:true}).waitFor();
+  await act("plan-0");
   await hit('dialog[open] [type=submit]');await page("019");await v.reload();await page("019");
   await act("fail");await act("retry");await act("approve");await follow("024");
-  await v.getByText(/Full Pass · R/).first().waitFor();
+  await v.getByText(/Single Pass · R.*Simulação/).first().waitFor();
   await act("expire");await act("retry");await act("approve");await follow("010");
   await act("renew");await hit('dialog[open] [type=submit]');await v.reload();await v.getByText("Sem renovação",{exact:true}).waitFor();
   await open("007");await hit(".member button[type=submit]");await page("026");
@@ -212,6 +216,8 @@ try{
  await p.locator('dialog[open] [type=submit]').click();
  await p.reload();
  await p.getByText('Teste',{exact:true}).waitFor();
+ assert.equal(await p.locator(".member-identity b").innerText(),"Teste");
+ await p.getByText("Editar nome de exibição",{exact:true}).waitFor();
  await p.getByText('Reprodução',{exact:true}).click();
  await p.locator('#profile-next').uncheck();
  await p.locator('dialog[open] [type=submit]').click();

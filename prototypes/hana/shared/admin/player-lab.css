@@ -95,3 +95,10 @@ body.pl-lab{background:#090810;color:#fff;overflow:hidden}
 .pl-lab #video-surface [data-action=mute][aria-pressed=true]::after{content:"";position:absolute;width:26px;height:2px;background:currentColor;transform:rotate(-45deg);box-shadow:0 1px #16101f}
 .pl-lab #video-surface .pl-tray button[disabled]{opacity:.45}
 /* @include shared/admin/player-landscape.css */
+
+dialog.play-recovery{width:min(420px,calc(100% - 32px));max-height:90dvh;overflow:auto;padding:24px;background:#17131e;color:#faf7ff;border:1px solid #48395d;border-radius:14px}
+dialog.play-recovery::backdrop{background:#07050bc9}
+dialog.play-recovery h2{font-size:21px;margin:0}
+dialog.play-recovery p{color:#d4ccdf;line-height:1.55}
+dialog.play-recovery button{display:block;width:100%;min-height:46px;padding:12px;margin-top:6px;color:#d9c2ff;border-radius:7px;font-weight:650}
+dialog.play-recovery button[data-retry]{background:#cbb0ff;color:#170d23}
