@@ -8,6 +8,21 @@ on:
 permissions:
   contents: read
 jobs:
+  guide:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Check installed App Router guidance for the migration
+        run: |
+          cd node_modules/next/dist/docs/01-app/01-getting-started
+          for f in *layouts-and-pages* *server-and-client-components* *linking-and-navigating*; do
+            head -n 100 "$f"
+          done
   application:
     name: lint-type-test-build
     runs-on: ubuntu-latest
