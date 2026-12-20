@@ -109,7 +109,7 @@ jobs:
           mkdir -p _site
           cp prototypes/hana/pages-index.html _site/index.html
           cp prototypes/hana/index.html _site/legacy.html
-          for name in preview spectator-experience soft-cinematic glow-color-lab timed-interaction-lab spatial-navigation-lab card-anatomy-lab media-library typography-lab admin-catalog client; do
+          for name in preview spectator-experience soft-cinematic glow-color-lab timed-interaction-lab spatial-navigation-lab card-anatomy-lab media-library typography-lab admin-catalog admin client; do
             cp "prototypes/hana/${name}.html" "_site/${name}.html"
           done
           cp prototypes/hana/sources/media-redirect.html _site/admin-work-media.html
@@ -119,7 +119,7 @@ jobs:
           mkdir -p _site/assets/fonts
           cp prototypes/hana/assets/fonts/*.ttf prototypes/hana/assets/fonts/*-OFL.txt prototypes/hana/assets/fonts/manifest.json _site/assets/fonts/
           touch _site/.nojekyll
-          test "$(find _site -maxdepth 1 -name '*.html' | wc -l)" -eq 14
+          test "$(find _site -maxdepth 1 -name '*.html' | wc -l)" -eq 15
       - name: Upload static site
         uses: actions/upload-pages-artifact@v4
         with:
