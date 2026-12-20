@@ -147,7 +147,7 @@ test("admin cria rascunho, adiciona temporada e publica",async({page})=>{
     await expect(page.getByRole("dialog")).toHaveCount(0);
   }
   await page.goto("/admin/obras");await button(page,"Nova obra").click();
-  await page.getByLabel("Título").fill("Obra sintética");
+  await page.getByRole("dialog",{name:"Ficha editorial"}).getByRole("textbox",{name:"Título",exact:true}).fill("Obra sintética");
   await button(page,"Salvar obra").click();await confirm();
   await open(page,"/buscar");await expect(button(page,"Obra sintética")).toHaveCount(0);
   await page.goto("/admin/obras");
@@ -251,8 +251,12 @@ test("gestão exclusiva pelo acervo, mesmo com histórico antigo no navegador",a
   await expect(page.locator(".vhero h1")).toHaveText("Céu de Inverno");
   await open(page,"/");
   const resume=page.getByRole("region",{name:"Continuar assistindo"});
-  await resume.getByRole("button",{name:"Quando Floresce"}).click();
-  await expect(page.getByRole("dialog").getByRole("button",{name:"Continuar",exact:true})).toBeVisible();
+  await resume.getByRole("button",{name:"Quando Floresce",exact:true}).click();
+  const continueButton=page.getByRole("dialog").getByRole("button",{name:"Continuar",exact:true});
+  await expect(continueButton).toBeVisible();
   await expect(button(page,"Editar obra")).toHaveCount(0);
   await expect(page.locator('a[href^="/admin"]')).toHaveCount(0);
+  await continueButton.click();
+  await expect(page).toHaveURL(/\/assistir\/quando-floresce\/t1e1/);
+  await expect(page.locator("video")).toBeVisible();
 });
