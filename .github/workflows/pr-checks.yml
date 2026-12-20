@@ -48,6 +48,7 @@ jobs:
       - name: Verify HANA agent routing and packet constraints
         run: node --test scripts/validate-agent-packet.test.mjs
       - run: npm test
+      - run: npm run test:components
   compose-config:
     name: compose-configuration
     runs-on: ubuntu-latest

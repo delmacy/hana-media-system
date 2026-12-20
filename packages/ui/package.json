@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "type": "module",
   "private": true,
-  "sideEffects": ["**/*.css"],
+  "sideEffects": [
+    "**/*.css"
+  ],
   "scripts": {
     "lint": "eslint primitives gallery templates engines composites --max-warnings=0"
   },
@@ -29,5 +31,8 @@
   },
   "peerDependencies": {
     "react": "^19.2.4"
+  },
+  "dependencies": {
+    "lucide-react": "1.91.0"
   }
 }

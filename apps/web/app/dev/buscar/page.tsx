@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { ConsumerShell } from "@hana/ui/consumer-shell";
 import { parseSearchQuery } from "../../../features/search/search-model";
 import { SearchExperience } from "../../../features/search/search-experience";
 
@@ -9,5 +10,7 @@ export default async function DevelopmentSearchPage({ searchParams }: { searchPa
   if (process.env.NODE_ENV !== "development") notFound();
   const params = await searchParams;
   const query = typeof params.q === "string" ? parseSearchQuery(`?q=${encodeURIComponent(params.q)}`) : "";
-  return <SearchExperience initialQuery={query} />;
+  return <ConsumerShell pathname="/buscar">
+    <SearchExperience initialQuery={query} />
+  </ConsumerShell>;
 }

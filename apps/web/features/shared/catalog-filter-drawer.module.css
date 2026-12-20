@@ -1,0 +1,95 @@
+.toolbar {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hana-space-2);
+}
+
+.trigger,
+.active button,
+.options button,
+.clear,
+.done,
+.iconButton {
+  display: inline-flex;
+  min-height: var(--hana-touch-target);
+  align-items: center;
+  justify-content: center;
+  gap: var(--hana-space-2);
+  padding-inline: var(--hana-space-4);
+  border: 1px solid var(--hana-border);
+  border-radius: var(--hana-radius-full);
+  color: var(--hana-text-primary);
+  background: var(--hana-surface);
+  cursor: pointer;
+  font: inherit;
+}
+
+.trigger { border-color: var(--hana-accent); font-weight: 650; }
+.trigger:focus-visible,
+.active button:focus-visible,
+.options button:focus-visible,
+.clear:focus-visible,
+.done:focus-visible,
+.iconButton:focus-visible { outline: 3px solid var(--hana-focus); outline-offset: 2px; }
+
+.count {
+  display: inline-grid;
+  width: 1.35rem;
+  height: 1.35rem;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--hana-accent-foreground);
+  background: var(--hana-accent);
+  font-size: var(--hana-text-caption);
+  line-height: 1;
+}
+
+.active { display: flex; flex-wrap: wrap; gap: var(--hana-space-2); }
+.active button { min-height: 2.5rem; padding-inline: var(--hana-space-3); border-radius: var(--hana-radius-full); color: var(--hana-accent); }
+
+.dialog {
+  position: fixed;
+  inset: auto 0 0;
+  width: min(100%, 42rem);
+  max-width: none;
+  max-height: min(86dvh, 48rem);
+  margin: 0 auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--hana-border);
+  border-bottom: 0;
+  border-radius: var(--hana-radius-panel) var(--hana-radius-panel) 0 0;
+  color: var(--hana-text-primary);
+  background: var(--hana-surface);
+  box-shadow: 0 -1rem 3rem rgb(0 0 0 / 32%);
+}
+
+.dialog::backdrop { background: rgb(7 5 12 / 68%); backdrop-filter: blur(3px); }
+.panel { display: grid; max-height: min(86dvh, 48rem); grid-template-rows: auto minmax(0, 1fr) auto; }
+.header { display: flex; align-items: center; justify-content: space-between; gap: var(--hana-space-4); padding: var(--hana-space-5) var(--hana-space-5) var(--hana-space-4); border-bottom: 1px solid var(--hana-border); }
+.header p { margin: 0 0 var(--hana-space-1); color: var(--hana-accent); font-size: var(--hana-text-caption); font-weight: 700; letter-spacing: .1em; }
+.header h2 { margin: 0; font-size: var(--hana-text-page-title); }
+.iconButton { width: var(--hana-touch-target); min-width: var(--hana-touch-target); padding: 0; border-radius: 50%; }
+.groups { display: grid; align-content: start; gap: var(--hana-space-6); padding: var(--hana-space-5); overflow-y: auto; overscroll-behavior: contain; }
+.group { min-width: 0; margin: 0; padding: 0; border: 0; }
+.group legend { margin-bottom: var(--hana-space-3); color: var(--hana-text-secondary); font-size: var(--hana-text-caption); font-weight: 650; }
+.options { display: flex; flex-wrap: wrap; gap: var(--hana-space-2); }
+.options button { min-height: 2.75rem; }
+.options button[aria-pressed="true"] { border-color: var(--hana-accent); color: var(--hana-accent-foreground); background: var(--hana-accent); }
+.footer { display: flex; align-items: center; justify-content: space-between; gap: var(--hana-space-3); padding: var(--hana-space-4) var(--hana-space-5) max(var(--hana-space-4), env(safe-area-inset-bottom)); border-top: 1px solid var(--hana-border); background: var(--hana-surface); }
+.clear { padding-inline: var(--hana-space-3); border-color: transparent; color: var(--hana-text-secondary); background: transparent; }
+.done { min-width: 9rem; border-color: var(--hana-accent); color: var(--hana-accent-foreground); background: var(--hana-accent); font-weight: 650; }
+
+@media (min-width: 48rem) {
+  .dialog { inset: 0 0 0 auto; width: clamp(20rem, 38vw, 29rem); height: 100dvh; max-height: 100dvh; margin: 0; border-width: 0 0 0 1px; border-radius: 0; }
+  .panel { height: 100%; max-height: 100dvh; }
+  .header { padding-top: max(var(--hana-space-6), env(safe-area-inset-top)); }
+  .footer { padding-bottom: max(var(--hana-space-5), env(safe-area-inset-bottom)); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dialog[open] { animation: panel-enter 180ms ease-out; }
+  @keyframes panel-enter { from { opacity: 0; translate: 0 1rem; } to { opacity: 1; translate: 0 0; } }
+}

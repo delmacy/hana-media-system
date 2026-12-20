@@ -4,8 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ContentShelf, ResumeCard, WorkCard } from "@hana/ui/cards";
 import { initialPceState, reducePceState, type PceSelection } from "@hana/ui/pce";
+import { CatalogFilterDrawer } from "../shared/catalog-filter-drawer";
 import { catalogFixtures, homeShelfFixtures, resumeFixtures } from "./fixtures";
-import { filterCatalogWorks, parseCatalogFilters, updateCatalogQuery, type CatalogFilters, type CatalogLayout, type CatalogWork } from "./catalog-model";
+import { filterCatalogWorks, parseCatalogFilters, updateCatalogQuery, type CatalogFilters, type CatalogWork } from "./catalog-model";
 import { parsePceReturnState } from "./pce-return";
 
 function filtersFromSearch(search: string): CatalogFilters { return parseCatalogFilters(search); }
@@ -120,21 +121,7 @@ export function CatalogExperience({ mode, initialSearch = "" }: { mode: "home" |
     <main className={`hana-catalog hana-catalog--${mode}`} aria-labelledby="catalog-page-title">
       <p className="hana-catalog__eyebrow">HANA · DORAMAS · AMBIENTE DE DESENVOLVIMENTO</p>
       <h1 id="catalog-page-title">{mode === "home" ? "Uma história para cada momento" : "Catálogo de Doramas"}</h1>
-      <a className="hana-catalog__route-link" href={mode === "home" ? "/dev/catalogo" : "/dev/home"}>{mode === "home" ? "Ver catálogo completo" : "Voltar à Home demonstrativa"}</a>
-      <a className="hana-catalog__route-link" href="/dev/buscar">Buscar no catálogo</a>
-      <a className="hana-catalog__route-link" href="/dev/biblioteca">Minha biblioteca demonstrativa</a>
       <p className="hana-catalog__notice" role="status">{notice} Apenas conteúdo sintético e local.</p>
-
-      {choices("País de origem", countries, filters.country, (country) => updateFilters({ country }))}
-      {mode === "catalog" ? <>
-        {choices("Gênero", genres, filters.genre, (genre) => updateFilters({ genre }))}
-        <fieldset className="hana-catalog__filter">
-          <legend>Visualização</legend>
-          <div className="hana-catalog__choices" role="group" aria-label="Modo de visualização">
-            {(["carousel", "grid", "list"] as const).map((layout: CatalogLayout) => <button key={layout} type="button" aria-pressed={filters.layout === layout} onClick={() => updateFilters({ layout })}>{layout === "carousel" ? "Carrossel" : layout === "grid" ? "Grade" : "Lista"}</button>)}
-          </div>
-        </fieldset>
-      </> : null}
 
       {mode === "home" ? <>
         {(selected ?? featured) ? <section className="hana-catalog__stage" aria-label={selected ? "Palco contextual" : "Destaque editorial demonstrativo"}>
@@ -152,6 +139,7 @@ export function CatalogExperience({ mode, initialSearch = "" }: { mode: "home" |
             </div>
           </div>
         </section> : null}
+        {choices("País de origem", countries, filters.country, (country) => updateFilters({ country }))}
         {resumeWork && visibleWorks.some(({ id }) => id === resumeWork.id) ? <section className="hana-catalog__resume" aria-labelledby="catalog-resume-heading">
           <h2 id="catalog-resume-heading">Continuar assistindo</h2>
           <ResumeCard workId={resumeWork.id} episodeId={resume.episodeId} title={resumeWork.title} episodeLabel={resume.episodeLabel} artworkUrl={resumeWork.artworkUrl} enableParallax positionSeconds={resume.positionSeconds} durationSeconds={resume.durationSeconds} onResume={() => router.push("/dev/biblioteca")} />
@@ -161,6 +149,18 @@ export function CatalogExperience({ mode, initialSearch = "" }: { mode: "home" |
           return <ContentShelf key={shelf.id} shelfId={`home-${shelf.id}`} title={shelf.title} items={items} getKey={(work) => work.id} layout="carousel" emptyMessage="Nenhuma obra demonstrativa corresponde aos filtros." renderItem={(work) => workCard(work, shelf.id, shelf.workIds.indexOf(work.id), "carousel")} />;
         })}
       </> : <>
+        <CatalogFilterDrawer
+          countries={countries}
+          genres={genres}
+          country={filters.country}
+          genre={filters.genre}
+          resultCount={visibleWorks.length}
+          onCountryChange={(country) => updateFilters({ country })}
+          onGenreChange={(genre) => updateFilters({ genre })}
+          onClear={() => updateFilters({ country: "all", genre: "all" })}
+          layout={filters.layout}
+          onLayoutChange={(layout) => updateFilters({ layout })}
+        />
         <div className="hana-catalog__result-header"><h2>Obras disponíveis</h2><p>{visibleWorks.length} resultados demonstrativos</p></div>
         {selected ? <section className="hana-catalog__inline-expansion" aria-label="Expansão contextual">
           <h2>{selected.title}</h2><p>{selected.synopsis}</p><button type="button" id={`pce-hub-${selected.id}`} onClick={() => openWorkHub(selected.id)}>Abrir Work Hub (prévia)</button>
