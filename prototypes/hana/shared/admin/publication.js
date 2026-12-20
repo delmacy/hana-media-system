@@ -1,16 +1,16 @@
-// PG-107 · Synthetic video rights, separate from editorial visibility.
+/* @editor */// PG-107 · Synthetic video rights, separate from editorial visibility.
 const publicationModes={integral:"Integral",progressive:"Progressiva",scheduled:"Programada"};
 function mediaFor(r,ep){
  return r.assets.filter(a=>a.episodeId===ep.id&&["episode","episode-video"].includes(a.type)).at(-1);
-}
+}/* @end-editor */
 function originalFixture(r,ep){
  return !r.created&&!ep.workId;
 }
-function readyAsset(r,ep){
+/* @editor */function readyAsset(r,ep){
  const a=mediaFor(r,ep);
  if(!a)return originalFixture(r,ep)?"fixture":null;
  return mediaState(a).status===3||(!a.job&&a.status==="Pronto")?a.id:null;
-}
+}/* @end-editor */
 function releaseState(i,ep,now=Date.now()){
  const r=adminData[i];
  if(!ep||!r.visible||r.suspended||r.deleted)return "Indisponível";
@@ -34,7 +34,7 @@ function availableEpisode(i){
   if(ep)return {season:s.index,episode:ep.number};
  }
 }
-function localDate(ms){
+/* @editor */function localDate(ms){
  const d=new Date(ms);
  return new Date(ms-d.getTimezoneOffset()*60000).toISOString().slice(0,16);
 }
@@ -110,4 +110,4 @@ function bindPublication(i){
   d.querySelector("form").onsubmit=e=>{e.preventDefault();d.close();commit(selected,{withdrawn:true})};
   d.showModal();
  };
-}
+}/* @end-editor */

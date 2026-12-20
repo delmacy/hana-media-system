@@ -3,7 +3,7 @@
   const d=data(i),p=resumePoint(i),name=esc(d.title);
   const pct=Math.min(100,Math.round(p.position/27));
   return `<div class="vtile"><button class="vface" data-v="${wide?"play":"detail"}:${i}" aria-label="${wide?"Retomar ":"Explorar "}${name}">
-   <img alt="" loading="lazy" src="${i===0?art:img(i,wide||scenic)}" style="object-position:${i===0?"81%":"center"}">
+   <img alt="" loading="lazy" src="${i===0&&!adminData[i].thumbnailUrl&&!adminData[i].wallpaperUrl?art:img(i,wide||scenic)}" style="object-position:${i===0?"81%":"center"}">
    ${wide?'<span class="vplay">'+ico("play")+'</span>':'<span class="vbadge">'+esc(d.available?d.country:"Em breve")+'</span>'}
    ${rank?'<b class="vrank">'+rank+'</b>':''}
    <strong>${name}</strong>

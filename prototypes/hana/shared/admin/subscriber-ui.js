@@ -17,7 +17,7 @@ function subscriberUI(){
  const form=(task,fields,label)=>`<form data-member-form="${task}">${fields}<button class="m-cta m-main" type="submit">${label}</button></form>`;
  const plans=[["Single Pass","9,90",1],["Duplo","19,80",2],["Full Pass","24,99",3]];
  const worlds=["Doramas","Animes","Filmes e séries"];
- const key="hana.pages.subscription.demo.v1";
+ const key=adminMode?"hana.preview.subscription.demo.v1":"hana.pages.subscription.demo.v1";
  let state={plan:0,worlds:[0],renew:true,device:true,result:"idle",bills:[]},draft=null,channel="",signed=false;
  try{Object.assign(state,JSON.parse(localStorage.getItem(key)||"{}"))}catch{}
  draft=state.draft||null;

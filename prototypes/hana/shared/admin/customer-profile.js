@@ -1,12 +1,12 @@
-const profileKey="hana.pages.profile.v1";
+const profileKey=adminMode?"hana.preview.profile.v1":"hana.pages.profile.v1";
 let profile={name:"Visitante",autoNext:true,caption:"Desativadas",audio:"Original"};
-if(!adminMode){
+{
  try {Object.assign(profile,JSON.parse(localStorage.getItem(profileKey)))}catch{}
  Object.assign(S,{autoNext:profile.autoNext,caption:profile.caption,audio:profile.audio});
  bottomRoutes[1]="PG-005";
 }
 /* @include shared/admin/site-map.js */
-if(!adminMode){
+{
  for(const [id,label,icon] of hanaPages){
   const route="PG-"+id;
   if(!R(route)){
@@ -21,7 +21,7 @@ if(!adminMode){
 const subscriberIds=new Set(hanaPages.slice(6).map(([id])=>"PG-"+id));
 /* @include shared/admin/subscriber-ui.js */
 action=a=>{
- if(adminMode||!a.startsWith("profile:"))return viewer.action(a);
+ if(!a.startsWith("profile:"))return viewer.action(a);
  const identity=a==="profile:identity";
  const fields=identity?adminField("Nome de exibição","display-name",profile.name,"required maxlength=60")+
   '<p>Conta de demonstração · +55 •• •••••-0000</p>':

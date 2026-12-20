@@ -25,26 +25,39 @@ chooseSeason=(i,n)=>{
 };
 seasonBrowser=()=>seasons().length?viewer.seasonBrowser():
  '<section class="card"><h2>Nenhum episódio cadastrado</h2>'+
- (adminMode?'<button class="btn" data-first-episode>+ Primeiro episódio</button>':'<p>Reprodução indisponível.</p>')+'</section>';
+ (/* @editor */adminMode?'<button class="btn" data-first-episode>+ Primeiro episódio</button>':/* @end-editor */'<p>Reprodução indisponível.</p>')+'</section>';
 const lab=document.querySelector("header.lab");
-const sections=routes.filter(r=>r[2]==="admin"&&r[3]==="MVP"&&!["PG-104","PG-105"].includes(r[0]));
+/* @editor */const sections=routes.filter(r=>r[2]==="admin"&&r[3]==="MVP"&&!["PG-104","PG-105"].includes(r[0]));/* @end-editor */
 const clientPages=spectatorRoutes.filter(r=>["MVP","CONDICIONAL"].includes(r[3]));
-spectatorRoutes.splice(0,spectatorRoutes.length,...clientPages,...(adminMode?sections:[]));
+spectatorRoutes.splice(0,spectatorRoutes.length,...clientPages,/* @editor */...sections/* @end-editor */);
+/* @editor */function syncEditorHeader(){
+ const internal=R(S.route)?.[2]==="admin";
+ lab.querySelector("#admin-area").value=internal?S.route:S.route==="PG-002"?"PG-103":"";
+ const link=new URL("client.html",location.href);
+ link.search=location.search;
+ link.searchParams.delete("mode");
+ link.searchParams.delete("id");link.searchParams.delete("obra");
+ link.hash=internal?"PG-002":S.route;
+ if(!internal&&["PG-003","PG-004"].includes(S.route))link.searchParams.set("id",adminData[S.work].workId);
+ lab.querySelector("#admin-mode-link").href=link.href;
+}
 if(adminMode){
  document.body.classList.add("hana-admin-mode");
- bottomRoutes.splice(0,4,"PG-101","PG-002","PG-106","PG-107");
- navRoutes.splice(0,4,...bottomRoutes);
+
  lab.hidden=false;
  lab.insertAdjacentHTML("beforeend",'<span class="admin-mode-indicator">ADMIN</span><select aria-label="Área administrativa" id="admin-area">'+
   ('<option value="" disabled>Acervo</option>')+sections.map(([id,name])=>'<option value="'+id+'">'+esc(name)+'</option>').join("")+
-  '</select><a id="admin-mode-link" class="admin-mode-link" href="admin-catalog.html?mode=client#PG-002">Ver como cliente</a>');
- lab.querySelector("#admin-area").onchange=e=>navigate(e.target.value==="PG-103"?"PG-002":e.target.value);
+  '</select><a id="admin-mode-link" class="admin-mode-link" href="client.html#PG-002">Ver como cliente</a>');
+ lab.querySelector("#admin-area").onchange=e=>{
+  if(e.target.value==="PG-107"&&adminData[S.work]?.preview)chooseSeason(0);
+  navigate(e.target.value);
+ };
  root.addEventListener("click",e=>{if(e.target.closest("[data-first-episode]"))adminMediaForm(S.work,"episode")});
-}
+}/* @end-editor */
 function syncWork(){
  S.captureAvailability?.();
  const r=adminData[S.work];
- if(adminMode&&!root.querySelector(".admin-open-panel"))adminOpen();
+/* @editor */ if(!r.preview&&!root.querySelector(".admin-open-panel"))adminOpen();/* @end-editor */
  const mast=root.querySelector(".work-mast");
  if(!mast)return;
  if(r.wallpaperUrl?.startsWith("data:image/webp;base64,")){const img=new Image();img.src=r.wallpaperUrl;img.alt="";img.className="admin-thumb-overlay";mast.querySelector(".hero-illustration").replaceChildren(img)}
@@ -67,13 +80,13 @@ function syncWork(){
  if(S.tab==="Elenco"&&r.created)root.querySelector(".hc-artist-grid").textContent="Elenco não cadastrado.";
 }
 function decorateCards(){
- if(S.route==="PG-002"&&adminMode){
-  const h=root.querySelector(".page-heading");
+/* @editor */ if(S.route==="PG-002"&&adminMode){
+  const h=root.querySelector(".page-heading,.ct-head");
   if(h&&!h.querySelector("[data-admin=create]")){
   h.querySelector(".result-count")?.remove();
   h.insertAdjacentHTML("beforeend",'<button type="button" class="btn" data-admin="create">+ Nova obra</button>');
   }
- }
+ }/* @end-editor */
 
  adminRefresh();
  for(const o of root.querySelectorAll(".season-select option")){
@@ -90,7 +103,7 @@ function decorateCards(){
 /* @include shared/admin/customer-publication.js */
 render=()=>{
  if(!adminMode&&S.route==="PG-004"&&!canWatch()){navigate("PG-003");return}
- if(adminMode)lab.querySelector("#admin-area").value=R(S.route)[2]==="admin"?S.route:S.route==="PG-002"?"PG-103":"";
+/* @editor */ syncEditorHeader();
  if(adminMode&&R(S.route)[2]==="admin"){
   root.className="app admin";
   root.innerHTML='<div class="body">'+(S.route==='PG-106'?queuePage():S.route==='PG-107'?curationPage():adminPage())+'</div>';
@@ -98,21 +111,21 @@ render=()=>{
   if(S.route==="PG-107")bindCuration();
   document.querySelector("#hana-bottom-nav")?.remove();
   return;
- }
+ }/* @end-editor */
  viewer.render();
  if(S.route==="PG-003")syncWork();
  decorateCards();
 };
 new MutationObserver(decorateCards).observe(root,{childList:true,subtree:true});
 const params=new URLSearchParams(location.search);
-const requested=({"PG-012":"PG-005","PG-018":"PG-006",...(adminMode?{"PG-104":"PG-003","PG-105":"PG-003"}:{})})[location.hash.slice(1)]||location.hash.slice(1);
+const requested=({"PG-012":"PG-005","PG-018":"PG-006",/* @editor */"PG-104":"PG-003","PG-105":"PG-003"/* @end-editor */})[location.hash.slice(1)]||location.hash.slice(1);
 /* @include shared/admin/discovery-library.js */
 
-S.route=spectatorRoutes.some(r=>r[0]===requested)&&requested!=="PG-103"?requested:adminMode?"PG-002":requested?"PG-033":"PG-001";
-if(adminMode&&S.route==="PG-107"&&params.has("id")){
+S.route=spectatorRoutes.some(r=>r[0]===requested)/* @editor */&&requested!=="PG-103"/* @end-editor */?requested:/* @editor */requested==="PG-103"?"PG-002":/* @end-editor */requested?"PG-033":"PG-001";
+/* @editor */if(S.route==="PG-107"&&params.has("id")){
  const idx=works.findIndex((_,i)=>adminData[i].workId===params.get("id"));
- if(idx>=0)chooseSeason(idx);else S.route="PG-002";
-}
+ if(idx>=0&&!adminData[idx].preview)chooseSeason(idx);else S.route="PG-002";
+}/* @end-editor */
 if(["PG-003","PG-004"].includes(S.route)){
  const slug=params.get("obra");
  const index=params.has("id")?works.findIndex((_,i)=>adminData[i].workId===params.get("id")):
@@ -124,12 +137,15 @@ if(["PG-003","PG-004"].includes(S.route)){
   if(!adminData[index].episodes.length||(!adminMode&&S.route==="PG-004"&&!canWatch()))S.route="PG-003";
  }
 }
+if(!listed(S.work))S.work=works.findIndex((_,i)=>listed(i))<0?0:works.findIndex((_,i)=>listed(i));
 let restoringPage=false;
-if(!adminMode){
+{
  const restore=()=>{
   const target=location.hash.slice(1)||"PG-001";
   if(target===S.route)return;
-  const id=spectatorRoutes.some(r=>r[0]===target)?target:"PG-033";
+  const id=spectatorRoutes.some(r=>r[0]===target)?target:"PG-033";/* @editor */
+   if(id==="PG-107"&&adminData[S.work]?.preview)chooseSeason(0);
+   /* @end-editor */
   restoringPage=true;
   try{
    if(["PG-003","PG-004"].includes(id)){
@@ -137,7 +153,7 @@ if(!adminMode){
     const index=p.has("id")?works.findIndex((_,i)=>adminData[i].workId===p.get("id")):p.has("obra")?works.findIndex(w=>workSlug(w[0])===p.get("obra")):S.work;
     if(index<0||!listed(index)){navigate("PG-002");return}
     if(S.work!==index)chooseSeason(index);
-    if(id==="PG-004"&&!canWatch()){navigate("PG-003");return}
+    if(id==="PG-004"&&!adminMode&&!canWatch()){navigate("PG-003");return}
    }
    navigate(id);
   }finally{restoringPage=false}
@@ -146,15 +162,17 @@ if(!adminMode){
  window.addEventListener("hashchange",restore);
 }
 navigate=id=>{
- if(adminMode&&["PG-104","PG-105"].includes(id))id="PG-003";
- if(adminMode&&id==="PG-103")id="PG-002";
+/* @editor */ if(adminMode&&["PG-104","PG-105"].includes(id))id="PG-003";
+ if(adminMode&&id==="PG-103")id="PG-002";/* @end-editor */
+ if(!spectatorRoutes.some(r=>r[0]===id))return;
+ if(["PG-003","PG-004"].includes(id)&&!listed(S.work))id="PG-002";
  if(id==="PG-004"&&(!adminData[S.work].episodes.length||(!adminMode&&!canWatch())))return;
- if(!adminMode&&!restoringPage&&id!==S.route&&spectatorRoutes.some(r=>r[0]===id)){
+ if(!restoringPage&&id!==S.route&&spectatorRoutes.some(r=>r[0]===id)){
   history.pushState(null,"",location.href);
  }
  viewer.navigate(id);
  const url=new URL(location.href);
- if(["PG-003","PG-004","PG-107"].includes(S.route))url.searchParams.set("id",adminData[S.work].workId);
+ if(["PG-003","PG-004"/* @editor */,"PG-107"/* @end-editor */].includes(S.route))url.searchParams.set("id",adminData[S.work].workId);
  else url.searchParams.delete("id");
  history.replaceState(null,"",url);
 };

@@ -1,4 +1,4 @@
-.admin-mode-indicator{font:700 10px/1 system-ui;color:#17101d;background:#c2a1ee;border-radius:999px;padding:7px}
+/* @editor */.admin-mode-indicator{font:700 10px/1 system-ui;color:#17101d;background:#c2a1ee;border-radius:999px;padding:7px}
 .admin-mode-link{color:#eee0ff;font-size:12px;padding:8px}
 .hana-admin-mode header.lab>a.admin-mode-link:not(#admin-mode-link){display:none}
 .hana-admin-mode .hana-card{outline:1px dashed #9d79c6;outline-offset:2px}
@@ -28,7 +28,7 @@
 .admin-identifiers code,.admin-catalog-items code{font:10px/1.3 ui-monospace,monospace;color:#e5cf9f;overflow-wrap:anywhere}
 .admin-catalog-items{display:flex;gap:6px;flex-direction:column}
 .admin-catalog-items span{font:11px/1.45 system-ui;color:#d3c1e5;border-top:1px solid #50405f;padding:7px 2px;overflow-wrap:anywhere}
-.admin-episode-media-count{grid-column:1/-1;color:#bba5d1;font:10px/1.3 system-ui}
+.admin-episode-media-count{grid-column:1/-1;color:#bba5d1;font:10px/1.3 system-ui}/* @end-editor */
 .admin-dialog-head,.admin-dialog-actions{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .admin-dialog-fields label{display:block;margin:12px 0;font-weight:600}
 .admin-dialog-fields input,.admin-dialog-fields textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px;background:#17131e;color:#f5efff;border:1px solid #544664;border-radius:8px;padding:10px;font:inherit}
@@ -42,25 +42,25 @@
 #catalog-admin-dialog [data-admin-close]{border:0;border-radius:8px;background:#30243b;color:#fff;padding:8px 12px;cursor:pointer;min-height:40px}
 .admin-thumb-overlay{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;opacity:.86;pointer-events:none}
 .admin-thumb-overlay~*{z-index:1}
-@media(max-width:520px){.admin-card-controls button,.admin-open-panel button{min-height:42px}.admin-open-panel>summary{flex-wrap:wrap;gap:7px}.admin-summary-meta{margin-left:0;width:100%}.admin-work-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.admin-work-actions button{min-width:0}.hana-admin-mode .admin-card-controls{align-items:stretch}.admin-card-controls .admin-manage-button{width:100%}}
+/* @editor */@media(max-width:520px){.admin-card-controls button,.admin-open-panel button{min-height:42px}.admin-open-panel>summary{flex-wrap:wrap;gap:7px}.admin-summary-meta{margin-left:0;width:100%}.admin-work-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.admin-work-actions button{min-width:0}.hana-admin-mode .admin-card-controls{align-items:stretch}.admin-card-controls .admin-manage-button{width:100%}}/* @end-editor */
 
 .lab[hidden],.lab [hidden]{display:none}
-.lab #admin-area{min-width:0;max-width:48%;flex:1;min-height:42px}
+/* @editor */.lab #admin-area{min-width:0;max-width:48%;flex:1;min-height:42px}
 .lab #admin-mode-link{font-size:12px;white-space:nowrap}
 .hana-admin-mode .hana-card{outline:none}
 .admin-card-controls .admin-manage-button{font-size:12px;padding:6px;flex:1;min-width:0}
-.admin-card-controls-compact .admin-card-state{font-size:10px}
+.admin-card-controls-compact .admin-card-state{font-size:10px}/* @end-editor */
 #catalog-admin-dialog select,#admin-create-season{min-height:42px;background:#362948;border-radius:8px;padding:8px;width:100%}
 .admin-dialog-fields .field{margin:10px 0}
-.admin-feedback:empty{display:none}
-@media(max-width:520px){.lab{padding:6px;gap:4px}.lab #admin-mode-link{padding:10px 6px}.lab #admin-area{width:100px}.admin-mode-indicator{font-size:9px}}
+/* @editor */.admin-feedback:empty{display:none}
+@media(max-width:520px){.lab{padding:6px;gap:4px}.lab #admin-mode-link{padding:10px 6px}.lab #admin-area{width:100px}.admin-mode-indicator{font-size:9px}}/* @end-editor */
 
 .profile-row{width:100%;text-align:left;min-height:60px}
 .profile-row:hover{background:var(--hana-elevated)}
 .profile-row .spacer{min-width:0;overflow-wrap:anywhere}
 .admin-dialog-fields #profile-next{display:inline-block;width:auto}
 
-.hana-admin-mode .gridworks{grid-template-columns:repeat(auto-fill,minmax(min(154px,100%),1fr))}
+/* @editor */.hana-admin-mode .gridworks{grid-template-columns:repeat(auto-fill,minmax(min(154px,100%),1fr))}
 .hana-admin-mode .admin-card-controls-compact{display:grid;gap:4px;grid-template-columns:minmax(0,1fr);padding:6px;border:0;background:transparent}
 .admin-card-controls-compact .admin-manage-button{width:100%;background:#2e253d;color:#e2ceff;border-color:#594568}
 .admin-card-controls-compact .admin-manage-button:hover{background:#453458}
@@ -102,7 +102,26 @@
 #shelf-order span{flex:1}
 #shelf-order button,#withdraw{min-height:44px;min-width:44px;padding:10px;border-radius:10px;background:#372a49}
 #shelf-order button:disabled{opacity:.3}
-#withdraw{color:#ffc6cf}
+#withdraw{color:#ffc6cf}/* @end-editor */
 .release-unavailable{display:block;padding:6px;color:#f4c29b}
-@media(max-width:800px){.editor-grid,.validity{grid-template-columns:minmax(0,1fr);gap:0}.editor-box{padding:14px}}
+/* @editor */@media(max-width:800px){.editor-grid,.validity{grid-template-columns:minmax(0,1fr);gap:0}.editor-box{padding:14px}}/* @end-editor */
 /* @include shared/admin/subscriber.css */
+
+/* @editor */
+.hana-admin-mode .lab{position:relative;background:#17131e;gap:8px;padding:6px max(12px,env(safe-area-inset-left));flex-wrap:nowrap}
+.hana-admin-mode .admin-mode-indicator{border-radius:4px;letter-spacing:.08em}
+.hana-admin-mode .lab :is(#admin-area,#admin-mode-link){min-height:44px;font:600 12px var(--hana-font-text)}
+.hana-admin-mode .lab #admin-mode-link{display:inline-flex;align-items:center;color:#dec9ff}
+.hana-admin-mode #v2 .ct-head{flex-wrap:wrap}
+.hana-admin-mode #v2 .ct-head [data-admin=create]{background:#cdb4ff;color:#1a1128;border-radius:7px;padding:0 14px;min-height:44px;font-weight:650}
+.hana-admin-mode #v2 .vtile .admin-card-controls{display:flex;align-items:center;flex-wrap:wrap;gap:5px;padding:6px 0}
+.hana-admin-mode #v2 .vtile .admin-manage-button{flex:1 0 min(112px,100%);min-height:44px;font-size:12px}
+.hana-admin-mode #v2 .vtile.lc-open .admin-card-controls{display:none}
+.hana-admin-mode #app>.vnav-desktop{top:0}
+@media(min-width:801px) and (pointer:fine){.hana-admin-mode:has(#app[data-navigation=desktop]) .lab{margin-left:var(--nav-width,80px)}}
+.hana-admin-mode .admin-open-panel{margin-top:14px}
+@media(max-width:380px){
+ .hana-admin-mode .lab{gap:4px;padding-inline:5px}
+ .hana-admin-mode .lab :is(#admin-area,#admin-mode-link){padding-inline:6px;font-size:11px}
+}
+/* @end-editor */

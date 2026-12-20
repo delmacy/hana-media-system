@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HANA</title></head><body>
+<script>
+// Compatibility for existing bookmarks. Neither application switches roles.
+const previous=new URL(location.href);
+const target=new URL(previous.searchParams.get("mode")==="admin"?"admin.html":"client.html",previous);
+previous.searchParams.delete("mode");
+target.search=previous.search;
+target.hash=previous.hash;
+location.replace(target.href);
+</script>
+<a href="client.html">Abrir HANA</a></body></html>
