@@ -70,4 +70,4 @@ export type {
   SyntheticPlaybackExpiryConfig,
 } from "./playback.js";
 
-export type { MediaCategory, AdminEpisode, AdminSeason, AdminWork, AdminMedia, AdminCatalog } from "./admin-catalog.js";
+export type { AdminUniverse, MediaCategory, AdminEpisode, AdminSeason, AdminWork, AdminMedia, AdminCatalog } from "./admin-catalog.js";

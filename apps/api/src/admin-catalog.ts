@@ -5,8 +5,8 @@ import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import neo4j, { type Driver } from "neo4j-driver";
 import { Pool } from "pg";
-import { getActiveAuthSession, saveCatalogSnapshot, projectPendingCatalogEvents } from "@hana/database";
-import { isHanaId, type AdminCatalog, type AdminWork, type AdminMedia, type MediaCategory } from "@hana/contracts";
+import { getActiveAuthSession, saveCatalogSnapshot, projectPendingCatalogEvents, projectPendingSqlCatalogEvents, authorUniverse, authorWorkUniverse } from "@hana/database";
+import { isHanaId, type AdminUniverse, type AdminCatalog, type AdminWork, type AdminMedia, type MediaCategory } from "@hana/contracts";
 
 const maxUpload=64*1024*1024;
 type Input=Record<string,unknown>;
@@ -40,14 +40,20 @@ export class AdminCatalogService implements OnModuleDestroy {
     if(session.kind!=="admin"||!(await pool.query("SELECT 1 FROM identity.catalog_editor WHERE account_id=$1",[session.accountId])).rowCount)throw new ForbiddenException();
     return session.accountId;
   }
-  async project(){if(this.projecting)return;this.projecting=true;try{const {graph}=this.stores();await projectPendingCatalogEvents(process.env.DATABASE_URL!,graph,1000);}finally{this.projecting=false;}}
-  async document(workId?:string,cursor?:string):Promise<AdminCatalog>{
-    const {pool,graph}=this.stores();if(workId)id(workId);if(cursor)id(cursor);
+  async project(){if(this.projecting)return;this.projecting=true;try{const {graph}=this.stores();await projectPendingCatalogEvents(process.env.DATABASE_URL!,graph,1000);await projectPendingSqlCatalogEvents(this.stores().pool,graph,1000);}finally{this.projecting=false;}}
+  async document(workId?:string,cursor?:string,universe?:string):Promise<AdminCatalog>{
+    const {pool,graph}=this.stores();if(workId)id(workId);if(cursor)id(cursor);if(universe&&universe!=="unassigned")id(universe);
+    const universes=(await pool.query<AdminUniverse>(`SELECT u.id,u.name,(SELECT count(*)::int FROM catalog_work_universe m JOIN catalog_work_ref w ON w.work_id=m.work_id WHERE m.universe_id=u.id AND m.association_status='active' AND w.tombstoned_at IS NULL) AS "workCount" FROM catalog_universe u ORDER BY lower(u.name),u.id`)).rows;
+    if(universe&&universe!=="unassigned"&&!universes.some(u=>u.id===universe))throw new NotFoundException();
+    const unassignedCount=(await pool.query(`SELECT count(*)::int AS count FROM catalog_work_ref w WHERE w.tombstoned_at IS NULL AND NOT EXISTS(SELECT 1 FROM catalog_work_universe m WHERE m.work_id=w.work_id AND m.association_status='active')`)).rows[0].count;
+    const scoped=universe&&!workId?(await pool.query<{id:string}>(`SELECT w.work_id AS id FROM catalog_work_ref w WHERE w.tombstoned_at IS NULL AND ($2::uuid IS NULL OR w.work_id>$2) AND ${universe==="unassigned"?"NOT EXISTS(SELECT 1 FROM catalog_work_universe m WHERE m.work_id=w.work_id AND m.association_status='active')":"EXISTS(SELECT 1 FROM catalog_work_universe m WHERE m.work_id=w.work_id AND m.universe_id=$1::uuid AND m.association_status='active')"} AND $1::text IS NOT NULL ORDER BY w.work_id LIMIT 51`,[universe,cursor??null])).rows:undefined;
     const session=graph.session({defaultAccessMode:neo4j.session.READ});
     try{
-      const worksResult=await session.run(`MATCH (w:Work) WHERE w.tombstonedAt IS NULL AND ($id IS NULL OR w.id=$id) AND ($cursor IS NULL OR w.id>$cursor) RETURN w ORDER BY w.id LIMIT 51`,{id:workId??null,cursor:cursor??null});
-      const more=worksResult.records.length>50;
+      const worksResult=await session.run(`MATCH (w:Work) WHERE w.tombstonedAt IS NULL AND ($id IS NULL OR w.id=$id) AND ($cursor IS NULL OR w.id>$cursor) AND ($ids IS NULL OR w.id IN $ids) RETURN w ORDER BY w.id LIMIT 51`,{id:workId??null,cursor:cursor??null,ids:scoped?.slice(0,50).map(w=>w.id)??null});
+      const more=(scoped?.length??worksResult.records.length)>50;
       const works:AdminWork[]=worksResult.records.slice(0,50).map(r=>{const w=r.get("w").properties;return {id:w.id,slug:w.slug,title:w.canonicalTitle,revision:number(w.revision),workType:w.workType??"",genres:w.genres??[],summary:w.summary??"",country:w.country??"",seasons:[]};});
+      const memberships=(await pool.query<{work_id:string;universe_id:string}>("SELECT work_id,universe_id FROM catalog_work_universe WHERE work_id=ANY($1::uuid[]) AND association_status='active'",[works.map(w=>w.id)])).rows;
+      for(const work of works)work.universeIds=memberships.filter(m=>m.work_id===work.id).map(m=>m.universe_id);
       if(workId&&!works.length)throw new NotFoundException();
       if(workId){
         const rows=await session.run(`MATCH (w:Work {id:$id})-[:HAS_SEASON]->(s:Season) WHERE s.tombstonedAt IS NULL OPTIONAL MATCH (s)-[:HAS_EPISODE]->(e:Episode) WHERE e.tombstonedAt IS NULL RETURN s,e ORDER BY toInteger(s.number),s.number,toInteger(e.number),e.number LIMIT 12001`,{id:workId});
@@ -55,8 +61,23 @@ export class AdminCatalogService implements OnModuleDestroy {
       }
       const categories=(await pool.query<MediaCategory>('SELECT id,name,revision,media_type AS "mediaType" FROM media_category ORDER BY lower(name) LIMIT 500')).rows;
       const media=workId?(await pool.query<AdminMedia>(`SELECT id,work_id AS "workId",episode_id AS "episodeId",category_id AS "categoryId",title,coalesce(original_filename,'') AS file,content_type AS "contentType",size_bytes::float8 AS "sizeBytes",status,version FROM media_asset WHERE work_id=$1 AND category_id IS NOT NULL AND status<>'archived' ORDER BY created_at,id LIMIT 1000`,[workId])).rows:[];
-      return {works,categories,media,nextCursor:more?works.at(-1)!.id:null};
+      return {works,categories,media,universes,unassignedCount,nextCursor:more?(scoped?scoped[49].id:works.at(-1)!.id):null};
     }finally{await session.close();}
+  }
+  async universe(actor:string,body:unknown){
+    const b=fields(body,["id","name","reason"]),universeId=id(b.id),name=text(b.name,120),reason=text(b.reason,500);
+    try{await authorUniverse(this.stores().pool,{id:universeId,revision:1,code:universeId,name,themeKey:"default",visibility:"private",status:"active",actorId:actor,reason});}catch(e){if(e instanceof TypeError)throw new BadRequestException();throw new ConflictException();}
+    await this.project().catch(()=>undefined);return {id:universeId};
+  }
+  async membership(actor:string,workId:string,body:unknown){
+    id(workId);const b=fields(body,["universeId","reason"]),universeId=id(b.universeId),reason=text(b.reason,500);const {pool}=this.stores();
+    if(!(await pool.query("SELECT 1 FROM catalog_universe WHERE id=$1",[universeId])).rowCount)throw new NotFoundException();
+    await this.project().catch(()=>undefined);
+    if(!(await pool.query("SELECT 1 FROM catalog_work_ref WHERE work_id=$1 AND tombstoned_at IS NULL",[workId])).rowCount)throw new NotFoundException();
+    const old=(await pool.query("SELECT source_revision,association_status FROM catalog_work_universe WHERE work_id=$1 AND universe_id=$2",[workId,universeId])).rows[0];
+    if(old?.association_status==="active")return {id:workId};
+    try{await authorWorkUniverse(pool,{workId,universeId,revision:Number(old?.source_revision??0)+1,associationStatus:"active",actorId:actor,reason});}catch(e){if(e instanceof TypeError)throw new BadRequestException();throw new ConflictException();}
+    await this.project().catch(()=>undefined);return {id:workId};
   }
   async work(actor:string,body:unknown){
     const b=fields(body,["id","revision","title","workType","genres","summary","country","reason"]);
@@ -126,8 +147,10 @@ export class AdminCatalogController {
   private async actor(req:IncomingMessage,res:ServerResponse){res.setHeader("Cache-Control","private, no-store");return this.service.authorize(req);}
   @Get("session") async session(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse){await this.actor(req,res);return {role:"catalog_editor"};}
   @Delete("session") async logout(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse){await this.actor(req,res);const digest=createHash("sha256").update(req.headers.authorization!.slice(7)).digest();await this.service.stores().pool.query("UPDATE identity.sessions SET revoked_at=now() WHERE token_digest=$1",[digest]);return {ok:true};}
-  @Get() async list(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse,@Query("cursor") cursor?:string){await this.actor(req,res);return this.service.document(undefined,cursor);}
+  @Get() async list(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse,@Query("cursor") cursor?:string,@Query("universe") universe?:string){await this.actor(req,res);return this.service.document(undefined,cursor,universe);}
   @Get("works/:id") async detail(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse,@Param("id") workId:string){await this.actor(req,res);return this.service.document(workId);}
+  @Post("universes") async universe(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse){const actor=await this.actor(req,res);return this.service.universe(actor,await json(req));}
+  @Post("works/:id/universes") async membership(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse,@Param("id") workId:string){const actor=await this.actor(req,res);return this.service.membership(actor,workId,await json(req));}
   @Post("works") async work(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse){const actor=await this.actor(req,res);return this.service.work(actor,await json(req));}
   @Post("works/:id/seasons") async season(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse,@Param("id") workId:string){const actor=await this.actor(req,res);return this.service.child(actor,workId,"season",await json(req));}
   @Post("works/:id/episodes") async episode(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse,@Param("id") workId:string){const actor=await this.actor(req,res);return this.service.child(actor,workId,"episode",await json(req));}
