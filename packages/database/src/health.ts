@@ -709,6 +709,36 @@ const relationalMigrations = [{
     submitted_by UUID NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (episode_id,filename)
   );`,
+}, {
+  version: 22,
+  source: "channel proof consumption, delivery state and operator authenticator replay protection",
+  sql: `CREATE TABLE identity.channel_proofs (
+    digest BYTEA PRIMARY KEY CHECK(octet_length(digest)=32),
+    expires_at TIMESTAMPTZ NOT NULL
+  );
+  CREATE INDEX channel_proofs_expiry ON identity.channel_proofs(expires_at);
+  CREATE TABLE identity.challenge_delivery (
+    challenge_id UUID PRIMARY KEY REFERENCES identity.auth_challenges(id) ON DELETE CASCADE,
+    state TEXT NOT NULL CHECK(state IN ('accepted','failed')),
+    provider_ref BYTEA CHECK(provider_ref IS NULL OR octet_length(provider_ref)=32),
+    recorded_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  );
+  CREATE INDEX challenge_current_target ON identity.auth_challenges(target_ref,purpose) WHERE consumed_at IS NULL;
+  CREATE TABLE operations.mfa_use (
+    account_id UUID PRIMARY KEY REFERENCES operations.operators(account_id) ON DELETE CASCADE,
+    last_step BIGINT NOT NULL CHECK(last_step>=0)
+  );`,
+}, {
+  version: 23,
+  source: "deduplicate minimized delivery receipts independently of arrival order",
+  sql: `CREATE TABLE identity.delivery_event (
+    provider_ref BYTEA NOT NULL CHECK(octet_length(provider_ref)=32),
+    status TEXT NOT NULL CHECK(status IN ('sent','delivered','read','failed')),
+    received_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY(provider_ref,status)
+  );
+  CREATE INDEX delivery_event_received ON identity.delivery_event(received_at);
+  CREATE INDEX challenge_receipt_key ON identity.challenge_delivery(provider_ref) WHERE provider_ref IS NOT NULL;`,
 }];
 
 export type PostgreSqlMigrationRecord = { readonly version: number; readonly checksum: string };

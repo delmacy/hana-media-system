@@ -4,6 +4,8 @@ import {
   type OnModuleDestroy
 } from "@nestjs/common";
 import { serveAccount,type HostedCheckout } from "../service-account";
+import { configuredLogin } from "../web-login";
+import { configuredTelegram,telegramLogin } from "../telegram-login";
 import { operate } from "../operator";
 import { timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -28,8 +30,9 @@ function fields(input:Input,...names:string[]) {
   if(Object.keys(input).length!==names.length || names.some(n=>!Object.hasOwn(input,n)))
     throw new BadRequestException();
 }
-function authenticateWeb(req:IncomingMessage) {
-  const expected=process.env.HANA_WEB_API_SECRET;
+function authenticateWeb(req:IncomingMessage,operator:boolean) {
+  const expected=operator?process.env.HANA_OPERATOR_API_SECRET:process.env.HANA_WEB_API_SECRET;
+  if(operator&&expected===process.env.HANA_WEB_API_SECRET)throw new ForbiddenException();
   if(!expected || !/^[A-Za-z0-9_-]{43,128}$/.test(expected)) throw new ServiceUnavailableException();
   const supplied=req.headers["x-hana-web-key"];
   const seen=new Set<string>();
@@ -42,16 +45,16 @@ function authenticateWeb(req:IncomingMessage) {
     || !timingSafeEqual(Buffer.from(supplied),Buffer.from(expected)) || req.headers.cookie || req.headers.origin)
     throw new ForbiddenException();
 }
-async function json(req:IncomingMessage):Promise<Input> {
+async function json(req:IncomingMessage,limit:number):Promise<Input> {
   const length=Number(req.headers["content-length"]);
   if(req.url?.includes("?") || req.headers["content-type"]!=="application/json" ||
-    req.headers["transfer-encoding"] || !Number.isInteger(length) || length<2 || length>1024)
+    req.headers["transfer-encoding"] || !Number.isInteger(length) || length<2 || length>limit)
     throw new BadRequestException();
   const chunks:Buffer[]=[];
   let size=0;
   for await (const chunk of req) {
     size+=chunk.length;
-    if(size>1024)throw new BadRequestException();
+    if(size>limit)throw new BadRequestException();
     chunks.push(chunk);
   }
   if(size!==length)throw new BadRequestException();
@@ -72,6 +75,7 @@ function identify(input:Input,namespace:string,req:IncomingMessage):LoginChannel
 class WebIdentityController implements OnModuleDestroy {
   private readonly pool=process.env.DATABASE_URL?new Pool({connectionString:process.env.DATABASE_URL,
     max:5,connectionTimeoutMillis:3000,statement_timeout:5000}):undefined;
+  private readonly cloud=this.pool?configuredLogin(this.pool):null;
   constructor(@Inject(CHECKOUT) private readonly checkout:HostedCheckout|null,@Inject(LOGIN) private readonly login:WebLogin|null,@Inject(DELIVERY) private readonly delivery:Delivery|null,
     private readonly playback:PlaybackAuthorizationService){}
   async onModuleDestroy(){await this.pool?.end();}
@@ -81,30 +85,41 @@ class WebIdentityController implements OnModuleDestroy {
   async handle(@Req() req:IncomingMessage,@Res({passthrough:true}) response:ServerResponse,@Param("action") action:string){
     response.setHeader("Cache-Control","private, no-store");
     response.statusCode=200;
-    authenticateWeb(req);
+    authenticateWeb(req,action==="operator");
     if(!this.pool)throw new ServiceUnavailableException();
-    const input=await json(req);
+    const input=await json(req,["telegram","challenge","verify"].includes(action)?8192:1024);
     const at=new Date();
     if(action==="operator"){
       if(process.env.HANA_OPERATIONS_ENABLED!=="1")throw new NotFoundException();
-      return operate(this.pool,/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??"")?.[1],input);
+      if(input.op==="signin")throw new ForbiddenException();
+      const context=req.headers["x-hana-context"];
+      return operate(this.pool,/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??"")?.[1],input,typeof context==="string"?context:"");
     }
-    if(action==="methods" || action==="challenge" || action==="verify"){
+    if(action==="methods" || action==="challenge" || action==="verify" || action==="telegram"){
+      const login=this.login??this.cloud;
       if(req.headers.authorization!==undefined)throw new BadRequestException();
       if(action==="methods"){
         fields(input);
-        return {whatsapp:!!this.login};
+        return {whatsapp:!!login,telegram:process.env.HANA_TELEGRAM_ENABLED==="1"&&!!process.env.HANA_TELEGRAM_BOT_TOKEN};
       }
-      if(!this.login)throw new ServiceUnavailableException();
+      if(action==="telegram"){
+        fields(input,"initData");
+        const context=req.headers["x-hana-context"];
+        if(typeof context!=="string"||!/^[A-Za-z0-9_-]{43}$/.test(context))throw new BadRequestException();
+        return telegramLogin(this.pool,configuredTelegram(input.initData,at),context);
+      }
+      if(!login)throw new ServiceUnavailableException();
+      const link=Object.hasOwn(input,"linkTelegram");
+      const identity={...identify(input,login.namespace,req),...(link?{telegramLink:configuredTelegram(input.linkTelegram,at)}:{})};
       if(action==="challenge"){
-        fields(input,"phone");
-        return this.login.service.requestChallenge(identify(input,this.login.namespace,req),at);
+        fields(input,"phone",...(link?["linkTelegram"]:[]));
+        return login.service.requestChallenge(identity,at);
       }
-      fields(input,"phone","challengeId","code");
+      fields(input,"phone","challengeId","code",...(link?["linkTelegram"]:[]));
       const {challengeId,code}=input;
       if(typeof challengeId!=="string" || !isHanaId(challengeId) || typeof code!=="string" || !/^\d{6}$/.test(code))
         throw new BadRequestException();
-      const session=await this.login.service.verifyChallenge({...identify(input,this.login.namespace,req),challengeId,code},at);
+      const session=await login.service.verifyChallenge({...identity,challengeId,code},at);
       if(!session)throw new UnauthorizedException();
       // This response is internal. Only Next receives the opaque credential.
       return {token:session.token,expiresAt:session.expiresAt.toISOString()};

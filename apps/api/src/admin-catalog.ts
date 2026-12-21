@@ -37,7 +37,15 @@ export class AdminCatalogService implements OnModuleDestroy {
     if(!token)throw new UnauthorizedException();
     const session=await getActiveAuthSession(pool,createHash("sha256").update(token).digest());
     if(!session)throw new UnauthorizedException();
-    if(session.kind!=="admin"||!(await pool.query("SELECT 1 FROM identity.catalog_editor WHERE account_id=$1",[session.accountId])).rowCount)throw new ForbiddenException();
+    if(session.kind!=="admin")throw new ForbiddenException();
+    if(process.env.HANA_OPERATIONS_ENABLED==="1"){
+      const access=(await pool.query<{grants:string[];recent:boolean}>(`SELECT o.grants,m.verified_at>clock_timestamp()-interval '5 minutes' AS recent
+        FROM operations.operators o JOIN operations.sessions m ON m.session_id=$2
+        WHERE o.account_id=$1 AND o.enabled`,[session.accountId,session.id])).rows[0];
+      if(!access)throw new UnauthorizedException();
+      const writing=!["GET","HEAD"].includes(req.method||"") && req.url?.split("?")[0]!=="/api/v1/admin/catalog/session";
+      if(!access.grants.includes(writing?"catalog:write":"catalog:read") || (writing&&!access.recent))throw new ForbiddenException();
+    }else if(!(await pool.query("SELECT 1 FROM identity.catalog_editor WHERE account_id=$1",[session.accountId])).rowCount)throw new ForbiddenException();
     return session.accountId;
   }
   async project(){

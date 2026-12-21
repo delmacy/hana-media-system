@@ -150,6 +150,10 @@ jobs:
         run: npm run build --workspace @hana/config && npm run build --workspace @hana/database && npm run build --workspace @hana/api
       - name: Verify persistent administrative catalog with real stores
         run: node scripts/test-persistent-admin.mjs
+      - name: Verify operator MFA session and grants protect the persistent tree
+        env:
+          HANA_TEST_OPERATOR_CATALOG: "1"
+        run: node scripts/test-persistent-admin.mjs
       - name: Verify scope dashboard filters and mobile layout
         run: node scripts/check-scope-ui.mjs
       - name: Upload browser failure artifacts

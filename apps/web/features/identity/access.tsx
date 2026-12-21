@@ -31,7 +31,7 @@ function announceLogout(){
   window.location.replace("/login");
 }
 
-function Login({screen}:{screen:Screen}){
+export function Login({screen,linkTelegram}:{screen:Screen;linkTelegram?:string}){
   const [enabled,enable]=useState<boolean>();
   const [phone,number]=useState("");
   const [code,otp]=useState("");
@@ -58,10 +58,11 @@ function Login({screen}:{screen:Screen}){
     busy(true);warn("");
     try{
       if(!check){
-        await call("challenge",{phone:normalized});
+        await call("challenge",{phone:normalized,...(linkTelegram?{linkTelegram}:{})});
         count(60);step(true);otp("");
       }else{
-        await call("verify",{phone:normalized,code});
+        await call("verify",{phone:normalized,code,...(linkTelegram?{linkTelegram}:{})});
+        try{await call("session",{});}catch{warn("Não foi possível manter a sessão. Confira os cookies ou abra o site no navegador e peça um novo código.");return;}
         window.location.replace(screen.destination && screen.destination!=="/"?screen.destination:"/conta");
       }
     }catch(err){
@@ -80,7 +81,8 @@ function Login({screen}:{screen:Screen}){
       <label>Código de acesso<input inputMode="numeric" autoComplete="one-time-code" maxLength={6}
         required pattern="[0-9]{6}" value={code} onChange={e=>otp(e.target.value)}/></label></>}
     {error && <p role="alert">{error}</p>}
-    <button disabled={pending} className="m-cta m-main">{pending?"Aguarde…":verify?"Confirmar código":"Solicitar código"}</button>
+    {linkTelegram&&<label><input type="checkbox" required/> Quero vincular este Telegram à minha conta HANA verificada pelo WhatsApp.</label>}
+    <button disabled={pending} className="m-cta m-main">{pending?"Aguarde…":verify?(linkTelegram?"Confirmar código e vincular":"Confirmar código"):"Solicitar código"}</button>
     {verify && <button type="button" className="m-cta" disabled={pending||wait>0} onClick={()=>void submit(false)}>
       {wait?"Reenviar em "+wait+" s":"Reenviar código"}</button>}
     <Link className="m-line" href="/ajuda">Preciso de ajuda</Link>

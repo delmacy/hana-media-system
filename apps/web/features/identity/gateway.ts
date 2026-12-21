@@ -10,7 +10,7 @@ const cookie={httpOnly:true,secure:true,sameSite:"lax",path:"/"} as const;
 const uuid=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
 const token=/^[a-zA-Z0-9_-]{43}$/;
 const operatorCookie="__Host-hana-operator";
-const allowed=["operator","service","serviceChange","methods","challenge","verify","session","sessions","logout","revoke","others","all","pass"];
+const allowed=["operator","telegram","service","serviceChange","methods","challenge","verify","session","sessions","logout","revoke","others","all","pass"];
 const headers={"Cache-Control":"private, no-store","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"};
 
 function reply(body:object,status=200) {
@@ -26,10 +26,17 @@ function origin(value:string|undefined) {
     return url;
   }catch{return null;}
 }
+export function operatorHost(host:string|null){
+  const admin=origin(process.env.HANA_ADMIN_ORIGIN);
+  const client=origin(process.env.HANA_WEB_ORIGIN);
+  const key=process.env.HANA_OPERATOR_API_SECRET;
+  return !!(admin&&client&&admin.hostname!==client.hostname&&admin.host===host&&key&&
+    /^[A-Za-z0-9_-]{43,128}$/.test(key)&&key!==process.env.HANA_WEB_API_SECRET&&process.env.HANA_OPERATIONS_ENABLED==="1");
+}
 // The presence of a cookie is insufficient to render the administrative surface.
 export async function checkOperator(bearer:string|undefined,path:string[]){
   const api=origin(process.env.HANA_IDENTITY_API_URL);
-  const secret=process.env.HANA_WEB_API_SECRET;
+  const secret=process.env.HANA_OPERATOR_API_SECRET;
   if(!api||!secret||!bearer||!token.test(bearer)||process.env.HANA_OPERATIONS_ENABLED!=="1")return null;
   const scope:Record<string,string>={universos:"catalog",obras:"catalog",ingestao:"media",curadoria:"curation",
     comercial:"finance",assinaturas:"finance",financeiro:"finance",usuarios:"support",operacao:"audit"};
@@ -56,9 +63,9 @@ export async function checkOperator(bearer:string|undefined,path:string[]){
 function record(value:unknown):value is Record<string,unknown>{
   return !!value && typeof value==="object" && !Array.isArray(value);
 }
-async function input(request:NextRequest){
+async function input(request:NextRequest,limit:number){
   const bytes=Number(request.headers.get("content-length"));
-  if(!Number.isInteger(bytes)||bytes<2||bytes>1024||request.headers.has("transfer-encoding")||
+  if(!Number.isInteger(bytes)||bytes<2||bytes>limit||request.headers.has("transfer-encoding")||
     request.headers.get("content-type")!=="application/json")return null;
   try{
     const data:unknown=await request.json();
@@ -75,13 +82,14 @@ function expired(){
 }
 function publicResult(action:string,data:Record<string,unknown>) {
   // Whitelist projections. Never relay upstream headers, errors or arbitrary JSON.
-  if(action==="methods" && typeof data.whatsapp==="boolean")return reply({whatsapp:data.whatsapp});
+  if(action==="methods" && typeof data.whatsapp==="boolean")return reply({whatsapp:data.whatsapp,telegram:data.telegram===true});
   if(action==="challenge" && data.accepted===true && typeof data.challengeId==="string" && uuid.test(data.challengeId)){
     const result=reply({accepted:true});
     result.cookies.set(challenge,data.challengeId,{...cookie,sameSite:"strict",maxAge:300});
     return result;
   }
-  if(action==="verify" && typeof data.token==="string" && token.test(data.token) && typeof data.expiresAt==="string"){
+  if(action==="telegram"&&data.needsLink===true&&typeof data.label==="string")return reply({needsLink:true,label:data.label});
+  if((action==="verify"||action==="telegram") && typeof data.token==="string" && token.test(data.token) && typeof data.expiresAt==="string"){
     const expires=new Date(data.expiresAt);
     if(!(expires.getTime()>Date.now()))return reject(503);
     const result=reply({signedIn:true});
@@ -115,32 +123,36 @@ function publicResult(action:string,data:Record<string,unknown>) {
 
 export async function gateway(request:NextRequest,action:string,library=false) {
   if(library?!isOperation(action):!allowed.includes(action))return reject(404);
-  const web=origin(process.env.HANA_WEB_ORIGIN);
+  const admin=action==="operator";
+  if(admin&&!operatorHost(request.headers.get("host")))return reject(404);
+  const web=origin(admin?process.env.HANA_ADMIN_ORIGIN:process.env.HANA_WEB_ORIGIN);
   const api=origin(process.env.HANA_IDENTITY_API_URL);
-  const secret=process.env.HANA_WEB_API_SECRET;
+  const secret=admin?process.env.HANA_OPERATOR_API_SECRET:process.env.HANA_WEB_API_SECRET;
   if(!web || !api || !secret || !/^[A-Za-z0-9_-]{43,128}$/.test(secret))return reject(503);
   const site=request.headers.get("sec-fetch-site");
   if(request.headers.get("origin")!==web.origin || request.headers.get("host")!==web.host ||
      (site && site!=="same-origin") || request.headers.get("x-hana-request")!=="1" ||
      request.headers.has("authorization") || request.nextUrl.search)return reject(403);
-  const body=await input(request);
+  const body=await input(request,["telegram","challenge","verify"].includes(action)?8192:1024);
   if(!body)return reject(400);
   const operator=action==="operator";
   const service=action==="service"||action==="serviceChange";
   if(operator && (process.env.HANA_OPERATIONS_ENABLED!=="1"||typeof body.op!=="string"))return reject(404);
-  const keys=action==="challenge"?["phone"]:action==="verify"?["phone","code"]:action==="revoke"?["sessionId"]:[];
+  const keys=action==="telegram"?["initData"]:action==="challenge"?["phone"]:action==="verify"?["phone","code"]:action==="revoke"?["sessionId"]:[];
+  if((action==="challenge"||action==="verify")&&Object.hasOwn(body,"linkTelegram"))keys.push("linkTelegram");
   if(!operator && !service && (isOperation(action)?!validKeys(action,body):Object.keys(body).length!==keys.length || keys.some(k=>typeof body[k]!=="string")))return reject(400);
   const internal:Record<string,string>={"Content-Type":"application/json","X-Hana-Web-Key":secret};
   const previous=request.cookies.get(context)?.value;
   const bucket=previous && token.test(previous)?previous:randomBytes(32).toString("base64url");
-  if(action==="challenge"||action==="verify"){
+  if(operator&&(body.op==="mfa"||body.op==="reauth"))internal["X-Hana-Context"]=bucket;
+  if(action==="challenge"||action==="verify"||action==="telegram"){
     internal["X-Hana-Context"]=bucket;
     if(action==="verify"){
       const id=request.cookies.get(challenge)?.value;
       if(!previous || !id || !uuid.test(id))return reject(401);
       body.challengeId=id;
     }
-  }else if(action!=="methods" && !(operator && body.op==="signin")){
+  }else if(action!=="methods" && !(operator && body.op==="mfa")){
     const bearer=request.cookies.get(operator?operatorCookie:session)?.value;
     if(!bearer || !token.test(bearer))return operator?reject(401):expired();
     internal.Authorization="Bearer "+bearer;
@@ -151,7 +163,8 @@ export async function gateway(request:NextRequest,action:string,library=false) {
     const upstream=await fetch(url,{method:pass?"GET":"POST",body:pass?undefined:JSON.stringify(body),
       headers:pass?{Authorization:internal.Authorization}:internal,cache:"no-store",redirect:"error",
       signal:AbortSignal.timeout(6000)});
-    if(upstream.status===401 && action!=="verify"){
+    if(upstream.status===401 && operator && ["mfa","reauth"].includes(String(body.op)))return reject(401);
+    if(upstream.status===401 && !["verify","telegram","challenge"].includes(action)){
       if(!operator)return expired();
       const denied=reject(401);forget(denied,operatorCookie);return denied;
     }
@@ -168,9 +181,11 @@ export async function gateway(request:NextRequest,action:string,library=false) {
       return reject(503);
     }
     if(operator){
-      if(body.op==="signin"){
+      if(body.op==="reauth"&&data.recent===true)return reply({recent:true});
+      if(body.op==="mfa"){
         if(typeof data.token!=="string"||!token.test(data.token)||typeof data.expiresAt!=="string")return reject(503);
         const signed=reply({ok:true});
+        signed.cookies.set(context,bucket,{...cookie,sameSite:"strict",maxAge:28800});
         signed.cookies.set(operatorCookie,data.token,{...cookie,sameSite:"strict",expires:new Date(data.expiresAt)});
         return signed;
       }

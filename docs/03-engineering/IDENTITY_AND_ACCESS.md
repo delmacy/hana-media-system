@@ -6,6 +6,10 @@
 **Status:** baseline consolidada de engenharia; parâmetros de segurança e políticas comerciais propostas, a validar antes da implementação correspondente.
 **Referências:** [MVP Scope](../01-product/MVP_SCOPE.md), [Business Model](../01-product/BUSINESS_MODEL.md), [Backend Architecture](BACKEND_ARCHITECTURE.md), [Data Architecture](DATA_ARCHITECTURE.md), [Media Architecture](MEDIA_ARCHITECTURE.md), [Frontend Architecture](FRONTEND_ARCHITECTURE.md), [Deployment](../04-infrastructure/DEPLOYMENT.md), [Navigation Map](../02-design/NAVIGATION_MAP.md), [Component Registry](../02-design/COMPONENT_REGISTRY.md).
 
+## Atualização de implementação · INT-01
+
+O [plano do MVP](../05-planning/MVP_INTEGRACOES_CANAIS.md) estabelece um site de cliente compartilhado pelo navegador, WhatsApp e Mini App Telegram e origem exclusiva do operador. A primeira entrega implementa OTP pela Cloud API, prova do Mini App, vínculo explícito e senha administrativa com TOTP. A [configuração de homologação](../04-infrastructure/IDENTIDADE_CANAIS.md) distingue a implementação atual das propostas e dos fluxos ainda pendentes descritos abaixo.
+
 ## 1. Escopo e invariantes
 
 Identidade própria do HANA, autenticação sem senha do consumidor, conta UUID permanente, canais externos como identidades verificadas e meios de entrega de desafios. Um usuário mantém biblioteca, progresso, assinatura e direitos independentemente do canal. Telefone não é PK; posse de número, chat ID informado, checkout ou dado client-side não prova titularidade de conta. Uma sessão autenticada não equivale a assinatura; assinatura não equivale a direito efetivo de uma obra. Acesso exige autorização backend, publicação, direitos de conteúdo e entitlement vigente ou gratuidade explicitamente autorizada. Não compartilhar segredo de fornecedor com browser. Não introduzir IAM distribuído ou provedor de autenticação adicional por antecipação.

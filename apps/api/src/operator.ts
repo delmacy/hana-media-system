@@ -3,6 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { isHanaId } from "@hana/contracts";
 import { SESSION_POLICY } from "@hana/database";
 import type { Pool, PoolClient } from "pg";
+import {verifyFactors,consumeFactors} from "./operator-mfa";
 import { handleDesk, scopeFor, tasks } from "./operator-desk";
 
 const digest=(value:string)=>createHash("sha256").update(value).digest();
@@ -28,6 +29,9 @@ async function exchange(c:PoolClient,proof:unknown){
     RETURNING p.account_id,p.verified_at`,[digest(proof)]);
   if(!verified.rowCount)throw new UnauthorizedException();
   const {account_id,verified_at}=verified.rows[0];
+  return issue(c,account_id,verified_at);
+}
+async function issue(c:PoolClient,account_id:string,verified_at:Date){
   const token=randomBytes(32).toString("base64url");
   const expiresAt=new Date(new Date(verified_at).getTime()+SESSION_POLICY.adminMaxMs);
   const result=await c.query(`INSERT INTO identity.sessions (account_id,session_kind,token_digest,expires_at)
@@ -40,12 +44,18 @@ export async function audit(c:PoolClient,actor:string,action:string,target:strin
   await c.query("INSERT INTO operations.audit(actor,action,target,reason) VALUES($1,$2,$3,$4)",[actor,action,target,reason]);
 }
 
-export async function operate(pool:Pool,token:string|undefined,input:Record<string,unknown>){
+export async function operate(pool:Pool,token:string|undefined,input:Record<string,unknown>,context=""){
   const {op}=input;
   if(typeof op!=="string")throw new BadRequestException();
+  const factors=op==="mfa"||op==="reauth"?await verifyFactors(pool,input,context):null;
   const c=await pool.connect();
   try{
     await c.query("BEGIN");
+    if(op==="mfa"&&factors){
+      await consumeFactors(c,factors);
+      const session=await issue(c,factors.account,new Date());
+      await c.query("COMMIT");return session;
+    }
     if(op==="signin"){
       const session=await exchange(c,input.proof);
       await c.query("COMMIT");return session;
@@ -62,7 +72,12 @@ export async function operate(pool:Pool,token:string|undefined,input:Record<stri
     if(!user)throw new UnauthorizedException();
     const {actor,grants,recent}=user;
     let result:object;
-    if(op==="signout"){
+    if(op==="reauth"&&factors){
+      if(factors.account!==actor)throw new ForbiddenException();
+      await consumeFactors(c,factors);
+      await c.query("UPDATE operations.sessions SET verified_at=clock_timestamp() WHERE session_id=$1",[user.id]);
+      await audit(c,actor,"reauth",actor,"MFA");result={recent:true};
+    }else if(op==="signout"){
       await c.query("UPDATE identity.sessions SET revoked_at=clock_timestamp() WHERE id=$1",[user.id]);
       await audit(c,actor,op,actor,"Saída");result={signedOut:true};
     }else if(op==="who"){

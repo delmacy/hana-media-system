@@ -1,3 +1,4 @@
+import {headers} from "next/headers";
 import { notFound } from "next/navigation";
 import { catalogHome, workBySlug, getCatalogWork, searchCatalog } from "../../api-client/catalog";
 import { resolve, safeDestination, type Screen } from "./model";
@@ -30,6 +31,7 @@ async function catalog(screen: Screen, query: Query) {
   } catch { screen.error = "Não foi possível consultar o catálogo. Tente novamente."; }
 }
 export async function CinemaRoute({parts,query}: {parts:string[];query:Query}) {
+  if(process.env.HANA_WEB_ORIGIN&&(await headers()).get("host")!==new URL(process.env.HANA_WEB_ORIGIN).host)notFound();
   const id = resolve(parts);
   if (!id || id === 33) notFound();
   const demo = process.env.NODE_ENV === "development" && process.env.HANA_LIVE_CATALOG !== "1" && !process.env.HANA_IDENTITY_API_URL;

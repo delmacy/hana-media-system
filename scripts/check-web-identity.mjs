@@ -2,8 +2,8 @@
 // No delivery endpoint, production contact, fixed code, screenshot or auth trace.
 import { fixture,exercise } from "./check-account-library.mjs";
 import assert from "node:assert/strict";
-import { randomBytes, randomUUID, createHash } from "node:crypto";
-import { spawn } from "node:child_process";
+import { randomBytes, randomUUID, createHash, createHmac } from "node:crypto";
+import { spawn,spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { setTimeout as wait } from "node:timers/promises";
@@ -11,7 +11,10 @@ import { chromium } from "@playwright/test";
 import { Pool } from "pg";
 import { ChannelMock } from "@hana/integrations";
 import { migratePostgres } from "@hana/database";
-import { afterVerifiedMfa } from "../apps/api/dist/operator.js";
+import {authenticatorCode} from "../apps/api/dist/operator-mfa.js";
+import {mkdtemp,rm} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
 import { createApi } from "../apps/api/dist/main.js";
 import { createPreviewLogin } from "../apps/api/dist/web-login.js";
 
@@ -26,6 +29,24 @@ const webLogin=createPreviewLogin(pool,channel,key,namespace);
 const secret=randomBytes(32).toString("base64url");
 process.env.HANA_WEB_API_SECRET=secret;
 process.env.HANA_OPERATIONS_ENABLED="1";
+const appSecret=randomBytes(32).toString("hex"),webhookToken=randomBytes(32).toString("hex");
+Object.assign(process.env,{HANA_META_APP_SECRET:appSecret,HANA_META_VERIFY_TOKEN:webhookToken,HANA_LOGIN_KEY:key.toString("base64url"),
+  HANA_WHATSAPP_BUSINESS_ID:"11111",HANA_WHATSAPP_SENDER_ID:"22222",HANA_WHATSAPP_RECEIPTS_ENABLED:"1"});
+const tgToken="100009:"+randomBytes(32).toString("base64url");
+process.env.HANA_TELEGRAM_ENABLED="1";
+process.env.HANA_TELEGRAM_BOT_TOKEN=tgToken;
+function launch(){
+  const data=new URLSearchParams({auth_date:String(Math.floor(Date.now()/1000)),query_id:randomUUID(),user:JSON.stringify({id:99001,first_name:"Perfil de teste"})});
+  const payload=Array.from(data,([key,value])=>key+"="+value).join("\n");
+  const key=createHmac("sha256","WebAppData").update(tgToken).digest();
+  data.append("hash",createHmac("sha256",key).update(payload).digest("hex"));
+  return data.toString();
+}
+const adminSecret=randomBytes(32).toString("base64url");
+const vault=await mkdtemp(join(tmpdir(),"hana-test-"));
+process.env.HANA_OPERATOR_CREDENTIALS_FILE=join(vault,"credentials.json");
+process.env.HANA_OPERATOR_API_SECRET=adminSecret;
+const adminOrigin="http://localhost:3198";
 const media=await fixture();
 const offer=randomUUID(),group=randomUUID();
 const checkout={provider:"synthetic",context:namespace,origin:"https://checkout.invalid",
@@ -76,7 +97,7 @@ try{
   server=spawn(process.execPath,[fileURLToPath(new URL("server.js",cwd))],{cwd,stdio:"inherit",env:{
     PATH:process.env.PATH,NODE_ENV:"production",HOSTNAME:"127.0.0.1",PORT:"3198",
     HANA_CATALOG_URL:media.base,HANA_MEDIA_ORIGIN:media.base,HANA_CATALOG_SCOPE:"doramas",HANA_CATALOG_TERRITORY:"BR",HANA_CATALOG_CHANNEL:"web",
-    HANA_OPERATIONS_ENABLED:"1",HANA_WEB_ORIGIN:origin,HANA_IDENTITY_API_URL:base,HANA_WEB_API_SECRET:secret
+    HANA_ADMIN_ORIGIN:adminOrigin,HANA_OPERATOR_API_SECRET:adminSecret,HANA_OPERATIONS_ENABLED:"1",HANA_WEB_ORIGIN:origin,HANA_IDENTITY_API_URL:base,HANA_WEB_API_SECRET:secret
   }});
   for(let i=0;i<60;i++){try{await fetch(origin);break;}catch{await wait(250);}}
   const context=await browser.newContext();
@@ -216,16 +237,37 @@ try{
   const check=await pool.query("SELECT revoked_at FROM identity.sessions WHERE id=$1",[admin.id]);
   assert.equal(check.rows[0].revoked_at,null);
   await pool.query("INSERT INTO operations.operators(account_id,enabled,grants) VALUES($1,true,ARRAY['support:read','audit:read'])",[other]);
-  const invalidOperator=await fetch(origin+"/admin",{headers:{Cookie:"__Host-hana-operator="+foreign.token}});
+  assert.equal((await fetch(origin+"/operador")).status,404);
+  assert.equal((await call(outsider,"operator",{op:"who"})).status,404);
+  const invalidOperator=await fetch(adminOrigin+"/admin",{headers:{Cookie:"__Host-hana-operator="+foreign.token}});
   assert.equal(invalidOperator.status,404);
-  const proof=await afterVerifiedMfa(pool,other);
-  await outsider.goto(origin+"/operador");
-  await outsider.getByLabel("Confirmação MFA de uso único").fill(proof);
+  const password=randomBytes(32).toString("base64url");
+  const seed=Array.from(randomBytes(32),n=>"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"[n%32]).join("");
+  const setup=()=>spawnSync(process.execPath,[fileURLToPath(new URL("./provision-operators.mjs",import.meta.url)),process.env.HANA_OPERATOR_CREDENTIALS_FILE],
+    {input:JSON.stringify([{account:other,login:"ci-operator",password,seed}]),env:{PATH:process.env.PATH}});
+  const setupResult=setup();
+  assert.equal(setupResult.status,0);
+  assert.equal(setupResult.stdout.length,0);
+  assert.equal(setup().status,1);
+  const loginPage=await outsider.goto(adminOrigin+"/operador");
+  assert.equal(loginPage.status(),200);
+  assert.equal(loginPage.headers()["x-frame-options"],"DENY");
+  const mfa={op:"mfa",login:"ci-operator",password,code:authenticatorCode(seed,Math.floor(Date.now()/30000))};
+  assert.equal((await call(outsider,"operator",{...mfa,password:"invalid"})).status,401);
+  assert.equal((await call(outsider,"operator",{op:"signin",proof:randomBytes(32).toString("base64url")})).status,401);
+  await outsider.getByLabel("Usuário de operação").fill(mfa.login);
+  await outsider.getByLabel("Senha administrativa").fill(password);
+  await outsider.getByLabel("Código do autenticador").fill(mfa.code);
   await btn(outsider,"Entrar na operação").click();
   await outsider.getByRole("heading",{name:"Clientes"}).waitFor();
   await btn(outsider,"Abrir atendimento").first().waitFor();
-  assert.equal((await outsider.request.get(origin+"/admin/financeiro")).status(),404);
-  assert.equal((await outsider.request.get(origin+"/admin/usuarios")).status(),200);
+  assert.equal((await call(outsider,"operator",mfa)).status,401);
+  assert.equal((await call(outsider,"session")).status,403);
+  assert.equal((await outsider.request.get(adminOrigin+"/telegram")).status(),404);
+  const newCode=authenticatorCode(seed,Math.floor(Date.now()/30000)+1);
+  assert.equal((await call(outsider,"operator",{...mfa,op:"reauth",code:newCode})).status,200);
+  assert.equal((await outsider.request.get(adminOrigin+"/admin/financeiro")).status(),404);
+  assert.equal((await outsider.request.get(adminOrigin+"/admin/usuarios")).status(),200);
   assert.equal(await btn(outsider,"Financeiro").count(),0);
   await outsider.getByLabel("Filtrar clientes").selectOption("pending");
   await btn(outsider,"Pesquisar").click();
@@ -238,13 +280,94 @@ try{
   await btn(outsider,"Remover filtro de pendências").click();
   assert.equal((await call(outsider,"operator",{op:"payments"})).status,403);
   await btn(outsider,"Encerrar sessão administrativa").click();
-  await outsider.getByLabel("Confirmação MFA de uso único").waitFor();
+  await outsider.getByLabel("Código do autenticador").waitFor();
   assert.equal((await call(outsider,"operator",{op:"who"})).status,401);
+  await outsider.goto(origin+"/");
   assert.equal((await call(outsider,"session")).status,200);
+  const tg=await browser.newPage({viewport:{width:390,height:844}});
+  tg.setDefaultTimeout(9000);
+  const secondPhone="+15550100002";
+  await pool.query("INSERT INTO identity.external_identities(account_id,provider,provider_namespace,subject,verified_at,status) VALUES ($1,'whatsapp',$2,$3,now(),'active')",[other,namespace,secondPhone]);
+  const firstLaunch=launch();
+  const entry=await tg.goto(origin+"/telegram#tgWebAppData="+encodeURIComponent(firstLaunch));
+  assert.equal(entry.status(),200);
+  assert.equal((await call(tg,"methods")).data.telegram,true);
+  await btn(tg,"Entrar com Telegram").click();
+  await tg.getByText(/O perfil Perfil de teste/).waitFor();
+  console.log("Channels: Mini App page, enabled method and signed launch passed");
+  assert.equal(new URL(tg.url()).hash,"");
+  assert.equal((await call(tg,"session")).status,401);
+  await tg.getByLabel("Celular com código do país").fill(secondPhone);
+  await tg.getByLabel(/Quero vincular/).check();
+  await btn(tg,"Solicitar código").click();
+  await tg.getByLabel("Código de acesso").waitFor();
+  const linkCode=channel.messages.at(-1).message.slice(-6);
+  assert.equal((await call(tg,"verify",{phone:secondPhone,code:linkCode})).status,401);
+  await tg.getByLabel("Código de acesso").fill(linkCode);
+  await btn(tg,"Confirmar código e vincular").click();
+  await tg.waitForURL(origin+"/conta");
+  const link=(await pool.query("SELECT account_id FROM identity.external_identities WHERE provider='telegram' AND provider_namespace='bot:100009' AND subject='99001'")).rows[0];
+  assert.equal(link.account_id,other);
+  assert.equal((await call(tg,"telegram",{initData:firstLaunch})).status,401);
+  assert.equal((await call(tg,"logout")).status,200);
+  const secondLaunch=launch();
+  await tg.goto(origin+"/telegram#tgWebAppData="+encodeURIComponent(secondLaunch));
+  await btn(tg,"Entrar com Telegram").click();
+  await tg.waitForURL(origin+"/");
+  const principal=await call(tg,"session");
+  assert.equal(principal.data.kind,"consumer");
+  assert.equal((await call(tg,"operator",{op:"who"})).status,404);
+  assert.equal((await call(tg,"telegram",{initData:secondLaunch})).status,401);
+  const simultaneous=launch();
+  const exchanges=await Promise.all([call(tg,"telegram",{initData:simultaneous}),call(tg,"telegram",{initData:simultaneous})]);
+  assert.deepEqual(exchanges.map(x=>x.status).sort(),[200,401]);
+  await tg.close();
+  const hook=base+"/api/webhooks/whatsapp";
+  const verification=await fetch(hook+"?hub.mode=subscribe&hub.challenge=421&hub.verify_token="+webhookToken);
+  assert.equal(await verification.text(),"421");
+  assert.equal((await fetch(hook+"?hub.mode=subscribe&hub.challenge=421&hub.verify_token=wrong")).status,403);
+  const notify=async(status,sender="22222",secret=appSecret)=>{
+    const body=JSON.stringify({object:"whatsapp_business_account",entry:[{id:"11111",changes:[{field:"messages",value:{
+      metadata:{phone_number_id:sender},statuses:[{id:"mock-delivery-"+channel.messages.length,status}]
+    }}]}]});
+    return (await fetch(hook,{method:"POST",headers:{"Content-Type":"application/json","X-Hub-Signature-256":"sha256="+createHmac("sha256",secret).update(body).digest("hex")},body})).status;
+  };
+  const receiptPhone="+15550100003";
+  await pool.query("INSERT INTO identity.external_identities(account_id,provider,provider_namespace,subject,verified_at,status) VALUES ($1,'whatsapp',$2,$3,now(),'active')",[other,namespace,receiptPhone]);
+  const client=await browser.newPage({viewport:{width:390,height:844},userAgent:"WhatsApp WebView Synthetic"});
+  await client.goto(origin+"/whatsapp?voltar="+encodeURIComponent("/admin"));
+  await client.waitForURL(origin+"/login");
+  assert.equal((await call(client,"operator",{op:"who"})).status,404);
+  assert.equal((await call(client,"challenge",{phone:receiptPhone})).status,200);
+  assert.equal(await notify("failed","22222","bad"),403);
+  assert.equal(await notify("failed","33333"),403);
+  for(const status of ["sent","failed","failed","delivered"])assert.equal(await notify(status),200);
+  const ref=createHmac("sha256",key).update("delivery").update("\0").update("mock-delivery-"+channel.messages.length).digest();
+  assert.equal((await pool.query("SELECT 1 FROM identity.delivery_event WHERE provider_ref=$1",[ref])).rowCount,3);
+  assert.equal((await call(client,"verify",{phone:receiptPhone,code:channel.messages.at(-1).message.slice(-6)})).status,401);
+  assert.equal((await call(client,"session")).status,401);
+  const webviewPhone="+15550100004";
+  await pool.query("INSERT INTO identity.external_identities(account_id,provider,provider_namespace,subject,verified_at,status) VALUES ($1,'whatsapp',$2,$3,now(),'active')",[other,namespace,webviewPhone]);
+  await client.goto(origin+"/whatsapp?voltar="+encodeURIComponent("/biblioteca"));
+  await client.getByLabel("Celular com código do país").fill(webviewPhone);
+  await btn(client,"Solicitar código").click();
+  await client.getByLabel("Código de acesso").waitFor();
+  await client.getByLabel("Código de acesso").fill(channel.messages.at(-1).message.slice(-6));
+  await btn(client,"Confirmar código").click();
+  await client.waitForURL(origin+"/biblioteca");
+  assert.equal((await call(client,"session")).data.kind,"consumer");
+  await client.goto(origin+"/whatsapp?voltar="+encodeURIComponent("/conta/perfil"));
+  await client.waitForURL(origin+"/conta/perfil");
+  await client.close();
+  console.log("WebView: client login, safe destination and session reuse passed");
+  await pool.query("DELETE FROM identity.delivery_event WHERE provider_ref=$1",[ref]);
+  console.log("Receipts: signed sender, deduplication and delayed delivery failure passed");
+  console.log("Channels: explicit Telegram binding, isolated cookies, repeat and concurrent exchange passed");
   console.log("Operations: independent sign-in, read grants, finance denial and operator-only logout passed");
   console.log("Identity: owner-scoped sessions, pass, idle expiry, single, others and global logout passed");
 }finally{
   server?.kill();media.close();
+  await rm(vault,{recursive:true,force:true});
   await browser.close();
   await app.close();
   await pool.query("DELETE FROM commercial.checkout_intent WHERE offer_version_id=$1",[offer]);

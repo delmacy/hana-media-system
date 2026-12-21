@@ -100,3 +100,9 @@ Bunny Storage/CDN para imagens/objetos permanece uma integração separada a hom
 Esta API implementa **indexação** de referências já existentes. Upload direto TUS,
 autorização temporária, reconciliação de processamento e integração real precisam
 do adaptador e da biblioteca de staging configurados; não são simulados como prontos.
+
+
+No modo operacional (`HANA_OPERATIONS_ENABLED=1`), os lotes exigem sessão
+administrativa com prova MFA recente e grant `catalog:write`. Uma sessão legada
+com `catalog_editor`, sem prova operacional, não autoriza escrita nesse modo.
+Consulte [configuração de identidade](../04-infrastructure/IDENTIDADE_CANAIS.md).
