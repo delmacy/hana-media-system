@@ -125,8 +125,8 @@ test("PostgreSQL disposable database proves fresh, invalid history, v16 failure 
 
 test("PostgreSQL fresh migration and repeat upgrade are idempotent", { skip: !process.env.DATABASE_URL }, async () => {
   assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!, 1), [1]);
-  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]);
-  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]);
+  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]);
+  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]);
 });
 
 test("PostgreSQL disposable database upgrades from v17, rolls back failed v18, and replays v18 idempotently", { skip: !process.env.DATABASE_URL }, async () => {
@@ -154,8 +154,8 @@ test("PostgreSQL disposable database upgrades from v17, rolls back failed v18, a
 
       await client.query(`DROP TRIGGER ${triggerName} ON hana_schema_migrations`);
       await client.query(`DROP FUNCTION public.${functionName}()`);
-      assert.deepEqual(await migratePostgres(databaseUrl.toString()), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]);
-      assert.deepEqual(await migratePostgres(databaseUrl.toString()), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]);
+      assert.deepEqual(await migratePostgres(databaseUrl.toString()), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]);
+      assert.deepEqual(await migratePostgres(databaseUrl.toString()), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]);
       const recorded = await client.query("SELECT version, checksum FROM hana_schema_migrations WHERE version = 18");
       assert.deepEqual(recorded.rows, [{ version: 18, checksum: postgresMigrationChecksum(18) }]);
       assert.equal((await client.query("SELECT to_regclass('access.playback_session') AS playback_session")).rows[0].playback_session, "access.playback_session");
@@ -472,13 +472,13 @@ test("v21 operations upgrade preserves v20 preferences and admin grants", {skip:
     const before=(await client.query("SELECT version,checksum FROM hana_schema_migrations ORDER BY version")).rows;
     await client.query("CREATE FUNCTION reject_operations() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.version=21 THEN RAISE EXCEPTION 'operations rollback'; END IF; RETURN NEW; END $$");
     await client.query("CREATE TRIGGER reject_operations BEFORE INSERT ON hana_schema_migrations FOR EACH ROW EXECUTE FUNCTION reject_operations()");
-    await assert.rejects(migratePostgres(url.href),/operations rollback/);
+    await assert.rejects(migratePostgres(url.href,21),/operations rollback/);
     assert.equal((await client.query("SELECT to_regclass('operations.operators') AS relation")).rows[0].relation,null);
     await client.query("DROP TRIGGER reject_operations ON hana_schema_migrations");
     await client.query("DROP FUNCTION reject_operations()");
     const expected=Array.from({length:21},(_,i)=>i+1);
-    assert.deepEqual(await migratePostgres(url.href),expected);
-    assert.deepEqual(await migratePostgres(url.href),expected);
+    assert.deepEqual(await migratePostgres(url.href,21),expected);
+    assert.deepEqual(await migratePostgres(url.href,21),expected);
     assert.deepEqual((await client.query("SELECT version,checksum FROM hana_schema_migrations WHERE version<=20 ORDER BY version")).rows,before);
     assert.equal((await client.query("SELECT speed FROM engagement.preferences WHERE account_id=$1",[account])).rows[0].speed,"1.25");
     assert.equal((await client.query("SELECT account_id FROM identity.catalog_editor WHERE account_id=$1",[account])).rowCount,1);
@@ -546,4 +546,34 @@ test("missing graph dependencies remain pending while concurrent consumers proje
     await pool.end();
     await driver.close();
   }
+});
+
+
+test("channel migrations upgrade v21 without changing catalog grants or preferences",{skip:!process.env.DATABASE_URL},async()=>{
+  const admin=new Client({connectionString:process.env.DATABASE_URL});
+  const name=`hana_channels_${randomUUID().replaceAll("-","")}`;
+  const url=new URL(process.env.DATABASE_URL!);url.pathname=`/${name}`;
+  await admin.connect();await admin.query(`CREATE DATABASE ${name}`);
+  const client=new Client({connectionString:url.href});
+  try{
+    await migratePostgres(url.href,21);await client.connect();
+    const account=randomUUID();
+    await client.query("INSERT INTO identity.accounts(id,status) VALUES($1,'active')",[account]);
+    await client.query("INSERT INTO operations.operators(account_id,grants,enabled) VALUES($1,ARRAY['catalog:read'],true)",[account]);
+    await client.query("INSERT INTO engagement.preferences VALUES($1,true,false,1.25,1)",[account]);
+    const before=(await client.query("SELECT version,checksum FROM hana_schema_migrations ORDER BY version")).rows;
+    await client.query("CREATE FUNCTION reject_receipts() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.version=23 THEN RAISE EXCEPTION 'receipts rollback'; END IF; RETURN NEW; END $$");
+    await client.query("CREATE TRIGGER reject_receipts BEFORE INSERT ON hana_schema_migrations FOR EACH ROW EXECUTE FUNCTION reject_receipts()");
+    await assert.rejects(migratePostgres(url.href),/receipts rollback/);
+    assert.equal((await client.query("SELECT to_regclass('identity.channel_proofs') AS relation")).rows[0].relation,null);
+    await client.query("DROP TRIGGER reject_receipts ON hana_schema_migrations");await client.query("DROP FUNCTION reject_receipts()");
+    await migratePostgres(url.href,22);
+    assert.equal((await client.query("SELECT to_regclass('identity.delivery_event') AS relation")).rows[0].relation,null);
+    const expected=Array.from({length:23},(_,i)=>i+1);
+    assert.deepEqual(await migratePostgres(url.href),expected);assert.deepEqual(await migratePostgres(url.href),expected);
+    assert.deepEqual((await client.query("SELECT version,checksum FROM hana_schema_migrations WHERE version<=21 ORDER BY version")).rows,before);
+    assert.deepEqual((await client.query("SELECT grants FROM operations.operators WHERE account_id=$1",[account])).rows[0].grants,['catalog:read']);
+    assert.equal((await client.query("SELECT speed FROM engagement.preferences WHERE account_id=$1",[account])).rows[0].speed,"1.25");
+    assert.equal((await client.query("SELECT to_regclass('identity.delivery_event') AS relation")).rows[0].relation,'identity.delivery_event');
+  }finally{await client.end();await admin.query(`DROP DATABASE ${name}`);await admin.end();}
 });

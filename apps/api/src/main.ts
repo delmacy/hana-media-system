@@ -1,5 +1,6 @@
 import "reflect-metadata";
 import { AdminCatalogController, AdminCatalogService } from "./admin-catalog";
+import {WhatsAppReceipts} from "./http/whatsapp-receipts";
 import type { HostedCheckout } from "./service-account";
 import type { Delivery } from "./http/library";
 import { WebIdentityModule, type WebLogin } from "./http/web-identity";
@@ -30,7 +31,7 @@ class HealthController {
   }
 }
 
-@Module({ controllers: [AdminCatalogController, HealthController, CatalogController, MyPassController], providers: [AdminCatalogService, CatalogReadService, MyPassService] })
+@Module({ controllers: [AdminCatalogController, HealthController, CatalogController, MyPassController, WhatsAppReceipts], providers: [AdminCatalogService, CatalogReadService, MyPassService] })
 export class AppModule {
   static register(playbackConfig?: SyntheticPlaybackRouteConfig, login?: WebLogin, delivery?: Delivery, checkout?: HostedCheckout): DynamicModule {
     return { module: AppModule, imports: [WebIdentityModule.register(login,delivery,playbackConfig,checkout)] };

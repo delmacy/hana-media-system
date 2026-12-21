@@ -57,6 +57,24 @@ jobs:
         env:
           NODE_ENV: test
         run: node scripts/check-web-identity.mjs
+      - name: Verify four synthetic catalog imports and offline playback
+        timeout-minutes: 5
+        env:
+          NODE_ENV: test
+        run: |
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          node scripts/amostra/check.mjs
+      - name: Save only the synthetic gallery
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: HANA-amostra-4-obras
+          path: ${{ runner.temp }}/hana-amostra/
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
   compose-config:
     name: compose-configuration
     runs-on: ubuntu-latest
@@ -147,8 +165,12 @@ jobs:
       - name: Run Cinema journeys on canonical routes
         run: npx playwright test --config playwright.cinema.config.ts
       - name: Build persistent catalog API
-        run: npm run build --workspace @hana/config && npm run build --workspace @hana/database && npm run build --workspace @hana/api
+        run: npm run build --workspace @hana/config && npm run build --workspace @hana/database && npm run build --workspace @hana/integrations && npm run build --workspace @hana/api
       - name: Verify persistent administrative catalog with real stores
+        run: node scripts/test-persistent-admin.mjs
+      - name: Verify operator MFA session and grants protect the persistent tree
+        env:
+          HANA_TEST_OPERATOR_CATALOG: "1"
         run: node scripts/test-persistent-admin.mjs
       - name: Verify scope dashboard filters and mobile layout
         run: node scripts/check-scope-ui.mjs
