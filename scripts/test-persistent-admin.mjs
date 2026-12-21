@@ -95,6 +95,7 @@ try{
   await mkdir('test-results',{recursive:true});await page.screenshot({path:'test-results/universe-explorer-desktop.png',fullPage:true});
   await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
   assert((await page.getByRole('region',{name:'Estrutura de mídias'}).getByRole('button').filter({hasText:title}).boundingBox()).y<844);
+  assert(await page.getByRole('region',{name:'Bunny Stream',exact:true}).locator('dl>div').evaluateAll(cards=>cards.length===2&&cards.every(card=>{const b=card.getBoundingClientRect();return b.width>=200&&b.height<260;})));
   await page.screenshot({path:'test-results/universe-explorer-mobile.png',fullPage:true});
   await page.getByRole('button',{name:'Vincular coleção Bunny',exact:true}).click();
   const unlink=page.getByRole('dialog',{name:'Coleção Bunny da obra',exact:true});await unlink.getByLabel('Ambiente Bunny').selectOption('test');
