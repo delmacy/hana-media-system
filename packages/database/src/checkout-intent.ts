@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { parseHanaId } from "@hana/contracts";
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 
 export type CheckoutIntentInput = {
   readonly id?: string;
@@ -51,11 +51,11 @@ function prepare(input: CheckoutIntentInput) {
 }
 
 /** Creates a durable intent once per stable order key; retries return the existing ID only for identical terms. */
-export async function createCheckoutIntent(pool: Pool, input: CheckoutIntentInput): Promise<CheckoutIntent> {
+export async function createCheckoutIntent(pool: Pool, input: CheckoutIntentInput, transaction?: PoolClient): Promise<CheckoutIntent> {
   const value = prepare(input);
-  const client = await pool.connect();
+  const client = transaction ?? await pool.connect();
   try {
-    await client.query("BEGIN");
+    if (!transaction) await client.query("BEGIN");
     const inserted = await client.query<CheckoutIntent>(
       `INSERT INTO commercial.checkout_intent
          (id, account_id, offer_version_id, amount_minor, currency, order_key, provider, provider_context, provider_intent_ref)
@@ -83,13 +83,13 @@ export async function createCheckoutIntent(pool: Pool, input: CheckoutIntentInpu
         throw new Error("Checkout order key conflicts with existing terms");
       }
     }
-    await client.query("COMMIT");
+    if (!transaction) await client.query("COMMIT");
     return intent;
   } catch (error) {
-    await client.query("ROLLBACK");
+    if (!transaction) await client.query("ROLLBACK");
     throw error;
   } finally {
-    client.release();
+    if (!transaction) client.release();
   }
 }
 

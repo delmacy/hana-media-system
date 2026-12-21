@@ -17,6 +17,11 @@ export async function fixture(){
   const video=await readFile(new URL("../apps/web/features/playback/fixtures/synthetic-sample.mp4",import.meta.url));
   const server=createServer((req,res)=>{
     const path=req.url.split("?")[0];
+    if(path==="/api/v1/catalog/cards" || path==="/api/v1/catalog/home"){
+      const card={id:workId,title:work.title,slug:work.slug};
+      res.setHeader("Content-Type","application/json");
+      res.end(JSON.stringify(path.endsWith("cards")?{items:[{...card,episodeId,episodeLabel:"T1 · E1"}]}:{stage:[],shelves:[]}));return;
+    }
     if(path==="/api/v1/catalog/works/"+workId){
       res.setHeader("Content-Type","application/json");res.end(JSON.stringify(work));return;
     }
@@ -100,6 +105,18 @@ export async function exercise({page,remote,outsider,origin,account,other,firstI
     await applyVerifiedPayment(pool, { checkoutIntentId: intent.id, inboxEventId: inbox.id }, () => true);
 
     assert.equal((await request(outsider,"resume",{workId,episodeId})).status,403);
+    await page.goto(origin+"/conta/assinatura");
+    await page.getByLabel("Solicitar alteração").selectOption("renewal-stop");
+    await page.getByLabel(/Entendo que a cobrança/).check();
+    await button(page,"Enviar ao atendimento").click();
+    await page.getByText(/Solicitação em análise/).waitFor();
+    await button(page,"Enviar ao atendimento").click();
+    await page.waitForFunction(()=>!Array.from(document.querySelectorAll("button")).some(b=>b.textContent==="Enviar ao atendimento"&&b.disabled));
+    assert.equal((await pool.query("SELECT id FROM operations.request WHERE account_id=$1 AND kind='renewal-stop'",[account])).rowCount,1);
+    await page.getByLabel("Solicitar alteração").selectOption("renewal-start");
+    await button(page,"Enviar ao atendimento").click();
+    await page.getByText(/Confira seu passe e as solicitações/).waitFor();
+    await pool.query("DELETE FROM operations.request WHERE account_id=$1 AND kind='renewal-stop'",[account]);
     await page.goto(origin+"/conta/configuracoes");
     for(const label of ["Legendas","Próximo automático"]){
       await Promise.all([waitFor(page,"settings"),page.getByLabel(label).click()]);
@@ -144,6 +161,11 @@ export async function exercise({page,remote,outsider,origin,account,other,firstI
     await page.getByText("Ainda não há obras aqui.").waitFor();
     assert.equal((await request(remote,"library",{mode:"saved",cursor:""})).data.items.length,0);
     assert.equal((await request(outsider,"library",{mode:"history",cursor:""})).data.items.length,0);
+    await pool.query("UPDATE content_rights SET status='revoked' WHERE id=$1",[ids.rights]);
+    assert.equal((await request(remote,"resume",{workId,episodeId})).status,403);
+    assert.equal((await request(remote,"checkpoint",{workId,episodeId,eventId:randomUUID(),sequence:101,revision:0,positionMs:1,completed:false})).status,403);
+    assert.deepEqual((await request(remote,"workstate",{workId})).data.progress,[]);
+    console.log("Library: revoked rights deny resume and progress during a reservation");
     await remote.goto(origin+"/");await page.goto(origin+"/conta/dispositivos");
     console.log("Library: completion, history deletion and independent removal of favorites passed");
   }finally{

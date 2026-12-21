@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { getCatalogWork, searchCatalog } from "../../api-client/catalog";
+import { catalogHome, workBySlug, getCatalogWork, searchCatalog } from "../../api-client/catalog";
 import { resolve, safeDestination, type Screen } from "./model";
 import { Cinema } from "./shell";
 
@@ -15,19 +15,18 @@ async function catalog(screen: Screen, query: Query) {
   const options = { baseUrl, context: {scope,territory,channel}, signal: AbortSignal.timeout(5000) };
   try {
     if (screen.slug) {
-      const id = one(query.id) || screen.slug;
-      if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id)) {
-        screen.error = "Abra a obra a partir da busca para consultar sua ficha.";
-        return;
-      }
-      const w = await getCatalogWork({...options,id});
-      if (w.slug === screen.slug || w.id === screen.slug) screen.works = [w];
-      else screen.error = "Obra não encontrada.";
+      const id=one(query.id);
+      const uuid=/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
+      const lookup=id??(uuid.test(screen.slug)?screen.slug:undefined);
+      const w=lookup?await getCatalogWork({...options,id:lookup}):await workBySlug(options,screen.slug);
+      if((!lookup||lookup===w.id)&&(w.slug===screen.slug||w.id===screen.slug)){
+        screen.works=[w];screen.slug=w.slug;
+      }else screen.error="Obra não encontrada.";
     } else if (screen.query) {
       const result = await searchCatalog({...options,q:screen.query,cursor:one(query.cursor)});
       screen.works = result.items.map(w=>({...w,seasons:[]}));
       screen.cursor = result.nextCursor;
-    }
+    } else if(screen.id!==5)Object.assign(screen,await catalogHome(options));
   } catch { screen.error = "Não foi possível consultar o catálogo. Tente novamente."; }
 }
 export async function CinemaRoute({parts,query}: {parts:string[];query:Query}) {

@@ -459,3 +459,7 @@
 .cinema .member.preferences label{display:flex;align-items:center;justify-content:space-between;min-height:48px}
 .cinema .member.preferences select{width:108px;margin:0}
 .cinema .syncState{position:absolute;top:18%;left:10%;right:10%;z-index:4;padding:12px;background:#241531e6;border-radius:14px;text-align:center}
+
+.deskLive .tabs{flex-wrap:wrap}
+.deskLive .deskField{display:grid;grid-template-columns:32% minmax(0,1fr);gap:10px;padding:8px 0;border-bottom:1px solid #ffffff14}
+.deskLive button:disabled{opacity:.55;cursor:default}

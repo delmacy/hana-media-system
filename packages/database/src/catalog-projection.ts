@@ -15,7 +15,7 @@ type CatalogPayload = JsonObject & {
 };
 
 export type CatalogSnapshot =
-  | { readonly aggregateType: "Work"; readonly aggregateId: string; readonly revision: number; readonly slug: string; readonly canonicalTitle: string; readonly aliases?: readonly string[]; readonly workType?: string; readonly genres?: readonly string[]; readonly summary?: string; readonly country?: string; readonly tombstonedAt?: string }
+  | { readonly aggregateType: "Work"; readonly aggregateId: string; readonly revision: number; readonly slug: string; readonly canonicalTitle: string; readonly aliases?: readonly string[]; readonly details?: string; readonly workType?: string; readonly genres?: readonly string[]; readonly summary?: string; readonly country?: string; readonly tombstonedAt?: string }
   | { readonly aggregateType: "Season"; readonly aggregateId: string; readonly revision: number; readonly workId: string; readonly number: string; readonly title?: string; readonly tombstonedAt?: string }
   | { readonly aggregateType: "Episode"; readonly aggregateId: string; readonly revision: number; readonly seasonId: string; readonly number: string; readonly title?: string; readonly durationMs?: number; readonly tombstonedAt?: string };
 
@@ -46,7 +46,7 @@ export async function saveCatalogSnapshot(driver: Driver, snapshot: CatalogSnaps
     type: `catalog.${snapshot.aggregateType.toLowerCase()}.snapshot`,
     schemaVersion: 1,
     payload: {
-      ...(snapshot.aggregateType === "Work" ? { slug: snapshot.slug, canonicalTitle: snapshot.canonicalTitle, aliases: snapshot.aliases ?? [], ...(snapshot.workType!==undefined?{workType:snapshot.workType,genres:snapshot.genres??[],summary:snapshot.summary??"",country:snapshot.country??""}:{}) } : {}),
+      ...(snapshot.aggregateType === "Work" ? { slug: snapshot.slug, canonicalTitle: snapshot.canonicalTitle, aliases: snapshot.aliases ?? [], ...(snapshot.details !== undefined ? {details:snapshot.details} : {}), ...(snapshot.workType!==undefined?{workType:snapshot.workType}:{}), ...(snapshot.genres!==undefined?{genres:snapshot.genres}:{}), ...(snapshot.summary!==undefined?{summary:snapshot.summary}:{}), ...(snapshot.country!==undefined?{country:snapshot.country}:{}) } : {}),
       ...(snapshot.aggregateType === "Season" ? { parentId: snapshot.workId, number: snapshot.number, ...(snapshot.title ? { title: snapshot.title } : {}) } : {}),
       ...(snapshot.aggregateType === "Episode" ? { parentId: snapshot.seasonId, number: snapshot.number, ...(snapshot.title ? { title: snapshot.title } : {}), ...(snapshot.durationMs !== undefined ? { durationMs: snapshot.durationMs } : {}) } : {}),
       ...(snapshot.tombstonedAt ? { tombstonedAt: snapshot.tombstonedAt } : {}),
@@ -59,7 +59,7 @@ export async function saveCatalogSnapshot(driver: Driver, snapshot: CatalogSnaps
   const cypher = snapshot.aggregateType === "Work"
     ? `MERGE (n:Work {id: $id}) ON CREATE SET n.revision = 0
        WITH n SET n.revision = n.revision + 1 WITH n WHERE n.revision = $revision
-       SET n.slug = $slug, n.canonicalTitle = $canonicalTitle, n.aliases = $aliases, n.workType = coalesce($workType,n.workType), n.genres = coalesce($genres,n.genres), n.summary = coalesce($summary,n.summary), n.country = coalesce($country,n.country), n.tombstonedAt = coalesce(n.tombstonedAt, $tombstonedAt)
+       SET n.slug = $slug, n.canonicalTitle = $canonicalTitle, n.aliases = $aliases, n.details = coalesce($details,n.details), n.workType = coalesce($workType,n.workType), n.genres = coalesce($genres,n.genres), n.summary = coalesce($summary,n.summary), n.country = coalesce($country,n.country), n.tombstonedAt = coalesce(n.tombstonedAt, $tombstonedAt)
        CREATE (:CatalogOutbox {eventId: $eventId, aggregateId: $id, aggregateType: $aggregateType,
          revision: $revision, type: $type, schemaVersion: 1, payload: $payload, state: 'pending', createdAt: datetime()})
        RETURN n.id AS id`
@@ -81,6 +81,7 @@ export async function saveCatalogSnapshot(driver: Driver, snapshot: CatalogSnaps
     payload: JSON.stringify(event.payload),
     slug: snapshot.aggregateType === "Work" ? snapshot.slug : null,
     canonicalTitle: snapshot.aggregateType === "Work" ? snapshot.canonicalTitle : null,
+    details: snapshot.aggregateType === "Work" ? snapshot.details ?? null : null,
     workType: snapshot.aggregateType === "Work" ? snapshot.workType ?? null : null,
     genres: snapshot.aggregateType === "Work" ? snapshot.genres ?? null : null,
     summary: snapshot.aggregateType === "Work" ? snapshot.summary ?? null : null,
@@ -234,12 +235,12 @@ export async function enqueueSqlCatalogEvent(client: PoolClient, event: Integrat
     VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT(event_id) DO NOTHING`, [event.eventId, event.aggregateId, event.aggregateType, event.revision, event.type, event.schemaVersion, event.payload]);
 }
 
-async function applySqlEvent(driver: Driver, event: IntegrationEvent): Promise<void> {
+async function applySqlEvent(driver: Driver, event: IntegrationEvent): Promise<boolean> {
   const session = driver.session();
   try {
-    await session.executeWrite(async (tx) => {
+    return await session.executeWrite(async (tx) => {
       const prior = await tx.run("MATCH (e:CatalogSqlEvent {eventId: $eventId}) RETURN e.eventId AS eventId", { eventId: event.eventId });
-      if (prior.records.length) return;
+      if (prior.records.length) return true;
       const payload = event.payload;
       if (event.type === "catalog.universe.snapshot") {
         await tx.run(`MERGE (u:Universe {id: $id}) ON CREATE SET u.revision = 0
@@ -256,11 +257,12 @@ async function applySqlEvent(driver: Driver, event: IntegrationEvent): Promise<v
           RETURN r.status AS status`, {
           workId: payload.workId, universeId: payload.universeId, status: payload.associationStatus, revision: neo4j.int(event.revision),
         });
-        if (relation.records.length !== 1) throw new Error("Catalog work or universe projection dependency is missing");
+        if (relation.records.length !== 1) return false;
       } else throw new Error(`Unsupported SQL catalog event type: ${event.type}`);
       await tx.run("CREATE (:CatalogSqlEvent {eventId: $eventId, aggregateId: $aggregateId, revision: $revision, appliedAt: datetime()})", {
         eventId: event.eventId, aggregateId: event.aggregateId, revision: neo4j.int(event.revision),
       });
+      return true;
     });
   } finally {
     await session.close();
@@ -270,14 +272,24 @@ async function applySqlEvent(driver: Driver, event: IntegrationEvent): Promise<v
 /** Applies SQL-originated catalog events idempotently, then acknowledges them in PostgreSQL. */
 export async function projectPendingSqlCatalogEvents(pool: Pool, driver: Driver, limit = 100): Promise<number> {
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 1000) throw new RangeError("Projection batch limit must be between 1 and 1000");
-  const pending = await pool.query("SELECT event_id, aggregate_id, aggregate_type, revision, event_type, schema_version, payload FROM catalog_integration_outbox WHERE delivered_at IS NULL ORDER BY created_at, revision LIMIT $1", [limit]);
-  let applied = 0;
-  for (const row of pending.rows) {
-    const event = { eventId: row.event_id, aggregateId: row.aggregate_id, aggregateType: row.aggregate_type, revision: Number(row.revision), type: row.event_type, schemaVersion: row.schema_version, payload: row.payload };
-    if (!isIntegrationEvent(event)) throw new Error("Invalid event in catalog SQL outbox");
-    await applySqlEvent(driver, event);
-    await pool.query("UPDATE catalog_integration_outbox SET delivered_at = COALESCE(delivered_at, now()) WHERE event_id = $1", [event.eventId]);
-    applied += 1;
-  }
-  return applied;
+  const client=await pool.connect();
+  try {
+    await client.query("BEGIN");
+    // Claim rows per consumer; the graph commits before the SQL acknowledgement.
+    // A crash rolls back the acknowledgement and graph event IDs make replay safe.
+    const pending = await client.query("SELECT event_id, aggregate_id, aggregate_type, revision, event_type, schema_version, payload FROM catalog_integration_outbox WHERE delivered_at IS NULL ORDER BY created_at, revision LIMIT $1 FOR UPDATE SKIP LOCKED", [limit]);
+    let applied = 0;
+    for (const row of pending.rows) {
+      const event = { eventId: row.event_id, aggregateId: row.aggregate_id, aggregateType: row.aggregate_type, revision: Number(row.revision), type: row.event_type, schemaVersion: row.schema_version, payload: row.payload };
+      if (!isIntegrationEvent(event)) throw new Error("Invalid event in catalog SQL outbox");
+      // Missing graph dependencies stay pending without blocking unrelated catalog work.
+      if (!await applySqlEvent(driver, event)) continue;
+      await client.query("UPDATE catalog_integration_outbox SET delivered_at = COALESCE(delivered_at, now()) WHERE event_id = $1", [event.eventId]);
+      applied += 1;
+    }
+    await client.query("COMMIT");
+    return applied;
+  } catch(error) {
+    await client.query("ROLLBACK");throw error;
+  } finally { client.release(); }
 }

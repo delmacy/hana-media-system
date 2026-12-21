@@ -98,6 +98,7 @@ function Expansion({work,close,children}:{work:Work;close:()=>void;children:Reac
       <h2>{work.title}</h2>{children}</div>;
 }
 function Hero({items}:{items:Work[]}) {
+  const {screen}=useCinema();
   const [index,go]=useState(0);
   const hero=useRef<HTMLElement>(null);
   useEffect(()=>{
@@ -128,7 +129,7 @@ function Hero({items}:{items:Work[]}) {
     <div className="vbrand">dorama.<i>hana.</i></div>
     <div className="vcopy" aria-live="polite"><div className="vlabel">Em destaque</div>
       <h1>{w.title==="Quando Floresce"?<>Quando <em>Floresce</em></>:w.title}</h1>
-      <Meta w={w}/><p>{w.summary}</p><Actions w={w}/></div>
+      <Meta w={w}/><p>{w.summary}</p>{screen.demo?<Actions w={w}/>:<Link className="pill" href={pathFor(3,w)}>Ver ficha</Link>}</div>
     {n>1 && <div className="vpages">
       <button aria-label="Destaque anterior" onClick={()=>go((index+n-1)%n)}><ChevronLeft/></button>
       <span>0{index%n+1} / 0{n}</span>
@@ -157,7 +158,7 @@ export function Browse() {
     .filter(w=>viewer.history[w.id].percent<100 && available(w));
   const top=results.filter(available).slice(0,5);
   return <div id="v2">
-    {home && <Hero items={pool}/>}
+    {home && <Hero items={screen.curation?.stage.length?ordered(pool,screen.curation.stage):pool}/>}
     {(!home || !pool.length) && <div className="heading">{home?<h1 id="home-title">Doramas</h1>:<h1>{screen.id===5?"Pesquisa e descoberta":"Catálogo"}</h1>}</div>}
     {(!home || !screen.demo) && <form className="filters" action="/buscar" onSubmit={e=>{if(screen.demo)e.preventDefault();}}>
       <input type="search" name="q" maxLength={120} aria-label="Busca" placeholder={screen.demo?"Título, elenco ou gênero":"Buscar por título"} value={q} onChange={e=>search(e.target.value)}/>
@@ -173,13 +174,15 @@ export function Browse() {
     {home && !screen.demo && <div className="inset"><ContinueRow/></div>}
     {!results.length ? <div className="inset" role="status">{!screen.demo && !screen.query?"Obras publicadas aparecerão aqui.":"Nenhuma obra encontrada."}
       {screen.demo && <button className="pill" onClick={()=>{search("");choose("");filter("");kind("");only(false);}}>Limpar filtros</button>}</div>
-    : mode==="prateleiras" ? <>
+    : home && screen.curation?.shelves.some(s=>s.ids.length) ? screen.curation.shelves.map((s,i)=>
+      <Shelf key={i} title={s.title} items={ordered(results,s.ids)} latest={s.title==="Novidades"}/>)
+    : mode==="prateleiras" && screen.demo ? <>
       {edition.rows.map(row=>row==="Continuar assistindo"?<Shelf key={row} title={row} items={resume} mode="cinema" history/>
         :row==="Novidades"?<Shelf key={row} title={row} items={results.filter(w=>!resume.includes(w)&&available(w))} latest/>
         :row==="Top"?<Shelf key={row} title={"Top "+top.length+" em destaque"} items={top} mode="rank"/>
         :<Shelf key={row} title={row} items={results.filter(w=>!available(w))}/> )}
     </> : mode==="gêneros" ? genres.map(g=><Shelf key={g} title={g!} items={results.filter(w=>w.genre===g)}/>)
-      : <Shelf title={"Explorar · "+results.length} items={results} mode={mode}/>}
+      : <Shelf title={"Explorar · "+results.length} items={results} mode={home?"grade":mode}/>}
     {screen.cursor && <Link className="pill" href={"/buscar?q="+encodeURIComponent(screen.query||"")+"&cursor="+encodeURIComponent(screen.cursor)}>Próxima página</Link>}
   </div>;
 }

@@ -666,6 +666,49 @@ const relationalMigrations = [{
   );
   ALTER TABLE access.playback_session ADD COLUMN consumer_session_id UUID REFERENCES identity.sessions(id) ON DELETE SET NULL;
   CREATE INDEX playback_owner_episode ON access.playback_session(account_id,consumer_session_id,episode_id,expires_at) WHERE revoked_at IS NULL;`,
+}, {
+  version: 21,
+  source: "operator proof exchange, audit, service requests and media tasks",
+  sql: `CREATE SCHEMA operations;
+  CREATE TABLE operations.operators (
+    account_id UUID PRIMARY KEY REFERENCES identity.accounts(id) ON DELETE CASCADE,
+    grants TEXT[] NOT NULL DEFAULT '{}', enabled BOOLEAN NOT NULL DEFAULT false
+  );
+  CREATE TABLE operations.proofs (
+    digest BYTEA PRIMARY KEY CHECK(octet_length(digest)=32),
+    account_id UUID NOT NULL REFERENCES operations.operators(account_id) ON DELETE CASCADE,
+    verified_at TIMESTAMPTZ NOT NULL, used_at TIMESTAMPTZ
+  );
+  CREATE TABLE operations.sessions (
+    session_id UUID PRIMARY KEY REFERENCES identity.sessions(id) ON DELETE CASCADE,
+    verified_at TIMESTAMPTZ NOT NULL
+  );
+  CREATE TABLE operations.audit (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, actor UUID NOT NULL,
+    action TEXT NOT NULL, target UUID NOT NULL, reason TEXT NOT NULL,
+    occurred_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  );
+  CREATE TABLE operations.profile (
+    account_id UUID PRIMARY KEY REFERENCES identity.accounts(id) ON DELETE CASCADE,
+    display_name TEXT NOT NULL CHECK(length(display_name) BETWEEN 1 AND 60),
+    revision INTEGER NOT NULL CHECK(revision>0)
+  );
+  CREATE TABLE operations.request (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(), account_id UUID NOT NULL REFERENCES identity.accounts(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK(kind IN ('support','erasure','renewal-stop','renewal-start')),
+    description TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','closed')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(), closed_at TIMESTAMPTZ
+  );
+  CREATE UNIQUE INDEX request_repeat ON operations.request(account_id,kind,description) WHERE status='open';
+  CREATE INDEX request_by_owner ON operations.request(account_id,created_at DESC);
+  CREATE TABLE operations.ingest (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(), episode_id UUID NOT NULL REFERENCES catalog_episode_ref(episode_id) ON DELETE RESTRICT,
+    filename TEXT NOT NULL CHECK(length(filename) BETWEEN 1 AND 160),
+    status TEXT NOT NULL DEFAULT 'queued' CHECK(status IN ('queued','paused','processing','failed','review','complete')),
+    revision INTEGER NOT NULL DEFAULT 1, attempt INTEGER NOT NULL DEFAULT 1,
+    submitted_by UUID NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (episode_id,filename)
+  );`,
 }];
 
 export type PostgreSqlMigrationRecord = { readonly version: number; readonly checksum: string };

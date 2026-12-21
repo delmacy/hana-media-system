@@ -74,6 +74,16 @@ function Seasons({item,save}:{item:RecordItem;save:(r:RecordItem,jobs:Job[])=>vo
     e.preventDefault();
     const form=new FormData(e.currentTarget);
     const files=form.getAll("files").filter((f):f is File=>typeof f!=="string" && f.size>0);
+    const key=(name:string)=>name.normalize("NFC").toLowerCase().replace(/\.[^.]+$/,"").trim();
+    const known=new Set(w.seasons[n-1]?.episodes.map(ep=>key(ep.title??"")));
+    for(const file of files){
+      const name=key(file.name);
+      if(!name||known.has(name)){
+        setError("Arquivo duplicado ou sem nome na temporada. Confira a lista.");return;
+      }
+      known.add(name);
+    }
+    setError("");
     const count=files.length?(w.seasons[n-1]?.episodes.length||0)+files.length:Number(form.get("count"));
     if(count>120 || files.some(f=>!f.type.startsWith("video/") && !f.name.toLowerCase().endsWith(".mkv"))){
       setError("Selecione vídeos válidos, até 120 episódios por temporada.");return;
@@ -117,15 +127,25 @@ export function Studio({works,index,slug}:{works:Work[];index:number;slug?:strin
     catch{fail("Não foi possível abrir os dados locais.");}
   },[]);
   function propose(action:string,patch:Partial<Desk>){ask({action,patch});}
-  function commit(reason:string) {
+  async function commit(reason:string) {
     if(!pending || !reason.trim())return;
-    const next={...data,...pending.patch,log:[{action:pending.action,reason:reason.trim(),date:new Date().toISOString()},...data.log]};
     try {
-      localStorage.setItem(key,JSON.stringify(next));
-      try{localStorage.setItem(publishedKey,JSON.stringify(project(next)));}
-      catch{localStorage.setItem(key,JSON.stringify(data));throw Error();}
-      set(next);edit(undefined);setDirty(false);ask(undefined);fail("");setNotice("Alteração salva nesta prévia local.");
-    }catch{fail("Sem espaço no navegador. Reduza as imagens.");ask(undefined);}
+      if(!navigator.locks){fail("Use um navegador com suporte a bloqueio de edição.");ask(undefined);return;}
+      await navigator.locks.request(key,()=>{
+        const raw=localStorage.getItem(key);
+        const stored:Desk=raw?JSON.parse(raw):seed(works);
+        if((stored.revision??0)!==(data.revision??0)){
+          set(stored);ask(undefined);
+          fail("Outra aba alterou os dados. Seu rascunho foi mantido; revise a versão carregada antes de confirmar novamente.");return;
+        }
+        const next={...data,...pending.patch,revision:(data.revision??0)+1,
+          log:[{action:pending.action,reason:reason.trim(),date:new Date().toISOString()},...data.log]};
+        localStorage.setItem(key,JSON.stringify(next));
+        try{localStorage.setItem(publishedKey,JSON.stringify(project(next)));}
+        catch{if(raw)localStorage.setItem(key,raw);else localStorage.removeItem(key);throw Error();}
+        set(next);edit(undefined);setDirty(false);ask(undefined);fail("");setNotice("Alteração salva nesta prévia local.");
+      });
+    }catch{fail("Falha ao salvar. Confira o armazenamento do navegador.");ask(undefined);}
   }
   const current=data.items.find(r=>r.work.slug===slug);
   function save(item:RecordItem,jobs:Job[]=[]){

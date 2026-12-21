@@ -11,6 +11,7 @@ import { chromium } from "@playwright/test";
 import { Pool } from "pg";
 import { ChannelMock } from "@hana/integrations";
 import { migratePostgres } from "@hana/database";
+import { afterVerifiedMfa } from "../apps/api/dist/operator.js";
 import { createApi } from "../apps/api/dist/main.js";
 import { createPreviewLogin } from "../apps/api/dist/web-login.js";
 
@@ -24,8 +25,16 @@ const namespace="ci:"+randomUUID();
 const webLogin=createPreviewLogin(pool,channel,key,namespace);
 const secret=randomBytes(32).toString("base64url");
 process.env.HANA_WEB_API_SECRET=secret;
+process.env.HANA_OPERATIONS_ENABLED="1";
 const media=await fixture();
-const app=await createApi({webLogin,delivery:media.delivery,syntheticPlayback:media.policy});
+const offer=randomUUID(),group=randomUUID();
+const checkout={provider:"synthetic",context:namespace,origin:"https://checkout.invalid",
+  async open(order){
+    assert.equal(order.amount,"990");
+    assert.equal(order.offer,"single-test");
+    return "https://checkout.invalid/"+order.id;
+  }};
+const app=await createApi({checkout,webLogin,delivery:media.delivery,syntheticPlayback:media.policy});
 const account=randomUUID(),other=randomUUID(),universe=randomUUID();
 let browserCookie;
 const phone="+15550100001";
@@ -67,7 +76,7 @@ try{
   server=spawn(process.execPath,[fileURLToPath(new URL("server.js",cwd))],{cwd,stdio:"inherit",env:{
     PATH:process.env.PATH,NODE_ENV:"production",HOSTNAME:"127.0.0.1",PORT:"3198",
     HANA_CATALOG_URL:media.base,HANA_MEDIA_ORIGIN:media.base,HANA_CATALOG_SCOPE:"doramas",HANA_CATALOG_TERRITORY:"BR",HANA_CATALOG_CHANNEL:"web",
-    HANA_WEB_ORIGIN:origin,HANA_IDENTITY_API_URL:base,HANA_WEB_API_SECRET:secret
+    HANA_OPERATIONS_ENABLED:"1",HANA_WEB_ORIGIN:origin,HANA_IDENTITY_API_URL:base,HANA_WEB_API_SECRET:secret
   }});
   for(let i=0;i<60;i++){try{await fetch(origin);break;}catch{await wait(250);}}
   const context=await browser.newContext();
@@ -145,6 +154,56 @@ try{
   const pass=await call(page,"pass");
   assert.equal(pass.status,200);
   assert.deepEqual(pass.data,{active:false,validUntil:null});
+  await page.goto(origin+"/conta/perfil");
+  await page.getByLabel("Nome de exibição").fill("Pessoa sintética");
+  await btn(page,"Salvar").click();
+  await page.getByText("Perfil atualizado.").waitFor();
+  await page.reload();
+  await page.waitForFunction(()=>document.querySelector('input[name="name"]')?.value==="Pessoa sintética");
+  assert.equal((await call(page,"serviceChange",{kind:"profile",revision:0,value:"Obsoleto"})).status,409);
+  assert.equal((await call(outsider,"service",{view:"profile"})).data.items.length,0);
+  assert.equal((await call(outsider,"service",{view:"profile",accountId:account})).status,400);
+  await page.goto(origin+"/vincular");
+  await page.getByLabel("Nome deste navegador").fill("Computador sintético");
+  await btn(page,"Salvar").click();await page.getByText("Navegador identificado.").waitFor();
+  await page.goto(origin+"/conta/dispositivos");await page.getByText("Computador sintético").waitFor();
+  await page.goto(origin+"/ajuda/relatar");
+  await page.getByLabel("Descreva o problema").fill("Atendimento sintético");
+  await btn(page,"Abrir atendimento").click();
+  await page.getByText(/Solicitação registrada/).waitFor();
+  await call(page,"serviceChange",{kind:"support",value:"Atendimento sintético"});
+  assert.equal((await call(page,"service",{view:"tickets"})).data.items.length,1);
+  assert.equal((await call(outsider,"service",{view:"tickets"})).data.items.length,0);
+  await page.goto(origin+"/conta/excluir");
+  await page.getByRole("checkbox").check();
+  await btn(page,"Enviar solicitação").click();await page.getByText(/Solicitação registrada/).waitFor();
+  assert.equal((await call(page,"session")).status,200);
+  for(const path of ["/conta/assinatura/retorno","/conta/pagamentos","/conta/regularizar"]){
+    await page.goto(origin+path);await page.getByText("Nenhum pedido registrado.").waitFor();
+  }
+  await page.goto(origin+"/conta/planos");await page.getByText(/Nenhuma oferta vigente/).waitFor();
+  await pool.query("INSERT INTO commercial.pass_group(id,code,name,quantity_rule,active) VALUES($1,'SINGLE','Single','one',true)",[group]);
+  await pool.query("INSERT INTO commercial.offer_version(id,pass_group_id,revision,amount_minor,currency,billing_period,eligible_count,effective_from,state) VALUES($1,$2,1,990,'BRL','monthly',1,now(),'active')",[offer,group]);
+  await pool.query("INSERT INTO commercial.offer_universe_eligibility(offer_version_id,universe_id,available) SELECT $1,id,true FROM catalog_universe WHERE code='doramas'",[offer]);
+  await pool.query("INSERT INTO commercial.provider_offer_mapping(offer_version_id,provider,provider_namespace,provider_offer_id,sync_state) VALUES($1,'synthetic',$2,'single-test','synced')",[offer,namespace]);
+  const request={kind:"checkout",offer,amount:"990",revision:1,requestId:randomUUID()};
+  assert.equal((await call(page,"serviceChange",{...request,amount:"1"})).status,409);
+  assert.equal((await call(page,"serviceChange",{...request,accountId:other})).status,400);
+  await page.reload();
+  await page.getByLabel("Confirmo a oferta e o valor apresentados.").check();
+  await btn(page,"Preparar pagamento").click();
+  const provider=await page.getByRole("link",{name:"Continuar no provedor"}).getAttribute("href");
+  const repeat=await call(page,"serviceChange",request);
+  assert.equal(repeat.status,200);
+  assert.equal(provider,checkout.origin+"/"+repeat.data.protocol);
+  assert.equal((await call(page,"serviceChange",request)).data.protocol,repeat.data.protocol);
+  assert.equal((await call(page,"service",{view:"orders"})).data.items.length,1);
+  assert.equal((await call(outsider,"service",{view:"orders"})).data.items.length,0);
+  await page.goto(origin+"/conta/assinatura/retorno?status=paid");
+  await page.getByText(/Aguardando confirmação/).waitFor();
+  assert.equal((await call(page,"serviceChange",{kind:"renewal-stop",value:"confirm"})).status,409);
+  console.log("Checkout: amount, owner, retry, pending return and no entitlement passed");
+  console.log("Customer: profile conflict, device, scoped tickets, erasure request and orders passed");
   await page.goto(origin+"/conta/assinatura");
   await page.getByText("Sem passe vigente").waitFor();
   await btn(page,"Sair deste navegador").click();await page.waitForURL(origin+"/login");
@@ -156,12 +215,45 @@ try{
   assert.equal((await call(outsider,"session")).status,200);
   const check=await pool.query("SELECT revoked_at FROM identity.sessions WHERE id=$1",[admin.id]);
   assert.equal(check.rows[0].revoked_at,null);
+  await pool.query("INSERT INTO operations.operators(account_id,enabled,grants) VALUES($1,true,ARRAY['support:read','audit:read'])",[other]);
+  const invalidOperator=await fetch(origin+"/admin",{headers:{Cookie:"__Host-hana-operator="+foreign.token}});
+  assert.equal(invalidOperator.status,404);
+  const proof=await afterVerifiedMfa(pool,other);
+  await outsider.goto(origin+"/operador");
+  await outsider.getByLabel("Confirmação MFA de uso único").fill(proof);
+  await btn(outsider,"Entrar na operação").click();
+  await outsider.getByRole("heading",{name:"Clientes"}).waitFor();
+  await btn(outsider,"Abrir atendimento").first().waitFor();
+  assert.equal((await outsider.request.get(origin+"/admin/financeiro")).status(),404);
+  assert.equal((await outsider.request.get(origin+"/admin/usuarios")).status(),200);
+  assert.equal(await btn(outsider,"Financeiro").count(),0);
+  await outsider.getByLabel("Filtrar clientes").selectOption("pending");
+  await btn(outsider,"Pesquisar").click();
+  await outsider.getByText(account,{exact:true}).first().waitFor();
+  await btn(outsider,"Pendências").click();
+  await outsider.getByText("Solicitações abertas").waitFor();
+  assert.equal(await outsider.getByText("Divergências financeiras").count(),0);
+  await btn(outsider,"Ver pendências").click();
+  await outsider.getByText("Atendimento sintético",{exact:true}).first().waitFor();
+  await btn(outsider,"Remover filtro de pendências").click();
+  assert.equal((await call(outsider,"operator",{op:"payments"})).status,403);
+  await btn(outsider,"Encerrar sessão administrativa").click();
+  await outsider.getByLabel("Confirmação MFA de uso único").waitFor();
+  assert.equal((await call(outsider,"operator",{op:"who"})).status,401);
+  assert.equal((await call(outsider,"session")).status,200);
+  console.log("Operations: independent sign-in, read grants, finance denial and operator-only logout passed");
   console.log("Identity: owner-scoped sessions, pass, idle expiry, single, others and global logout passed");
 }finally{
   server?.kill();media.close();
   await browser.close();
   await app.close();
-  for(const table of ["sessions","auth_challenges","external_identities"]){
+  await pool.query("DELETE FROM commercial.checkout_intent WHERE offer_version_id=$1",[offer]);
+  await pool.query("DELETE FROM commercial.provider_offer_mapping WHERE offer_version_id=$1",[offer]);
+  await pool.query("DELETE FROM commercial.offer_universe_eligibility WHERE offer_version_id=$1",[offer]);
+  await pool.query("DELETE FROM commercial.offer_version WHERE id=$1",[offer]);
+  await pool.query("DELETE FROM commercial.pass_group WHERE id=$1",[group]);
+  await pool.query("DELETE FROM operations.audit WHERE actor=$1",[other]);
+  for(const table of ["sessions","devices","auth_challenges","external_identities"]){
     await pool.query("DELETE FROM identity."+table+" WHERE account_id IN ($1,$2)",[account,other]);
   }
   await pool.query("DELETE FROM identity.accounts WHERE id IN ($1,$2)",[account,other]);

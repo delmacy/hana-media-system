@@ -1,6 +1,6 @@
 import { parseHanaId } from "@hana/contracts";
 import type { MetadataProvider } from "@hana/integrations";
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 
 export type MetadataImportActor = { readonly actorId: string; readonly reason: string };
 export type MetadataReference = { readonly namespace: string; readonly externalId: string };
@@ -45,23 +45,23 @@ export async function importMetadataCandidate(pool: Pool, provider: MetadataProv
   finally { client.release(); }
 }
 
-export async function reviewMetadataCandidate(pool: Pool, actor: MetadataImportActor, candidateId: string, decision: "accepted" | "rejected"): Promise<boolean> {
+export async function reviewMetadataCandidate(pool: Pool, actor: MetadataImportActor, candidateId: string, decision: "accepted" | "rejected", transaction?: PoolClient): Promise<boolean> {
   validateActor(actor);
   parseHanaId(candidateId);
   if (decision !== "accepted" && decision !== "rejected") throw new TypeError("Metadata review decision is invalid");
-  const client = await pool.connect();
+  const client = transaction ?? await pool.connect();
   try {
-    await client.query("BEGIN");
+    if (!transaction) await client.query("BEGIN");
     const current = await client.query("SELECT provider_namespace, external_id, title, state FROM catalog_import_candidate WHERE id = $1 FOR UPDATE", [candidateId]);
     const candidate = current.rows[0];
     if (!candidate) throw new Error("Metadata import candidate was not found");
-    if (candidate.state === decision) { await client.query("COMMIT"); return false; }
+    if (candidate.state === decision) { if (!transaction) await client.query("COMMIT"); return false; }
     if (candidate.state !== "pending") throw new Error("Metadata candidate has already been reviewed");
     await client.query("UPDATE catalog_import_candidate SET state = $2, reviewed_by = $3, review_reason = $4, updated_at = now() WHERE id = $1", [candidateId, decision, actor.actorId, actor.reason.trim()]);
     await client.query(`INSERT INTO catalog_admin_audit(actor_id, action, target_type, target_id, reason, before_snapshot, after_snapshot)
       VALUES ($1, $2, 'CatalogImportCandidate', $3, $4, $5, $6)`, [actor.actorId, `catalog.metadata-import.${decision}`, candidateId, actor.reason.trim(), { namespace: candidate.provider_namespace, externalId: candidate.external_id, title: candidate.title, state: candidate.state }, { namespace: candidate.provider_namespace, externalId: candidate.external_id, title: candidate.title, state: decision }]);
-    await client.query("COMMIT");
+    if (!transaction) await client.query("COMMIT");
     return true;
-  } catch (error) { await client.query("ROLLBACK"); throw error; }
-  finally { client.release(); }
+  } catch (error) { if (!transaction) await client.query("ROLLBACK"); throw error; }
+  finally { if (!transaction) client.release(); }
 }

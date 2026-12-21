@@ -28,16 +28,16 @@ export const pages = {
 } as const;
 export type PageId = keyof typeof pages;
 export const ids = Object.keys(pages).map(Number) as PageId[];
-export type Episode = { revision?:number; id: string; number: string; title: string | null; durationMs: number | null };
+export type Episode = { releaseIndex?:number; revision?:number; id: string; number: string; title: string | null; durationMs: number | null };
 export type Season = { id?:string; revision?:number; number: string; episodes: readonly Episode[] };
 export type Work = {
   id: string; slug: string; title: string; revision?:number; workType?:string; genres?:string[]; summary?: string; country?: string;
   genre?: string; cast?: string[]; poster?: string; art?: string; film?: boolean;
-  year?: number; rating?: string; seasons: readonly Season[];
+  year?: number; rating?: string; language?:string; credits?:string; format?:string; attribution?:string; seasons: readonly Season[];
 };
 export type Screen = {
   id: PageId; demo: boolean; auto?:boolean; works: Work[]; slug?: string; episode?: string;
-  query?: string; error?: string; destination?: string; cursor?: string | null;
+  curation?:{stage:string[];shelves:{title:string;ids:string[]}[]}; query?: string; error?: string; destination?: string; cursor?: string | null;
 };
 export function pathFor(id: PageId, work?: Work, episode?: string) {
   if (id !== 3 && id !== 4) return pages[id].path;
@@ -54,9 +54,15 @@ export function resolve(parts: string[]): PageId | undefined {
   return ids.find(i => pages[i].path === "/" + parts.join("/"));
 }
 export function safeDestination(value?: string) {
-  if(value && [pages[9],pages[10],pages[11],pages[20],pages[22],pages[21],pages[6]].some(p=>p.path===value))return value;
-  if (!value || !/^\/(?:obra|assistir)\/[a-z0-9_-]+(?:\/[a-z0-9_-]+)?(?:\?id=[a-z0-9_-]+)?$/i.test(value)) return "/";
-  return resolve(value.split("?")[0].slice(1).split("/")) ? value : "/";
+  if(value && [pages[9],pages[10],pages[11],pages[20],pages[22],pages[21],pages[6],pages[8],pages[19],pages[23],pages[24],pages[25],pages[28],pages[31]].some(p=>p.path===value))return value;
+  if(!value || !value.startsWith("/") || value.includes("#"))return "/";
+  try {
+    const [path,query,...rest]=value.split("?");
+    if(rest.length || (query!==undefined && !/^id=[a-z0-9_-]+$/i.test(query)))return "/";
+    const parts=path.slice(1).split("/").map(decodeURIComponent);
+    if(!["obra","assistir"].includes(parts[0]) || parts.some(p=>p==="."||p==="..") || !resolve(parts))return "/";
+    return "/"+parts.map(encodeURIComponent).join("/")+(query?"?"+query:"");
+  }catch{return "/";}
 }
 export function normalize(value: string) {
   return value.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().trim();
