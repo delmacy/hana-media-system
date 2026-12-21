@@ -1,7 +1,7 @@
 {
   "date": "2026-12-21",
-  "base": "de563fc69c66c52b43b071e4325462de3c71d1cd",
-  "ci": "https://github.com/delmacy/hana-media-system/actions/runs/50796318043",
+  "base": "2141c13ae2bacfb2c1f4b8e6d8f982fd805a4a7f",
+  "ci": "https://github.com/delmacy/hana-media-system/actions/runs/50799616340",
   "gates": [
     {
       "id": "GATE-00",
@@ -38,16 +38,17 @@
     {
       "id": "GATE-02B",
       "status": "PENDENTE",
-      "note": "Login, biblioteca e progresso por conta em reconciliação (#188–189). O painel administrativo persistente já está integrado (#199–201); isso não representa aceite completo das jornadas de consumidor.",
+      "note": "Login web, sessões, favoritos e progresso integrados em #202 e testados com canal/mídia sintéticos. Administração persistente preservada. Aceite integral depende da jornada comercial e dos provedores homologados.",
       "evidence": [
         "docs/05-planning/IMPLEMENTATION_PLAN.md",
-        "docs/05-planning/backlog/IDENTITY_LIBRARY_RECONCILIATION.md"
+        "docs/05-planning/backlog/IDENTITY_LIBRARY_RECONCILIATION.md",
+        "https://github.com/delmacy/hana-media-system/pull/202"
       ]
     },
     {
       "id": "GATE-04",
       "status": "EM_ANDAMENTO",
-      "note": "Identidade interna, passe simulado e autorização sintética integrados. Cadastro administrativo persistente, universos, árvore e lotes integrados em #199–201. Login web/progresso em reconciliação; operação comercial completa, canais e mídia reais ainda sem homologação.",
+      "note": "Identidade interna, passe simulado e autorização sintética integrados. Cadastro administrativo persistente, universos, árvore e lotes integrados em #199–201. Login web/progresso integrados em #202 com ensaio sintético; operação comercial completa, canais e mídia reais ainda sem homologação.",
       "evidence": [
         "docs/05-planning/IMPLEMENTATION_PLAN.md",
         "https://github.com/delmacy/hana-media-system/pull/68",
@@ -64,7 +65,8 @@
         "https://github.com/delmacy/hana-media-system/actions/runs/50507182504",
         "https://github.com/delmacy/hana-media-system/pull/199",
         "https://github.com/delmacy/hana-media-system/pull/200",
-        "https://github.com/delmacy/hana-media-system/pull/201"
+        "https://github.com/delmacy/hana-media-system/pull/201",
+        "https://github.com/delmacy/hana-media-system/pull/202"
       ]
     },
     {
@@ -218,13 +220,15 @@
       "scope": "MVP",
       "status": "PARCIAL",
       "expected": "Salvos, histórico, continuar assistindo e progresso sincronizado por conta.",
-      "implemented": "Biblioteca e resume locais com fixtures; salvar não concede acesso.",
-      "gap": "Persistência por conta, sincronização e políticas de concorrência, seek e conclusão. Reconciliação de #188–189 em INT-RECON-001; ainda sem aceite da integração.",
+      "implemented": "Favoritos, histórico, preferências e progresso por conta em PostgreSQL, com retomada entre sessões, escrita condicional, conclusão e remoção independente (#202).",
+      "gap": "Homologar entrega real da mídia e uso em dispositivos/canais reais.",
       "wp": "WP-02-05/07, WP-04-06",
       "evidence": [
         "apps/web/app/library.test.ts",
         "docs/03-engineering/DATA_ARCHITECTURE.md",
-        "docs/05-planning/backlog/IDENTITY_LIBRARY_RECONCILIATION.md"
+        "docs/05-planning/backlog/IDENTITY_LIBRARY_RECONCILIATION.md",
+        "https://github.com/delmacy/hana-media-system/pull/202",
+        "https://github.com/delmacy/hana-media-system/actions/runs/50799616340"
       ]
     },
     {
@@ -233,8 +237,8 @@
       "scope": "MVP",
       "status": "PARCIAL",
       "expected": "Conta central, login sem senha, sessões revogáveis, recuperação e proteção contra abuso.",
-      "implemented": "Sessões internas de consumidor verificadas na consulta do passe.",
-      "gap": "Conectar login do navegador, recuperação e sessões à interface. Reconciliação de #188–189 em INT-RECON-001; ainda sem aceite da integração.",
+      "implemented": "Login web e sessão protegida entre Next/Nest, isolamento por conta, limites, expiração e revogação testados com canal sintético (#202).",
+      "gap": "Integrar e homologar canais de #192; cadastro inicial, recuperação e troca segura de telefone seguem pendentes.",
       "wp": "WP-04-01/07, WP-05-04/05",
       "evidence": [
         "apps/api/src/identity-login.ts",
@@ -248,7 +252,9 @@
         "https://github.com/delmacy/hana-media-system/issues/138",
         "apps/api/src/http/my-pass.ts",
         "apps/api/src/main.test.ts",
-        "docs/05-planning/backlog/IDENTITY_LIBRARY_RECONCILIATION.md"
+        "docs/05-planning/backlog/IDENTITY_LIBRARY_RECONCILIATION.md",
+        "https://github.com/delmacy/hana-media-system/pull/202",
+        "https://github.com/delmacy/hana-media-system/actions/runs/50799616340"
       ]
     },
     {
@@ -279,14 +285,16 @@
       "scope": "MVP",
       "status": "PARCIAL",
       "expected": "Identidade, assinatura, sessões/dispositivos, preferências, suporte e privacidade.",
-      "implemented": "Persistência e revogação de sessões internas com vínculo ao dispositivo da conta.",
-      "gap": "Tela/API autorizadas e situação comercial; limites e políticas pendentes. Reconciliação de #188–189 em INT-RECON-001; ainda sem aceite da integração.",
+      "implemented": "Tela de sessões próprias, revogação individual/global, preferências e biblioteca persistentes (#202).",
+      "gap": "Conciliar operação comercial, suporte, privacidade e políticas pendentes das próximas entregas.",
       "wp": "WP-04-01/02/04",
       "evidence": [
         "packages/database/src/identity-sessions.ts",
         "packages/database/src/identity-sessions.test.ts",
         "docs/03-engineering/IDENTITY_AND_ACCESS.md",
-        "docs/05-planning/backlog/IDENTITY_LIBRARY_RECONCILIATION.md"
+        "docs/05-planning/backlog/IDENTITY_LIBRARY_RECONCILIATION.md",
+        "https://github.com/delmacy/hana-media-system/pull/202",
+        "https://github.com/delmacy/hana-media-system/actions/runs/50799616340"
       ]
     },
     {
@@ -610,10 +618,10 @@
     }
   ],
   "executive": {
-    "last": "#199–201 integradas · Cadastro persistente, árvore de mídias e painel de universos",
-    "now": "INT-RECON-001 · Reconciliar login e biblioteca/progresso por conta (#188–189)",
-    "demo": "A administração grava obras, temporadas, episódios e categorias livres. O painel agrupa o acervo por universo e a API aceita lotes de até 50 registros.",
-    "gap": "Referências Bunny são indexadas, mas upload e integração real ainda não estão homologados. As branches #188–193 precisam de reconciliação e CI contra a main atual.",
-    "next": "Validar login/progresso junto da árvore preservada; depois reconciliar operações, canais e amostras de mídia (#190–193)."
+    "last": "#202 integrada · Login, sessões, favoritos e progresso por conta",
+    "now": "Reconciliar #190–193 · Operações, canais e amostras sem perder painel e árvore",
+    "demo": "Login, retomada entre sessões, preferências e isolamento de contas passaram com canal/mídia sintéticos. O cadastro persistente em árvore continua validado.",
+    "gap": "Canais e mídia reais ainda não homologados. O cadastro Bunny registra referências; não realiza upload nem publicação automática.",
+    "next": "Conciliar o console operacional de #191 e as integrações de #192 com a administração atual; conferir #190 e #193."
   }
 }

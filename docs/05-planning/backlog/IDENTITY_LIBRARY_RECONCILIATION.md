@@ -44,10 +44,15 @@ Bunny real ou worktrees nesta execução.
   reserva de reprodução, retomada, retrocesso, conflito e conclusão passaram.
 - A migração v20 foi testada após v19, com falha induzida, rollback e replay;
   categorias, concessões editoriais e checksums 1–19 foram preservados.
-- A primeira tentativa da jornada administrativa encontrou o servidor Next dev
-  já aberto na porta 3000; repetir com esse servidor pausado. Regressões de
-  navegador e CI do PR continuam obrigatórios antes da integração.
+- Após pausar o Next dev da porta 3000, passaram a jornada administrativa
+  persistente com identidade habilitada, 48 E2E, 21 Cinema (incluindo parallax)
+  e o painel móvel de escopo. O frontend foi reaberto e respondeu HTTP 200.
+- [PR #202](https://github.com/delmacy/hana-media-system/pull/202) integrada
+  em 2141c13, árvore idêntica ao head 33de731 aprovado.
+  [CI](https://github.com/delmacy/hana-media-system/actions/runs/50799616340)
+  e [links](https://github.com/delmacy/hana-media-system/actions/runs/50799616492)
+  passaram. #188–189 encerradas como substituídas por esta reconciliação.
 
 Os testes de canal e mídia são sintéticos. Esta fatia não habilita envio real de
-códigos, pagamento real ou distribuição Bunny. O painel de escopo referencia a
-main anterior até o acompanhamento da integração; não eleva gates por antecipação.
+códigos, pagamento real ou distribuição Bunny. O painel de escopo referencia
+a integração; gates de homologação continuam pendentes.
