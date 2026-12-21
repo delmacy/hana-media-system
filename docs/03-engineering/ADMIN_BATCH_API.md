@@ -1,0 +1,102 @@
+# API administrativa de cadastro e indexação em lote
+
+Referências: [Media Architecture](MEDIA_ARCHITECTURE.md),
+[ADM-CATALOG-004](../05-planning/backlog/WORKSPACE_DASHBOARD_BATCH.md).
+
+## Autorização e limites
+
+Chamadas diretas ao NestJS: `Authorization: Bearer <sessão administrativa>` e
+`Content-Type: application/json`. Exige sessão ativa `admin` e concessão SQL
+`catalog_editor`; credenciais Bunny nunca são enviadas pelo cliente. Em ambientes
+reais use HTTPS. A API precisa estar habilitada por `HANA_ADMIN_CATALOG_ENABLED=1`.
+O BFF do navegador não expõe esses lotes; automação usa a API diretamente.
+
+- `POST /api/v1/admin/catalog/universes/batch`
+- `POST /api/v1/admin/catalog/works/batch`
+
+Ambos recebem `{ "schemaVersion": 1, "items": [...] }`, de 1 a 50 itens, até 1 MiB.
+Processamento síncrono e sequencial, resultado individual na ordem de entrada.
+HTTP 201 significa lote processado, **não que todos os itens deram certo**:
+verifique `completed`, `failed` e `results[].status`. Um manifesto inválido no
+nível superior recebe 400 sem iniciar itens; falha de um item não desfaz os outros.
+Resultados incluem `index` (base zero), `id`, `stage`, e, em falha, `httpStatus`
+e `message`. Etapas: universe, work, membership, media.
+
+## Criar workspaces
+
+```json
+{
+  "schemaVersion": 1,
+  "items": [
+    {"id":"00000000-0000-4000-8000-000000000201","name":"Doramas","themeKey":"doramas"},
+    {"id":"00000000-0000-4000-8000-000000000202","name":"Animes","themeKey":"animes"}
+  ]
+}
+```
+
+IDs acima são ilustrativos. Gere UUIDs próprios e salve o manifesto antes de enviar.
+Temas disponíveis: default, doramas, animes, donghua, mangas, minidramas. Nomes livres.
+Criação individual também aceita themeKey e registra automaticamente o motivo na
+auditoria quando reason é omitido. Universos permanecem privados, sem publicação.
+
+## Cadastrar obras e indexar vídeos existentes
+
+```json
+{
+  "schemaVersion": 1,
+  "items": [{
+    "id": "00000000-0000-4000-8000-000000000301",
+    "title": "Título autorizado",
+    "workType": "Documentário",
+    "genres": ["História"],
+    "summary": "Sinopse editorial",
+    "country": "Coreia do Sul",
+    "universeId": "00000000-0000-4000-8000-000000000201",
+    "media": [{
+      "id": "00000000-0000-4000-8000-000000000401",
+      "categoryId": "00000000-0000-4000-8000-000000000501",
+      "title": "Filme principal",
+      "libraryId": "12345",
+      "videoId": "00000000-0000-4000-8000-000000000601"
+    }]
+  }]
+}
+```
+
+`universeId` é opcional. `media` é opcional, até 50 referências por obra.
+`categoryId` precisa ser uma categoria de vídeo existente (criada pela árvore ou
+`POST /api/v1/admin/catalog/categories`). Não há categoria definitiva de filme
+ou episódio: o operador escolhe o nome. Obra preserva tipo e gêneros independentes.
+Nesta operação as mídias são ligadas à obra; temporadas/episódios continuam nos
+endpoints específicos documentados na ficha persistente.
+
+Não use URL de reprodução como identidade. `libraryId` é o namespace numérico
+Bunny Stream e `videoId` é seu GUID. O registro fica com provider `bunny-stream`,
+status `registered`, `is_active=false`. A árvore mostra a referência e a validação
+pendente. Não há consulta ao Bunny neste endpoint, nem promessa de que o vídeo
+existe ou está processado. Não publica, não modifica direitos e não libera playback.
+Uploads locais são recusados para referências Bunny para evitar misturar providers.
+
+## Repetição, conflitos e recuperação
+
+Reenvie o mesmo manifesto com **os mesmos UUIDs e valores**. Criações já concluídas
+com conteúdo idêntico e revisão inicial são aceitas; vínculos e referências não
+são duplicados. IDs com conteúdo diferente, revisão editorial posterior, mídia
+arquivada ou referência Bunny usada em outro asset retornam conflito. O endpoint
+é de criação/indexação, não de atualização em massa de obras existentes.
+
+Não há transação entre PostgreSQL e Neo4j. Se uma etapa falhar, a obra ou vínculos
+anteriores podem estar salvos; `stage` informa onde retomar. Reenviar o mesmo item
+repete as etapas idempotentes. Após timeout/reinício, o manifesto do operador é a
+fonte para retomar; não existe job em background nem histórico de lote separado.
+Cada criação mantém auditoria e outbox existentes. Não inferir episódio, direito
+ou publicação pelo nome de arquivo. Para 50 obras, envie 50 itens; para mais,
+divida em lotes e guarde os resultados antes de reenviar falhas.
+
+## Bunny e upload
+
+HANA indexa as fichas e referências; Bunny Stream recebe/entrega os bytes de vídeo.
+Bunny Storage/CDN para imagens/objetos permanece uma integração separada a homologar.
+Esta API implementa **indexação** de referências já existentes. Upload direto TUS,
+autorização temporária, reconciliação de processamento e integração real precisam
+do adaptador e da biblioteca de staging configurados; não são simulados como prontos.

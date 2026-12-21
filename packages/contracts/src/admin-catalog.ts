@@ -1,7 +1,17 @@
 export type MediaCategory = { id:string; name:string; revision?:number; mediaType:"video"|"image"|"audio"|"file" };
 export type AdminEpisode = { id:string; number:string; title:string; revision:number; durationMs:number|null };
 export type AdminSeason = { id:string; number:string; title:string; revision:number; episodes:AdminEpisode[] };
-export type AdminUniverse = { id:string; name:string; workCount:number };
+export type AdminUniverse = { id:string; name:string; themeKey?:string; workCount:number };
 export type AdminWork = { universeIds?:string[]; id:string; slug:string; title:string; revision:number; workType:string; genres:string[]; summary:string; country:string; seasons:AdminSeason[] };
-export type AdminMedia = { id:string; workId:string; episodeId?:string; categoryId:string; title:string; file:string; contentType?:string; sizeBytes?:number; status:string; version:number };
+export type AdminMedia = { id:string; workId:string; episodeId?:string; categoryId:string; title:string; file:string; contentType?:string; sizeBytes?:number; status:string; version:number; provider?:string; providerNamespace?:string; externalId?:string };
 export type AdminCatalog = { universes?:AdminUniverse[]; unassignedCount?:number; works:AdminWork[]; categories:MediaCategory[]; media:AdminMedia[]; nextCursor:string|null };
+
+export const universeTemplates = [
+  { key:"doramas", name:"Doramas", description:"Dramas coreanos, japoneses e asiáticos" },
+  { key:"animes", name:"Animes", description:"Animação japonesa" },
+  { key:"donghua", name:"Donghua", description:"Animação chinesa" },
+  { key:"mangas", name:"Mangás", description:"Mangás, manhwas e manhuas" },
+  { key:"minidramas", name:"Minidramas", description:"Novelas curtas e séries verticais" },
+] as const;
+export type AdminBatchWork = { id:string; title:string; workType:string; genres:string[]; summary?:string; country?:string; universeId?:string; media?:{id:string;categoryId:string;title:string;libraryId:string;videoId:string}[] };
+export type AdminBatchResult = { index:number; id?:string; status:"completed"|"failed"; stage:"universe"|"work"|"membership"|"media"; httpStatus?:number; message?:string };
