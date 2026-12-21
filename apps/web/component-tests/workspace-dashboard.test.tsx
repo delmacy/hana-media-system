@@ -4,7 +4,7 @@ import {WorkspaceDashboard} from "../features/cinema/admin/workspace-dashboard";
 describe("universe workspace dashboard",()=>{
  it("offers five distinct templates and opens existing workspaces without creating them",()=>{
   const open=vi.fn(),create=vi.fn();render(<WorkspaceDashboard universes={[]} unassignedCount={2} busy={false} open={open} create={create}/>);
-  for(const name of ["Doramas","Animes","Donghua","Mangás","Minidramas"])expect(screen.getByRole("button",{name:new RegExp("Criar "+name)})).toBeVisible();
+  for(const name of ["Doramas","Animes","Donghua","Mangás","Minidramas","Mininovelas Online"])expect(screen.getByRole("button",{name:new RegExp("Criar "+name)})).toBeVisible();
   fireEvent.click(screen.getByRole("button",{name:/Criar Doramas/}));expect(create).toHaveBeenCalledWith("doramas");
   fireEvent.click(screen.getByRole("button",{name:/Sem universo/}));expect(open).toHaveBeenCalledWith("unassigned");cleanup();
  });
