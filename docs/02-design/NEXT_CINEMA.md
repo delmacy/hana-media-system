@@ -87,3 +87,23 @@ Universe/WorkUniverse e controles operacionais no PostgreSQL.
 Esta entrega parte da main c6933aa. O PR #190 permanece separado, pois inclui
 uma cadeia de identidade e biblioteca além desta prévia. Suas alterações de
 Acervo precisarão ser reconciliadas com esta navegação antes de integrá-lo.
+
+## Busca por identidade da obra
+
+O Acervo exibe o ID existente da obra como Código HANA. O filtro aceita o código
+completo, ignora espaços nas extremidades e diferenças de maiúsculas, e combina
+com os filtros de título e workspace. A ficha permite selecionar o código para
+copiar, mas não alterá-lo. Renomear a obra ou associá-la a outro universo mantém
+a identidade. Os códigos curtos das fixtures permanecem preservados; novas obras
+na prévia já recebem UUID por meio do cadastro existente.
+
+Este é um identificador interno. Não comprova titularidade, licença ou registro
+de direitos autorais. ISAN, EIDR e outros registros externos exigem origem,
+validação e associação explícitas antes de serem apresentados como tais.
+
+A ficha também aceita zero ou várias referências externas opcionais, com origem
+e código informados manualmente. O Acervo combina o filtro de origem/código com
+os filtros existentes. Referências repetidas na mesma origem são sinalizadas para
+revisão, sem fusão automática. A prévia não consulta os emissores nem verifica
+formato oficial ou direitos. Ver a [pesquisa e base de catálogo](../03-engineering/MEDIA_CATALOG_REFERENCE.md)
+para as fontes públicas, o modelo próprio e as peças recomendadas para NestJS.
