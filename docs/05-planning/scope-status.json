@@ -1,7 +1,7 @@
 {
   "date": "2026-12-21",
-  "base": "f8b290b0676fbcc5e0f460835d78c92c11506dd6",
-  "ci": "https://github.com/delmacy/hana-media-system/actions/runs/50805821084",
+  "base": "86a7c9adf8e847cbf0febef8c1de0ea4ee3d7d36",
+  "ci": "https://github.com/delmacy/hana-media-system/actions/runs/50813072210",
   "gates": [
     {
       "id": "GATE-00",
@@ -359,7 +359,7 @@
       "scope": "MVP",
       "status": "PARCIAL",
       "expected": "Autoria, revisão, procedência, metadados, direitos e importação administrativa.",
-      "implemented": "Árvore persistente, obras/temporadas/episódios, categorias livres, tipos/gêneros e APIs em lote (#199–201). Metadados operacionais compartilham os campos tipados; amostra de quatro obras confirma leitura pela árvore (#204/207).",
+      "implemented": "Árvore persistente, obras/temporadas/episódios, categorias livres, tipos/gêneros e APIs em lote (#199–201). Metadados operacionais compartilham os campos tipados; amostra de quatro obras confirma leitura pela árvore (#204/207). Bibliotecas HANA — Produção/Testes e coleção por obra/ambiente persistentes, com revisões, unicidade e auditoria (#209).",
       "gap": "Homologação operacional e importação externa real; perfis profissionais completos ainda não entregues.",
       "wp": "WP-03-01..05, WP-05-03",
       "evidence": [
@@ -370,7 +370,11 @@
         "https://github.com/delmacy/hana-media-system/pull/201",
         "docs/05-planning/backlog/OFFLINE_SAMPLE_RECONCILIATION.md",
         "https://github.com/delmacy/hana-media-system/pull/207",
-        "https://github.com/delmacy/hana-media-system/actions/runs/50805821084"
+        "https://github.com/delmacy/hana-media-system/actions/runs/50805821084",
+        "docs/05-planning/backlog/BUNNY_WORK_COLLECTIONS.md",
+        "apps/api/src/bunny-catalog.ts",
+        "https://github.com/delmacy/hana-media-system/pull/209",
+        "https://github.com/delmacy/hana-media-system/actions/runs/50813072210"
       ]
     },
     {
@@ -379,8 +383,8 @@
       "scope": "MVP/FOUNDATION",
       "status": "PARCIAL",
       "expected": "Lotes, integridade, QC, retry e mídia protegida com processamento assíncrono.",
-      "implemented": "Upload local e referências Bunny Stream auditadas, em lotes de até 50; fila, revisão e aprovação autorizadas (#204). Quatro transferências sintéticas com integridade, direitos e publicação no banco descartável passaram (#207).",
-      "gap": "Conectar ativos da fila às categorias livres da árvore; upload/processamento Bunny real, retomada e callbacks. Referência indexada não equivale a mídia pronta.",
+      "implemented": "Upload local e referências Bunny Stream auditadas, em lotes de até 50; fila, revisão e aprovação autorizadas (#204). Quatro transferências sintéticas com integridade, direitos e publicação no banco descartável passaram (#207). Bibliotecas HANA — Produção/Testes e coleção por obra/ambiente persistentes, com revisões, unicidade e auditoria (#209).",
+      "gap": "Conectar ativos da fila às categorias livres da árvore; upload/processamento Bunny real, retomada e callbacks. Referência indexada não equivale a mídia pronta. IDs cadastrados ainda não verificam coleções nem sincronizam vídeos no provedor.",
       "wp": "WP-03-06/09, WP-05-02",
       "evidence": [
         "packages/integrations/src/ingestion.test.ts",
@@ -392,7 +396,11 @@
         "https://github.com/delmacy/hana-media-system/pull/204",
         "docs/05-planning/backlog/OFFLINE_SAMPLE_RECONCILIATION.md",
         "https://github.com/delmacy/hana-media-system/pull/207",
-        "https://github.com/delmacy/hana-media-system/actions/runs/50805821084"
+        "https://github.com/delmacy/hana-media-system/actions/runs/50805821084",
+        "docs/05-planning/backlog/BUNNY_WORK_COLLECTIONS.md",
+        "apps/api/src/bunny-catalog.ts",
+        "https://github.com/delmacy/hana-media-system/pull/209",
+        "https://github.com/delmacy/hana-media-system/actions/runs/50813072210"
       ]
     },
     {
@@ -402,7 +410,7 @@
       "status": "PARCIAL",
       "expected": "Prateleiras, palco e publicação integral/progressiva/programada condicionada a direitos.",
       "implemented": "Operações autorizadas de direitos, publicação, suspensão, curadoria e revisão (#204). Amostra valida a negativa antes dos direitos/aprovação e a visibilidade após liberação (#207).",
-      "gap": "Homologação operacional e conexão com transporte/processamento real de mídia.",
+      "gap": "Homologação operacional e conexão com transporte/processamento real de mídia. Amostra grátis por episódios aprovada como evolução; conta obrigatória/opcional, vigência e território a definir antes de implementar acesso.",
       "wp": "WP-03-07..09",
       "evidence": [
         "packages/database/src/rights-publication.test.ts",
@@ -659,10 +667,10 @@
     }
   ],
   "executive": {
-    "last": "#202/204/207 integradas · Reconciliação de #188–193 concluída",
-    "now": "GATE-04 em andamento · Fechar lacunas de produto e homologação",
-    "demo": "Login e progresso por conta, operações e árvore protegidas, lote de 50 e quatro obras sintéticas validados. Universos, categorias livres, parallax e rascunhos preservados.",
-    "gap": "Faltam cadastro/recuperação, ligação da fila às categorias livres, transporte Bunny/callbacks e homologação real dos canais e do ciclo comercial. Perfis profissionais ainda não têm cadastro persistente completo.",
-    "next": "Priorizar ligação entre fila e árvore e cadastro/recuperação; preparar contratos e testes de staging para Bunny e canais. Produção exige aprovação separada."
+    "last": "#209 integrada · Bibliotecas e coleções Bunny vinculadas às obras",
+    "now": "GATE-04 em andamento · Vínculos de mídia persistentes, sincronização real pendente",
+    "demo": "Universos e árvore preservados. Duas bibliotecas distintas, coleção por obra/ambiente, conflito de revisão, auditoria, desvinculação e leitura móvel testados com bancos descartáveis e MFA.",
+    "gap": "IDs precisam ser configurados pelo operador. Ainda faltam verificação/sincronização Bunny, ligação fila/categorias, cadastro/recuperação e homologação dos fornecedores. Amostra grátis não está ativada.",
+    "next": "Conectar e homologar a sincronização de mídia; manter cadastro/recuperação no planejamento. Definir acesso dos episódios de degustação antes de alterar playback, sem duplicar arquivos."
   }
 }
