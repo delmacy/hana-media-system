@@ -40,6 +40,26 @@ try{
   await page.getByRole('button',{name:'Nova obra',exact:true}).click();await page.getByLabel('Título',{exact:true}).fill(title);await page.getByLabel('Tipo de obra',{exact:true}).fill('Documentário');await page.getByLabel('Gêneros (separados por vírgula)',{exact:true}).fill('História, Biografia');await page.getByLabel('Motivo da alteração').fill('Cadastro de teste');await page.getByRole('button',{name:'Salvar obra',exact:true}).click();await page.getByRole('dialog').waitFor({state:'detached'});
   await page.waitForURL(/obra=[a-f0-9-]{36}/);assert.equal(new URL(page.url()).pathname,'/admin/obras');
   const workUrl=page.url();
+  const bunnyCollections={production:randomUUID(),test:randomUUID()};
+  for(const environment of ['production','test']){
+    await page.getByRole('button',{name:'Bibliotecas Bunny',exact:true}).click();
+    const config=page.getByRole('dialog',{name:'Bibliotecas Bunny',exact:true});
+    await config.getByLabel('Ambiente Bunny').selectOption(environment);
+    const library=config.getByLabel('ID da biblioteca');
+    if(!(await library.inputValue()))await library.fill(environment==='production'?'12345':'67890');
+    await config.getByLabel('Motivo da alteração').fill('Configuração sintética do ambiente');
+    await config.getByRole('button',{name:'Salvar biblioteca',exact:true}).click();await config.waitFor({state:'detached'});
+    await page.getByRole('button',{name:'Vincular coleção Bunny',exact:true}).click();
+    const binding=page.getByRole('dialog',{name:'Coleção Bunny da obra',exact:true});
+    await binding.getByLabel('Ambiente Bunny').selectOption(environment);
+    await binding.getByLabel('ID da coleção').fill(bunnyCollections[environment]);
+    await page.keyboard.press('Escape');await page.getByRole('button',{name:'Continuar editando',exact:true}).click();
+    assert.equal(await binding.getByLabel('ID da coleção').inputValue(),bunnyCollections[environment]);
+    await binding.getByLabel('Motivo da alteração').fill('Vínculo sintético da obra');
+    await binding.getByRole('button',{name:'Salvar vínculo',exact:true}).click();await binding.waitFor({state:'detached'});
+    assert((await page.getByRole('region',{name:'Bunny Stream',exact:true}).innerText()).includes(bunnyCollections[environment]));
+  }
+
   await page.getByRole('button',{name:'Editar obra',exact:true}).click();
   const editor=page.getByRole('dialog',{name:'Editar obra',exact:true});
   await editor.getByLabel('Sinopse',{exact:true}).fill('Rascunho preservado');await page.keyboard.press('Escape');await page.getByRole('button',{name:'Continuar editando',exact:true}).click();
@@ -62,6 +82,9 @@ try{
   await context.close();await api.close();api=await createApi();await api.listen(3103,'127.0.0.1');
   context=await browser.newContext();page=await context.newPage();await login(page);await page.goto(workUrl);await page.getByRole('region',{name:'Estrutura de mídias'}).getByRole('button',{name:'Expandir Retratos revisados '+suffix,exact:true}).click();await page.getByRole('button',{name:'Imagem persistente',exact:true}).click();const img=page.getByRole('img',{name:'Imagem persistente',exact:true});await img.waitFor();await img.evaluate(el=>el.decode());
   assert.equal(await page.getByLabel('Universo',{exact:true}).inputValue(),universeId);assert.equal(await page.getByRole('heading',{level:1}).innerText(),'Acervo por universo');
+  await page.getByRole('region',{name:'Estrutura de mídias'}).getByRole('button').filter({hasText:title}).click();
+  for(const collection of Object.values(bunnyCollections))assert((await page.getByRole('region',{name:'Bunny Stream',exact:true}).innerText()).includes(collection));
+
   await page.getByRole('region',{name:'Estrutura de mídias'}).getByRole('button').filter({hasText:title}).click();assert((await page.locator('.catalog-overview').innerText()).includes('História'));
   await page.getByLabel('Universo',{exact:true}).selectOption('unassigned');await page.waitForURL(/universo=unassigned/);assert.equal(await page.getByRole('button').filter({hasText:title}).count(),0);
   await page.getByLabel('Universo',{exact:true}).selectOption(universeId);await page.getByRole('button',{name:'Editar obra',exact:true}).waitFor();
@@ -72,7 +95,17 @@ try{
   await mkdir('test-results',{recursive:true});await page.screenshot({path:'test-results/universe-explorer-desktop.png',fullPage:true});
   await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
   assert((await page.getByRole('region',{name:'Estrutura de mídias'}).getByRole('button').filter({hasText:title}).boundingBox()).y<844);
+  assert(await page.getByRole('region',{name:'Bunny Stream',exact:true}).locator('dl>div').evaluateAll(cards=>cards.length===2&&cards.every(card=>{const b=card.getBoundingClientRect();return b.width>=200&&b.height<260;})));
   await page.screenshot({path:'test-results/universe-explorer-mobile.png',fullPage:true});
+  await page.getByRole('button',{name:'Vincular coleção Bunny',exact:true}).click();
+  const unlink=page.getByRole('dialog',{name:'Coleção Bunny da obra',exact:true});await unlink.getByLabel('Ambiente Bunny').selectOption('test');
+  await unlink.getByLabel('Desvincular a coleção desta obra').check();await unlink.getByLabel('Motivo da alteração').fill('Desvinculação de teste');
+  await unlink.getByRole('button',{name:'Confirmar desvinculação',exact:true}).click();await unlink.waitFor({state:'detached'});
+  assert(!(await page.getByRole('region',{name:'Bunny Stream',exact:true}).innerText()).includes(bunnyCollections.test));
+  assert((await page.getByRole('region',{name:'Bunny Stream',exact:true}).innerText()).includes(bunnyCollections.production));
+  assert.equal((await page.request.put('http://127.0.0.1:3102/api/admin/catalog/bunny/libraries/test',{headers:{Origin:'https://foreign.invalid'},data:{libraryId:'67890',revision:9,reason:'CSRF'}})).status(),403);
+  console.log('PASS: Bunny libraries and per-work collections, dirty dialog, restart persistence, mobile unlink and CSRF; no provider calls.');
+
   const anonymous=await browser.newContext();const response=await anonymous.request.get('http://127.0.0.1:3102'+source);assert.equal(response.status(),401);await anonymous.close();
   const csrf=await page.request.post('http://127.0.0.1:3102/api/admin/catalog/categories',{headers:{Origin:'https://invalid.example'},data:{}});assert.equal(csrf.status(),403);
   if(operational){
@@ -85,10 +118,12 @@ try{
     const denied=()=>page.request.post('http://127.0.0.1:3102/api/admin/catalog/categories',{headers:{Origin:'http://127.0.0.1:3102'},data:{id:randomUUID(),name:'Denied category',mediaType:'video',reason:'Permission regression'}});
     await pool.query("UPDATE operations.operators SET grants=ARRAY['catalog:read'] WHERE account_id=$1",[account]);
     assert.equal((await denied()).status(),403);
+    assert.equal((await page.request.put('http://127.0.0.1:3102/api/admin/catalog/bunny/libraries/test',{headers:{Origin:'http://127.0.0.1:3102'},data:{libraryId:'67890',revision:9,reason:'Permission regression'}})).status(),403);
     assert.equal((await page.request.get('http://127.0.0.1:3102/api/admin/catalog')).status(),200);
     await pool.query("UPDATE operations.operators SET grants=ARRAY['catalog:read','catalog:write'] WHERE account_id=$1",[account]);
     await pool.query("UPDATE operations.sessions SET verified_at=clock_timestamp()-interval '6 minutes' WHERE session_id IN (SELECT id FROM identity.sessions WHERE account_id=$1)",[account]);
     assert.equal((await denied()).status(),403);
+    assert.equal((await page.request.put('http://127.0.0.1:3102/api/admin/catalog/bunny/libraries/test',{headers:{Origin:'http://127.0.0.1:3102'},data:{libraryId:'67890',revision:9,reason:'Permission regression'}})).status(),403);
     await pool.query("UPDATE operations.sessions SET verified_at=clock_timestamp() WHERE session_id IN (SELECT id FROM identity.sessions WHERE account_id=$1)",[account]);
     await pool.query("UPDATE operations.operators SET enabled=false WHERE account_id=$1",[account]);
     assert.equal((await page.request.get('http://127.0.0.1:3102/api/admin/catalog')).status(),401);
