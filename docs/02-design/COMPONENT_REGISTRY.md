@@ -175,3 +175,15 @@ Manter Component Gallery/Storybook ou alternativa (a selecionar) com cada ID pes
 
 ## 9. Estrutura proposta
 packages/ui/{tokens,primitives,composites/cards,composites/elements,blocks,templates,icons}; apps/web/features/<feature>/{components,blocks,controllers,api}; apps/web/app/<route> apenas composição/coordenação. Engines em apps/web/engines ou pacote compartilhado quando justificado. Registry é inventário transversal, não obriga mover toda lógica de domínio para packages/ui. Identificação por metadado do registro/story e referência em arquivos/testes; não exigir ID no DOM produtivo. Atualizar este inventário a cada PR que introduzir, alterar ou remover componente. 
+
+## Prévia administrativa · UX-ADMIN-002
+
+TPL-002 / BLK-101/102 têm composição de prévia local em
+`apps/web/features/cinema/admin/navigation.tsx`, compartilhada pelas rotas de
+administração. Recebe o índice da seção e expõe rota ativa e menu móvel expansível.
+BLK-104 / OVL-006 preservam o editor em `studio.tsx` durante confirmação e descarte;
+BLK-105 informa salvamento local. Abas e filtros de `workspace.tsx` oferecem teclado
+e preservação de busca na aba do navegador. Estado **prototype (dev-only)**,
+sem integração de cadastro no servidor. Contrato, limites e aceite em
+[UX-ADMIN-002](reviews/ADMIN_UX_PREVIEW.md); regressão em
+`tests/e2e/admin-ux.spec.ts`.

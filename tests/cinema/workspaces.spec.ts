@@ -8,7 +8,7 @@ test("workspace, ficha e perfil compartilham os mesmos créditos após recarrega
   await page.getByRole("tab",{name:"Créditos",exact:true}).click();await page.locator("select[name=profile]").selectOption({label:"Profissional de teste · Pessoa"});await page.getByLabel("Função",{exact:true}).fill("Direção");await page.getByRole("button",{name:"Vincular à obra"}).click();await confirm(page);
   await page.getByRole("link",{name:"Profissional de teste",exact:true}).click();await expect(page.getByRole("heading",{name:"Profissional de teste"})).toBeVisible();await expect(page.getByText("Direção",{exact:true})).toBeVisible();
   await page.reload();await page.getByRole("link",{name:"Quando Floresce",exact:true}).click();await page.getByRole("tab",{name:"Trailers",exact:true}).click();await page.getByLabel("Título da mídia").fill("Trailer de demonstração");await page.getByRole("button",{name:"Adicionar trailer"}).click();await confirm(page);await expect(page.getByRole("heading",{name:"Trailer de demonstração"})).toBeVisible();
-  await page.goto("/admin/obras");await page.getByLabel("Workspace",{exact:true}).selectOption({label:"Cinema de teste"});await expect(page.getByRole("heading",{name:"Quando Floresce",exact:true})).toBeVisible();await expect(page.locator(".workspace-grid .workspace-card")).toHaveCount(1);
+  await page.goto("/admin/obras");await page.getByLabel("Universo",{exact:true}).selectOption({label:"Cinema de teste"});await expect(page.getByRole("heading",{name:"Quando Floresce",exact:true})).toBeVisible();await expect(page.locator(".workspace-grid .workspace-card")).toHaveCount(1);
   await page.setViewportSize({width:390,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
 
@@ -28,7 +28,7 @@ test("código HANA encontra a obra por identidade estável e combina com o works
   const id=await field.inputValue();expect(id.length).toBeGreaterThan(0);
   await page.getByRole("button",{name:"Editar obra",exact:true}).click();await page.getByLabel("Título",{exact:true}).fill("Título alterado para teste");await page.getByRole("button",{name:"Salvar obra",exact:true}).click();await confirm(page);
   await expect(field).toHaveValue(id);await page.reload();await expect(field).toHaveValue(id);
-  await page.goto("/admin/obras");await page.getByLabel("Código HANA da obra",{exact:true}).fill("  "+id.toUpperCase()+"  ");
+  await page.goto("/admin/obras");await page.getByText("Filtros por código",{exact:true}).click();await page.getByLabel("Código HANA da obra",{exact:true}).fill("  "+id.toUpperCase()+"  ");
   await expect(page.locator(".workspace-grid .workspace-card")).toHaveCount(1);await expect(page.getByRole("heading",{name:"Título alterado para teste",exact:true})).toBeVisible();
   await page.getByLabel("Buscar obra",{exact:true}).fill("outro título");await expect(page.locator(".workspace-grid .workspace-card")).toHaveCount(0);
   await page.getByRole("button",{name:"Limpar busca",exact:true}).click();await expect(page.locator(".workspace-grid .workspace-card")).toHaveCount(9);
@@ -39,6 +39,6 @@ test("referências externas são opcionais, pesquisáveis e não substituem o ID
   await page.goto("/admin/obras/quando-floresce");const hana=await page.getByLabel("Código HANA da obra",{exact:true}).inputValue();
   await page.getByLabel("Origem do identificador",{exact:true}).fill("Produtor de teste");await page.getByLabel("Código externo",{exact:true}).fill("AMADOR-001");await page.getByRole("button",{name:"Adicionar identificador",exact:true}).click();await confirm(page);
   await expect(page.getByLabel("Código HANA da obra",{exact:true})).toHaveValue(hana);await expect(page.getByText("Informado manualmente · não verificado no emissor",{exact:true})).toBeVisible();
-  await page.goto("/admin/obras");await page.getByLabel("Código externo opcional",{exact:true}).fill(" amador-001 ");await expect(page.locator(".workspace-grid .workspace-card")).toHaveCount(1);await page.getByLabel("Origem externa",{exact:true}).selectOption("PRODUTOR DE TESTE");await expect(page.getByRole("heading",{name:"Quando Floresce",exact:true})).toBeVisible();
+  await page.goto("/admin/obras");await page.getByText("Filtros por código",{exact:true}).click();await page.getByLabel("Código externo opcional",{exact:true}).fill(" amador-001 ");await expect(page.locator(".workspace-grid .workspace-card")).toHaveCount(1);await page.getByLabel("Origem externa",{exact:true}).selectOption("PRODUTOR DE TESTE");await expect(page.getByRole("heading",{name:"Quando Floresce",exact:true})).toBeVisible();
   await page.goto("/admin/obras/depois-da-chuva");await page.getByLabel("Origem do identificador",{exact:true}).fill("produtor de teste");await page.getByLabel("Código externo",{exact:true}).fill("AMADOR-001");await page.getByRole("button",{name:"Adicionar identificador",exact:true}).click();await expect(page.getByRole("alert").filter({hasText:"outra obra"})).toBeVisible();await expect(page.getByRole("dialog")).toHaveCount(0);
 });

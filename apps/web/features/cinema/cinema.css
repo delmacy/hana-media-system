@@ -316,3 +316,67 @@
 
 .workspace{max-width:1400px;margin:auto;padding-block:32px!important}.workspace h1{font-size:clamp(28px,4vw,44px);margin:20px 0}.workspace p{color:#c2b9d2;line-height:1.6}.workspace-links,.workspace-tabs,.workspace-toolbar{display:flex;gap:12px;flex-wrap:wrap;margin:18px 0}.workspace-links a,.workspace-tabs button{padding:12px 16px;border:1px solid #ffffff20;border-radius:12px}.workspace-tabs button[aria-selected=true]{background:#c4b5fd;color:#191122}.workspace-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:18px;margin:24px 0}.workspace-card{display:block;border:1px solid #ffffff18;background:linear-gradient(145deg,#241b32,#17121e);border-radius:18px;padding:22px;margin:12px 0;overflow-wrap:anywhere}.workspace-card img{width:64px;height:88px;object-fit:cover;border-radius:8px;float:right;margin:0 0 12px 12px}.workspace-card h2{font-size:22px;margin:12px 0}.workspace-card span,.workspace-kicker{font-size:12px;letter-spacing:.12em;color:#c4b5fd}.workspace-card button{display:block;margin-top:12px;min-height:44px}.workspace-toolbar label{display:grid;gap:8px;flex:1;min-width:200px}.workspace-toolbar input,.workspace-toolbar select{padding:12px;border:1px solid #ffffff25;border-radius:10px;background:#211a2e;max-width:100%}.workspace-form{max-width:700px;margin:28px 0;padding:24px;border:1px solid #ffffff20;border-radius:16px}.workspace-form input[type=checkbox]{width:auto;margin-right:12px}.workspace-note{margin-top:40px;font-size:13px}.workspace details{padding:16px;border-bottom:1px solid #ffffff20}.workspace summary{cursor:pointer;min-height:44px}.studioNav{flex-wrap:wrap}
 .workspace .work-identifier{display:block;max-width:100%;font-size:13px;overflow-wrap:anywhere}.workspace .work-identifier code{display:block;color:#d9caff;user-select:all}.workspace .work-identifier input{display:block;width:min(100%,520px);padding:12px;margin-top:8px;border:1px solid #ffffff25;border-radius:10px;background:#211a2e;color:inherit}
+
+/* TPL-002: consistent, responsive shell for the local admin preview. */
+.studio{--admin-border:#40374d;--admin-surface:#191420;display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100dvh;background:#0d0b12;color:#ede9f5;font-size:16px}
+.studio .admin-navigation{padding:24px 16px;border-right:1px solid var(--admin-border);background:#15111d}
+.studio .admin-brand{display:block;font-size:24px;font-weight:700;text-decoration:none;color:inherit}
+.studio .admin-brand span{display:block;font-size:14px;font-weight:400;margin-top:4px}
+.studio .admin-preview{font-size:13px;color:#c2b9d2;margin:12px 0 24px}
+.studio .admin-navigation nav{display:grid;gap:4px}
+.studio .admin-navigation nav a{padding:12px;border-radius:8px;min-height:48px;display:flex;align-items:center;text-decoration:none;color:#c2b9d2;font-size:14px}
+.studio .admin-navigation nav a[aria-current]{background:#30263e;color:#ede9f5;box-shadow:inset 3px 0 #c4b5fd}
+.studio .admin-navigation nav a:hover{background:#292133;color:#fff}
+.studio .admin-menu-toggle{display:none}
+.studio-content{min-width:0;padding:28px clamp(16px,3vw,48px)}
+.studio .workspace,.studio .admin-operation{max-width:1200px;padding:0!important;margin:0 auto;width:100%}
+.studio .admin-operation>.member{max-width:100%;margin:0;padding:0}
+.studio h1{font-size:32px;line-height:1.2;margin:16px 0 24px}
+.studio h2{font-size:21px;line-height:1.4}
+.studio .workspace-card{padding:18px;margin:0;border-radius:12px;background:var(--admin-surface)}
+.studio .workspace-card h2{font-size:19px;margin:8px 0}
+.studio .workspace-card p{margin:10px 0}
+.studio .workspace-grid{gap:16px;margin:20px 0}
+.studio button,.studio a.m-cta{font:inherit;min-height:48px;padding:10px 16px;border:1px solid var(--admin-border);border-radius:8px;background:#30263e;color:#ede9f5;cursor:pointer;text-decoration:none}
+.studio button:hover:not(:disabled){background:#40324f}
+.studio button:disabled{opacity:.5;cursor:not-allowed}
+.studio button.m-main,.studio .workspace-tabs button[aria-selected=true]{background:#c4b5fd;color:#191122;border-color:#c4b5fd}
+.studio .admin-danger{color:#ffb4b4;background:#361f2a}
+.studio :is(button,a,input,select,textarea,summary):focus-visible{outline:3px solid #c4b5fd;outline-offset:3px}
+.studio .workspace-toolbar{align-items:end;margin:16px 0;gap:16px}
+.studio .workspace-toolbar label{min-width:min(200px,100%)}
+.studio :is(input,select,textarea){font:inherit}
+.studio .admin-filters{border:1px solid var(--admin-border);border-radius:8px;padding:0 16px;margin:16px 0}
+.studio .admin-filters summary{display:list-item;padding:12px 0;min-height:48px}
+.studio .workspace-form{max-width:760px;margin:24px 0;padding:20px;border-color:var(--admin-border)}
+.studio .workspace-note{margin-top:20px;line-height:1.5}
+.studio .work-identifier+.workspace-note{margin:8px 0 16px}
+.studio .workspace-tabs{gap:8px;margin:16px 0}
+.studio .workspace-tabs button{font-size:14px}
+.studio .admin-actions{max-width:1200px;margin:0 auto 16px;display:flex;justify-content:flex-end}
+.studio .admin-feedback{max-width:1200px;margin:0 auto 16px;padding:12px 16px;background:#173128;border:1px solid #65b891;border-radius:8px}
+.studio .admin-empty{padding:20px;border:1px dashed var(--admin-border);border-radius:8px}
+.studio .modalHost{grid-column:1/-1}
+.studio .panel{width:min(640px,calc(100% - 24px));max-height:calc(100dvh - 24px)}
+.studio .panel .member{padding:0}
+.studio .panel button+button{margin-top:12px}
+.studio .panel .close{padding:8px;width:48px;height:48px}
+.studio .admin-help{font-size:14px;color:#c2b9d2}
+@media(max-width:760px){
+ .studio{display:block}
+ .studio .admin-navigation{padding:12px 16px;border-right:0;border-bottom:1px solid var(--admin-border);display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+ .studio .admin-brand{font-size:20px}.studio .admin-brand span{display:none}
+ .studio .admin-preview{margin:0;font-size:12px}
+ .studio .admin-menu-toggle{display:block;margin-left:auto;font-size:14px}
+ .studio .admin-navigation nav{display:none;width:100%}
+ .studio .admin-navigation nav[data-open=true]{display:grid}
+ .studio-content{padding:20px 16px}
+ .studio h1{font-size:28px;margin:12px 0 20px}
+ .studio .admin-actions{margin-bottom:8px}
+ .studio .workspace-toolbar{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+ .studio .workspace-grid{grid-template-columns:minmax(0,1fr)}
+ .studio .workspace-card{padding:16px}
+ .studio .workspace-form{padding:16px}
+ .studio .workspace-tabs{gap:6px}
+ .studio .workspace-tabs button{padding:10px 12px}
+}

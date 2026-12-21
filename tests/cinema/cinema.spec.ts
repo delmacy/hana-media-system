@@ -151,7 +151,8 @@ test("admin cria rascunho, adiciona temporada e publica",async({page})=>{
   await button(page,"Salvar obra").click();await confirm();
   await open(page,"/buscar");await expect(button(page,"Obra sintética")).toHaveCount(0);
   await page.goto("/admin/obras");await page.getByRole("link").filter({has:page.getByRole("heading",{name:"Obra sintética",exact:true})}).click();
-  await page.getByRole("link",{name:"Gerir episódios"}).click();
+  await page.getByRole("tab",{name:"Conteúdo",exact:true}).click();
+  await page.getByRole("link",{name:"Gerir temporadas e episódios"}).click();
   await page.getByLabel("Quantidade de episódios").fill("3");await button(page,"Salvar temporada").click();await confirm();
   await page.goto("/admin/obras");await page.getByRole("link").filter({has:page.getByRole("heading",{name:"Obra sintética",exact:true})}).click();
   await button(page,"Editar obra").click();await page.getByLabel("Publicação").selectOption("Publicada");

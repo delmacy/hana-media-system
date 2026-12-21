@@ -13,7 +13,7 @@ export function Dialog({label,close,children,drawer=false}:{
     return ()=>el.close();
   },[]);
   return <dialog className={drawer?"panel drawer":"panel"} ref={dialog} aria-label={label}
-    onCancel={close} onClick={e=>{if(e.target===dialog.current)close();}}>
+    onCancel={e=>{e.preventDefault();close();}} onClick={e=>{if(e.target===dialog.current)close();}}>
     <div className="inside"><button className="close" aria-label="Fechar" onClick={close}><X/></button>
       <h2>{label}</h2>{children}</div>
   </dialog>;

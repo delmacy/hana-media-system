@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState, useEffect, type ReactNode } from "react";
+import { AdminNavigation } from "./navigation";
 import { Workspace } from "./workspace";
 import { workspaceSeed } from "./workspace-model";
 import { Dialog } from "../ui";
@@ -27,10 +28,10 @@ async function image(file:File) {
   bitmap.close();
   return canvas.toDataURL("image/webp",.82);
 }
-function EditorForm({item,save}:{item?:RecordItem;save:(r:RecordItem)=>void}){
+function EditorForm({item,save,dirty}:{item?:RecordItem;save:(r:RecordItem)=>void;dirty:()=>void}){
   const [error,fail]=useState("");
   const w=item?.work;
-  return <form className="m-box m-pad" onSubmit={async e=>{
+  return <form className="m-box m-pad" onChange={dirty} onSubmit={async e=>{
     e.preventDefault();fail("");
     const form=new FormData(e.currentTarget);
     const get=(k:string)=>String(form.get(k)||"").trim();
@@ -55,7 +56,7 @@ function EditorForm({item,save}:{item?:RecordItem;save:(r:RecordItem)=>void}){
     <label>País<input name="country" defaultValue={w?.country}/></label>
     <label>Gênero<input name="genre" defaultValue={w?.genre}/></label>
     <p>Elenco e equipe são geridos na aba Créditos da ficha.</p>
-    <label>Capa<input type="file" accept="image/png,image/jpeg,image/webp" name="poster"/></label>
+    <p className="admin-help">Imagens PNG, JPEG ou WebP, até 2 MB cada.</p><label>Capa<input type="file" accept="image/png,image/jpeg,image/webp" name="poster"/></label>
     <label>Fundo<input type="file" accept="image/png,image/jpeg,image/webp" name="art"/></label>
     <label>Publicação<select name="state" defaultValue={item?.state || "Rascunho"}>
       {["Rascunho","Publicada","Oculta","Arquivada"].map(s=><option key={s}>{s}</option>)}</select></label>
@@ -106,6 +107,10 @@ export function Studio({works,index,slug}:{works:Work[];index:number;slug?:strin
   const [ready,start]=useState(false);
   const [pending,ask]=useState<Change>();
   const [editing,edit]=useState<RecordItem | "new">();
+  const [dirty,setDirty]=useState(false);
+  const [discard,setDiscard]=useState(false);
+  const [notice,setNotice]=useState("");
+  function closeEditor(){if(dirty)setDiscard(true);else edit(undefined);}
   const [error,fail]=useState("");
   useEffect(()=>{
     try{const raw=localStorage.getItem(key);if(raw){const saved=JSON.parse(raw);set({...saved,workspace:saved.workspace||workspaceSeed(saved.items)});}start(true);}
@@ -119,34 +124,34 @@ export function Studio({works,index,slug}:{works:Work[];index:number;slug?:strin
       localStorage.setItem(key,JSON.stringify(next));
       try{localStorage.setItem(publishedKey,JSON.stringify(project(next)));}
       catch{localStorage.setItem(key,JSON.stringify(data));throw Error();}
-      set(next);edit(undefined);ask(undefined);fail("");
+      set(next);edit(undefined);setDirty(false);ask(undefined);fail("");setNotice("Alteração salva nesta prévia local.");
     }catch{fail("Sem espaço no navegador. Reduza as imagens.");ask(undefined);}
   }
   const current=data.items.find(r=>r.work.slug===slug);
-  const menu=<div className="studioNav"><Link href="/admin">Central editorial</Link>
-    <Link href="/admin/obras">Obras</Link>
-    {index===2 && <button onClick={()=>edit("new")}>Nova obra</button>}
-    {current && !current.work.film && <Link href={link(current.work)+"/episodios"}>Gerir episódios</Link>}
-    <span>Prévia local</span></div>;
   function save(item:RecordItem,jobs:Job[]=[]){
     const items=data.items.some(r=>r.work.id===item.work.id)?data.items.map(r=>r.work.id===item.work.id?item:r):[...data.items,item];
     propose(item.work.title+" · "+item.state,{items,queue:[...jobs,...data.queue],workspace:{...data.workspace,memberships:{...data.workspace.memberships,[item.work.id]:data.workspace.memberships[item.work.id]||[sessionStorage.getItem("hana.preview.workspace")||"doramas"]}}});
   }
 
-  const page=(body:ReactNode)=><div className="cinema inset">{menu}<div className="member">
+  const page=(body:ReactNode)=><div className="cinema inset admin-operation"><div className="member">
     <h1>{labels[index]}</h1>{body}</div></div>;
   if(!ready)return <p>{error||"Carregando…"}</p>;
   return <div className="studio" data-admin-page={"PG-"+(101+index)}>
-    {[0,1,2,3,12].includes(index) ? <>{menu}<Workspace data={data} propose={propose} item={current} profileId={index===12?slug:undefined} mode={index===12?"profiles":index===3?"work":index===2?"catalog":"universes"} edit={()=>edit(current)}/>{index===3 && !current && <p>Obra não encontrada.</p>}</> :
+    <AdminNavigation index={index}/><div className="studio-content">
+    {notice && <p className="admin-feedback" role="status">{notice}</p>}
+    {index===2 && <div className="admin-actions"><button className="m-cta m-main" onClick={()=>edit("new")}>Nova obra</button></div>}
+    {[0,1,2,3,12].includes(index) ? <><Workspace data={data} propose={propose} item={current} profileId={index===12?slug:undefined} mode={index===12?"profiles":index===3?"work":index===2?"catalog":"universes"} edit={()=>edit(current)}/>{index===3 && !current && <p>Obra não encontrada.</p>}</> :
       page(index===4 && current?<><Link href={link(current.work)}>← Voltar à ficha da obra</Link><h2>{current.work.title}</h2><Seasons key={data.log.length} item={current} save={save}/></>:slug?<p>Obra não encontrada.</p>:<Operations data={data} index={index} propose={propose}/>)}
-    <div className="cinema modalHost">
-      {editing && !pending && <Dialog label="Ficha editorial" close={()=>edit(undefined)}><div className="member">
-        <EditorForm item={editing==="new"?undefined:editing} save={save}/></div></Dialog>}
+    </div><div className="cinema modalHost">
+      {editing && <Dialog label="Ficha editorial" close={closeEditor}><div className="member">
+        <EditorForm item={editing==="new"?undefined:editing} save={save} dirty={()=>setDirty(true)}/></div></Dialog>}
       {pending && <Dialog label="Confirmar alteração" close={()=>ask(undefined)}>
         <form className="member" onSubmit={e=>{e.preventDefault();commit(String(new FormData(e.currentTarget).get("reason")));}}>
           <p>{pending.action}</p><label>Motivo<input required name="reason" maxLength={200} pattern=".*\S.*"/></label>
           <button className="m-cta m-main">Confirmar</button>
+          <button type="button" className="m-cta" onClick={()=>ask(undefined)}>{editing?"Voltar à edição":"Cancelar"}</button>
         </form></Dialog>}
+      {discard && <Dialog label="Descartar alterações?" close={()=>setDiscard(false)}><p>Há alterações não salvas nesta ficha.</p><button onClick={()=>setDiscard(false)}>Continuar editando</button><button className="admin-danger" onClick={()=>{setDiscard(false);edit(undefined);setDirty(false);}}>Descartar alterações</button></Dialog>}
       {error && <p className="toast" role="alert">{error}</p>}
     </div>
   </div>;
