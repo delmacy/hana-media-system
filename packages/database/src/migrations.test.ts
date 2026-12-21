@@ -125,8 +125,8 @@ test("PostgreSQL disposable database proves fresh, invalid history, v16 failure 
 
 test("PostgreSQL fresh migration and repeat upgrade are idempotent", { skip: !process.env.DATABASE_URL }, async () => {
   assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!, 1), [1]);
-  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]);
-  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]);
+  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
+  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
 });
 
 test("PostgreSQL disposable database upgrades from v17, rolls back failed v18, and replays v18 idempotently", { skip: !process.env.DATABASE_URL }, async () => {
@@ -154,8 +154,8 @@ test("PostgreSQL disposable database upgrades from v17, rolls back failed v18, a
 
       await client.query(`DROP TRIGGER ${triggerName} ON hana_schema_migrations`);
       await client.query(`DROP FUNCTION public.${functionName}()`);
-      assert.deepEqual(await migratePostgres(databaseUrl.toString()), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]);
-      assert.deepEqual(await migratePostgres(databaseUrl.toString()), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]);
+      assert.deepEqual(await migratePostgres(databaseUrl.toString()), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
+      assert.deepEqual(await migratePostgres(databaseUrl.toString()), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
       const recorded = await client.query("SELECT version, checksum FROM hana_schema_migrations WHERE version = 18");
       assert.deepEqual(recorded.rows, [{ version: 18, checksum: postgresMigrationChecksum(18) }]);
       assert.equal((await client.query("SELECT to_regclass('access.playback_session') AS playback_session")).rows[0].playback_session, "access.playback_session");
@@ -418,4 +418,40 @@ test("PostgreSQL ingestion records reference authorized episode IDs without stor
     await client.query("ROLLBACK");
     throw error;
   } finally { await client.end(); }
+});
+
+
+test("v19 admin catalog survives v20 library upgrade, rollback and replay", { skip: !process.env.DATABASE_URL }, async () => {
+  const admin = new Client({ connectionString: process.env.DATABASE_URL });
+  const name = `hana_library_${randomUUID().replaceAll("-", "")}`;
+  const url = new URL(process.env.DATABASE_URL!); url.pathname = `/${name}`;
+  await admin.connect();
+  await admin.query(`CREATE DATABASE ${name}`);
+  const client = new Client({ connectionString: url.href });
+  try {
+    await migratePostgres(url.href, 19);
+    await client.connect();
+    const account = randomUUID(), category = randomUUID();
+    await client.query("INSERT INTO identity.accounts(id,status) VALUES($1,'active')", [account]);
+    await client.query("INSERT INTO identity.catalog_editor(account_id) VALUES($1)", [account]);
+    await client.query("INSERT INTO media_category(id,name,media_type,created_by) VALUES($1,'Trailer','video',$2)", [category,account]);
+    const before = (await client.query("SELECT version,checksum FROM hana_schema_migrations ORDER BY version")).rows;
+    await client.query("CREATE FUNCTION fail_library() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.version=20 THEN RAISE EXCEPTION 'library rollback'; END IF; RETURN NEW; END $$");
+    await client.query("CREATE TRIGGER fail_library BEFORE INSERT ON hana_schema_migrations FOR EACH ROW EXECUTE FUNCTION fail_library()");
+    await assert.rejects(migratePostgres(url.href), /library rollback/);
+    assert.equal((await client.query("SELECT to_regclass('engagement.library_item') AS relation")).rows[0].relation, null);
+    await client.query("DROP TRIGGER fail_library ON hana_schema_migrations");
+    await client.query("DROP FUNCTION fail_library()");
+    const expected = Array.from({length:20}, (_,i)=>i+1);
+    assert.deepEqual(await migratePostgres(url.href), expected);
+    assert.deepEqual(await migratePostgres(url.href), expected);
+    assert.deepEqual((await client.query("SELECT version,checksum FROM hana_schema_migrations WHERE version<=19 ORDER BY version")).rows, before);
+    assert.equal((await client.query("SELECT name FROM media_category WHERE id=$1", [category])).rows[0].name, "Trailer");
+    assert.equal((await client.query("SELECT account_id FROM identity.catalog_editor WHERE account_id=$1", [account])).rowCount, 1);
+    assert.equal((await client.query("SELECT to_regclass('engagement.library_item') AS relation")).rows[0].relation, "engagement.library_item");
+  } finally {
+    await client.end();
+    await admin.query(`DROP DATABASE ${name}`);
+    await admin.end();
+  }
 });

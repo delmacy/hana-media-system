@@ -62,7 +62,7 @@ export function useViewer(screen:Screen,editor?:Editor) {
     const selected=episode || viewer.history[w.id]?.episode;
     const episodes=w.seasons.flatMap(s=>s.episodes);
     const target=pathFor(4,w,episodes.find(e=>e.id===selected)?.id || episodes[0]?.id);
-    if(!screen.demo) {message("Reprodução indisponível sem autorização do serviço.");return;}
+    if(!screen.demo){router.push(target+(autoplay?"&auto=1":""));return;}
     if(!viewer.signed) router.push("/login?voltar="+encodeURIComponent(target));
     else if(viewer.pass!=="active") router.push("/conta/regularizar?voltar="+encodeURIComponent(target));
     else router.push(target+(autoplay?"&auto=1":""));

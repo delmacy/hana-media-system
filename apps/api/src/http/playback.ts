@@ -88,6 +88,8 @@ export class PlaybackAuthorizationService implements OnModuleDestroy {
     }
   }
 
+  get configured(){return !!this.config && process.env.NODE_ENV!=="production";}
+
   async authorize(token: string, episodeId: string) {
     if (process.env.NODE_ENV === "production") throw new NotFoundException();
     if (!this.config || !Number.isSafeInteger(this.config.slotLimit) || this.config.slotLimit < 1 || !this.pool) {
@@ -101,6 +103,7 @@ export class PlaybackAuthorizationService implements OnModuleDestroy {
     if (!decision) throw new PlaybackHttpError(403);
     const reservation = await reservePlaybackSession(this.pool, {
       accountId: principal.accountId,
+      consumerSessionId: principal.sessionId,
       episodeId: decision.episodeId,
       slotLimit: this.config.slotLimit,
       now: at,
@@ -161,7 +164,7 @@ export class PlaybackAuthorizationController {
   }
 }
 
-@Module({ controllers: [PlaybackAuthorizationController], providers: [PlaybackAuthorizationService] })
+@Module({ controllers: [PlaybackAuthorizationController], providers: [PlaybackAuthorizationService], exports: [PlaybackAuthorizationService] })
 export class PlaybackModule {
   static register(config?: SyntheticPlaybackRouteConfig): DynamicModule {
     return {

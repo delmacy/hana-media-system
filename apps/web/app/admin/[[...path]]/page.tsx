@@ -10,7 +10,7 @@ export default async function Editorial({params,searchParams}:{params:Promise<{p
     const index=section(path);if(index<0)notFound();
     return <PersistentStudio key={path.join("/")} index={index} workId={query.obra||(index===3?path[1]:undefined)} initialUniverse={query.universo}/>;
   }
-  if(process.env.NODE_ENV !== "development" || process.env.HANA_LIVE_CATALOG === "1") notFound();
+  if(process.env.NODE_ENV !== "development" || process.env.HANA_LIVE_CATALOG === "1" || process.env.HANA_IDENTITY_API_URL) notFound();
   const {section}=await import("../../../features/cinema/admin/desk");
   const {Studio}=await import("../../../features/cinema/admin/studio");
   const {demoWorks}=await import("../../../features/cinema/demo");
