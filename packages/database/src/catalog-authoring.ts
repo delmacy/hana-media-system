@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { parseHanaId, type IntegrationEvent, type JsonObject } from "@hana/contracts";
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { enqueueSqlCatalogEvent, type CatalogAuditActor, type CatalogSnapshot, saveCatalogSnapshot } from "./catalog-projection.js";
 import type { Driver } from "neo4j-driver";
 
@@ -52,15 +52,15 @@ export async function authorUniverse(pool: Pool, snapshot: UniverseSnapshot): Pr
 
 type WorkUniverseSnapshot = ActorContext & { readonly workId: string; readonly universeId: string; readonly revision: number; readonly associationStatus: string };
 
-export async function authorWorkUniverse(pool: Pool, snapshot: WorkUniverseSnapshot): Promise<IntegrationEvent> {
+export async function authorWorkUniverse(pool: Pool, snapshot: WorkUniverseSnapshot, transaction?: PoolClient): Promise<IntegrationEvent> {
   validateActor(snapshot);
   parseHanaId(snapshot.workId);
   parseHanaId(snapshot.universeId);
   if (!Number.isSafeInteger(snapshot.revision) || snapshot.revision < 1) throw new TypeError("WorkUniverse revision must be a positive integer");
   if (!snapshot.associationStatus.trim()) throw new TypeError("WorkUniverse association status is required");
-  const client = await pool.connect();
+  const client = transaction ?? await pool.connect();
   try {
-    await client.query("BEGIN");
+    if (!transaction) await client.query("BEGIN");
     await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`catalog:work-universe:${snapshot.workId}:${snapshot.universeId}`]);
     const work = await client.query("SELECT tombstoned_at FROM catalog_work_ref WHERE work_id = $1 FOR SHARE", [snapshot.workId]);
     if (!work.rows[0] || work.rows[0].tombstoned_at) throw new Error("Catalog work reference is missing or tombstoned");
@@ -82,10 +82,10 @@ export async function authorWorkUniverse(pool: Pool, snapshot: WorkUniverseSnaps
     };
     await enqueueSqlCatalogEvent(client, event);
     await client.query("INSERT INTO catalog_admin_audit(actor_id, action, target_type, target_id, reason, before_snapshot, after_snapshot) VALUES ($1, 'catalog.work-universe.snapshot', 'WorkUniverse', $2, $3, $4, $5)", [snapshot.actorId, associationId, snapshot.reason.trim(), before, event.payload]);
-    await client.query("COMMIT");
+    if (!transaction) await client.query("COMMIT");
     return event;
-  } catch (error) { await client.query("ROLLBACK"); throw error; }
-  finally { client.release(); }
+  } catch (error) { if (!transaction) await client.query("ROLLBACK"); throw error; }
+  finally { if (!transaction) client.release(); }
 }
 
 /** Editorial publication is deliberately not part of this CRUD operation; callers use the rights/publication use case. */

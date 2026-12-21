@@ -182,6 +182,11 @@ test("fila em lote, falha, reprocessamento, revisão e mídia publicada",async({
     await expect(page.getByRole("dialog")).toHaveCount(0);
   }
   await page.goto("/admin/obras/quando-floresce/episodios");
+  const duplicate={name:"E01.mp4",mimeType:"video/mp4",buffer:Buffer.from("fixture")};
+  await page.getByLabel("Arquivos de vídeo").setInputFiles([duplicate,{...duplicate,name:"e01.mp4"}]);
+  await button(page,"Salvar temporada").click();
+  await expect(page.getByText(/Arquivo duplicado/)).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByLabel("Arquivos de vídeo").setInputFiles({name:"Flores do teste.mp4",mimeType:"video/mp4",buffer:Buffer.from("fixture")});
   await button(page,"Salvar temporada").click();await confirm();
   await page.goto("/admin/ingestao");
@@ -236,4 +241,25 @@ test("parallax mantém os controles fixos e acompanha página, prateleira e mous
   await expect(hero).not.toHaveAttribute("data-art-hover", "");
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await expect.poll(() => art.evaluate(el => getComputedStyle(el).transform)).not.toBe("none");
+});
+
+test("gravação em outra aba preserva a obra e a auditoria",async({page,context})=>{
+  const other=await context.newPage();
+  await page.goto("/admin/obras/quando-floresce");
+  await other.goto("/admin/usuarios");
+  await expect(other.getByText("USR-01 · 2 sessões")).toBeVisible();
+  await button(page,"Editar obra").click();
+  await page.getByLabel("Título").fill("Versão mantida");
+  await button(page,"Salvar obra").click();
+  await page.getByLabel("Motivo").fill("Ajuste editorial");
+  await button(page,"Confirmar").click();
+  await expect(page.getByRole("heading",{name:"Versão mantida",exact:true})).toBeVisible();
+  await button(other,"Encerrar sessões").first().click();
+  await other.getByLabel("Motivo").fill("Teste concorrente");
+  await button(other,"Confirmar").click();
+  await expect(other.getByText(/Outra aba alterou/)).toBeVisible();
+  await expect(other.getByText("USR-01 · 2 sessões")).toBeVisible();
+  await other.goto("/admin/operacao");
+  await expect(other.getByText("Ajuste editorial")).toBeVisible();
+  await expect(other.getByText("Teste concorrente")).toHaveCount(0);
 });

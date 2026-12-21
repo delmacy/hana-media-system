@@ -1,4 +1,4 @@
-import { BadRequestException, HttpException, ServiceUnavailableException } from "@nestjs/common";
+import { ForbiddenException,BadRequestException, HttpException, ServiceUnavailableException } from "@nestjs/common";
 import { isHanaId } from "@hana/contracts";
 import { checkpoint, favorite, forgetWork, libraryPage, LibraryFailure, patchPreferences,
   preferences, resumeEpisode, workLibrary, type LibraryMode, type LibraryActor } from "@hana/database";
@@ -16,7 +16,7 @@ export function libraryAction(action:string):action is LibraryAction{return Obje
 // Implemented by the media delivery adapter. A reservation alone is never a signed URL.
 export type Delivery=(actor:LibraryActor,episodeId:string,expiresAt:Date)=>Promise<string|null>;
 export async function serveLibrary(pool:Pool,actor:LibraryActor,action:LibraryAction,
-  input:Record<string,unknown>,delivery:Delivery|null,authorize?:(episodeId:string)=>Promise<void>){
+  input:Record<string,unknown>,delivery:Delivery|null,authorize?:(episodeId:string)=>Promise<void>,revalidate?:(episodeId:string)=>Promise<Date>){
   const expected=inputs[action];
   if(expected.length!==Object.keys(input).length || expected.some(k=>!Object.hasOwn(input,k)))throw new BadRequestException();
   for(const key of ["workId","episodeId","eventId"]){
@@ -36,7 +36,10 @@ export async function serveLibrary(pool:Pool,actor:LibraryActor,action:LibraryAc
       case "settings":return await patchPreferences(pool,accountId,{
         captions:input.captions as boolean,autoplay:input.autoplay as boolean,
         revision:input.revision as number,speed:input.speed as number});
-      case "checkpoint":return await checkpoint(pool,actor,{workId,episodeId,revision:input.revision as number,
+      case "checkpoint":
+        if(!revalidate)throw new ForbiddenException();
+        await revalidate(episodeId);
+        return await checkpoint(pool,actor,{workId,episodeId,revision:input.revision as number,
         eventId:input.eventId as string,sequence:input.sequence as number,completed:input.completed as boolean,
         positionMs:input.positionMs as number});
       case "resume":{
@@ -50,9 +53,13 @@ export async function serveLibrary(pool:Pool,actor:LibraryActor,action:LibraryAc
           await authorize(episodeId);
           resume=await resumeEpisode(pool,actor,workId,episodeId);
         }
-        const source=await delivery?.(actor,episodeId,resume.expiresAt);
+        if(!revalidate)throw new ForbiddenException();
+        const validUntil=await revalidate(episodeId);
+        const expiresAt=new Date(Math.min(validUntil.getTime(),resume.expiresAt.getTime()));
+        if(expiresAt.getTime()<=Date.now())throw new ForbiddenException();
+        const source=await delivery?.(actor,episodeId,expiresAt);
         if(!source)throw new ServiceUnavailableException();
-        return {...resume,source};
+        return {...resume,expiresAt,source};
       }
     }
   }catch(error){

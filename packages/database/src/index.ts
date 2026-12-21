@@ -12,7 +12,7 @@ export type { PendingPayment, PendingPaymentInput, VerifiedPaymentProof } from "
 export { applyVerifiedPayment } from "./payment-activation.js";
 export type { AppliedPayment, ApplyVerifiedPaymentInput, PaymentActivationContract, PaymentActivationRule } from "./payment-activation.js";
 export { applyCatalogEventToSql, saveCatalogSnapshot, projectPendingCatalogEvents } from "./catalog-projection.js";
-export { authorEpisodeRights, createPublicationPlan, isEpisodePublishedAndRightsValid, publishProgressiveEpisode, revokeEpisodeRights } from "./content-publication.js";
+export { publishPlan, suspendPublicationItem, authorEpisodeRights, createPublicationPlan, isEpisodePublishedAndRightsValid, publishProgressiveEpisode, revokeEpisodeRights } from "./content-publication.js";
 export { consumeAuthChallenge, createAuthChallenge } from "./identity-challenges.js";
 export type { ConsumeAuthChallengeInput, CreateAuthChallengeInput } from "./identity-challenges.js";
 export { SESSION_POLICY, createAuthSession, getActiveAuthSession, revokeAllAuthSessions, revokeAuthSession } from "./identity-sessions.js";
@@ -24,6 +24,7 @@ export type { DoramasEntitlementStatus, EntitlementEvidence } from "./entitlemen
 export { releasePlaybackSession, reservePlaybackSession } from "./playback-access.js";
 export type { PlaybackReservation, ReservePlaybackSessionInput } from "./playback-access.js";
 
-export { authorUniverse, authorWorkUniverse } from "./catalog-authoring.js";
+export { authorUniverse } from "./catalog-authoring.js";
 export { projectPendingSqlCatalogEvents } from "./catalog-projection.js";
 export * from "./account-library.js";
+export { authorCatalogSnapshot, authorWorkEditorialState, authorWorkUniverse } from "./catalog-authoring.js";

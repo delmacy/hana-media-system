@@ -90,6 +90,16 @@ export class PlaybackAuthorizationService implements OnModuleDestroy {
 
   get configured(){return !!this.config && process.env.NODE_ENV!=="production";}
 
+  async revalidate(token:string,episodeId:string){
+    if(!this.configured||!this.config||!this.pool)throw new PlaybackHttpError(503);
+    const at=this.config.now?.()??new Date();
+    const principal=await resolveConsumerSession(this.pool,token,at);
+    if(!principal)throw new UnauthorizedException();
+    const result=await authorizeSyntheticEpisodePlayback(this.pool,principal,episodeId,this.config,()=>at);
+    if(!result)throw new PlaybackHttpError(403);
+    return new Date(result.expiresAt);
+  }
+
   async authorize(token: string, episodeId: string) {
     if (process.env.NODE_ENV === "production") throw new NotFoundException();
     if (!this.config || !Number.isSafeInteger(this.config.slotLimit) || this.config.slotLimit < 1 || !this.pool) {

@@ -1,4 +1,4 @@
-import { getCatalogWork } from "../../api-client/catalog";
+import { catalogCards } from "../../api-client/catalog";
 import { keys, speeds, type Operation, type Marker } from "./types";
 
 const uuid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
@@ -22,19 +22,6 @@ function marker(value:unknown):Marker{
   requireField(durationMs>0 && positionMs<=durationMs);
   return {episodeId:id(value.episodeId),positionMs,durationMs,completed:bool(value.completed),updatedAt:date(value.updatedAt)};
 }
-async function metadata(workId:string,progress:Marker|null){
-  const { HANA_CATALOG_URL:baseUrl,HANA_CATALOG_SCOPE:scope,HANA_CATALOG_TERRITORY:territory,HANA_CATALOG_CHANNEL:channel }=process.env;
-  const unavailable={title:null,slug:null,episodeLabel:null};
-  if(!baseUrl||!scope||!territory||!channel)return unavailable;
-  try{
-    const work=await getCatalogWork({id:workId,baseUrl,context:{scope,territory,channel},signal:AbortSignal.timeout(3500)});
-    const season=work.seasons.find(s=>s.episodes.some(ep=>ep.id===progress?.episodeId));
-    const episode=season?.episodes.find(ep=>ep.id===progress?.episodeId);
-    const episodeLabel=episode && season?"T"+season.number+" · E"+episode.number+(episode.title?" · "+episode.title:""):null;
-    return work.id===workId && /^[\p{L}\p{N}_.-]+$/u.test(work.slug) && ![".",".."].includes(work.slug)?
-      {title:work.title,slug:work.slug,episodeLabel}:unavailable;
-  }catch{return unavailable;}
-}
 export function validKeys(op:Operation,body:Record<string,unknown>){
   return Object.keys(body).length===keys[op].length && keys[op].every(k=>Object.hasOwn(body,k));
 }
@@ -43,12 +30,19 @@ export async function project(op:Operation,data:Record<string,unknown>){
     case "library":{
       const {items,next}=data;
       requireField(Array.isArray(items) && items.length<=12 && (next===null||typeof next==="string"&&/^[0-9]+$/.test(next)));
-      return {next,items:await Promise.all(items.map(async raw=>{
+      const rows=items.map(raw=>{
         obj(raw);
-        const workId=id(raw.workId);
-        const progress=raw.progress===null?null:marker(raw.progress);
-        return {workId,revision:n(raw.revision),saved:bool(raw.saved),progress,...await metadata(workId,progress)};
-      }))};
+        return {workId:id(raw.workId),revision:n(raw.revision),saved:bool(raw.saved),progress:raw.progress===null?null:marker(raw.progress)};
+      });
+      const {HANA_CATALOG_URL:baseUrl,HANA_CATALOG_SCOPE:scope,HANA_CATALOG_TERRITORY:territory,HANA_CATALOG_CHANNEL:channel}=process.env;
+      const cards=baseUrl&&scope&&territory&&channel&&rows.length?await catalogCards({
+        baseUrl,context:{scope,territory,channel},signal:AbortSignal.timeout(3500)
+      },rows.map(r=>r.workId),rows.flatMap(r=>r.progress?[r.progress.episodeId]:[])).catch(()=>null):null;
+      return {next,items:rows.map(row=>{
+        const w=cards?.get(row.workId);
+        const episodeLabel=w?.episodeId===row.progress?.episodeId?w?.episodeLabel:null;
+        return {...row,title:w?.title??null,slug:w?.slug??null,episodeLabel:episodeLabel??null};
+      })};
     }
     case "workstate":
       requireField(Array.isArray(data.progress));

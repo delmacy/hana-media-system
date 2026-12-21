@@ -125,8 +125,8 @@ test("PostgreSQL disposable database proves fresh, invalid history, v16 failure 
 
 test("PostgreSQL fresh migration and repeat upgrade are idempotent", { skip: !process.env.DATABASE_URL }, async () => {
   assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!, 1), [1]);
-  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
-  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
+  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]);
+  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]);
 });
 
 test("PostgreSQL disposable database upgrades from v17, rolls back failed v18, and replays v18 idempotently", { skip: !process.env.DATABASE_URL }, async () => {
@@ -154,8 +154,8 @@ test("PostgreSQL disposable database upgrades from v17, rolls back failed v18, a
 
       await client.query(`DROP TRIGGER ${triggerName} ON hana_schema_migrations`);
       await client.query(`DROP FUNCTION public.${functionName}()`);
-      assert.deepEqual(await migratePostgres(databaseUrl.toString()), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
-      assert.deepEqual(await migratePostgres(databaseUrl.toString()), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
+      assert.deepEqual(await migratePostgres(databaseUrl.toString()), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]);
+      assert.deepEqual(await migratePostgres(databaseUrl.toString()), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]);
       const recorded = await client.query("SELECT version, checksum FROM hana_schema_migrations WHERE version = 18");
       assert.deepEqual(recorded.rows, [{ version: 18, checksum: postgresMigrationChecksum(18) }]);
       assert.equal((await client.query("SELECT to_regclass('access.playback_session') AS playback_session")).rows[0].playback_session, "access.playback_session");
@@ -438,13 +438,13 @@ test("v19 admin catalog survives v20 library upgrade, rollback and replay", { sk
     const before = (await client.query("SELECT version,checksum FROM hana_schema_migrations ORDER BY version")).rows;
     await client.query("CREATE FUNCTION fail_library() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.version=20 THEN RAISE EXCEPTION 'library rollback'; END IF; RETURN NEW; END $$");
     await client.query("CREATE TRIGGER fail_library BEFORE INSERT ON hana_schema_migrations FOR EACH ROW EXECUTE FUNCTION fail_library()");
-    await assert.rejects(migratePostgres(url.href), /library rollback/);
+    await assert.rejects(migratePostgres(url.href, 20), /library rollback/);
     assert.equal((await client.query("SELECT to_regclass('engagement.library_item') AS relation")).rows[0].relation, null);
     await client.query("DROP TRIGGER fail_library ON hana_schema_migrations");
     await client.query("DROP FUNCTION fail_library()");
     const expected = Array.from({length:20}, (_,i)=>i+1);
-    assert.deepEqual(await migratePostgres(url.href), expected);
-    assert.deepEqual(await migratePostgres(url.href), expected);
+    assert.deepEqual(await migratePostgres(url.href, 20), expected);
+    assert.deepEqual(await migratePostgres(url.href, 20), expected);
     assert.deepEqual((await client.query("SELECT version,checksum FROM hana_schema_migrations WHERE version<=19 ORDER BY version")).rows, before);
     assert.equal((await client.query("SELECT name FROM media_category WHERE id=$1", [category])).rows[0].name, "Trailer");
     assert.equal((await client.query("SELECT account_id FROM identity.catalog_editor WHERE account_id=$1", [account])).rowCount, 1);
@@ -453,5 +453,97 @@ test("v19 admin catalog survives v20 library upgrade, rollback and replay", { sk
     await client.end();
     await admin.query(`DROP DATABASE ${name}`);
     await admin.end();
+  }
+});
+
+
+test("v21 operations upgrade preserves v20 preferences and admin grants", {skip:!process.env.DATABASE_URL}, async()=>{
+  const admin=new Client({connectionString:process.env.DATABASE_URL});
+  const name=`hana_operations_${randomUUID().replaceAll("-","")}`;
+  const url=new URL(process.env.DATABASE_URL!);url.pathname=`/${name}`;
+  await admin.connect();await admin.query(`CREATE DATABASE ${name}`);
+  const client=new Client({connectionString:url.href});
+  try{
+    await migratePostgres(url.href,20);await client.connect();
+    const account=randomUUID();
+    await client.query("INSERT INTO identity.accounts(id,status) VALUES($1,'active')",[account]);
+    await client.query("INSERT INTO identity.catalog_editor(account_id) VALUES($1)",[account]);
+    await client.query("INSERT INTO engagement.preferences VALUES($1,true,false,1.25,1)",[account]);
+    const before=(await client.query("SELECT version,checksum FROM hana_schema_migrations ORDER BY version")).rows;
+    await client.query("CREATE FUNCTION reject_operations() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.version=21 THEN RAISE EXCEPTION 'operations rollback'; END IF; RETURN NEW; END $$");
+    await client.query("CREATE TRIGGER reject_operations BEFORE INSERT ON hana_schema_migrations FOR EACH ROW EXECUTE FUNCTION reject_operations()");
+    await assert.rejects(migratePostgres(url.href),/operations rollback/);
+    assert.equal((await client.query("SELECT to_regclass('operations.operators') AS relation")).rows[0].relation,null);
+    await client.query("DROP TRIGGER reject_operations ON hana_schema_migrations");
+    await client.query("DROP FUNCTION reject_operations()");
+    const expected=Array.from({length:21},(_,i)=>i+1);
+    assert.deepEqual(await migratePostgres(url.href),expected);
+    assert.deepEqual(await migratePostgres(url.href),expected);
+    assert.deepEqual((await client.query("SELECT version,checksum FROM hana_schema_migrations WHERE version<=20 ORDER BY version")).rows,before);
+    assert.equal((await client.query("SELECT speed FROM engagement.preferences WHERE account_id=$1",[account])).rows[0].speed,"1.25");
+    assert.equal((await client.query("SELECT account_id FROM identity.catalog_editor WHERE account_id=$1",[account])).rowCount,1);
+  }finally{await client.end();await admin.query(`DROP DATABASE ${name}`);await admin.end();}
+});
+
+
+test("editorial details and typed explorer metadata survive independent revisions", {skip:!process.env.GRAPH_URI}, async()=>{
+  const driver=neo4j.driver(process.env.GRAPH_URI!,neo4j.auth.basic(process.env.GRAPH_USER!,process.env.GRAPH_PASSWORD!));
+  const id=randomUUID(),session=driver.session();
+  const base={aggregateType:"Work" as const,aggregateId:id,slug:`metadata-${id}`,canonicalTitle:"Synthetic metadata"};
+  try{
+    await saveCatalogSnapshot(driver,{...base,revision:1,workType:"Documentário",genres:["História"],summary:"Resumo original",country:"BR"});
+    await saveCatalogSnapshot(driver,{...base,revision:2,details:JSON.stringify({language:"Português",credits:"Equipe sintética"})});
+    await saveCatalogSnapshot(driver,{...base,revision:3,workType:"Série documental",genres:["História"],summary:"Resumo atualizado",country:"BR"});
+    const event=await saveCatalogSnapshot(driver,{...base,revision:4,summary:"Resumo atualizado"});
+    assert.equal(event.payload.summary,"Resumo atualizado");
+    const row=(await session.run("MATCH (w:Work {id:$id}) RETURN w.workType AS kind,w.genres AS genres,w.summary AS summary,w.details AS details",{id})).records[0];
+    assert.equal(row.get("kind"),"Série documental");
+    assert.deepEqual(row.get("genres"),["História"]);
+    assert.equal(row.get("summary"),"Resumo atualizado");
+    assert.equal(JSON.parse(row.get("details")).language,"Português");
+  }finally{
+    await session.run("MATCH (w:Work {id:$id}) DETACH DELETE w",{id});
+    await session.run("MATCH (e:CatalogOutbox {aggregateId:$id}) DELETE e",{id});
+    await session.close();await driver.close();
+  }
+});
+
+test("missing graph dependencies remain pending while concurrent consumers project unrelated events", { skip: !process.env.DATABASE_URL || !process.env.GRAPH_URI }, async () => {
+  const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+  const driver = neo4j.driver(process.env.GRAPH_URI!, neo4j.auth.basic(process.env.GRAPH_USER!, process.env.GRAPH_PASSWORD!));
+  const client = await pool.connect();
+  const universeId = "00000000-0000-4000-8000-000000000531";
+  const workId = "00000000-0000-4000-8000-000000000532";
+  const universeEvent: IntegrationEvent = { eventId: parseHanaId("00000000-0000-4000-8000-000000000533"), aggregateId: parseHanaId(universeId), aggregateType: "Universe", revision: 1, type: "catalog.universe.snapshot", schemaVersion: 1, payload: { code: "synthetic-531", name: "Synthetic Universe", themeKey: "test", status: "active", visibility: "private" } };
+  const membershipEvent: IntegrationEvent = { eventId: parseHanaId("00000000-0000-4000-8000-000000000534"), aggregateId: parseHanaId(workId), aggregateType: "WorkUniverse", revision: 1, type: "catalog.work-universe.snapshot", schemaVersion: 1, payload: { workId, universeId, associationStatus: "active" } };
+  try {
+    await client.query("BEGIN");
+    await client.query("INSERT INTO catalog_universe(id, code, name, theme_key, status, visibility) VALUES ($1, 'synthetic-531', 'Synthetic Universe', 'test', 'active', 'private')", [universeId]);
+    await enqueueSqlCatalogEvent(client, universeEvent);
+    await client.query("COMMIT");
+    await client.query("BEGIN");
+    await enqueueSqlCatalogEvent(client, membershipEvent);
+    await client.query("COMMIT");
+    const first=await Promise.all([projectPendingSqlCatalogEvents(pool,driver),projectPendingSqlCatalogEvents(pool,driver)]);
+    assert.equal(first.reduce((a,b)=>a+b,0),1);
+    const pending=await client.query("SELECT delivered_at FROM catalog_integration_outbox WHERE event_id=$1",[membershipEvent.eventId]);
+    assert.equal(pending.rows[0].delivered_at,null);
+    const graphSession = driver.session();
+    try { await graphSession.run("CREATE (:Work {id: $id, revision: 1, slug: 'synthetic-work-532', canonicalTitle: 'Synthetic Work'})", { id: workId }); }
+    finally { await graphSession.close(); }
+    const resumed=await Promise.all([projectPendingSqlCatalogEvents(pool,driver),projectPendingSqlCatalogEvents(pool,driver)]);
+    assert.equal(resumed.reduce((a,b)=>a+b,0),1);
+    assert.equal(await projectPendingSqlCatalogEvents(pool, driver), 0);
+    const verify = driver.session();
+    try {
+      const result = await verify.run("MATCH (w:Work {id: $workId})-[r:IN_UNIVERSE]->(u:Universe {id: $universeId}) RETURN r.status AS status", { workId, universeId });
+      assert.equal(result.records[0].get("status"), "active");
+    } finally { await verify.run("MATCH (n) WHERE n.id IN [$universeId, $workId] DETACH DELETE n", { universeId, workId }); await verify.run("MATCH (n:CatalogSqlEvent) WHERE n.aggregateId IN [$universeId, $workId] DELETE n", { universeId, workId }); await verify.close(); }
+  } finally {
+    await client.query("DELETE FROM catalog_integration_outbox WHERE aggregate_id IN ($1, $2)", [universeId, workId]);
+    await client.query("DELETE FROM catalog_universe WHERE id = $1", [universeId]);
+    client.release();
+    await pool.end();
+    await driver.close();
   }
 });

@@ -35,13 +35,9 @@ export function Operations({data,index,propose}:{data:Desk;index:number;propose:
       if(universe)propose("Editar apresentação",{universe});
     }}><label>Nome de apresentação<input name="universe" required defaultValue={data.universe} maxLength={40}/></label>
       <button className="m-cta">Editar apresentação</button><p>Animes, webnovelas e filmes reservados.</p></form>;
-    case 5:return <><form className="m-box m-pad" onSubmit={e=>{
-      e.preventDefault();
-      const batch=String(new FormData(e.currentTarget).get("batch")).split("\n").map(t=>t.trim()).filter(Boolean);
-      const additions=Array.from(new Set(batch)).filter(name=>!data.queue.some(j=>j.name===name)).map((name,i)=>({name,status:"Na fila",start:Date.now()+i*8000}));
-      if(additions.length)propose("Ingestão de "+additions.length+" itens",{queue:[...additions,...data.queue]});
-    }}><label>Um título por linha<textarea name="batch" required maxLength={1000}/></label>
-      <button className="m-cta">Adicionar à fila</button></form>{jobs}</>;
+    case 5:return <><section className="m-box m-pad"><h2>Adicionar arquivos</h2>
+      <p>Selecione a obra no acervo, abra os episódios e confira a temporada antes de incluir os vídeos.</p>
+      <Link className="m-cta" href="/admin/obras">Abrir acervo</Link></section>{jobs}</>;
     case 6:return <div className="m-grid"><section className="m-box m-pad"><h2>Destaque</h2>
       {data.items.map((r,i)=><button className="m-line" key={r.work.id} disabled={i===0 || r.state!=="Publicada"}
         onClick={()=>propose("Destacar "+r.work.title,{items:first(data.items,i)})}>{i===0?"★ ":""}{r.work.title}</button>)}</section>

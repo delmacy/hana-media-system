@@ -15,13 +15,17 @@ for(const folder of ["public",".next/static"]){
   cpSync(new URL(folder,cwd),new URL(folder,output),{recursive:true});
 }
 const item={id:"11111111-1111-4111-8111-111111111111",slug:"obra-ci",title:"Exemplo publicado CI"};
+let curated=false;
 const stub=createServer((req,res)=>{
   const url=new URL(req.url,"http://localhost");
   assert.equal(url.searchParams.get("territory"),"BR");
   assert.equal(url.searchParams.get("scope"),"doramas");
   assert.equal(url.searchParams.get("channel"),"web");
   res.setHeader("Content-Type","application/json");
-  res.end(JSON.stringify(url.pathname==="/api/v1/search"?{items:[item],nextCursor:null}:{...item,seasons:[]}));
+  if(url.pathname==="/api/v1/catalog/home"){
+    res.end(JSON.stringify(curated?{stage:[item],shelves:[{title:"Seleção da semana",items:[item]}]}:{stage:[],shelves:[]}));return;
+  }
+  res.end(JSON.stringify(url.pathname==="/api/v1/search"?{items:[item],nextCursor:null}:{...item,summary:"Sinopse editorial publicada",year:"2026",cast:"Pessoa A, Pessoa B",seasons:[]}));
 });
 stub.listen(0,"127.0.0.1");
 await once(stub,"listening");
@@ -54,5 +58,20 @@ try {
       }
     }
   }
+  curated=true;
+  for(const path of ["/","/catalogo/doramas","/obra/obra-ci","/obra/"+item.id]){
+    const response=await get(path);
+    assert.equal(response.status,200,path);
+    const html=await response.text();
+    assert.ok(html.includes(item.title),path);
+    assert.ok(!html.includes("Obra indisponível"),path);
+    if(path==="/")assert.ok(html.includes("Seleção da semana"));
+    if(path.startsWith("/obra/"))assert.ok(html.includes("Sinopse editorial publicada"),path);
+  }
+  const map=await (await get("/mapa")).text();
+  for(const path of ["/nao-encontrada","/privacidade","/termos"])
+    assert.ok(!map.includes('href="'+path+'"'),path);
+  for(const path of ["/conta/pagamentos","/conta/regularizar","/ajuda/relatar","/vincular"])
+    assert.ok(map.includes('href="'+path+'"'),path);
   console.log("Cinema production checks passed");
 } finally {server.kill();stub.close();}

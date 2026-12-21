@@ -24,6 +24,7 @@ export function mediaState(job:Job,now:number){
 export function seed(works:Work[]) {
   return {
     persistent:false as boolean,
+    revision:0,
     items:works.map((work):RecordItem=>({work,state:"Publicada"})),
     workspace:workspaceSeed(works.map(work=>({work,state:"Publicada"}))),
     rows:defaultRows,universe:"Doramas",prices:[{cents:990,start:0}],
@@ -34,9 +35,19 @@ export function seed(works:Work[]) {
 }
 export type Desk=ReturnType<typeof seed>;
 export function project(data:Desk):Preview {
-  return { entries:data.items.filter(r=>r.state==="Publicada").map(({work,from,until,intervalDays})=>
-    ({work:{...work,cast:[...new Set(data.workspace.credits.filter(c=>c.workId===work.id && /^(atuação|ator|atriz|elenco)$/i.test(c.role)).map(c=>data.workspace.profiles.find(p=>p.id===c.profileId)?.name).filter((name):name is string=>!!name))],seasons:work.seasons.map(s=>({...s,episodes:s.episodes.filter(ep=>!data.queue.some(j=>j.workId===work.id && j.episodeId===ep.id && j.status!=="Concluído"))}))},from,until,intervalDays})), prices:data.prices,universe:data.universe,rows:data.rows };
+  const blocked=new Set(data.queue.filter(j=>j.status!=="Concluído").map(j=>j.workId+"/"+j.episodeId));
+  const entries=data.items.filter(r=>r.state==="Publicada").map(({work,from,until,intervalDays})=>{
+    let slot=0;
+    const seasons=work.seasons.map(s=>({...s,episodes:s.episodes
+      .map(ep=>({...ep,releaseIndex:slot++}))
+      .filter(ep=>!blocked.has(work.id+"/"+ep.id))}));
+    const cast=[...new Set(data.workspace.credits.filter(c=>c.workId===work.id && /^(atuação|ator|atriz|elenco)$/i.test(c.role)).map(c=>data.workspace.profiles.find(p=>p.id===c.profileId)?.name).filter((name):name is string=>!!name))];
+    return {work:{...work,cast,seasons},from,until,intervalDays};
+  });
+  return {entries,prices:data.prices,universe:data.universe,rows:data.rows};
 }
 export function validWindow(item:RecordItem){
+  const days=item.intervalDays??0;
+  if(!Number.isInteger(days)||days<0||days>365)return false;
   return (item.until===undefined || item.from===undefined || item.until>item.from) && (!item.intervalDays || !!item.from);
 }
