@@ -22,7 +22,7 @@ export class AdminCatalogService implements OnModuleDestroy {
   readonly pool?:Pool;
   readonly graph?:Driver;
   private timer?:ReturnType<typeof setInterval>;
-  private projecting=false;
+  private projection:Promise<void>=Promise.resolve();
   private readonly directory=process.env.HANA_MEDIA_DIRECTORY?resolve(process.env.HANA_MEDIA_DIRECTORY):undefined;
   constructor(){
     if(process.env.DATABASE_URL)this.pool=new Pool({connectionString:process.env.DATABASE_URL,max:5,connectionTimeoutMillis:3000,statement_timeout:10000});
@@ -40,7 +40,12 @@ export class AdminCatalogService implements OnModuleDestroy {
     if(session.kind!=="admin"||!(await pool.query("SELECT 1 FROM identity.catalog_editor WHERE account_id=$1",[session.accountId])).rowCount)throw new ForbiddenException();
     return session.accountId;
   }
-  async project(){if(this.projecting)return;this.projecting=true;try{const {graph}=this.stores();await projectPendingCatalogEvents(process.env.DATABASE_URL!,graph,1000);await projectPendingSqlCatalogEvents(this.stores().pool,graph,1000);}finally{this.projecting=false;}}
+  async project(){
+    // A caller must wait for its own drain, including when a timer drain was already running.
+    // Returning early here lets batch membership/media writes race the Work SQL reference.
+    const run=this.projection.catch(()=>undefined).then(async()=>{const {graph,pool}=this.stores();await projectPendingCatalogEvents(process.env.DATABASE_URL!,graph,1000);await projectPendingSqlCatalogEvents(pool,graph,1000);});
+    this.projection=run;await run;
+  }
   async document(workId?:string,cursor?:string,universe?:string):Promise<AdminCatalog>{
     const {pool,graph}=this.stores();if(workId)id(workId);if(cursor)id(cursor);if(universe&&universe!=="unassigned")id(universe);
     const universes=(await pool.query<AdminUniverse>(`SELECT u.id,u.name,u.theme_key AS "themeKey",(SELECT count(*)::int FROM catalog_work_universe m JOIN catalog_work_ref w ON w.work_id=m.work_id WHERE m.universe_id=u.id AND m.association_status='active' AND w.tombstoned_at IS NULL) AS "workCount" FROM catalog_universe u ORDER BY lower(u.name),u.id`)).rows;
@@ -198,7 +203,7 @@ export class AdminCatalogService implements OnModuleDestroy {
   }
   async download(assetId:string,res:ServerResponse){const asset=await this.asset(assetId);if(!this.directory||!asset.object_ref||!/^[a-f0-9-]{73}$/.test(asset.object_ref))throw new NotFoundException();let content:Buffer;try{content=await readFile(join(this.directory,asset.object_ref));}catch{throw new NotFoundException();}res.setHeader("Content-Type",asset.media_type==="image"?asset.content_type:"application/octet-stream");res.setHeader("X-Content-Type-Options","nosniff");res.setHeader("Content-Disposition",asset.media_type==="image"?"inline":"attachment");res.end(content);}
   async archive(actor:string,assetId:string,body:unknown){const b=fields(body,["reason"]);const reason=text(b.reason,500);await this.asset(assetId);const {pool}=this.stores();const c=await pool.connect();try{await c.query("BEGIN");await c.query("UPDATE media_asset SET status='archived',is_active=false,version=version+1 WHERE id=$1",[assetId]);await c.query("INSERT INTO media_upload_audit(id,asset_id,actor_id,action,reason) VALUES($1,$2,$3,'archived',$4)",[randomUUID(),assetId,actor,reason]);await c.query("COMMIT");}catch(e){await c.query("ROLLBACK");throw e;}finally{c.release();}return {id:assetId};}
-  async onModuleDestroy(){if(this.timer)clearInterval(this.timer);await Promise.all([this.pool?.end(),this.graph?.close()]);}
+  async onModuleDestroy(){if(this.timer)clearInterval(this.timer);await this.projection.catch(()=>undefined);await Promise.all([this.pool?.end(),this.graph?.close()]);}
 }
 
 @Controller("api/v1/admin/catalog")

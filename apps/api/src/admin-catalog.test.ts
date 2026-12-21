@@ -63,7 +63,7 @@ test("persistent catalog enforces admin grants, revisions, hierarchy and private
     assert.equal((await call("/works/batch","POST",{schemaVersion:1,items:[]})).status,400);
     assert.equal((await call("/works/batch","POST",{schemaVersion:1,items:[...manifest.items,manifest.items[0]]})).status,400);
     const batch=await (await call("/works/batch","POST",manifest)).json() as {completed:number;failed:number};
-    assert.equal(batch.completed,50);assert.equal(batch.failed,0);
+    assert.equal(batch.completed,50,JSON.stringify(batch));assert.equal(batch.failed,0);
     assert.equal((await (await call("/works/batch","POST",manifest)).json() as {completed:number}).completed,50);
     assert.equal(Number((await pool.query("SELECT count(*) FROM media_asset WHERE id=ANY($1::uuid[]) AND provider='bunny-stream' AND status='registered' AND is_active=false",[batchMedia])).rows[0].count),50);
     assert.equal(Number((await pool.query("SELECT count(*) FROM media_upload_audit WHERE asset_id=ANY($1::uuid[])",[batchMedia])).rows[0].count),50);
