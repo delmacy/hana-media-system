@@ -33,5 +33,21 @@ integração, sem elevar gates incompletos. Não modificar snapshots ou lockfile
 - Metadados operacionais e campos tipados da árvore compartilham a mesma autoria;
   gênero, tipo, país e resumo não são substituídos por uma cópia divergente.
 
-Validação em andamento. Falhas anteriores permanecem em logs locais; não há
-aceite de #191 nem homologação real até aprovação das regressões e do CI.
+## Evidência integrada · 21/12/2026
+
+[PR #204](https://github.com/delmacy/hana-media-system/pull/204) integrada em
+1cd5e19; árvore igual ao head 73599d9 aprovado. #190 foi superada pela árvore
+atual e #191 substituída por esta reconciliação; ambas encerradas.
+
+- Lint, tipos, build, 212 testes Node sem skips e 42 componentes passaram.
+- Lote de 50 obras e operações concorrentes passaram em três repetições.
+- Chromium: identidade/biblioteca/operador, revogação de direitos, árvore
+  persistente, 48 E2E, 23 Cinema e painel móvel passaram. Snapshots intactos.
+- A prévia mantém o rascunho aberto após edição concorrente entre abas.
+- [CI obrigatório](https://github.com/delmacy/hana-media-system/actions/runs/50802559754)
+  e [links](https://github.com/delmacy/hana-media-system/actions/runs/50802559710)
+  passaram no head integrado. Frontend reaberto, `/admin/obras` respondeu 200.
+
+As falhas iniciais estão diagnosticadas acima. Uma rodada local de Chromium
+precisou repetir a preparação de ativos standalone com `check-cinema-build.mjs`,
+como o CI já faz. Não houve relaxamento de teste. Sem homologação real.

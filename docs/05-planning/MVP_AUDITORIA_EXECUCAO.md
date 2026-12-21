@@ -1,5 +1,8 @@
 # HANA · Execução da auditoria do MVP
 
+> Integração atual: os deltas desta auditoria foram reconciliados em [#204](https://github.com/delmacy/hana-media-system/pull/204), preservando universos e árvore. Consulte [INT-RECON-002](backlog/OPERATIONS_RECONCILIATION.md) para migração 21, testes e limites. As evidências da branch original abaixo são históricas.
+
+
 Base [PR 190](https://github.com/delmacy/hana-media-system/pull/190) em 1feb7c0e. Next.js é a referência. [Escopo](../01-product/MVP_SCOPE.md), [telas](../02-design/NEXT_CINEMA.md), [identidade](../03-engineering/IDENTITY_AND_ACCESS.md), [biblioteca](../03-engineering/ACCOUNT_LIBRARY.md) e [estratégia de testes](TESTING_STRATEGY.md). A aprovação cobre desenvolvimento, testes e correções. Este plano explicita o trabalho até a homologação. Um item só está concluído com a evidência correspondente.
 
 ## Ordem de execução

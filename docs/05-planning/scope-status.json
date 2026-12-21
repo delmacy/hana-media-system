@@ -1,7 +1,7 @@
 {
   "date": "2026-12-21",
-  "base": "2141c13ae2bacfb2c1f4b8e6d8f982fd805a4a7f",
-  "ci": "https://github.com/delmacy/hana-media-system/actions/runs/50799616340",
+  "base": "1cd5e195e47b0b0b4c97d3c831c79bfc414da59e",
+  "ci": "https://github.com/delmacy/hana-media-system/actions/runs/50802559754",
   "gates": [
     {
       "id": "GATE-00",
@@ -48,7 +48,7 @@
     {
       "id": "GATE-04",
       "status": "EM_ANDAMENTO",
-      "note": "Identidade interna, passe simulado e autorização sintética integrados. Cadastro administrativo persistente, universos, árvore e lotes integrados em #199–201. Login web/progresso integrados em #202 com ensaio sintético; operação comercial completa, canais e mídia reais ainda sem homologação.",
+      "note": "Login/progresso (#202) e operações autorizadas de catálogo, mídia, direitos, curadoria, suporte e pedidos (#204) integrados e testados com provedores sintéticos. MFA/canais e ciclo comercial real ainda dependem de reconciliação/homologação.",
       "evidence": [
         "docs/05-planning/IMPLEMENTATION_PLAN.md",
         "https://github.com/delmacy/hana-media-system/pull/68",
@@ -66,7 +66,9 @@
         "https://github.com/delmacy/hana-media-system/pull/199",
         "https://github.com/delmacy/hana-media-system/pull/200",
         "https://github.com/delmacy/hana-media-system/pull/201",
-        "https://github.com/delmacy/hana-media-system/pull/202"
+        "https://github.com/delmacy/hana-media-system/pull/202",
+        "https://github.com/delmacy/hana-media-system/pull/204",
+        "https://github.com/delmacy/hana-media-system/actions/runs/50802559754"
       ]
     },
     {
@@ -361,7 +363,7 @@
       "scope": "MVP/FOUNDATION",
       "status": "PARCIAL",
       "expected": "Lotes, integridade, QC, retry e mídia protegida com processamento assíncrono.",
-      "implemented": "Upload local administrativo e indexação de referências Bunny Stream, com auditoria; lotes de até 50 registros. Referência registrada permanece inativa até processamento/publicação.",
+      "implemented": "Upload local administrativo e indexação de referências Bunny Stream, com auditoria; lotes de até 50 registros. Referência registrada permanece inativa até processamento/publicação. Fila e aprovação manual com permissões e revisões integradas em #204.",
       "gap": "Upload/processamento no Bunny real, recuperação e webhooks homologados; indexação não equivale a mídia pronta.",
       "wp": "WP-03-06/09, WP-05-02",
       "evidence": [
@@ -370,7 +372,8 @@
         "packages/integrations/src/mock.test.ts",
         "https://github.com/delmacy/hana-media-system/pull/74",
         "apps/api/src/admin-catalog.ts",
-        "https://github.com/delmacy/hana-media-system/pull/201"
+        "https://github.com/delmacy/hana-media-system/pull/201",
+        "https://github.com/delmacy/hana-media-system/pull/204"
       ]
     },
     {
@@ -379,12 +382,14 @@
       "scope": "MVP",
       "status": "PARCIAL",
       "expected": "Prateleiras, palco e publicação integral/progressiva/programada condicionada a direitos.",
-      "implemented": "Regras SQL, revisão editorial, suspensão e curadoria com testes reais de banco.",
-      "gap": "Interface administrativa com autorização final e validação operacional integrada.",
+      "implemented": "Console opcional com permissões para direitos, publicação, suspensão, curadoria e revisão, integrado e testado com mídia sintética (#204).",
+      "gap": "Homologação operacional e integração com transporte/processamento real de mídia.",
       "wp": "WP-03-07..09",
       "evidence": [
         "packages/database/src/rights-publication.test.ts",
-        "packages/database/src/zzz-editorial-curation.test.ts"
+        "packages/database/src/zzz-editorial-curation.test.ts",
+        "https://github.com/delmacy/hana-media-system/pull/204",
+        "https://github.com/delmacy/hana-media-system/actions/runs/50802559754"
       ]
     },
     {
@@ -393,13 +398,15 @@
       "scope": "MVP",
       "status": "PARCIAL",
       "expected": "Alterar ofertas por versão sem deploy; preservar contratos e mapear provider antes da venda.",
-      "implemented": "Migração v14 para passes, ofertas, elegibilidade e mapeamento; defaults inativos.",
-      "gap": "Serviço de versionamento/publicação, UI, auditoria/permissões e preservação contratual executável.",
+      "implemented": "Consulta de ofertas/pedidos e jornada de checkout sintético conectadas à conta; controle por permissão e preservação das referências contratuais (#204).",
+      "gap": "Completar/homologar ciclo comercial e fornecedor de pagamentos; nenhuma cobrança real validada.",
       "wp": "WP-04-03/08, WP-05-06",
       "evidence": [
         "packages/database/src/health.ts",
         "packages/database/src/commercial-offers.test.ts",
-        "https://github.com/delmacy/hana-media-system/pull/70"
+        "https://github.com/delmacy/hana-media-system/pull/70",
+        "https://github.com/delmacy/hana-media-system/pull/204",
+        "https://github.com/delmacy/hana-media-system/actions/runs/50802559754"
       ]
     },
     {
@@ -408,8 +415,8 @@
       "scope": "MVP",
       "status": "PARCIAL",
       "expected": "Assinaturas, transações, taxas, estornos e conciliação com fatos verificados.",
-      "implemented": "Intenção e confirmação sintéticas persistidas, com controle de reenvio e ativação.",
-      "gap": "Faltam operação financeira, conciliação, estornos e ciclo real de cobrança.",
+      "implemented": "Consultas financeiras e de conciliação, pedidos e estado comercial integrados ao console autorizado (#204).",
+      "gap": "Conciliação com fornecedor, estornos, renovação e ciclo real de cobrança ainda dependem de homologação.",
       "wp": "WP-04-04/05/08/09, WP-05-06",
       "evidence": [
         "docs/03-engineering/PAYMENT_ARCHITECTURE.md",
@@ -419,7 +426,9 @@
         "https://github.com/delmacy/hana-media-system/issues/128",
         "https://github.com/delmacy/hana-media-system/issues/138",
         "apps/api/src/http/my-pass.ts",
-        "apps/api/src/main.test.ts"
+        "apps/api/src/main.test.ts",
+        "https://github.com/delmacy/hana-media-system/pull/204",
+        "https://github.com/delmacy/hana-media-system/actions/runs/50802559754"
       ]
     },
     {
@@ -428,15 +437,17 @@
       "scope": "MVP",
       "status": "PARCIAL",
       "expected": "Menor privilégio, MFA administrativo, suporte com motivo e auditoria.",
-      "implemented": "Sessões e concessão explícita de editor protegem o catálogo persistente; consumidor não recebe acesso administrativo.",
-      "gap": "MFA, recuperação, papéis operacionais completos e suporte ainda dependem de reconciliação/homologação.",
+      "implemented": "Catálogo persistente com concessão editorial e console operacional com sessão própria, escopos por ação, prova recente e atendimento/protocolos (#204).",
+      "gap": "Integrar MFA e canais de #192; cadastro/recuperação, apagamento efetivo e homologação operacional permanecem pendentes.",
       "wp": "WP-04-01/02/08",
       "evidence": [
         "packages/database/src/identity-sessions.test.ts",
         "docs/05-planning/UI_FOUNDATION_ACCEPTANCE.md",
         "docs/03-engineering/IDENTITY_AND_ACCESS.md",
         "apps/api/src/admin-catalog.ts",
-        "https://github.com/delmacy/hana-media-system/pull/201"
+        "https://github.com/delmacy/hana-media-system/pull/201",
+        "https://github.com/delmacy/hana-media-system/pull/204",
+        "https://github.com/delmacy/hana-media-system/actions/runs/50802559754"
       ]
     },
     {
@@ -445,13 +456,15 @@
       "scope": "MVP/POST-MVP",
       "status": "PARCIAL",
       "expected": "Logs e auditoria operacionais; visão analítica avançada após MVP.",
-      "implemented": "Auditoria de autoria/publicação e health/correlation IDs em fatias existentes.",
-      "gap": "Cobrir operações financeiras/admin e observabilidade essencial; dashboard continua futuro.",
+      "implemented": "Auditoria essencial de ações operacionais, autoria e publicação com provas de isolamento e transação em bancos reais descartáveis (#204).",
+      "gap": "Homologar observabilidade, retenção e cobertura operacional completa; analytics permanece futuro.",
       "wp": "WP-04-08, WP-06-01",
       "evidence": [
         "packages/database/src/catalog-authoring.ts",
         "packages/database/src/rights-publication.test.ts",
-        "apps/api/src/health.test.ts"
+        "apps/api/src/health.test.ts",
+        "https://github.com/delmacy/hana-media-system/pull/204",
+        "https://github.com/delmacy/hana-media-system/actions/runs/50802559754"
       ]
     },
     {
@@ -618,10 +631,10 @@
     }
   ],
   "executive": {
-    "last": "#202 integrada · Login, sessões, favoritos e progresso por conta",
-    "now": "Reconciliar #190–193 · Operações, canais e amostras sem perder painel e árvore",
-    "demo": "Login, retomada entre sessões, preferências e isolamento de contas passaram com canal/mídia sintéticos. O cadastro persistente em árvore continua validado.",
-    "gap": "Canais e mídia reais ainda não homologados. O cadastro Bunny registra referências; não realiza upload nem publicação automática.",
-    "next": "Conciliar o console operacional de #191 e as integrações de #192 com a administração atual; conferir #190 e #193."
+    "last": "#204 integrada · Operações conciliadas com universos e árvore",
+    "now": "Reconciliar #192–193 · Canais de identidade e amostra offline",
+    "demo": "Login, biblioteca, operações autorizadas, direitos e curadoria passaram em bancos descartáveis. Lote de 50 obras passou três vezes; rascunhos permanecem abertos em conflitos.",
+    "gap": "MFA/canais reais e fornecedores ainda sem homologação. Bunny registra referências; transporte e publicação automática não estão entregues.",
+    "next": "Integrar canais com origem administrativa separada e remapear migrações; depois conferir a amostra offline sem publicar mídia real."
   }
 }
