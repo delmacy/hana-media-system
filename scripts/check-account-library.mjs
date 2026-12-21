@@ -1,0 +1,178 @@
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { once } from "node:events";
+import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { applyVerifiedPayment, authorEpisodeRights, createCheckoutIntent, createPublicationPlan, publishProgressiveEpisode, recordPendingPayment } from "@hana/database";
+
+const context={scope:"synthetic-web-playback",territory:"ZZ",channel:"synthetic-web"};
+const workId=randomUUID(),seasonId=randomUUID(),episodeId=randomUUID();
+const work={id:workId,slug:"obra-biblioteca",title:"Minha obra de teste",seasons:[
+  {id:seasonId,number:"1",title:null,episodes:[{id:episodeId,number:"1",title:"Episódio integrado",durationMs:null}]}
+]};
+
+// The browser downloads the repository's synthetic clip directly from this loopback fixture.
+// Only catalog metadata and the media origin are stubbed. All private data uses Nest and SQL.
+export async function fixture(){
+  const video=await readFile(new URL("../apps/web/features/playback/fixtures/synthetic-sample.mp4",import.meta.url));
+  const server=createServer((req,res)=>{
+    const path=req.url.split("?")[0];
+    if(path==="/api/v1/catalog/works/"+workId){
+      res.setHeader("Content-Type","application/json");res.end(JSON.stringify(work));return;
+    }
+    if(path!=="/synthetic.mp4"){res.writeHead(404);res.end();return;}
+    const m=/^bytes=(\d+)-(\d*)$/.exec(req.headers.range||"");
+    const start=m?Number(m[1]):0,end=Math.min(video.length-1,m?.[2]?Number(m[2]):video.length-1);
+    if(start>end){res.writeHead(416);res.end();return;}
+    res.setHeader("Accept-Ranges","bytes");res.setHeader("Content-Type","video/mp4");
+    if(m)res.setHeader("Content-Range","bytes "+start+"-"+end+"/"+video.length);
+    res.setHeader("Content-Length",end-start+1);
+    res.writeHead(m?206:200);res.end(video.subarray(start,end+1));
+  });
+  server.listen(0,"127.0.0.1");await once(server,"listening");
+  const base="http://127.0.0.1:"+server.address().port;
+  return {base,policy:{rights:context,validityMs:120000,slotLimit:3},close:()=>server.close(),delivery:async(_,id)=>id===episodeId?base+"/synthetic.mp4":null};
+}
+async function request(page,action,body={}){
+  return page.evaluate(async({action,body})=>{
+    const r=await fetch("/api/library/"+action,{method:"POST",headers:{"Content-Type":"application/json","X-Hana-Request":"1"},body:JSON.stringify(body)});
+    return {status:r.status,data:await r.json()};
+  },{action,body});
+}
+const button=(page,name)=>page.getByRole("button",{name,exact:true});
+const link=(page,name)=>page.getByRole("link",{name,exact:true});
+const waitFor=(page,action,status=200)=>page.waitForResponse(r=>r.url().endsWith("/api/library/"+action)&&r.status()===status,{timeout:10000});
+
+export async function exercise({page,remote,outsider,origin,account,other,firstId,secondId,pool,base}){
+  for(const p of [page,remote,outsider])p.setDefaultTimeout(10000);
+  const suffix=randomUUID(),intentIds=[];
+  const ids={work:workId,episode:episodeId,accountA:account,asset:randomUUID(),actor:randomUUID(),plan:randomUUID(),
+    rights:randomUUID(),passGroup:randomUUID(),offer:randomUUID()};
+  const canonicalUniverseId=(await pool.query("SELECT id FROM catalog_universe WHERE code='doramas'")).rows[0].id;
+  const duration=await page.evaluate(url=>new Promise((resolve,reject)=>{
+    const video=document.createElement("video");
+    video.onloadedmetadata=()=>resolve(Math.round(video.duration*1000));video.onerror=()=>reject(Error("fixture"));
+    video.src=url;
+  }),base+"/synthetic.mp4");
+  assert.ok(duration>1000);
+  try{
+    await pool.query("INSERT INTO catalog_work_ref(work_id,source_revision) VALUES($1,1)",[workId]);
+    await pool.query("INSERT INTO catalog_season_ref(season_id,work_id,source_revision) VALUES($1,$2,1)",[seasonId,workId]);
+    await pool.query("INSERT INTO catalog_episode_ref(episode_id,season_id,source_revision) VALUES($1,$2,1)",[episodeId,seasonId]);
+    assert.equal((await request(page,"resume",{workId,episodeId})).status,403);
+    await pool.query("INSERT INTO catalog_work_universe(work_id, universe_id, association_status) VALUES ($1, $2, 'active')", [ids.work, canonicalUniverseId]);
+    await pool.query("INSERT INTO media_asset(id, episode_id, media_kind, provider, object_ref, status, is_active) VALUES ($1, $2, 'episode-video', 'local', $3, 'ready', true)", [ids.asset, ids.episode, `synthetic/${ids.asset}.mp4`]);
+    await pool.query("UPDATE media_asset SET duration_ms=$1 WHERE id=$2",[duration,ids.asset]);
+    const actor = { actorId: ids.actor, reason: "Synthetic playback authorization fixture" };
+    const clockTime = new Date();
+    const at = clockTime;
+    const validFrom = new Date(at.getTime() - 60_000);
+    const validTo = new Date(at.getTime() + 300_000);
+    await authorEpisodeRights(pool, {
+      ...actor, id: ids.rights, workId: ids.work, episodeId: ids.episode,
+      scope: context.scope, territory: context.territory, channel: context.channel,
+      status: "valid", validFrom, validTo,
+      licenseRef: `synthetic-license-${suffix}`, evidenceRef: `synthetic-evidence-${suffix}`,
+    });
+    await pool.query("INSERT INTO media_validation(id, asset_id, technical_status, rights_review_ref, reviewer_id) VALUES ($1, $2, 'validated', $3, $4)", [randomUUID(), ids.asset, ids.rights, actor.actorId]);
+    await createPublicationPlan(pool, { ...actor, id: ids.plan, workId: ids.work, mode: "progressive", expectedEpisodeIds: [ids.episode], operationKey: `synthetic-playback-${suffix}` });
+    assert.equal(await publishProgressiveEpisode(pool, { ...actor, planId: ids.plan, episodeId: ids.episode, rights: context }), true);
+
+    await pool.query("INSERT INTO commercial.pass_group(id, code, name, quantity_rule) VALUES ($1, $2, 'Synthetic playback pass', 'one pass')", [ids.passGroup, `P${suffix.replaceAll("-", "").slice(0, 30).toUpperCase()}`]);
+    await pool.query(`INSERT INTO commercial.offer_version(id, pass_group_id, revision, amount_minor, currency, billing_period, eligible_count, effective_from, state)
+      VALUES ($1, $2, 1, 990, 'BRL', 'single-pass', 1, now(), 'test')`, [ids.offer, ids.passGroup]);
+    await pool.query("INSERT INTO commercial.offer_universe_eligibility(offer_version_id, universe_id, available) VALUES ($1, $2, true)", [ids.offer, canonicalUniverseId]);
+    const intent = await createCheckoutIntent(pool, {
+      accountId: ids.accountA, offerVersionId: ids.offer, amountMinor: 990, currency: "BRL",
+      orderKey: `synthetic-playback-${suffix}`, provider: "synthetic", providerContext: `test:${suffix}`,
+      providerIntentRef: `intent-${suffix}`,
+    });
+    intentIds.push(intent.id);
+    const proofStart = clockTime;
+    const proof = {
+      confirmedAt: proofStart.toISOString(), universeId: canonicalUniverseId,
+      periodStartsAt: proofStart.toISOString(), periodEndsAt: new Date(proofStart.getTime() + 300_000).toISOString(),
+    };
+    const inbox = await recordPendingPayment(pool, {
+      checkoutIntentId: intent.id, provider: "synthetic", providerContext: `test:${suffix}`,
+      eventKey: `event-${suffix}`, providerPaymentRef: `payment-${suffix}`, proof,
+    });
+    await applyVerifiedPayment(pool, { checkoutIntentId: intent.id, inboxEventId: inbox.id }, () => true);
+
+    assert.equal((await request(outsider,"resume",{workId,episodeId})).status,403);
+    await page.goto(origin+"/conta/configuracoes");
+    for(const label of ["Legendas","Próximo automático"]){
+      await Promise.all([waitFor(page,"settings"),page.getByLabel(label).click()]);
+      await page.getByText("Preferências sincronizadas").waitFor();
+      assert.equal(await page.getByLabel(label).isChecked(),false);
+    }
+    await Promise.all([waitFor(page,"settings"),page.getByLabel("Velocidade padrão").selectOption("1.25")]);
+    assert.equal((await request(remote,"preferences")).data.speed,1.25);
+    assert.equal((await request(outsider,"preferences")).data.speed,1);
+    await page.goto(origin+"/obra/"+work.slug+"?id="+workId);
+    await button(page,"Minha lista").click();await button(page,"Remover da lista").waitFor();
+    await remote.goto(origin+"/biblioteca");await link(remote,work.title).waitFor();
+    assert.equal((await request(outsider,"library",{mode:"saved",cursor:""})).data.items.length,0);
+    console.log("Library: private favorites, preferences and reservation checks passed");
+    await button(page,"Episódio integrado").click();
+    await page.waitForFunction(()=>document.querySelector("video")?.readyState>=1);
+    const target=Math.floor(duration*0.42);
+    await Promise.all([waitFor(page,"checkpoint"),page.locator("video").evaluate((video,ms)=>{video.currentTime=ms/1000;},target)]);
+    await button(remote,"Continuar").click();await link(remote,"Continuar assistindo").click();
+    await remote.waitForFunction(ms=>Math.abs(document.querySelector("video")?.currentTime*1000-ms)<30,target);
+    assert.equal(await remote.locator("video").evaluate(v=>v.playbackRate),1.25);
+    await button(remote,"Configurações").click();
+    assert.equal(await remote.getByLabel("Legendas").isChecked(),false);
+    assert.equal(await remote.getByLabel("Próximo automático").isChecked(),false);
+    await button(remote,"Fechar").click();
+    await Promise.all([waitFor(remote,"checkpoint"),remote.locator("video").evaluate((v,ms)=>{v.currentTime=ms/2000;},target)]);
+    await Promise.all([waitFor(page,"checkpoint",409),page.locator("video").evaluate(v=>{v.currentTime=v.duration*.75;})]);
+    await page.getByText(/Outro aparelho atualizou/).waitFor();
+    await button(page,"Recarregar").click();
+    await page.waitForFunction(ms=>Math.abs(document.querySelector("video")?.currentTime*1000-ms/2)<30,target);
+    const reservations=await pool.query("SELECT DISTINCT consumer_session_id FROM access.playback_session WHERE episode_id=$1 AND account_id=$2",[episodeId,account]);
+    assert.deepEqual(new Set(reservations.rows.map(row=>row.consumer_session_id)),new Set([firstId,secondId]));
+    console.log("Library: exact resume, rewind and stale browser rejection passed");
+    const end=remote.waitForResponse(r=>r.url().endsWith("/api/library/checkpoint") && r.request().postDataJSON().completed===true && r.ok());
+    await Promise.all([end,remote.locator("video").evaluate(async v=>{v.currentTime=Math.max(0,v.duration-.3);await v.play();})]);
+    await page.goto(origin+"/biblioteca");await button(page,"Concluídos").click();await link(page,"Reassistir").waitFor();
+    await button(page,"Remover do histórico").click();await button(page,"Confirmar remoção").click();
+    await page.getByText("Ainda não há obras aqui.").waitFor();
+    const after=await request(remote,"workstate",{workId});
+    assert.equal(after.data.saved,true);assert.deepEqual(after.data.progress,[]);
+    await button(page,"Minha lista").click();await button(page,"Remover da lista").click();
+    await page.getByText("Ainda não há obras aqui.").waitFor();
+    assert.equal((await request(remote,"library",{mode:"saved",cursor:""})).data.items.length,0);
+    assert.equal((await request(outsider,"library",{mode:"history",cursor:""})).data.items.length,0);
+    await remote.goto(origin+"/");await page.goto(origin+"/conta/dispositivos");
+    console.log("Library: completion, history deletion and independent removal of favorites passed");
+  }finally{
+    await pool.query("DELETE FROM access.playback_session WHERE episode_id=$1",[episodeId]);
+    await pool.query("DELETE FROM engagement.library_item WHERE account_id=ANY($1::uuid[])",[[account,other]]);
+        await pool.query("DELETE FROM commercial.outbox WHERE aggregate_id = ANY($1::uuid[])", [intentIds]);
+        await pool.query("DELETE FROM commercial.payment_audit WHERE target_id = ANY($1::uuid[])", [intentIds]);
+        await pool.query("DELETE FROM commercial.entitlement WHERE subscription_id IN (SELECT id FROM commercial.subscription WHERE checkout_intent_id = ANY($1::uuid[]))", [intentIds]);
+        await pool.query("DELETE FROM commercial.subscription WHERE checkout_intent_id = ANY($1::uuid[])", [intentIds]);
+        await pool.query("DELETE FROM commercial.payment_transaction WHERE checkout_intent_id = ANY($1::uuid[])", [intentIds]);
+        await pool.query("DELETE FROM commercial.payment_inbox WHERE checkout_intent_id = ANY($1::uuid[])", [intentIds]);
+        await pool.query("DELETE FROM commercial.checkout_intent WHERE id = ANY($1::uuid[])", [intentIds]);
+        await pool.query("DELETE FROM commercial.offer_universe_eligibility WHERE offer_version_id = $1", [ids.offer]);
+        await pool.query("DELETE FROM commercial.offer_version WHERE id = $1", [ids.offer]);
+        await pool.query("DELETE FROM commercial.pass_group WHERE id = $1", [ids.passGroup]);
+        await pool.query("DELETE FROM publication_event WHERE plan_id = $1", [ids.plan]);
+        await pool.query("DELETE FROM publication_item WHERE plan_id = $1", [ids.plan]);
+        await pool.query("DELETE FROM publication_plan WHERE id = $1", [ids.plan]);
+        await pool.query("DELETE FROM catalog_admin_audit WHERE actor_id = $1", [ids.actor]);
+        await pool.query("DELETE FROM media_validation WHERE asset_id = $1", [ids.asset]);
+        await pool.query("DELETE FROM content_rights_scope WHERE content_rights_id = $1", [ids.rights]);
+        await pool.query("DELETE FROM content_rights_territory WHERE content_rights_id = $1", [ids.rights]);
+        await pool.query("DELETE FROM content_rights_channel WHERE content_rights_id = $1", [ids.rights]);
+        await pool.query("DELETE FROM content_rights WHERE id = $1", [ids.rights]);
+        await pool.query("DELETE FROM catalog_work_universe WHERE work_id = $1", [ids.work]);
+        await pool.query("DELETE FROM catalog_work_editorial WHERE work_id = $1", [ids.work]);
+    await pool.query("DELETE FROM media_asset WHERE episode_id=$1",[episodeId]);
+    await pool.query("DELETE FROM catalog_episode_ref WHERE episode_id=$1",[episodeId]);
+    await pool.query("DELETE FROM catalog_season_ref WHERE season_id=$1",[seasonId]);
+    await pool.query("DELETE FROM catalog_work_ref WHERE work_id=$1",[workId]);
+  }
+}

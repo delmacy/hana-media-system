@@ -26,3 +26,4 @@ export type { PlaybackReservation, ReservePlaybackSessionInput } from "./playbac
 
 export { authorUniverse, authorWorkUniverse } from "./catalog-authoring.js";
 export { projectPendingSqlCatalogEvents } from "./catalog-projection.js";
+export * from "./account-library.js";

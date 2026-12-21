@@ -1,12 +1,12 @@
 {
-  "date": "2026-12-19",
-  "base": "964c27d1f63893c49843332d4cc721296eb7bb3e",
-  "ci": "https://github.com/delmacy/hana-media-system/actions/runs/50507182551",
+  "date": "2026-12-21",
+  "base": "de563fc69c66c52b43b071e4325462de3c71d1cd",
+  "ci": "https://github.com/delmacy/hana-media-system/actions/runs/50796318043",
   "gates": [
     {
       "id": "GATE-00",
       "status": "ACEITO",
-      "note": "Fundação e bancos reais descartáveis no CI; Docker local indisponível. Sem produção.",
+      "note": "Fundação e bancos reais descartáveis validados no CI; ambiente Cloud também dispõe de Docker. Sem produção.",
       "evidence": [
         "docs/05-planning/FOUNDATION_ACCEPTANCE.md"
       ]
@@ -38,15 +38,16 @@
     {
       "id": "GATE-02B",
       "status": "PENDENTE",
-      "note": "Integrar jornadas do frontend às APIs e regras de EP-03/04; previews ainda usam fixtures.",
+      "note": "Login, biblioteca e progresso por conta em reconciliação (#188–189). O painel administrativo persistente já está integrado (#199–201); isso não representa aceite completo das jornadas de consumidor.",
       "evidence": [
-        "docs/05-planning/IMPLEMENTATION_PLAN.md"
+        "docs/05-planning/IMPLEMENTATION_PLAN.md",
+        "docs/05-planning/backlog/IDENTITY_LIBRARY_RECONCILIATION.md"
       ]
     },
     {
       "id": "GATE-04",
       "status": "EM_ANDAMENTO",
-      "note": "Internal identity, simulated Single Pass flow, and synthetic playback authorization/tombstone/session/reservation checks integrated and tested in disposable CI. Administrative/financial operations, connected UI/progress, real rights policy, CDN/media and production remain missing.",
+      "note": "Identidade interna, passe simulado e autorização sintética integrados. Cadastro administrativo persistente, universos, árvore e lotes integrados em #199–201. Login web/progresso em reconciliação; operação comercial completa, canais e mídia reais ainda sem homologação.",
       "evidence": [
         "docs/05-planning/IMPLEMENTATION_PLAN.md",
         "https://github.com/delmacy/hana-media-system/pull/68",
@@ -60,7 +61,10 @@
         "apps/api/src/entitlements/playback-access.test.ts",
         "https://github.com/delmacy/hana-media-system/pull/152",
         "https://github.com/delmacy/hana-media-system/actions/runs/50507182551",
-        "https://github.com/delmacy/hana-media-system/actions/runs/50507182504"
+        "https://github.com/delmacy/hana-media-system/actions/runs/50507182504",
+        "https://github.com/delmacy/hana-media-system/pull/199",
+        "https://github.com/delmacy/hana-media-system/pull/200",
+        "https://github.com/delmacy/hana-media-system/pull/201"
       ]
     },
     {
@@ -215,11 +219,12 @@
       "status": "PARCIAL",
       "expected": "Salvos, histórico, continuar assistindo e progresso sincronizado por conta.",
       "implemented": "Biblioteca e resume locais com fixtures; salvar não concede acesso.",
-      "gap": "Persistência por conta, sincronização e políticas de concorrência, seek e conclusão.",
+      "gap": "Persistência por conta, sincronização e políticas de concorrência, seek e conclusão. Reconciliação de #188–189 em INT-RECON-001; ainda sem aceite da integração.",
       "wp": "WP-02-05/07, WP-04-06",
       "evidence": [
         "apps/web/app/library.test.ts",
-        "docs/03-engineering/DATA_ARCHITECTURE.md"
+        "docs/03-engineering/DATA_ARCHITECTURE.md",
+        "docs/05-planning/backlog/IDENTITY_LIBRARY_RECONCILIATION.md"
       ]
     },
     {
@@ -229,7 +234,7 @@
       "status": "PARCIAL",
       "expected": "Conta central, login sem senha, sessões revogáveis, recuperação e proteção contra abuso.",
       "implemented": "Sessões internas de consumidor verificadas na consulta do passe.",
-      "gap": "Conectar login do navegador, recuperação e sessões à interface.",
+      "gap": "Conectar login do navegador, recuperação e sessões à interface. Reconciliação de #188–189 em INT-RECON-001; ainda sem aceite da integração.",
       "wp": "WP-04-01/07, WP-05-04/05",
       "evidence": [
         "apps/api/src/identity-login.ts",
@@ -242,7 +247,8 @@
         "https://github.com/delmacy/hana-media-system/issues/128",
         "https://github.com/delmacy/hana-media-system/issues/138",
         "apps/api/src/http/my-pass.ts",
-        "apps/api/src/main.test.ts"
+        "apps/api/src/main.test.ts",
+        "docs/05-planning/backlog/IDENTITY_LIBRARY_RECONCILIATION.md"
       ]
     },
     {
@@ -274,12 +280,13 @@
       "status": "PARCIAL",
       "expected": "Identidade, assinatura, sessões/dispositivos, preferências, suporte e privacidade.",
       "implemented": "Persistência e revogação de sessões internas com vínculo ao dispositivo da conta.",
-      "gap": "Tela/API autorizadas e situação comercial; limites e políticas pendentes.",
+      "gap": "Tela/API autorizadas e situação comercial; limites e políticas pendentes. Reconciliação de #188–189 em INT-RECON-001; ainda sem aceite da integração.",
       "wp": "WP-04-01/02/04",
       "evidence": [
         "packages/database/src/identity-sessions.ts",
         "packages/database/src/identity-sessions.test.ts",
-        "docs/03-engineering/IDENTITY_AND_ACCESS.md"
+        "docs/03-engineering/IDENTITY_AND_ACCESS.md",
+        "docs/05-planning/backlog/IDENTITY_LIBRARY_RECONCILIATION.md"
       ]
     },
     {
@@ -313,12 +320,14 @@
       "scope": "MVP/FOUNDATION",
       "status": "PARCIAL",
       "expected": "Cadastro, tema, associação e disponibilidade; somente Doramas ativo.",
-      "implemented": "Modelo de universos, referências locais e elegibilidade; fatia EP-03 aceita.",
-      "gap": "Operação administrativa autenticada e associação comercial integrada.",
+      "implemented": "Painel de workspaces com modelos de universos, ícones, cadastro persistente e associação das obras (#201). Os modelos adicionais não ativam ofertas comerciais.",
+      "gap": "Associação comercial e homologação operacional dos universos.",
       "wp": "WP-03-01/02/04",
       "evidence": [
         "packages/database/src/migrations.test.ts",
-        "docs/05-planning/CATALOG_MEDIA_ACCEPTANCE.md"
+        "docs/05-planning/CATALOG_MEDIA_ACCEPTANCE.md",
+        "apps/api/src/admin-catalog.ts",
+        "https://github.com/delmacy/hana-media-system/pull/201"
       ]
     },
     {
@@ -327,13 +336,15 @@
       "scope": "MVP",
       "status": "PARCIAL",
       "expected": "Autoria, revisão, procedência, metadados, direitos e importação administrativa.",
-      "implemented": "Autoria versionada, projeção SQL e importação mock com deduplicação/revisão manual.",
-      "gap": "Telas/operações com autorização final e homologação de TVmaze, cobertura/licenças.",
+      "implemented": "Árvore administrativa persistente para obras, temporadas, episódios e categorias livres de mídia; tipos, gêneros, filtros e APIs em lote (#199–201).",
+      "gap": "Homologação operacional e importação externa real; perfis profissionais completos ainda não entregues.",
       "wp": "WP-03-01..05, WP-05-03",
       "evidence": [
         "packages/database/src/catalog-authoring.ts",
         "packages/database/src/zz-metadata-import.test.ts",
-        "docs/05-planning/CATALOG_MEDIA_ACCEPTANCE.md"
+        "docs/05-planning/CATALOG_MEDIA_ACCEPTANCE.md",
+        "apps/api/src/admin-catalog.ts",
+        "https://github.com/delmacy/hana-media-system/pull/201"
       ]
     },
     {
@@ -342,14 +353,16 @@
       "scope": "MVP/FOUNDATION",
       "status": "PARCIAL",
       "expected": "Lotes, integridade, QC, retry e mídia protegida com processamento assíncrono.",
-      "implemented": "Manifesto local e mídia sintética protegida. O mock de Bunny Stream cobre cabeçalhos de upload TUS e campos do webhook, sem envio a um provedor.",
-      "gap": "Operação UI autorizada e adapter Bunny; limites/concor­rência e recuperação homologados.",
+      "implemented": "Upload local administrativo e indexação de referências Bunny Stream, com auditoria; lotes de até 50 registros. Referência registrada permanece inativa até processamento/publicação.",
+      "gap": "Upload/processamento no Bunny real, recuperação e webhooks homologados; indexação não equivale a mídia pronta.",
       "wp": "WP-03-06/09, WP-05-02",
       "evidence": [
         "packages/integrations/src/ingestion.test.ts",
         "apps/api/src/catalog-to-player.test.ts",
         "packages/integrations/src/mock.test.ts",
-        "https://github.com/delmacy/hana-media-system/pull/74"
+        "https://github.com/delmacy/hana-media-system/pull/74",
+        "apps/api/src/admin-catalog.ts",
+        "https://github.com/delmacy/hana-media-system/pull/201"
       ]
     },
     {
@@ -407,13 +420,15 @@
       "scope": "MVP",
       "status": "PARCIAL",
       "expected": "Menor privilégio, MFA administrativo, suporte com motivo e auditoria.",
-      "implemented": "Fundação de identidade/sessões e shell administrativo; sem autorização administrativa final.",
-      "gap": "Definir MFA, recuperação e papéis; implementar autorização por recurso e suporte.",
+      "implemented": "Sessões e concessão explícita de editor protegem o catálogo persistente; consumidor não recebe acesso administrativo.",
+      "gap": "MFA, recuperação, papéis operacionais completos e suporte ainda dependem de reconciliação/homologação.",
       "wp": "WP-04-01/02/08",
       "evidence": [
         "packages/database/src/identity-sessions.test.ts",
         "docs/05-planning/UI_FOUNDATION_ACCEPTANCE.md",
-        "docs/03-engineering/IDENTITY_AND_ACCESS.md"
+        "docs/03-engineering/IDENTITY_AND_ACCESS.md",
+        "apps/api/src/admin-catalog.ts",
+        "https://github.com/delmacy/hana-media-system/pull/201"
       ]
     },
     {
@@ -595,10 +610,10 @@
     }
   ],
   "executive": {
-    "last": "005 concluída · Consulta do Single Pass Doramas",
-    "now": "006 autorizada · Verificar se a conta pode reproduzir o episódio",
-    "demo": "Em teste, o pagamento simulado ativa o passe. A conta consulta a validade mesmo após reiniciar a API.",
-    "gap": "Falta combinar o passe com direitos, publicação e mídia disponível antes de liberar o vídeo.",
-    "next": "Salvar e retomar o episódio por conta após validar a reprodução."
+    "last": "#199–201 integradas · Cadastro persistente, árvore de mídias e painel de universos",
+    "now": "INT-RECON-001 · Reconciliar login e biblioteca/progresso por conta (#188–189)",
+    "demo": "A administração grava obras, temporadas, episódios e categorias livres. O painel agrupa o acervo por universo e a API aceita lotes de até 50 registros.",
+    "gap": "Referências Bunny são indexadas, mas upload e integração real ainda não estão homologados. As branches #188–193 precisam de reconciliação e CI contra a main atual.",
+    "next": "Validar login/progresso junto da árvore preservada; depois reconciliar operações, canais e amostras de mídia (#190–193)."
   }
 }

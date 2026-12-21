@@ -628,6 +628,44 @@ const relationalMigrations = [{
     actor_id UUID NOT NULL REFERENCES identity.accounts(id), action TEXT NOT NULL,
     reason TEXT NOT NULL, occurred_at TIMESTAMPTZ NOT NULL DEFAULT now()
   );`,
+}, {
+  version: 20,
+  source: "account library, progress and playback preferences",
+  sql: `CREATE SCHEMA IF NOT EXISTS engagement;
+  CREATE SEQUENCE engagement.activity;
+  CREATE TABLE engagement.library_item (
+    account_id UUID NOT NULL REFERENCES identity.accounts(id) ON DELETE CASCADE,
+    work_id UUID NOT NULL REFERENCES catalog_work_ref(work_id) ON DELETE RESTRICT,
+    saved_order BIGINT,
+    revision INTEGER NOT NULL DEFAULT 0 CHECK(revision>=0),
+    PRIMARY KEY (account_id,work_id)
+  );
+  CREATE INDEX library_saved_order ON engagement.library_item(account_id,saved_order DESC) WHERE saved_order IS NOT NULL;
+  CREATE TABLE engagement.episode_progress (
+    account_id UUID NOT NULL,
+    work_id UUID NOT NULL,
+    episode_id UUID NOT NULL REFERENCES catalog_episode_ref(episode_id) ON DELETE RESTRICT,
+    position_ms BIGINT NOT NULL CHECK(position_ms>=0),
+    duration_ms BIGINT NOT NULL CHECK(duration_ms>0 AND position_ms<=duration_ms),
+    completed BOOLEAN NOT NULL,
+    revision INTEGER NOT NULL CHECK(revision>0),
+    event_id UUID NOT NULL,
+    event_sequence INTEGER NOT NULL CHECK(event_sequence>0),
+    last_activity TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+    activity_order BIGINT NOT NULL DEFAULT nextval('engagement.activity'),
+    PRIMARY KEY(account_id,episode_id),
+    FOREIGN KEY(account_id,work_id) REFERENCES engagement.library_item(account_id,work_id) ON DELETE CASCADE,
+    CHECK (NOT completed OR position_ms=duration_ms)
+  );
+  CREATE INDEX progress_latest_per_work ON engagement.episode_progress(account_id,work_id,activity_order DESC);
+  CREATE TABLE engagement.preferences (
+    account_id UUID PRIMARY KEY REFERENCES identity.accounts(id) ON DELETE CASCADE,
+    autoplay BOOLEAN NOT NULL, captions BOOLEAN NOT NULL,
+    speed NUMERIC NOT NULL CHECK(speed IN (0.5,0.75,1,1.25,1.5,2)),
+    revision INTEGER NOT NULL CHECK(revision>0)
+  );
+  ALTER TABLE access.playback_session ADD COLUMN consumer_session_id UUID REFERENCES identity.sessions(id) ON DELETE SET NULL;
+  CREATE INDEX playback_owner_episode ON access.playback_session(account_id,consumer_session_id,episode_id,expires_at) WHERE revoked_at IS NULL;`,
 }];
 
 export type PostgreSqlMigrationRecord = { readonly version: number; readonly checksum: string };

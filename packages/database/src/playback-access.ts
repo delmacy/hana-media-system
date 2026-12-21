@@ -4,6 +4,7 @@ import type { Pool } from "pg";
 
 export type ReservePlaybackSessionInput = {
   readonly id?: string;
+  readonly consumerSessionId?: string;
   readonly accountId: string;
   readonly episodeId: string;
   /** Caller-owned policy; this persistence operation supplies no product limit. */
@@ -26,6 +27,7 @@ function validInstant(value: Date, name: string): void {
 function validateReservation(input: ReservePlaybackSessionInput, sessionId: string): void {
   parseHanaId(sessionId);
   parseHanaId(input.accountId);
+  if(input.consumerSessionId)parseHanaId(input.consumerSessionId);
   parseHanaId(input.episodeId);
   if (!Number.isSafeInteger(input.slotLimit) || input.slotLimit < 1) throw new TypeError("Playback slot limit is invalid");
   validInstant(input.now, "Playback reservation time");
@@ -62,9 +64,9 @@ export async function reservePlaybackSession(pool: Pool, input: ReservePlaybackS
     }
 
     await client.query(
-      `INSERT INTO access.playback_session(id, account_id, episode_id, authorized_at, expires_at)
-       VALUES ($1, $2, $3, $4, $5)`,
-      [sessionId, input.accountId, input.episodeId, input.now, input.expiresAt],
+      `INSERT INTO access.playback_session(id, account_id, episode_id, authorized_at, expires_at, consumer_session_id)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [sessionId, input.accountId, input.episodeId, input.now, input.expiresAt, input.consumerSessionId??null],
     );
     await client.query("COMMIT");
     return { status: "reserved", sessionId };

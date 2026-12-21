@@ -1,5 +1,7 @@
 import "reflect-metadata";
 import { AdminCatalogController, AdminCatalogService } from "./admin-catalog";
+import type { Delivery } from "./http/library";
+import { WebIdentityModule, type WebLogin } from "./http/web-identity";
 import { Controller, DynamicModule, Get, Module, Res } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { healthStatus, readinessStatus } from "./health";
@@ -7,7 +9,7 @@ import { ApiErrorFilter } from "./api-error.filter";
 import { loadRuntimeConfig } from "@hana/config";
 import { CatalogController, CatalogReadService } from "./catalog";
 import { MyPassController, MyPassService } from "./http/my-pass";
-import { PlaybackModule, type SyntheticPlaybackRouteConfig } from "./http/playback";
+import type { SyntheticPlaybackRouteConfig } from "./http/playback";
 
 type StatusResponse = { status(code: number): StatusResponse };
 
@@ -29,14 +31,14 @@ class HealthController {
 
 @Module({ controllers: [AdminCatalogController, HealthController, CatalogController, MyPassController], providers: [AdminCatalogService, CatalogReadService, MyPassService] })
 export class AppModule {
-  static register(playbackConfig?: SyntheticPlaybackRouteConfig): DynamicModule {
-    return { module: AppModule, imports: [PlaybackModule.register(playbackConfig)] };
+  static register(playbackConfig?: SyntheticPlaybackRouteConfig, login?: WebLogin, delivery?: Delivery): DynamicModule {
+    return { module: AppModule, imports: [WebIdentityModule.register(login,delivery,playbackConfig)] };
   }
 }
 
-export async function createApi(options: { readonly syntheticPlayback?: SyntheticPlaybackRouteConfig } = {}) {
-  // Current API routes are reads; keep GET bodies available for explicit rejection at the route boundary.
-  const app = await NestFactory.create(AppModule.register(options.syntheticPlayback), { logger: false, bodyParser: false });
+export async function createApi(options: { readonly webLogin?: WebLogin; readonly delivery?: Delivery; readonly syntheticPlayback?: SyntheticPlaybackRouteConfig } = {}) {
+  // Keep raw reads intact. Identity accepts only a bounded JSON envelope at its own boundary.
+  const app = await NestFactory.create(AppModule.register(options.syntheticPlayback,options.webLogin,options.delivery), { logger: false, bodyParser: false });
   app.useGlobalFilters(new ApiErrorFilter());
   return app;
 }
