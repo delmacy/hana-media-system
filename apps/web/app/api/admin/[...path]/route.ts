@@ -6,7 +6,7 @@ async function limited(req:NextRequest,max:number){const reader=req.body?.getRea
 async function handle(req:NextRequest,{params}:{params:Promise<{path:string[]}>}){
   if(process.env.HANA_PERSISTENT_ADMIN!=="1"||!process.env.HANA_ADMIN_API_ORIGIN)return new NextResponse(null,{status:404,headers});
   const path=(await params).path.join("/");
-  if(!/^(session|catalog(?:\/works(?:\/[a-f0-9-]{36}(?:\/(?:seasons|episodes|media))?)?|\/categories(?:\/[a-f0-9-]{36})?|\/media\/[a-f0-9-]{36}(?:\/content)?)?)$/.test(path))return new NextResponse(null,{status:404,headers});
+  if(!/^(session|catalog(?:\/works(?:\/[a-f0-9-]{36}(?:\/(?:seasons|episodes|media|universes))?)?|\/universes|\/categories(?:\/[a-f0-9-]{36})?|\/media\/[a-f0-9-]{36}(?:\/content)?)?)$/.test(path))return new NextResponse(null,{status:404,headers});
   if(req.method!=="GET"){
     const origin=req.headers.get("origin");const allowed=[new URL(req.url).origin,process.env.HANA_ADMIN_WEB_ORIGIN].filter(Boolean);
     if(!origin||!allowed.includes(origin))return new NextResponse(null,{status:403,headers});
@@ -19,6 +19,7 @@ async function handle(req:NextRequest,{params}:{params:Promise<{path:string[]}>}
     const target=path==="session"?"session":path.replace(/^catalog\/?/,"");
     const url=new URL("/api/v1/admin/catalog"+(target?"/"+target:""),process.env.HANA_ADMIN_API_ORIGIN);
     if(req.nextUrl.searchParams.has("cursor"))url.searchParams.set("cursor",req.nextUrl.searchParams.get("cursor")!);
+    if(req.nextUrl.searchParams.has("universe"))url.searchParams.set("universe",req.nextUrl.searchParams.get("universe")!);
     const method=path==="session"?"GET":req.method;
     const requestHeaders:Record<string,string>={Authorization:"Bearer "+token};
     for(const name of ["content-type","x-filename","x-change-reason"]){const value=req.headers.get(name);if(value)requestHeaders[name]=value;}

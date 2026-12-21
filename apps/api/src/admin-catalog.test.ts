@@ -13,7 +13,7 @@ test("persistent catalog enforces admin grants, revisions, hierarchy and private
   await migratePostgres(process.env.DATABASE_URL!);await migrateGraph(process.env.GRAPH_URI!,process.env.GRAPH_USER!,process.env.GRAPH_PASSWORD!);
   const pool=new Pool({connectionString:process.env.DATABASE_URL});const graph=neo4j.driver(process.env.GRAPH_URI!,neo4j.auth.basic(process.env.GRAPH_USER!,process.env.GRAPH_PASSWORD!));
   const dir=await mkdtemp(join(tmpdir(),"hana-catalog-"));process.env.HANA_ADMIN_CATALOG_ENABLED="1";process.env.HANA_MEDIA_DIRECTORY=dir;
-  const actor=randomUUID(),tokens=[randomBytes(32).toString("base64url"),randomBytes(32).toString("base64url")];const ids=Array.from({length:8},()=>randomUUID());const [work,other,season,episode,category,media]=ids;
+  const actor=randomUUID(),tokens=[randomBytes(32).toString("base64url"),randomBytes(32).toString("base64url")];const ids=Array.from({length:10},()=>randomUUID());const [work,other,season,episode,category,media]=ids;const extraWorks=Array.from({length:51},()=>randomUUID());ids.push(...extraWorks);
   let app=await createApi();await app.listen(0,"127.0.0.1");let base=await app.getUrl();
   const call=async(path:string,method="GET",body?:unknown,token=tokens[0])=>fetch(base+"/api/v1/admin/catalog"+path,{method,headers:{Authorization:"Bearer "+token,...(body?{"Content-Type":"application/json"}:{})},body:body?JSON.stringify(body):undefined});
   try{
@@ -35,6 +35,26 @@ test("persistent catalog enforces admin grants, revisions, hierarchy and private
       const row=(await metadata.run("MATCH (w:Work {id:$id})-[:HAS_GENRE]->(g:Genre) RETURN w.aliases AS aliases,collect(g.code) AS genres",{id:work})).records[0];
       assert.deepEqual(row.get("aliases"),["Título alternativo"]);assert.deepEqual(row.get("genres").sort(),["biografia","história"]);
     }finally{await metadata.close();}
+    const universe=ids[7],secondUniverse=ids[8];
+    assert.equal((await fetch(base+"/api/v1/admin/catalog/universes",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:universe,name:"Universo",reason:"Teste"})})).status,401);
+    assert.equal((await call("/universes","POST",{id:universe,name:"Universo "+universe,reason:"Organizar acervo"})).status,201);
+    assert.equal((await call("/universes","POST",{id:secondUniverse,name:"Outro universo "+secondUniverse,reason:"Separar acervos"})).status,201);
+    assert.equal((await call(`/works/${work}/universes`,"POST",{universeId:randomUUID(),reason:"Inválido"})).status,404);
+    assert.equal((await call(`/works/${work}/universes`,"POST",{universeId:universe,reason:"Vincular obra"})).status,201);
+    assert.equal((await call(`/works/${work}/universes`,"POST",{universeId:universe,reason:"Repetir vínculo"})).status,201);
+    const scoped=await (await call("?universe="+universe)).json() as {works:{id:string}[];universes:{id:string;workCount:number}[]};
+    assert.deepEqual(scoped.works.map(w=>w.id),[work]);assert.equal(scoped.universes.find(u=>u.id===universe)?.workCount,1);
+    assert.deepEqual((await (await call("?universe="+secondUniverse)).json() as {works:unknown[]}).works,[]);
+    const unassigned=await (await call("?universe=unassigned")).json() as {works:{id:string}[]};assert(unassigned.works.some(w=>w.id===other));assert(!unassigned.works.some(w=>w.id===work));
+    assert.equal((await call("?universe=invalid")).status,400);
+    const fixture=graph.session();try{await fixture.run("UNWIND $ids AS id CREATE (:Work {id:id,canonicalTitle:'Paginação',slug:id,revision:1})",{ids:extraWorks});}finally{await fixture.close();}
+    await pool.query("INSERT INTO catalog_work_ref(work_id,source_revision) SELECT unnest($1::uuid[]),1",[extraWorks]);
+    await pool.query("INSERT INTO catalog_work_universe(work_id,universe_id,association_status) SELECT unnest($1::uuid[]),$2,'active'",[extraWorks,universe]);
+    const first=await (await call("?universe="+universe)).json() as {works:{id:string}[];nextCursor:string};
+    assert.equal(first.works.length,50);assert(first.nextCursor);
+    const second=await (await call("?universe="+universe+"&cursor="+first.nextCursor)).json() as {works:{id:string}[];nextCursor:null};
+    assert.equal(second.works.length,2);assert.equal(second.nextCursor,null);assert.equal(new Set([...first.works,...second.works].map(w=>w.id)).size,52);
+
     assert.equal((await call(`/works/${work}/seasons`,"POST",{id:season,number:"1",title:"Temporada 1",reason:"Teste"})).status,201);
     assert.equal((await call(`/works/${other}/episodes`,"POST",{id:episode,seasonId:season,number:"1",title:"Episódio",reason:"Teste"})).status,404);
     assert.equal((await call(`/works/${work}/episodes`,"POST",{id:episode,seasonId:season,number:"1",title:"Episódio",reason:"Teste"})).status,201);
@@ -61,8 +81,11 @@ test("persistent catalog enforces admin grants, revisions, hierarchy and private
     assert.equal((await call("/session","DELETE")).status,200);assert.equal((await call("/session")).status,401);
   }finally{
     await app.close();await projectPendingCatalogEvents(process.env.DATABASE_URL!,graph).catch(()=>undefined);
-    await pool.query("DELETE FROM media_upload_audit WHERE actor_id=$1",[actor]);await pool.query("DELETE FROM media_asset WHERE work_id=ANY($1::uuid[])",[[work,other]]);await pool.query("DELETE FROM media_category WHERE created_by=$1",[actor]);
-    await pool.query("DELETE FROM catalog_admin_audit WHERE actor_id=$1",[actor]);await pool.query("DELETE FROM catalog_integration_inbox WHERE aggregate_id=ANY($1::uuid[])",[ids]);await pool.query("DELETE FROM catalog_episode_ref WHERE episode_id=$1",[episode]);await pool.query("DELETE FROM catalog_season_ref WHERE season_id=$1",[season]);await pool.query("DELETE FROM catalog_work_ref WHERE work_id=ANY($1::uuid[])",[[work,other]]);
+    await pool.query("DELETE FROM media_upload_audit WHERE actor_id=$1",[actor]);await pool.query("DELETE FROM media_asset WHERE work_id=ANY($1::uuid[])",[[work,other,...extraWorks]]);await pool.query("DELETE FROM media_category WHERE created_by=$1",[actor]);
+    const associations=(await pool.query("DELETE FROM catalog_work_universe WHERE work_id=ANY($1::uuid[]) RETURNING id",[[work,other,...extraWorks]])).rows.map(r=>r.id);
+    await pool.query("DELETE FROM catalog_integration_outbox WHERE aggregate_id=ANY($1::uuid[])",[[...ids,...associations]]);
+    await pool.query("DELETE FROM catalog_universe WHERE id=ANY($1::uuid[])",[[ids[7],ids[8]]]);
+    await pool.query("DELETE FROM catalog_admin_audit WHERE actor_id=$1",[actor]);await pool.query("DELETE FROM catalog_integration_inbox WHERE aggregate_id=ANY($1::uuid[])",[ids]);await pool.query("DELETE FROM catalog_episode_ref WHERE episode_id=$1",[episode]);await pool.query("DELETE FROM catalog_season_ref WHERE season_id=$1",[season]);await pool.query("DELETE FROM catalog_work_ref WHERE work_id=ANY($1::uuid[])",[[work,other,...extraWorks]]);
     await pool.query("DELETE FROM identity.sessions WHERE account_id=$1",[actor]);await pool.query("DELETE FROM identity.catalog_editor WHERE account_id=$1",[actor]);await pool.query("DELETE FROM identity.accounts WHERE id=$1",[actor]);
     const s=graph.session();try{await s.run("MATCH (n) WHERE n.id IN $ids OR n.aggregateId IN $ids DETACH DELETE n",{ids});}finally{await s.close();}await graph.close();await pool.end();await rm(dir,{recursive:true,force:true});
   }

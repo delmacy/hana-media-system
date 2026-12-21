@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID,randomBytes,createHash } from 'node:crypto';
-import { mkdtemp,rm } from 'node:fs/promises';
+import { mkdtemp,rm,mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
@@ -25,8 +25,11 @@ async function confirm(page){const d=page.getByRole('dialog',{name:'Confirmar al
 try{
   await ready();let context=await browser.newContext();let page=await context.newPage();await login(page);
   const suffix=randomUUID().slice(0,8),title='Documentário '+suffix;
-  await page.getByRole('button',{name:'Nova obra',exact:true}).click();await page.getByLabel('Título',{exact:true}).fill(title);await page.getByLabel('Tipo de obra',{exact:true}).fill('Documentário');await page.getByLabel('Gêneros (separados por vírgula)',{exact:true}).fill('História, Biografia');await page.getByLabel('Motivo da alteração').fill('Cadastro de teste');await page.getByRole('button',{name:'Salvar obra',exact:true}).click();await page.getByRole('dialog').waitFor({state:'detached'});await page.getByRole('link').filter({has:page.getByRole('heading',{name:title,exact:true})}).click();
-  await page.waitForURL(/\/admin\/obras\/[a-f0-9-]{36}$/);
+  assert.equal(await page.getByRole('navigation',{name:'Navegação administrativa'}).count(),0);
+  await page.getByRole('button',{name:'Novo universo',exact:true}).click();let universeDialog=page.getByRole('dialog',{name:'Novo universo',exact:true});await universeDialog.getByLabel('Nome do universo').fill('Documentários '+suffix);await universeDialog.getByLabel('Motivo',{exact:true}).fill('Universo de teste');await universeDialog.getByRole('button',{name:'Criar universo',exact:true}).click();await universeDialog.waitFor({state:'detached'});await page.waitForURL(/universo=[a-f0-9-]{36}/);
+  const universeId=new URL(page.url()).searchParams.get('universo');
+  await page.getByRole('button',{name:'Nova obra',exact:true}).click();await page.getByLabel('Título',{exact:true}).fill(title);await page.getByLabel('Tipo de obra',{exact:true}).fill('Documentário');await page.getByLabel('Gêneros (separados por vírgula)',{exact:true}).fill('História, Biografia');await page.getByLabel('Motivo da alteração').fill('Cadastro de teste');await page.getByRole('button',{name:'Salvar obra',exact:true}).click();await page.getByRole('dialog').waitFor({state:'detached'});
+  await page.waitForURL(/obra=[a-f0-9-]{36}/);assert.equal(new URL(page.url()).pathname,'/admin/obras');
   const workUrl=page.url();
   await page.getByRole('button',{name:'Editar obra',exact:true}).click();
   const editor=page.getByRole('dialog',{name:'Editar obra',exact:true});
@@ -34,7 +37,7 @@ try{
   assert.equal(await editor.getByLabel('Sinopse',{exact:true}).inputValue(),'Rascunho preservado');
   await editor.getByLabel('Motivo da alteração').fill('Revisão de teste');await editor.getByRole('button',{name:'Salvar obra',exact:true}).click();await editor.waitFor({state:'detached'});
   const tree=page.getByRole('region',{name:'Estrutura de mídias'}),detail=page.getByRole('region',{name:'Detalhes da mídia'});
-  await tree.getByRole('button',{name:'Adicionar temporada',exact:true}).click();await detail.getByRole('button',{name:'Adicionar temporada',exact:true}).click();await confirm(page);
+  await tree.getByRole('button',{name:'Adicionar temporada',exact:true}).click();assert(await page.getByLabel('Universo',{exact:true}).isDisabled());await detail.getByRole('button',{name:'Adicionar temporada',exact:true}).click();await confirm(page);
   await tree.getByRole('button',{name:'Adicionar episódio à temporada 1',exact:true}).click();await detail.getByLabel('Título do episódio').fill('Origens');await detail.getByRole('button',{name:'Adicionar episódio',exact:true}).click();await confirm(page);
   await page.getByRole('button',{name:'Nova categoria de mídia',exact:true}).first().click();await detail.getByLabel('Nome da categoria').fill('Retratos '+suffix);await detail.getByLabel('Tipo de arquivo').selectOption('image');await detail.getByRole('button',{name:'Adicionar categoria',exact:true}).click();await confirm(page);
   await detail.getByRole('button',{name:'Renomear categoria',exact:true}).click();await detail.getByLabel('Nome da categoria').fill('Retratos revisados '+suffix);await detail.getByRole('button',{name:'Salvar categoria',exact:true}).click();await confirm(page);
@@ -42,12 +45,26 @@ try{
   await page.getByRole('img',{name:'Imagem persistente',exact:true}).waitFor();
   const download=await detail.getByRole('link',{name:'Baixar arquivo',exact:true}).getAttribute('href');assert(download?.startsWith('/api/admin/catalog/media/'));assert.equal((await page.request.get('http://127.0.0.1:3102'+download)).status(),200);
   const source=await page.getByRole('img',{name:'Imagem persistente',exact:true}).getAttribute('src');assert(source?.includes('/api/admin/catalog/media/'));
+  const secondTitle='Curta '+suffix;
+  await page.getByRole('button',{name:'Nova obra',exact:true}).click();let newWork=page.getByRole('dialog',{name:'Nova obra',exact:true});await newWork.getByLabel('Título',{exact:true}).fill(secondTitle);await newWork.getByLabel('Tipo de obra',{exact:true}).fill('Curta-metragem');await newWork.getByLabel('Motivo da alteração').fill('Segunda obra do universo');await newWork.getByRole('button',{name:'Salvar obra',exact:true}).click();await newWork.waitFor({state:'detached'});await tree.getByRole('button').filter({hasText:secondTitle}).waitFor();assert.equal(await tree.getByRole('button').filter({hasText:title}).count(),1);
+  await tree.getByRole('button').filter({hasText:title}).click();await page.getByRole('heading',{name:title,exact:true}).waitFor();assert.equal(new URL(page.url()).pathname,'/admin/obras');
+  await tree.getByRole('button',{name:'Adicionar retratos revisados '+suffix,exact:true}).click();await detail.getByLabel('Título da mídia').fill('Arquivo em edição');await detail.getByLabel('Arquivo',{exact:true}).setInputFiles('apps/web/fixtures/cinema/blossom.webp');assert(await tree.getByRole('button').filter({hasText:secondTitle}).isDisabled());assert(await page.getByLabel('Universo',{exact:true}).isDisabled());assert.equal(await detail.getByLabel('Arquivo',{exact:true}).evaluate(input=>input.files[0].name),'blossom.webp');await detail.getByRole('button',{name:'Cancelar',exact:true}).click();
   await context.close();await api.close();api=await createApi();await api.listen(3103,'127.0.0.1');
   context=await browser.newContext();page=await context.newPage();await login(page);await page.goto(workUrl);await page.getByRole('region',{name:'Estrutura de mídias'}).getByRole('button',{name:'Expandir Retratos revisados '+suffix,exact:true}).click();await page.getByRole('button',{name:'Imagem persistente',exact:true}).click();const img=page.getByRole('img',{name:'Imagem persistente',exact:true});await img.waitFor();await img.evaluate(el=>el.decode());
-  assert((await page.locator('h1').innerText())===title);assert((await page.locator('.work-heading-actions').last().innerText()).includes('História'));
+  assert.equal(await page.getByLabel('Universo',{exact:true}).inputValue(),universeId);assert.equal(await page.getByRole('heading',{level:1}).innerText(),'Acervo por universo');
+  await page.getByRole('region',{name:'Estrutura de mídias'}).getByRole('button').filter({hasText:title}).click();assert((await page.locator('.catalog-overview').innerText()).includes('História'));
+  await page.getByLabel('Universo',{exact:true}).selectOption('unassigned');await page.waitForURL(/universo=unassigned/);assert.equal(await page.getByRole('button').filter({hasText:title}).count(),0);
+  await page.getByLabel('Universo',{exact:true}).selectOption(universeId);await page.getByRole('button',{name:'Editar obra',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Novo universo',exact:true}).click();universeDialog=page.getByRole('dialog',{name:'Novo universo',exact:true});await universeDialog.getByLabel('Nome do universo').fill('Outro universo '+suffix);await universeDialog.getByLabel('Motivo',{exact:true}).fill('Separar acervos');await universeDialog.getByRole('button',{name:'Criar universo',exact:true}).click();await universeDialog.waitFor({state:'detached'});await page.getByRole('heading',{name:'Outro universo '+suffix,exact:true}).waitFor();assert.equal(await page.getByRole('button').filter({hasText:title}).count(),0);
+  await page.getByLabel('Universo',{exact:true}).selectOption(universeId);await page.getByRole('button',{name:'Editar obra',exact:true}).waitFor();
+  // Switching universe selects its first UUID; choose the work under test explicitly.
+  await page.getByRole('region',{name:'Estrutura de mídias'}).getByRole('button').filter({hasText:title}).click();await page.getByRole('heading',{name:title,exact:true}).waitFor();
+  await mkdir('test-results',{recursive:true});await page.screenshot({path:'test-results/universe-explorer-desktop.png',fullPage:true});
   await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
+  assert((await page.getByRole('region',{name:'Estrutura de mídias'}).getByRole('button').filter({hasText:title}).boundingBox()).y<844);
+  await page.screenshot({path:'test-results/universe-explorer-mobile.png',fullPage:true});
   const anonymous=await browser.newContext();const response=await anonymous.request.get('http://127.0.0.1:3102'+source);assert.equal(response.status(),401);await anonymous.close();
   const csrf=await page.request.post('http://127.0.0.1:3102/api/admin/catalog/categories',{headers:{Origin:'https://invalid.example'},data:{}});assert.equal(csrf.status(),403);
   await page.getByRole('button',{name:'Sair',exact:true}).click();await page.getByLabel('Código de acesso',{exact:true}).waitFor();assert.equal((await page.request.get('http://127.0.0.1:3102'+source)).status(),401);
-  console.log('PASS: real databases, work type + multiple genres, custom category, season, episode, uploaded image, API restart + fresh browser, mobile, anonymous and CSRF denial.');
+  console.log('PASS: unified universe explorer, scoped collection, dirty navigation guard, real databases, work type + multiple genres, custom category, season, episode, uploaded image, API restart + fresh browser, mobile, anonymous and CSRF denial.');
 }finally{await browser.close();web.kill('SIGTERM');await new Promise(r=>web.exitCode!==null?r():web.once('exit',r));await api.close();await pool.end();await rm(dir,{recursive:true,force:true});}

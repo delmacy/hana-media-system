@@ -23,3 +23,6 @@ export { getDoramasEntitlementStatus } from "./entitlement-status.js";
 export type { DoramasEntitlementStatus, EntitlementEvidence } from "./entitlement-status.js";
 export { releasePlaybackSession, reservePlaybackSession } from "./playback-access.js";
 export type { PlaybackReservation, ReservePlaybackSessionInput } from "./playback-access.js";
+
+export { authorUniverse, authorWorkUniverse } from "./catalog-authoring.js";
+export { projectPendingSqlCatalogEvents } from "./catalog-projection.js";
