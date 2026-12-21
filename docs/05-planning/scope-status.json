@@ -1,7 +1,7 @@
 {
   "date": "2026-12-21",
-  "base": "1cd5e195e47b0b0b4c97d3c831c79bfc414da59e",
-  "ci": "https://github.com/delmacy/hana-media-system/actions/runs/50802559754",
+  "base": "f8b290b0676fbcc5e0f460835d78c92c11506dd6",
+  "ci": "https://github.com/delmacy/hana-media-system/actions/runs/50805821084",
   "gates": [
     {
       "id": "GATE-00",
@@ -48,7 +48,7 @@
     {
       "id": "GATE-04",
       "status": "EM_ANDAMENTO",
-      "note": "Login/progresso (#202) e operações autorizadas de catálogo, mídia, direitos, curadoria, suporte e pedidos (#204) integrados e testados com provedores sintéticos. MFA/canais e ciclo comercial real ainda dependem de reconciliação/homologação.",
+      "note": "Login/progresso (#202), operações (#204), canais/MFA (#207) e amostra offline (#207) integrados com CI aprovado. Aceite comercial ainda depende de cadastro/recuperação, ingestão unificada e homologação real de pagamento/mídia/canais.",
       "evidence": [
         "docs/05-planning/IMPLEMENTATION_PLAN.md",
         "https://github.com/delmacy/hana-media-system/pull/68",
@@ -68,7 +68,11 @@
         "https://github.com/delmacy/hana-media-system/pull/201",
         "https://github.com/delmacy/hana-media-system/pull/202",
         "https://github.com/delmacy/hana-media-system/pull/204",
-        "https://github.com/delmacy/hana-media-system/actions/runs/50802559754"
+        "https://github.com/delmacy/hana-media-system/actions/runs/50802559754",
+        "docs/05-planning/backlog/CHANNELS_RECONCILIATION.md",
+        "https://github.com/delmacy/hana-media-system/pull/207",
+        "https://github.com/delmacy/hana-media-system/actions/runs/50805821084",
+        "docs/05-planning/backlog/OFFLINE_SAMPLE_RECONCILIATION.md"
       ]
     },
     {
@@ -160,8 +164,8 @@
       "scope": "MVP",
       "status": "PARCIAL",
       "expected": "Ficha editorial, episódios, disponibilidade, biblioteca, progresso e reprodução/contratação.",
-      "implemented": "Work Hub remains fixture-based; catalog availability API exists; synthetic episode playback-authorization API is integrated and CI-verified.",
-      "gap": "Connect UI, account, library and progress; validate real rights, media and CDN delivery.",
+      "implemented": "Ficha e player ligados ao catálogo e às permissões; login, biblioteca e progresso por conta integrados (#202). Amostra valida obras/episódios tipados, busca e reprodução offline (#207).",
+      "gap": "Homologar direitos, mídia e CDN reais; a galeria sintética não equivale ao catálogo comercial.",
       "wp": "WP-02-02/07, WP-03-03/07, WP-04-05/06",
       "evidence": [
         "apps/web/app/work-hub.test.ts",
@@ -170,7 +174,10 @@
         "apps/api/src/http/playback.test.ts",
         "apps/api/src/entitlements/playback-access.test.ts",
         "https://github.com/delmacy/hana-media-system/pull/152",
-        "https://github.com/delmacy/hana-media-system/actions/runs/50507182551"
+        "https://github.com/delmacy/hana-media-system/actions/runs/50507182551",
+        "docs/05-planning/backlog/OFFLINE_SAMPLE_RECONCILIATION.md",
+        "https://github.com/delmacy/hana-media-system/pull/207",
+        "https://github.com/delmacy/hana-media-system/actions/runs/50805821084"
       ]
     },
     {
@@ -239,8 +246,8 @@
       "scope": "MVP",
       "status": "PARCIAL",
       "expected": "Conta central, login sem senha, sessões revogáveis, recuperação e proteção contra abuso.",
-      "implemented": "Login web e sessão protegida entre Next/Nest, isolamento por conta, limites, expiração e revogação testados com canal sintético (#202).",
-      "gap": "Integrar e homologar canais de #192; cadastro inicial, recuperação e troca segura de telefone seguem pendentes.",
+      "implemented": "Login web, sessão por conta, limites e revogação (#202); Telegram, entrega/recibos WhatsApp e separação das origens de cliente/operador integrados em #207 com provas sintéticas.",
+      "gap": "Cadastro inicial, recuperação, troca segura de telefone e homologação dos canais em fornecedores/aparelhos reais.",
       "wp": "WP-04-01/07, WP-05-04/05",
       "evidence": [
         "apps/api/src/identity-login.ts",
@@ -256,7 +263,10 @@
         "apps/api/src/main.test.ts",
         "docs/05-planning/backlog/IDENTITY_LIBRARY_RECONCILIATION.md",
         "https://github.com/delmacy/hana-media-system/pull/202",
-        "https://github.com/delmacy/hana-media-system/actions/runs/50799616340"
+        "https://github.com/delmacy/hana-media-system/actions/runs/50799616340",
+        "docs/05-planning/backlog/CHANNELS_RECONCILIATION.md",
+        "https://github.com/delmacy/hana-media-system/pull/207",
+        "https://github.com/delmacy/hana-media-system/actions/runs/50805821084"
       ]
     },
     {
@@ -287,8 +297,8 @@
       "scope": "MVP",
       "status": "PARCIAL",
       "expected": "Identidade, assinatura, sessões/dispositivos, preferências, suporte e privacidade.",
-      "implemented": "Tela de sessões próprias, revogação individual/global, preferências e biblioteca persistentes (#202).",
-      "gap": "Conciliar operação comercial, suporte, privacidade e políticas pendentes das próximas entregas.",
+      "implemented": "Sessões próprias, revogação individual/global, preferências e biblioteca persistentes (#202); vínculos de canais e isolamento do operador testados (#207).",
+      "gap": "Cadastro/recuperação, privacidade, apagamento efetivo e homologação operacional permanecem pendentes.",
       "wp": "WP-04-01/02/04",
       "evidence": [
         "packages/database/src/identity-sessions.ts",
@@ -296,7 +306,10 @@
         "docs/03-engineering/IDENTITY_AND_ACCESS.md",
         "docs/05-planning/backlog/IDENTITY_LIBRARY_RECONCILIATION.md",
         "https://github.com/delmacy/hana-media-system/pull/202",
-        "https://github.com/delmacy/hana-media-system/actions/runs/50799616340"
+        "https://github.com/delmacy/hana-media-system/actions/runs/50799616340",
+        "docs/05-planning/backlog/CHANNELS_RECONCILIATION.md",
+        "https://github.com/delmacy/hana-media-system/pull/207",
+        "https://github.com/delmacy/hana-media-system/actions/runs/50805821084"
       ]
     },
     {
@@ -346,7 +359,7 @@
       "scope": "MVP",
       "status": "PARCIAL",
       "expected": "Autoria, revisão, procedência, metadados, direitos e importação administrativa.",
-      "implemented": "Árvore administrativa persistente para obras, temporadas, episódios e categorias livres de mídia; tipos, gêneros, filtros e APIs em lote (#199–201).",
+      "implemented": "Árvore persistente, obras/temporadas/episódios, categorias livres, tipos/gêneros e APIs em lote (#199–201). Metadados operacionais compartilham os campos tipados; amostra de quatro obras confirma leitura pela árvore (#204/207).",
       "gap": "Homologação operacional e importação externa real; perfis profissionais completos ainda não entregues.",
       "wp": "WP-03-01..05, WP-05-03",
       "evidence": [
@@ -354,7 +367,10 @@
         "packages/database/src/zz-metadata-import.test.ts",
         "docs/05-planning/CATALOG_MEDIA_ACCEPTANCE.md",
         "apps/api/src/admin-catalog.ts",
-        "https://github.com/delmacy/hana-media-system/pull/201"
+        "https://github.com/delmacy/hana-media-system/pull/201",
+        "docs/05-planning/backlog/OFFLINE_SAMPLE_RECONCILIATION.md",
+        "https://github.com/delmacy/hana-media-system/pull/207",
+        "https://github.com/delmacy/hana-media-system/actions/runs/50805821084"
       ]
     },
     {
@@ -363,8 +379,8 @@
       "scope": "MVP/FOUNDATION",
       "status": "PARCIAL",
       "expected": "Lotes, integridade, QC, retry e mídia protegida com processamento assíncrono.",
-      "implemented": "Upload local administrativo e indexação de referências Bunny Stream, com auditoria; lotes de até 50 registros. Referência registrada permanece inativa até processamento/publicação. Fila e aprovação manual com permissões e revisões integradas em #204.",
-      "gap": "Upload/processamento no Bunny real, recuperação e webhooks homologados; indexação não equivale a mídia pronta.",
+      "implemented": "Upload local e referências Bunny Stream auditadas, em lotes de até 50; fila, revisão e aprovação autorizadas (#204). Quatro transferências sintéticas com integridade, direitos e publicação no banco descartável passaram (#207).",
+      "gap": "Conectar ativos da fila às categorias livres da árvore; upload/processamento Bunny real, retomada e callbacks. Referência indexada não equivale a mídia pronta.",
       "wp": "WP-03-06/09, WP-05-02",
       "evidence": [
         "packages/integrations/src/ingestion.test.ts",
@@ -373,7 +389,10 @@
         "https://github.com/delmacy/hana-media-system/pull/74",
         "apps/api/src/admin-catalog.ts",
         "https://github.com/delmacy/hana-media-system/pull/201",
-        "https://github.com/delmacy/hana-media-system/pull/204"
+        "https://github.com/delmacy/hana-media-system/pull/204",
+        "docs/05-planning/backlog/OFFLINE_SAMPLE_RECONCILIATION.md",
+        "https://github.com/delmacy/hana-media-system/pull/207",
+        "https://github.com/delmacy/hana-media-system/actions/runs/50805821084"
       ]
     },
     {
@@ -382,14 +401,17 @@
       "scope": "MVP",
       "status": "PARCIAL",
       "expected": "Prateleiras, palco e publicação integral/progressiva/programada condicionada a direitos.",
-      "implemented": "Console opcional com permissões para direitos, publicação, suspensão, curadoria e revisão, integrado e testado com mídia sintética (#204).",
-      "gap": "Homologação operacional e integração com transporte/processamento real de mídia.",
+      "implemented": "Operações autorizadas de direitos, publicação, suspensão, curadoria e revisão (#204). Amostra valida a negativa antes dos direitos/aprovação e a visibilidade após liberação (#207).",
+      "gap": "Homologação operacional e conexão com transporte/processamento real de mídia.",
       "wp": "WP-03-07..09",
       "evidence": [
         "packages/database/src/rights-publication.test.ts",
         "packages/database/src/zzz-editorial-curation.test.ts",
         "https://github.com/delmacy/hana-media-system/pull/204",
-        "https://github.com/delmacy/hana-media-system/actions/runs/50802559754"
+        "https://github.com/delmacy/hana-media-system/actions/runs/50802559754",
+        "docs/05-planning/backlog/OFFLINE_SAMPLE_RECONCILIATION.md",
+        "https://github.com/delmacy/hana-media-system/pull/207",
+        "https://github.com/delmacy/hana-media-system/actions/runs/50805821084"
       ]
     },
     {
@@ -437,8 +459,8 @@
       "scope": "MVP",
       "status": "PARCIAL",
       "expected": "Menor privilégio, MFA administrativo, suporte com motivo e auditoria.",
-      "implemented": "Catálogo persistente com concessão editorial e console operacional com sessão própria, escopos por ação, prova recente e atendimento/protocolos (#204).",
-      "gap": "Integrar MFA e canais de #192; cadastro/recuperação, apagamento efetivo e homologação operacional permanecem pendentes.",
+      "implemented": "Sessão operacional própria, escopos e prova recente (#204); senha/TOTP e origens separadas (#207). A árvore operacional exige MFA, grants e prova recente para escrita; código legado não contorna o controle.",
+      "gap": "Cadastro/recuperação, ciclo de credenciais, apagamento efetivo e homologação operacional; modo local não equivale a operação em produção.",
       "wp": "WP-04-01/02/08",
       "evidence": [
         "packages/database/src/identity-sessions.test.ts",
@@ -447,7 +469,10 @@
         "apps/api/src/admin-catalog.ts",
         "https://github.com/delmacy/hana-media-system/pull/201",
         "https://github.com/delmacy/hana-media-system/pull/204",
-        "https://github.com/delmacy/hana-media-system/actions/runs/50802559754"
+        "https://github.com/delmacy/hana-media-system/actions/runs/50802559754",
+        "docs/05-planning/backlog/CHANNELS_RECONCILIATION.md",
+        "https://github.com/delmacy/hana-media-system/pull/207",
+        "https://github.com/delmacy/hana-media-system/actions/runs/50805821084"
       ]
     },
     {
@@ -578,13 +603,16 @@
       "scope": "MVP",
       "status": "PARCIAL",
       "expected": "Isolamento, autorização por recurso, proteção de credenciais/mídia e testes negativos.",
-      "implemented": "Configuração, produção sem mocks, desafios/sessões, rate limits e mídia local protegida testados.",
-      "gap": "MFA/roles, autorização comercial, políticas e validação de segurança da release.",
+      "implemented": "Desafios/sessões, limites, isolamento por conta, MFA do operador, origem/segredo separados e grants da árvore testados com dados sintéticos (#202/204/206).",
+      "gap": "Revisão de segurança da release, políticas e autorização comercial com fornecedores homologados.",
       "wp": "WP-00-02/08, WP-04-01/02/05, WP-06-01",
       "evidence": [
         "packages/config/src/env.test.ts",
         "apps/api/src/identity-login.test.ts",
-        "apps/api/src/catalog-to-player.test.ts"
+        "apps/api/src/catalog-to-player.test.ts",
+        "docs/05-planning/backlog/CHANNELS_RECONCILIATION.md",
+        "https://github.com/delmacy/hana-media-system/pull/207",
+        "https://github.com/delmacy/hana-media-system/actions/runs/50805821084"
       ]
     },
     {
@@ -631,10 +659,10 @@
     }
   ],
   "executive": {
-    "last": "#204 integrada · Operações conciliadas com universos e árvore",
-    "now": "Reconciliar #192–193 · Canais de identidade e amostra offline",
-    "demo": "Login, biblioteca, operações autorizadas, direitos e curadoria passaram em bancos descartáveis. Lote de 50 obras passou três vezes; rascunhos permanecem abertos em conflitos.",
-    "gap": "MFA/canais reais e fornecedores ainda sem homologação. Bunny registra referências; transporte e publicação automática não estão entregues.",
-    "next": "Integrar canais com origem administrativa separada e remapear migrações; depois conferir a amostra offline sem publicar mídia real."
+    "last": "#202/204/207 integradas · Reconciliação de #188–193 concluída",
+    "now": "GATE-04 em andamento · Fechar lacunas de produto e homologação",
+    "demo": "Login e progresso por conta, operações e árvore protegidas, lote de 50 e quatro obras sintéticas validados. Universos, categorias livres, parallax e rascunhos preservados.",
+    "gap": "Faltam cadastro/recuperação, ligação da fila às categorias livres, transporte Bunny/callbacks e homologação real dos canais e do ciclo comercial. Perfis profissionais ainda não têm cadastro persistente completo.",
+    "next": "Priorizar ligação entre fila e árvore e cadastro/recuperação; preparar contratos e testes de staging para Bunny e canais. Produção exige aprovação separada."
   }
 }

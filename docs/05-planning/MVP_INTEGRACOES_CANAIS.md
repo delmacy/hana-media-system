@@ -69,3 +69,13 @@ Preservar os testes da série 187–191, build, lint, tipos, componentes, Postgr
 | INT-08 | Plano de homologação | Executar em staging separado com equipamentos reais e dados de teste. Medir e anexar evidências antes da decisão de produção. |
 
 Os testes de [contratos de canais](../../apps/api/src/channels.test.ts), [identidade integrada](../../scripts/check-web-identity.mjs) e [migração](../../packages/database/src/migrations.test.ts) complementam as regressões existentes. A simulação exercita o navegador Chromium e o backend com banco descartável. O CI não envia mensagens nem configura contas reais.
+
+## Reconciliação com a main
+
+Este documento registra a implementação da branch original #192. As migrações
+originais21/22 foram remapeadas para22/23 ao preservar as migrações anteriores da
+main. O conjunto foi integrado em [#207](https://github.com/delmacy/hana-media-system/pull/207),
+com a árvore administrativa e origem operacional conciliadas. A evidência atual
+e as pendências estão no [pacote de reconciliação](backlog/CHANNELS_RECONCILIATION.md)
+e no [painel de escopo](SCOPE_COMPARISON.md). Provedores sintéticos não significam
+homologação comercial nem ativação automática dos canais no ambiente Cloud.
