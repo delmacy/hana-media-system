@@ -15,7 +15,7 @@ type CatalogPayload = JsonObject & {
 };
 
 export type CatalogSnapshot =
-  | { readonly aggregateType: "Work"; readonly aggregateId: string; readonly revision: number; readonly slug: string; readonly canonicalTitle: string; readonly aliases?: readonly string[]; readonly tombstonedAt?: string }
+  | { readonly aggregateType: "Work"; readonly aggregateId: string; readonly revision: number; readonly slug: string; readonly canonicalTitle: string; readonly aliases?: readonly string[]; readonly workType?: string; readonly genres?: readonly string[]; readonly summary?: string; readonly country?: string; readonly tombstonedAt?: string }
   | { readonly aggregateType: "Season"; readonly aggregateId: string; readonly revision: number; readonly workId: string; readonly number: string; readonly title?: string; readonly tombstonedAt?: string }
   | { readonly aggregateType: "Episode"; readonly aggregateId: string; readonly revision: number; readonly seasonId: string; readonly number: string; readonly title?: string; readonly durationMs?: number; readonly tombstonedAt?: string };
 
@@ -27,6 +27,7 @@ function validateSnapshot(snapshot: CatalogSnapshot): void {
   if (!uuid.test(snapshot.aggregateId) || !Number.isSafeInteger(snapshot.revision) || snapshot.revision < 1) throw new TypeError("Invalid catalog aggregate identity or revision");
   if (snapshot.aggregateType === "Work" && (!snapshot.slug.trim() || !snapshot.canonicalTitle.trim())) throw new TypeError("Work slug and canonical title are required");
   if (snapshot.aggregateType === "Work" && snapshot.aliases && (snapshot.aliases.length > 30 || snapshot.aliases.some((alias) => !alias.trim() || alias.length > 200) || new Set(snapshot.aliases.map((alias) => alias.trim().toLocaleLowerCase("und"))).size !== snapshot.aliases.length)) throw new TypeError("Work aliases must be non-empty, unique, and limited to 30 entries");
+  if (snapshot.aggregateType === "Work" && ((snapshot.workType !== undefined && (!snapshot.workType.trim() || snapshot.workType.length>80)) || (snapshot.genres && (snapshot.genres.length>20 || snapshot.genres.some(g=>!g.trim()||g.length>80))) || (snapshot.summary?.length??0)>4000 || (snapshot.country?.length??0)>120)) throw new TypeError("Invalid work metadata");
   if (snapshot.aggregateType === "Season" && !uuid.test(snapshot.workId)) throw new TypeError("Invalid season work reference");
   if (snapshot.aggregateType === "Season" && !snapshot.number.trim()) throw new TypeError("Season number/order is required");
   if (snapshot.aggregateType === "Episode" && !uuid.test(snapshot.seasonId)) throw new TypeError("Invalid episode season reference");
@@ -45,7 +46,7 @@ export async function saveCatalogSnapshot(driver: Driver, snapshot: CatalogSnaps
     type: `catalog.${snapshot.aggregateType.toLowerCase()}.snapshot`,
     schemaVersion: 1,
     payload: {
-      ...(snapshot.aggregateType === "Work" ? { slug: snapshot.slug, canonicalTitle: snapshot.canonicalTitle, aliases: snapshot.aliases ?? [] } : {}),
+      ...(snapshot.aggregateType === "Work" ? { slug: snapshot.slug, canonicalTitle: snapshot.canonicalTitle, aliases: snapshot.aliases ?? [], ...(snapshot.workType!==undefined?{workType:snapshot.workType,genres:snapshot.genres??[],summary:snapshot.summary??"",country:snapshot.country??""}:{}) } : {}),
       ...(snapshot.aggregateType === "Season" ? { parentId: snapshot.workId, number: snapshot.number, ...(snapshot.title ? { title: snapshot.title } : {}) } : {}),
       ...(snapshot.aggregateType === "Episode" ? { parentId: snapshot.seasonId, number: snapshot.number, ...(snapshot.title ? { title: snapshot.title } : {}), ...(snapshot.durationMs !== undefined ? { durationMs: snapshot.durationMs } : {}) } : {}),
       ...(snapshot.tombstonedAt ? { tombstonedAt: snapshot.tombstonedAt } : {}),
@@ -58,7 +59,7 @@ export async function saveCatalogSnapshot(driver: Driver, snapshot: CatalogSnaps
   const cypher = snapshot.aggregateType === "Work"
     ? `MERGE (n:Work {id: $id}) ON CREATE SET n.revision = 0
        WITH n SET n.revision = n.revision + 1 WITH n WHERE n.revision = $revision
-       SET n.slug = $slug, n.canonicalTitle = $canonicalTitle, n.aliases = $aliases, n.tombstonedAt = coalesce(n.tombstonedAt, $tombstonedAt)
+       SET n.slug = $slug, n.canonicalTitle = $canonicalTitle, n.aliases = $aliases, n.workType = coalesce($workType,n.workType), n.genres = coalesce($genres,n.genres), n.summary = coalesce($summary,n.summary), n.country = coalesce($country,n.country), n.tombstonedAt = coalesce(n.tombstonedAt, $tombstonedAt)
        CREATE (:CatalogOutbox {eventId: $eventId, aggregateId: $id, aggregateType: $aggregateType,
          revision: $revision, type: $type, schemaVersion: 1, payload: $payload, state: 'pending', createdAt: datetime()})
        RETURN n.id AS id`
@@ -80,6 +81,10 @@ export async function saveCatalogSnapshot(driver: Driver, snapshot: CatalogSnaps
     payload: JSON.stringify(event.payload),
     slug: snapshot.aggregateType === "Work" ? snapshot.slug : null,
     canonicalTitle: snapshot.aggregateType === "Work" ? snapshot.canonicalTitle : null,
+    workType: snapshot.aggregateType === "Work" ? snapshot.workType ?? null : null,
+    genres: snapshot.aggregateType === "Work" ? snapshot.genres ?? null : null,
+    summary: snapshot.aggregateType === "Work" ? snapshot.summary ?? null : null,
+    country: snapshot.aggregateType === "Work" ? snapshot.country ?? null : null,
     aliases: snapshot.aggregateType === "Work" ? snapshot.aliases ?? [] : [],
     number: snapshot.aggregateType === "Work" ? null : snapshot.number,
     title: snapshot.aggregateType === "Work" ? null : snapshot.aggregateType === "Episode" ? (snapshot.title ?? null) : (snapshot.title ?? null),
@@ -90,6 +95,10 @@ export async function saveCatalogSnapshot(driver: Driver, snapshot: CatalogSnaps
     await session.executeWrite(async (tx) => {
       const result = await tx.run(cypher, params);
       if (result.records.length !== 1) throw new Error("Catalog revision is not the next revision or its parent is missing");
+      if (snapshot.aggregateType === "Work" && snapshot.genres !== undefined) {
+        await tx.run("MATCH (w:Work {id:$id}) OPTIONAL MATCH (w)-[r:HAS_GENRE]->(:Genre) DELETE r", {id:snapshot.aggregateId});
+        await tx.run("MATCH (w:Work {id:$id}) UNWIND $genres AS genre MERGE (g:Genre {code:genre.code}) ON CREATE SET g.label=genre.label MERGE (w)-[:HAS_GENRE]->(g)", {id:snapshot.aggregateId,genres:snapshot.genres.map(label=>({code:label.trim().normalize("NFC").toLocaleLowerCase("und"),label:label.trim()}))});
+      }
     });
   } finally {
     await session.close();

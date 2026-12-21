@@ -41,8 +41,8 @@ function EditorForm({item,save,dirty}:{item?:RecordItem;save:(r:RecordItem)=>voi
     try {
       const art=form.get("art") as File;
       const poster=form.get("poster") as File;
-      const work:Work={...w,id:w?.id||slug,slug,title:get("title"),genre:get("genre"),country:get("country"),
-        summary:get("summary"),film:get("format")==="Filme",
+      const work:Work={...w,id:w?.id||slug,slug,title:get("title"),genres:get("genres").split(",").map(g=>g.trim()).filter(Boolean),genre:get("genres"),workType:get("workType"),country:get("country"),
+        summary:get("summary"),film:get("workType")==="Filme",
         poster:poster.size?await image(poster):w?.poster,art:art.size?await image(art):w?.art,
         seasons:w?.seasons||[]};
       const next:RecordItem={work,state:get("state") as RecordItem["state"],from:date("from"),until:date("until"),intervalDays:Number(get("days"))};
@@ -51,10 +51,10 @@ function EditorForm({item,save,dirty}:{item?:RecordItem;save:(r:RecordItem)=>voi
     }catch{fail("Imagem inválida. Use PNG, JPEG ou WebP de até 2 MB.");}
   }}>
     <label>Título<input name="title" defaultValue={w?.title} required maxLength={100}/></label>
-    <label>Formato<select aria-label="Formato" name="format" defaultValue={w?.film?"Filme":"Série"}><option>Série</option><option>Filme</option></select></label>
+    <label>Tipo de obra<input name="workType" list="preview-work-types" required maxLength={80} defaultValue={w?.workType||(w?.film?"Filme":"Série")}/></label><datalist id="preview-work-types">{["Filme","Documentário","Série","Animação","Curta-metragem","Vídeo autoral"].map(t=><option key={t}>{t}</option>)}</datalist>
     <label>Sinopse<textarea name="summary" defaultValue={w?.summary} maxLength={900}/></label>
     <label>País<input name="country" defaultValue={w?.country}/></label>
-    <label>Gênero<input name="genre" defaultValue={w?.genre}/></label>
+    <label>Gêneros (separados por vírgula)<input name="genres" defaultValue={w?.genres?.join(", ")||w?.genre}/></label>
     <p>Elenco e equipe são geridos na aba Créditos da ficha.</p>
     <p className="admin-help">Imagens PNG, JPEG ou WebP, até 2 MB cada.</p><label>Capa<input type="file" accept="image/png,image/jpeg,image/webp" name="poster"/></label>
     <label>Fundo<input type="file" accept="image/png,image/jpeg,image/webp" name="art"/></label>

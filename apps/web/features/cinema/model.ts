@@ -28,10 +28,10 @@ export const pages = {
 } as const;
 export type PageId = keyof typeof pages;
 export const ids = Object.keys(pages).map(Number) as PageId[];
-export type Episode = { id: string; number: string; title: string | null; durationMs: number | null };
-export type Season = { number: string; episodes: readonly Episode[] };
+export type Episode = { revision?:number; id: string; number: string; title: string | null; durationMs: number | null };
+export type Season = { id?:string; revision?:number; number: string; episodes: readonly Episode[] };
 export type Work = {
-  id: string; slug: string; title: string; summary?: string; country?: string;
+  id: string; slug: string; title: string; revision?:number; workType?:string; genres?:string[]; summary?: string; country?: string;
   genre?: string; cast?: string[]; poster?: string; art?: string; film?: boolean;
   year?: number; rating?: string; seasons: readonly Season[];
 };

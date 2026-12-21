@@ -1,0 +1,140 @@
+import { BadRequestException, ConflictException, Controller, Delete, ForbiddenException, Get, Injectable, NotFoundException, OnModuleDestroy, Param, Post, Put, Query, Req, Res, ServiceUnavailableException, UnauthorizedException } from "@nestjs/common";
+import { createHash, randomUUID } from "node:crypto";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
+import { resolve, join } from "node:path";
+import neo4j, { type Driver } from "neo4j-driver";
+import { Pool } from "pg";
+import { getActiveAuthSession, saveCatalogSnapshot, projectPendingCatalogEvents } from "@hana/database";
+import { isHanaId, type AdminCatalog, type AdminWork, type AdminMedia, type MediaCategory } from "@hana/contracts";
+
+const maxUpload=64*1024*1024;
+type Input=Record<string,unknown>;
+function id(value:unknown):string{if(!isHanaId(value))throw new BadRequestException();return value;}
+function text(value:unknown,max:number,optional=false):string{if(typeof value!=="string"||value.trim().length>max||(!optional&&!value.trim()))throw new BadRequestException();return value.trim();}
+function fields(value:unknown,allowed:string[]):Input{if(!value||typeof value!=="object"||Array.isArray(value)||Object.keys(value).some(k=>!allowed.includes(k)))throw new BadRequestException();return value as Input;}
+async function bytes(req:IncomingMessage,max:number){const chunks:Buffer[]=[];let size=0;for await(const part of req){const chunk=Buffer.from(part);size+=chunk.length;if(size>max)throw new BadRequestException("Payload too large");chunks.push(chunk);}return Buffer.concat(chunks);}
+async function json(req:IncomingMessage){if(!req.headers["content-type"]?.startsWith("application/json"))throw new BadRequestException();try{return JSON.parse((await bytes(req,128*1024)).toString());}catch{throw new BadRequestException();}}
+function number(v:unknown){const n=typeof v==="object"&&v!==null&&"toNumber" in v?(v as {toNumber:()=>number}).toNumber():Number(v);return Number.isFinite(n)?n:0;}
+
+@Injectable()
+export class AdminCatalogService implements OnModuleDestroy {
+  readonly pool?:Pool;
+  readonly graph?:Driver;
+  private timer?:ReturnType<typeof setInterval>;
+  private projecting=false;
+  private readonly directory=process.env.HANA_MEDIA_DIRECTORY?resolve(process.env.HANA_MEDIA_DIRECTORY):undefined;
+  constructor(){
+    if(process.env.DATABASE_URL)this.pool=new Pool({connectionString:process.env.DATABASE_URL,max:5,connectionTimeoutMillis:3000,statement_timeout:10000});
+    if(process.env.GRAPH_URI&&process.env.GRAPH_USER&&process.env.GRAPH_PASSWORD)this.graph=neo4j.driver(process.env.GRAPH_URI,neo4j.auth.basic(process.env.GRAPH_USER,process.env.GRAPH_PASSWORD),{connectionAcquisitionTimeout:3000});
+    if(process.env.HANA_ADMIN_CATALOG_ENABLED==="1"){this.timer=setInterval(()=>void this.project().catch(()=>undefined),5000);this.timer.unref();}
+  }
+  stores(){if(process.env.HANA_ADMIN_CATALOG_ENABLED!=="1")throw new NotFoundException();if(!this.pool||!this.graph)throw new ServiceUnavailableException();return {pool:this.pool,graph:this.graph};}
+  async authorize(req:IncomingMessage){
+    const {pool}=this.stores();
+    if(req.rawHeaders.filter((_,i)=>i%2===0&&req.rawHeaders[i]?.toLowerCase()==="authorization").length!==1)throw new UnauthorizedException();
+    const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization||"")?.[1];
+    if(!token)throw new UnauthorizedException();
+    const session=await getActiveAuthSession(pool,createHash("sha256").update(token).digest());
+    if(!session)throw new UnauthorizedException();
+    if(session.kind!=="admin"||!(await pool.query("SELECT 1 FROM identity.catalog_editor WHERE account_id=$1",[session.accountId])).rowCount)throw new ForbiddenException();
+    return session.accountId;
+  }
+  async project(){if(this.projecting)return;this.projecting=true;try{const {graph}=this.stores();await projectPendingCatalogEvents(process.env.DATABASE_URL!,graph,1000);}finally{this.projecting=false;}}
+  async document(workId?:string,cursor?:string):Promise<AdminCatalog>{
+    const {pool,graph}=this.stores();if(workId)id(workId);if(cursor)id(cursor);
+    const session=graph.session({defaultAccessMode:neo4j.session.READ});
+    try{
+      const worksResult=await session.run(`MATCH (w:Work) WHERE w.tombstonedAt IS NULL AND ($id IS NULL OR w.id=$id) AND ($cursor IS NULL OR w.id>$cursor) RETURN w ORDER BY w.id LIMIT 51`,{id:workId??null,cursor:cursor??null});
+      const more=worksResult.records.length>50;
+      const works:AdminWork[]=worksResult.records.slice(0,50).map(r=>{const w=r.get("w").properties;return {id:w.id,slug:w.slug,title:w.canonicalTitle,revision:number(w.revision),workType:w.workType??"",genres:w.genres??[],summary:w.summary??"",country:w.country??"",seasons:[]};});
+      if(workId&&!works.length)throw new NotFoundException();
+      if(workId){
+        const rows=await session.run(`MATCH (w:Work {id:$id})-[:HAS_SEASON]->(s:Season) WHERE s.tombstonedAt IS NULL OPTIONAL MATCH (s)-[:HAS_EPISODE]->(e:Episode) WHERE e.tombstonedAt IS NULL RETURN s,e ORDER BY toInteger(s.number),s.number,toInteger(e.number),e.number LIMIT 12001`,{id:workId});
+        for(const r of rows.records){const s=r.get("s").properties;let season=works[0].seasons.find(v=>v.id===s.id);if(!season){season={id:s.id,number:s.number,title:s.title??"",revision:number(s.revision),episodes:[]};works[0].seasons.push(season);}const e=r.get("e")?.properties;if(e)season.episodes.push({id:e.id,number:e.number,title:e.title??"",revision:number(e.revision),durationMs:e.durationMs==null?null:number(e.durationMs)});}
+      }
+      const categories=(await pool.query<MediaCategory>('SELECT id,name,revision,media_type AS "mediaType" FROM media_category ORDER BY lower(name) LIMIT 500')).rows;
+      const media=workId?(await pool.query<AdminMedia>(`SELECT id,work_id AS "workId",episode_id AS "episodeId",category_id AS "categoryId",title,coalesce(original_filename,'') AS file,content_type AS "contentType",size_bytes::float8 AS "sizeBytes",status,version FROM media_asset WHERE work_id=$1 AND category_id IS NOT NULL AND status<>'archived' ORDER BY created_at,id LIMIT 1000`,[workId])).rows:[];
+      return {works,categories,media,nextCursor:more?works.at(-1)!.id:null};
+    }finally{await session.close();}
+  }
+  async work(actor:string,body:unknown){
+    const b=fields(body,["id","revision","title","workType","genres","summary","country","reason"]);
+    const workId=id(b.id),revision=Number(b.revision);if(!Number.isSafeInteger(revision)||revision<1)throw new BadRequestException();
+    const title=text(b.title,120),workType=text(b.workType,80),reason=text(b.reason,500);
+    if(!Array.isArray(b.genres)||b.genres.length>20)throw new BadRequestException();
+    const genres=b.genres.map(g=>text(g,80));if(new Set(genres.map(g=>g.toLocaleLowerCase())).size!==genres.length)throw new BadRequestException();
+    const {graph}=this.stores();const lookup=graph.session();let slug=workId;let aliases:string[]=[];try{const old=await lookup.run("MATCH (w:Work {id:$id}) RETURN w.slug AS slug,w.aliases AS aliases",{id:workId});slug=old.records[0]?.get("slug")||workId;aliases=old.records[0]?.get("aliases")||[];}finally{await lookup.close();}
+    try{await saveCatalogSnapshot(graph,{aggregateType:"Work",aggregateId:workId,revision,slug,aliases,canonicalTitle:title,workType,genres,summary:text(b.summary??"",4000,true),country:text(b.country??"",120,true)},{actorId:actor,reason});}catch(e){if(e instanceof TypeError)throw new BadRequestException();throw new ConflictException();}
+    await this.project().catch(()=>undefined);return {id:workId};
+  }
+  async child(actor:string,workId:string,kind:"season"|"episode",body:unknown){
+    id(workId);const b=fields(body,["id","seasonId","number","title","reason"]);const childId=id(b.id),order=text(b.number,10),title=text(b.title??"",120,true),reason=text(b.reason,500);
+    if(!/^\d{1,3}$/.test(order)||Number(order)<1)throw new BadRequestException();
+    const {graph}=this.stores();const session=graph.session();
+    // Lock the owning work before checking counts/parent identity; all writer calls use this lock.
+    try{await session.executeWrite(async tx=>{
+      const parent=await tx.run("MATCH (w:Work {id:$id}) WHERE w.tombstonedAt IS NULL SET w.authoringLock=coalesce(w.authoringLock,0)+1 RETURN w.id",{id:workId});if(!parent.records.length)throw new NotFoundException();
+      if(kind==="episode"){id(b.seasonId);const found=await tx.run("MATCH (:Work {id:$work})-[:HAS_SEASON]->(s:Season {id:$id}) WHERE s.tombstonedAt IS NULL OPTIONAL MATCH (s)-[:HAS_EPISODE]->(e:Episode) RETURN s.id AS id,count(e) AS count",{work:workId,id:b.seasonId});if(!found.records.length)throw new NotFoundException();if(number(found.records[0].get("count"))>=120)throw new ConflictException();}
+      else {const count=await tx.run("MATCH (:Work {id:$work})-[:HAS_SEASON]->(s:Season) RETURN count(s) AS count",{work:workId});if(number(count.records[0].get("count"))>=100)throw new ConflictException();}
+      // Creation and durable outbox are atomic. Identity/ordering constraints reject duplicates.
+      const type=kind==="season"?"Season":"Episode",parentType=kind==="season"?"Work":"Season",relation=kind==="season"?"HAS_SEASON":"HAS_EPISODE",parentKey=kind==="season"?"workId":"seasonId";
+      const parentId=kind==="season"?workId:String(b.seasonId);
+      await tx.run(`MATCH (p:${parentType} {id:$parentId}) CREATE (n:${type} {id:$id,${parentKey}:$parentId,number:$number,title:$title,revision:1}) CREATE (p)-[:${relation}]->(n) CREATE (:CatalogOutbox {eventId:$event,aggregateId:$id,aggregateType:$type,revision:1,type:$eventType,schemaVersion:1,payload:$payload,state:'pending',createdAt:datetime()})`,{id:childId,parentId,number:String(Number(order)),title,event:randomUUID(),type,eventType:`catalog.${kind}.snapshot`,payload:JSON.stringify({parentId,number:String(Number(order)),title,auditActorId:actor,auditReason:reason})});
+    });}catch(e){if(e instanceof NotFoundException||e instanceof ConflictException||e instanceof BadRequestException)throw e;throw new ConflictException();}finally{await session.close();}
+    await this.project().catch(()=>undefined);return {id:childId};
+  }
+  async category(actor:string,body:unknown){
+    const b=fields(body,["id","name","mediaType","reason"]);const categoryId=id(b.id),name=text(b.name,80),reason=text(b.reason,500);if(!["video","image","audio","file"].includes(String(b.mediaType)))throw new BadRequestException();
+    const {pool}=this.stores();const client=await pool.connect();try{await client.query("BEGIN");await client.query("SELECT pg_advisory_xact_lock(198019)");if(Number((await client.query("SELECT count(*) FROM media_category")).rows[0].count)>=500)throw new ConflictException();await client.query("INSERT INTO media_category(id,name,media_type,created_by) VALUES ($1,$2,$3,$4)",[categoryId,name,b.mediaType,actor]);await client.query("INSERT INTO catalog_admin_audit(actor_id,action,target_type,target_id,reason,after_snapshot) VALUES ($1,'media.category.created','MediaCategory',$2,$3,$4)",[actor,categoryId,reason,JSON.stringify({name,mediaType:b.mediaType})]);await client.query("COMMIT");return {id:categoryId};}catch{await client.query("ROLLBACK");throw new ConflictException();}finally{client.release();}
+  }
+  async renameCategory(actor:string,categoryId:string,body:unknown){
+    id(categoryId);const b=fields(body,["name","revision","reason"]);const name=text(b.name,80),reason=text(b.reason,500);if(!Number.isSafeInteger(b.revision)||Number(b.revision)<1)throw new BadRequestException();
+    const c=await this.stores().pool.connect();try{await c.query("BEGIN");const old=await c.query("SELECT name FROM media_category WHERE id=$1 AND revision=$2 FOR UPDATE",[categoryId,b.revision]);if(!old.rowCount)throw new ConflictException();await c.query("UPDATE media_category SET name=$2,revision=revision+1 WHERE id=$1",[categoryId,name]);await c.query("INSERT INTO catalog_admin_audit(actor_id,action,target_type,target_id,reason,before_snapshot,after_snapshot) VALUES($1,'media.category.renamed','MediaCategory',$2,$3,$4,$5)",[actor,categoryId,reason,JSON.stringify(old.rows[0]),JSON.stringify({name})]);await c.query("COMMIT");return {id:categoryId};}catch{await c.query("ROLLBACK");throw new ConflictException();}finally{c.release();}
+  }
+  async media(actor:string,workId:string,body:unknown){
+    id(workId);const b=fields(body,["id","categoryId","episodeId","title","reason"]);const assetId=id(b.id),categoryId=id(b.categoryId),episodeId=b.episodeId?id(b.episodeId):null,title=text(b.title,120),reason=text(b.reason,500);const {pool}=this.stores();await this.project().catch(()=>undefined);
+    const client=await pool.connect();try{await client.query("BEGIN");
+      if(!(await client.query("SELECT 1 FROM catalog_work_ref WHERE work_id=$1 AND tombstoned_at IS NULL",[workId])).rowCount)throw new ServiceUnavailableException();
+      if(episodeId&&!(await client.query("SELECT 1 FROM catalog_episode_ref e JOIN catalog_season_ref s ON s.season_id=e.season_id WHERE e.episode_id=$1 AND s.work_id=$2 AND e.tombstoned_at IS NULL AND s.tombstoned_at IS NULL",[episodeId,workId])).rowCount)throw new BadRequestException();
+      if(!(await client.query("SELECT 1 FROM media_category WHERE id=$1",[categoryId])).rowCount)throw new BadRequestException();
+      await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))",[workId]);if(Number((await client.query("SELECT count(*) FROM media_asset WHERE work_id=$1 AND status<>'archived'",[workId])).rows[0].count)>=1000)throw new ConflictException();
+      await client.query("INSERT INTO media_asset(id,work_id,episode_id,category_id,title,media_kind,provider,status) VALUES ($1,$2,$3,$4,$5,'editorial','local','draft')",[assetId,workId,episodeId,categoryId,title]);
+      await client.query("INSERT INTO media_upload_audit(id,asset_id,actor_id,action,reason) VALUES ($1,$2,$3,'registered',$4)",[randomUUID(),assetId,actor,reason]);await client.query("COMMIT");return {id:assetId};
+    }catch(e){await client.query("ROLLBACK");if(e instanceof BadRequestException||e instanceof ServiceUnavailableException)throw e;throw new ConflictException();}finally{client.release();}
+  }
+  async asset(assetId:string){id(assetId);const {pool}=this.stores();const row=(await pool.query("SELECT a.*,c.media_type FROM media_asset a JOIN media_category c ON c.id=a.category_id WHERE a.id=$1 AND a.status<>'archived'",[assetId])).rows[0];if(!row)throw new NotFoundException();return row;}
+  async upload(actor:string,assetId:string,req:IncomingMessage){
+    if(!this.directory)throw new ServiceUnavailableException();const asset=await this.asset(assetId);
+    let file:string,reason:string;try{file=text(decodeURIComponent(String(req.headers["x-filename"]||"")),240);reason=text(decodeURIComponent(String(req.headers["x-change-reason"]||"")),500);}catch{throw new BadRequestException();}const mime=text(req.headers["content-type"],100).split(";")[0];const content=await bytes(req,asset.media_type==="image"?2*1024*1024:maxUpload);if(!content.length)throw new BadRequestException();
+    if(asset.media_type==="image"){
+      const valid=mime==="image/png"&&content.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))||mime==="image/jpeg"&&content[0]===255&&content[1]===216&&content[2]===255||mime==="image/webp"&&content.subarray(0,4).toString()==="RIFF"&&content.subarray(8,12).toString()==="WEBP";
+      if(!valid||content.length>2*1024*1024)throw new BadRequestException();
+    }else if(asset.media_type!=="file"&&!mime.startsWith(asset.media_type+"/"))throw new BadRequestException();
+    // Immutable random paths: no client filename is used as a filesystem path.
+    await mkdir(this.directory,{recursive:true,mode:0o700});const object=assetId+"-"+randomUUID();const path=join(this.directory,object);await writeFile(path,content,{flag:"wx",mode:0o600});
+    const {pool}=this.stores();const client=await pool.connect();try{await client.query("BEGIN");const update=await client.query("UPDATE media_asset SET object_ref=$2,original_filename=$3,content_type=$4,size_bytes=$5,status='uploaded',version=version+1,updated_at=now() WHERE id=$1 AND version=$6 AND status<>'archived' RETURNING id",[assetId,object,file,mime,content.length,asset.version]);if(!update.rowCount)throw new ConflictException();await client.query("INSERT INTO media_upload_audit(id,asset_id,actor_id,action,reason) VALUES ($1,$2,$3,'uploaded',$4)",[randomUUID(),assetId,actor,reason]);await client.query("COMMIT");}catch(e){await client.query("ROLLBACK");await unlink(path).catch(()=>undefined);throw e;}finally{client.release();}return {id:assetId};
+  }
+  async download(assetId:string,res:ServerResponse){const asset=await this.asset(assetId);if(!this.directory||!asset.object_ref||!/^[a-f0-9-]{73}$/.test(asset.object_ref))throw new NotFoundException();let content:Buffer;try{content=await readFile(join(this.directory,asset.object_ref));}catch{throw new NotFoundException();}res.setHeader("Content-Type",asset.media_type==="image"?asset.content_type:"application/octet-stream");res.setHeader("X-Content-Type-Options","nosniff");res.setHeader("Content-Disposition",asset.media_type==="image"?"inline":"attachment");res.end(content);}
+  async archive(actor:string,assetId:string,body:unknown){const b=fields(body,["reason"]);const reason=text(b.reason,500);await this.asset(assetId);const {pool}=this.stores();const c=await pool.connect();try{await c.query("BEGIN");await c.query("UPDATE media_asset SET status='archived',is_active=false,version=version+1 WHERE id=$1",[assetId]);await c.query("INSERT INTO media_upload_audit(id,asset_id,actor_id,action,reason) VALUES($1,$2,$3,'archived',$4)",[randomUUID(),assetId,actor,reason]);await c.query("COMMIT");}catch(e){await c.query("ROLLBACK");throw e;}finally{c.release();}return {id:assetId};}
+  async onModuleDestroy(){if(this.timer)clearInterval(this.timer);await Promise.all([this.pool?.end(),this.graph?.close()]);}
+}
+
+@Controller("api/v1/admin/catalog")
+export class AdminCatalogController {
+  constructor(private readonly service:AdminCatalogService){}
+  private async actor(req:IncomingMessage,res:ServerResponse){res.setHeader("Cache-Control","private, no-store");return this.service.authorize(req);}
+  @Get("session") async session(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse){await this.actor(req,res);return {role:"catalog_editor"};}
+  @Delete("session") async logout(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse){await this.actor(req,res);const digest=createHash("sha256").update(req.headers.authorization!.slice(7)).digest();await this.service.stores().pool.query("UPDATE identity.sessions SET revoked_at=now() WHERE token_digest=$1",[digest]);return {ok:true};}
+  @Get() async list(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse,@Query("cursor") cursor?:string){await this.actor(req,res);return this.service.document(undefined,cursor);}
+  @Get("works/:id") async detail(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse,@Param("id") workId:string){await this.actor(req,res);return this.service.document(workId);}
+  @Post("works") async work(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse){const actor=await this.actor(req,res);return this.service.work(actor,await json(req));}
+  @Post("works/:id/seasons") async season(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse,@Param("id") workId:string){const actor=await this.actor(req,res);return this.service.child(actor,workId,"season",await json(req));}
+  @Post("works/:id/episodes") async episode(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse,@Param("id") workId:string){const actor=await this.actor(req,res);return this.service.child(actor,workId,"episode",await json(req));}
+  @Post("categories") async category(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse){const actor=await this.actor(req,res);return this.service.category(actor,await json(req));}
+  @Put("categories/:id") async rename(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse,@Param("id") categoryId:string){const actor=await this.actor(req,res);return this.service.renameCategory(actor,categoryId,await json(req));}
+  @Post("works/:id/media") async media(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse,@Param("id") workId:string){const actor=await this.actor(req,res);return this.service.media(actor,workId,await json(req));}
+  @Put("media/:id/content") async upload(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse,@Param("id") assetId:string){const actor=await this.actor(req,res);return this.service.upload(actor,assetId,req);}
+  @Get("media/:id/content") async download(@Req() req:IncomingMessage,@Res() res:ServerResponse,@Param("id") assetId:string){await this.actor(req,res);return this.service.download(assetId,res);}
+  @Delete("media/:id") async archive(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse,@Param("id") assetId:string){const actor=await this.actor(req,res);return this.service.archive(actor,assetId,await json(req));}
+}

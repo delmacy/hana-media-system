@@ -69,3 +69,5 @@ export type {
   PlaybackAuthorizationResponse,
   SyntheticPlaybackExpiryConfig,
 } from "./playback.js";
+
+export type { MediaCategory, AdminEpisode, AdminSeason, AdminWork, AdminMedia, AdminCatalog } from "./admin-catalog.js";
