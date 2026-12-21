@@ -168,3 +168,13 @@ não baixa, hospeda, faz proxy de vídeo nem autoriza playback. URLs arbitrária
 redirecionamentos de origem e fontes não registradas são rejeitados. Em produção,
 é necessário habilitar explicitamente `HANA_FREE_MEDIA_GATEWAY_ENABLED=1`; testes
 usam fetch sintético e não acessam provedores externos.
+
+Para páginas autorizadas, `GET /api/v1/admin/catalog/gateway/web/inspect?url=...`
+exige `HANA_DISCOVERY_ALLOWED_HOSTS`, verifica `robots.txt` e extrai título,
+descrição, licença e referências `<video>` sem baixar o arquivo. Para Telegram,
+`POST /api/v1/admin/catalog/gateway/telegram/update` aceita apenas `channel_post`
+entregue pelo webhook oficial, valida `X-Telegram-Bot-Api-Secret-Token` e restringe
+IDs por `HANA_TELEGRAM_ALLOWED_CHAT_IDS`. A extensão do operador pode gerar um
+manifesto/export local, mas o sistema não captura cookies, sessões, tokens ou
+credenciais da extensão. Postagens sem prova de licença ficam `importable: false`
+até a revisão editorial.
