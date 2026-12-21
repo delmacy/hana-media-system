@@ -100,3 +100,10 @@ na prévia já recebem UUID por meio do cadastro existente.
 Este é um identificador interno. Não comprova titularidade, licença ou registro
 de direitos autorais. ISAN, EIDR e outros registros externos exigem origem,
 validação e associação explícitas antes de serem apresentados como tais.
+
+A ficha também aceita zero ou várias referências externas opcionais, com origem
+e código informados manualmente. O Acervo combina o filtro de origem/código com
+os filtros existentes. Referências repetidas na mesma origem são sinalizadas para
+revisão, sem fusão automática. A prévia não consulta os emissores nem verifica
+formato oficial ou direitos. Ver a [pesquisa e base de catálogo](../03-engineering/MEDIA_CATALOG_REFERENCE.md)
+para as fontes públicas, o modelo próprio e as peças recomendadas para NestJS.
