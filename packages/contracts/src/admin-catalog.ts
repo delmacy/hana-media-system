@@ -17,8 +17,7 @@ export const universeTemplates = [
   { key:"animes", name:"Animes", description:"Animação japonesa" },
   { key:"donghua", name:"Donghua", description:"Animação chinesa" },
   { key:"mangas", name:"Mangás", description:"Mangás, manhwas e manhuas" },
-  { key:"minidramas", name:"Minidramas", description:"Novelas curtas e séries verticais" },
-  { key:"mininovelas", name:"Mininovelas Online", description:"Mininovelas digitais em episódios curtos" },
+  { key:"minidramas", name:"Minidramas / Mininovelas Online", description:"Novelas curtas e séries verticais no mesmo acervo" },
 ] as const;
 export type AdminBatchWork = { id:string; title:string; workType:string; genres:string[]; summary?:string; country?:string; universeId?:string; media?:{id:string;categoryId:string;title:string;libraryId:string;videoId:string}[] };
 export type AdminBatchResult = { index:number; id?:string; status:"completed"|"failed"; stage:"universe"|"work"|"membership"|"media"; httpStatus?:number; message?:string };

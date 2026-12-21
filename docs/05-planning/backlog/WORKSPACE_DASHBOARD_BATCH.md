@@ -8,7 +8,7 @@ Referências: ADR-DATA-001, ARQ-05, TPL-002, BLK-109, BLK-111, ADM-CATALOG-003.
 ## Escopo e aceite
 
 - Painel de workspaces com ícone, nome e contagem; abre a árvore existente.
-- Modelos Doramas, Animes, Donghua, Mangás, Minidramas e Mininovelas Online criados sob demanda;
+- Modelo Minidramas / Mininovelas Online usa um único acervo compartilhado, criado sob demanda;
   não representam ofertas comerciais, publicação nem dados demonstrativos.
 - Nome e identidade visual configuráveis na criação. Auditoria automática
   registra a criação sem pedir justificativa ao operador.

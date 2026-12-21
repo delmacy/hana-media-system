@@ -1,7 +1,7 @@
 "use client";
-import { BookOpen, Clapperboard, Film, Flower2, Library, Sparkles, ScrollText, Plus, ArrowUpRight } from "lucide-react";
+import { BookOpen, Clapperboard, Flower2, Library, Sparkles, ScrollText, Plus, ArrowUpRight } from "lucide-react";
 import { universeTemplates, type AdminUniverse } from "@hana/contracts";
-const icons={doramas:Flower2,animes:Sparkles,donghua:ScrollText,mangas:BookOpen,minidramas:Clapperboard,mininovelas:Film};
+const icons={doramas:Flower2,animes:Sparkles,donghua:ScrollText,mangas:BookOpen,minidramas:Clapperboard};
 export function UniverseIcon({themeKey}:{themeKey?:string}){const Icon=icons[themeKey as keyof typeof icons]||Library;return <Icon size={28} aria-hidden/>;}
 export function WorkspaceDashboard({universes,unassignedCount,busy,open,create}:{universes:AdminUniverse[];unassignedCount:number;busy:boolean;open:(id:string)=>void;create:(theme?:string)=>void}){
   const suggestions=universeTemplates.filter(t=>!universes.some(u=>u.themeKey===t.key));
