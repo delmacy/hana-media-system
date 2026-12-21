@@ -58,3 +58,32 @@ de conteúdo e os listeners são removidos ao desmontar a tela.
 A prévia Cloud abre `/` com `HANA_CLASSIC_PREVIEW=0` e `next dev` na porta 3000.
 `/dev/home` permanece como prévia clássica. As operações demonstrativas usam dados
 sintéticos, sem publicação externa.
+
+## Prévia administrativa por workspace
+
+O painel abre pelos universos. Cada universo oferece um workspace do Acervo,
+com filtro de título e acesso à ficha. Uma obra pode estar em vários universos
+sem duplicar seu registro. Os workspaces são contextos de navegação, sem criar
+uma nova política de autorização ou isolamento de organizações.
+
+A ficha reúne visão geral, formato filme/série, imagens e metadados, temporadas e
+episódios, conteúdo principal de filme, trailers, créditos, publicação e direitos.
+As alterações continuam exigindo motivo e confirmação. Arquivos de filme/trailer
+são representados por seus nomes nesta prévia e não são enviados nem reproduzidos.
+Notícias ficam fora desta etapa.
+
+Os perfis em `/admin/perfis` são editoriais e administrativos. Representam pessoas
+ou organizações, com nome e descrição opcional limitada a 280 caracteres. Não são
+contas de clientes. Função e personagem pertencem ao crédito, e as participações
+nos perfis são derivadas desses mesmos vínculos. Pessoas e organizações podem ter
+várias funções e obras. Não há wiki, rede social ou perfil público nesta entrega.
+
+Dados permanecem no navegador. Registros anteriores recebem o workspace Doramas
+sem perder as obras, e o elenco das fixtures origina perfis de demonstração.
+Nenhum endpoint, migração ou escrita em PostgreSQL/Neo4j foi incluído. Na etapa de
+persistência, observar ADR-DATA-001 para Person/WorkCredit no grafo e
+Universe/WorkUniverse e controles operacionais no PostgreSQL.
+
+Esta entrega parte da main c6933aa. O PR #190 permanece separado, pois inclui
+uma cadeia de identidade e biblioteca além desta prévia. Suas alterações de
+Acervo precisarão ser reconciliadas com esta navegação antes de integrá-lo.

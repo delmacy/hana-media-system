@@ -1,11 +1,12 @@
 "use client";
 import Link from "next/link";
 import { useState, useEffect, type ReactNode } from "react";
-import { Cinema } from "../shell";
+import { Workspace } from "./workspace";
+import { workspaceSeed } from "./workspace-model";
 import { Dialog } from "../ui";
 import { publishedKey } from "../state";
 import { season, type Work } from "../model";
-import { labels, project, sections, seed, validWindow, type Desk, type RecordItem, type Job } from "./desk";
+import { labels, project, seed, validWindow, type Desk, type RecordItem, type Job } from "./desk";
 import { Operations } from "./operations";
 
 const key="hana.preview.studio.v2";
@@ -40,7 +41,7 @@ function EditorForm({item,save}:{item?:RecordItem;save:(r:RecordItem)=>void}){
       const art=form.get("art") as File;
       const poster=form.get("poster") as File;
       const work:Work={...w,id:w?.id||slug,slug,title:get("title"),genre:get("genre"),country:get("country"),
-        summary:get("summary"),cast:get("cast").split(",").map(s=>s.trim()).filter(Boolean),
+        summary:get("summary"),film:get("format")==="Filme",
         poster:poster.size?await image(poster):w?.poster,art:art.size?await image(art):w?.art,
         seasons:w?.seasons||[]};
       const next:RecordItem={work,state:get("state") as RecordItem["state"],from:date("from"),until:date("until"),intervalDays:Number(get("days"))};
@@ -49,10 +50,11 @@ function EditorForm({item,save}:{item?:RecordItem;save:(r:RecordItem)=>void}){
     }catch{fail("Imagem inválida. Use PNG, JPEG ou WebP de até 2 MB.");}
   }}>
     <label>Título<input name="title" defaultValue={w?.title} required maxLength={100}/></label>
+    <label>Formato<select aria-label="Formato" name="format" defaultValue={w?.film?"Filme":"Série"}><option>Série</option><option>Filme</option></select></label>
     <label>Sinopse<textarea name="summary" defaultValue={w?.summary} maxLength={900}/></label>
     <label>País<input name="country" defaultValue={w?.country}/></label>
     <label>Gênero<input name="genre" defaultValue={w?.genre}/></label>
-    <label>Elenco separado por vírgulas<input name="cast" defaultValue={w?.cast?.join(", ")}/></label>
+    <p>Elenco e equipe são geridos na aba Créditos da ficha.</p>
     <label>Capa<input type="file" accept="image/png,image/jpeg,image/webp" name="poster"/></label>
     <label>Fundo<input type="file" accept="image/png,image/jpeg,image/webp" name="art"/></label>
     <label>Publicação<select name="state" defaultValue={item?.state || "Rascunho"}>
@@ -106,7 +108,7 @@ export function Studio({works,index,slug}:{works:Work[];index:number;slug?:strin
   const [editing,edit]=useState<RecordItem | "new">();
   const [error,fail]=useState("");
   useEffect(()=>{
-    try{const raw=localStorage.getItem(key);if(raw)set(JSON.parse(raw));start(true);}
+    try{const raw=localStorage.getItem(key);if(raw){const saved=JSON.parse(raw);set({...saved,workspace:saved.workspace||workspaceSeed(saved.items)});}start(true);}
     catch{fail("Não foi possível abrir os dados locais.");}
   },[]);
   function propose(action:string,patch:Partial<Desk>){ask({action,patch});}
@@ -124,23 +126,19 @@ export function Studio({works,index,slug}:{works:Work[];index:number;slug?:strin
   const menu=<div className="studioNav"><Link href="/admin">Central editorial</Link>
     <Link href="/admin/obras">Obras</Link>
     {index===2 && <button onClick={()=>edit("new")}>Nova obra</button>}
-    {current && <Link href={link(current.work)+"/episodios"}>Gerir episódios</Link>}
+    {current && !current.work.film && <Link href={link(current.work)+"/episodios"}>Gerir episódios</Link>}
     <span>Prévia local</span></div>;
   function save(item:RecordItem,jobs:Job[]=[]){
     const items=data.items.some(r=>r.work.id===item.work.id)?data.items.map(r=>r.work.id===item.work.id?item:r):[...data.items,item];
-    propose(item.work.title+" · "+item.state,{items,queue:[...jobs,...data.queue]});
+    propose(item.work.title+" · "+item.state,{items,queue:[...jobs,...data.queue],workspace:{...data.workspace,memberships:{...data.workspace.memberships,[item.work.id]:data.workspace.memberships[item.work.id]||[sessionStorage.getItem("hana.preview.workspace")||"doramas"]}}});
   }
-  const editor={href:link,menu,tools:(w:Work)=><button onClick={()=>edit(data.items.find(r=>r.work.id===w.id))}>Editar obra</button>};
+
   const page=(body:ReactNode)=><div className="cinema inset">{menu}<div className="member">
     <h1>{labels[index]}</h1>{body}</div></div>;
   if(!ready)return <p>{error||"Carregando…"}</p>;
   return <div className="studio" data-admin-page={"PG-"+(101+index)}>
-    {index===2 || index===3 && current ? <Cinema screen={{id:index===2?2:3,demo:true,works:data.items.map(r=>r.work),slug}} editor={editor}/> :
-      page(index===4 && current?<><h2>{current.work.title}</h2><Seasons key={data.log.length} item={current} save={save}/></>:slug?<p>Obra não encontrada.</p>:
-        index===0?<div className="m-grid">{labels.map((label,i)=>{
-          const w=data.items[0]?.work;
-          return i>0 && <Link key={i} className="m-cta" href={i===3||i===4?link(w)+(i===4?"/episodios":""):"/admin/"+sections[i]}>{label}</Link>;
-        })}</div>:<Operations data={data} index={index} propose={propose}/>)}
+    {[0,1,2,3,12].includes(index) ? <>{menu}<Workspace data={data} propose={propose} item={current} profileId={index===12?slug:undefined} mode={index===12?"profiles":index===3?"work":index===2?"catalog":"universes"} edit={()=>edit(current)}/>{index===3 && !current && <p>Obra não encontrada.</p>}</> :
+      page(index===4 && current?<><Link href={link(current.work)}>← Voltar à ficha da obra</Link><h2>{current.work.title}</h2><Seasons key={data.log.length} item={current} save={save}/></>:slug?<p>Obra não encontrada.</p>:<Operations data={data} index={index} propose={propose}/>)}
     <div className="cinema modalHost">
       {editing && !pending && <Dialog label="Ficha editorial" close={()=>edit(undefined)}><div className="member">
         <EditorForm item={editing==="new"?undefined:editing} save={save}/></div></Dialog>}
