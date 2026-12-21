@@ -135,8 +135,8 @@ export function Studio({works,index,slug}:{works:Work[];index:number;slug?:strin
         const raw=localStorage.getItem(key);
         const stored:Desk=raw?JSON.parse(raw):seed(works);
         if((stored.revision??0)!==(data.revision??0)){
-          set(stored);edit(undefined);ask(undefined);
-          fail("Outra aba alterou os dados. Revise a versão carregada e tente novamente.");return;
+          set(stored);ask(undefined);
+          fail("Outra aba alterou os dados. Seu rascunho foi mantido; revise a versão carregada antes de confirmar novamente.");return;
         }
         const next={...data,...pending.patch,revision:(data.revision??0)+1,
           log:[{action:pending.action,reason:reason.trim(),date:new Date().toISOString()},...data.log]};

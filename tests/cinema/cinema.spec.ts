@@ -263,3 +263,26 @@ test("gravação em outra aba preserva a obra e a auditoria",async({page,context
   await expect(other.getByText("Ajuste editorial")).toBeVisible();
   await expect(other.getByText("Teste concorrente")).toHaveCount(0);
 });
+
+
+test("conflito entre abas mantém o rascunho editorial aberto",async({page,context})=>{
+  const other=await context.newPage();
+  for(const tab of [page,other]){
+    await tab.goto("/admin/obras/quando-floresce");
+    await button(tab,"Editar obra").click();
+  }
+  await page.getByLabel("Título",{exact:true}).fill("Rascunho preservado");
+  await other.getByLabel("Título",{exact:true}).fill("Título salvo na outra aba");
+  await button(other,"Salvar obra").click();
+  await other.getByLabel("Motivo",{exact:true}).fill("Alteração concorrente");
+  await button(other,"Confirmar").click();
+  await expect(other.getByRole("heading",{name:"Título salvo na outra aba",exact:true})).toBeVisible();
+  await button(page,"Salvar obra").click();
+  await page.getByLabel("Motivo",{exact:true}).fill("Meu rascunho");
+  await button(page,"Confirmar").click();
+  await expect(page.getByText(/Outra aba alterou os dados/)).toBeVisible();
+  await expect(page.getByRole("dialog",{name:"Ficha editorial",exact:true})).toBeVisible();
+  await expect(page.getByLabel("Título",{exact:true})).toHaveValue("Rascunho preservado");
+  await other.reload();
+  await expect(other.getByRole("heading",{name:"Título salvo na outra aba",exact:true})).toBeVisible();
+});
