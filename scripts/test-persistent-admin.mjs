@@ -57,6 +57,8 @@ try{
   await page.getByLabel('Universo',{exact:true}).selectOption(universeId);await page.getByRole('button',{name:'Editar obra',exact:true}).waitFor();
   await page.getByRole('button',{name:'Novo universo',exact:true}).click();universeDialog=page.getByRole('dialog',{name:'Novo universo',exact:true});await universeDialog.getByLabel('Nome do universo').fill('Outro universo '+suffix);await universeDialog.getByLabel('Motivo',{exact:true}).fill('Separar acervos');await universeDialog.getByRole('button',{name:'Criar universo',exact:true}).click();await universeDialog.waitFor({state:'detached'});await page.getByRole('heading',{name:'Outro universo '+suffix,exact:true}).waitFor();assert.equal(await page.getByRole('button').filter({hasText:title}).count(),0);
   await page.getByLabel('Universo',{exact:true}).selectOption(universeId);await page.getByRole('button',{name:'Editar obra',exact:true}).waitFor();
+  // Switching universe selects its first UUID; choose the work under test explicitly.
+  await page.getByRole('region',{name:'Estrutura de mídias'}).getByRole('button').filter({hasText:title}).click();await page.getByRole('heading',{name:title,exact:true}).waitFor();
   await mkdir('test-results',{recursive:true});await page.screenshot({path:'test-results/universe-explorer-desktop.png',fullPage:true});
   await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
   assert((await page.getByRole('region',{name:'Estrutura de mídias'}).getByRole('button').filter({hasText:title}).boundingBox()).y<844);
