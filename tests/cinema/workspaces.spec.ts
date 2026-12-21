@@ -1,0 +1,23 @@
+import { test, expect } from "@playwright/test";
+async function confirm(page:import("@playwright/test").Page){const dialog=page.getByRole("dialog",{name:"Confirmar alteração"});await dialog.getByLabel("Motivo").fill("Validar prévia editorial");await dialog.getByRole("button",{name:"Confirmar",exact:true}).click();await expect(dialog).not.toBeVisible();}
+test("workspace, ficha e perfil compartilham os mesmos créditos após recarregar",async({page})=>{
+  await page.goto("/admin");await expect(page.getByRole("heading",{name:"Seus universos"})).toBeVisible();
+  await page.getByLabel("Nome do universo").fill("Cinema de teste");await page.getByRole("button",{name:"Criar universo"}).click();await confirm(page);
+  await page.goto("/admin/perfis");await page.getByLabel("Nome do perfil",{exact:true}).fill("Profissional de teste");await page.getByRole("button",{name:"Criar perfil",exact:true}).click();await confirm(page);
+  await page.goto("/admin/obras/quando-floresce");await page.getByLabel("Cinema de teste",{exact:true}).check();await page.getByRole("button",{name:"Salvar universos"}).click();await confirm(page);
+  await page.getByRole("tab",{name:"Créditos",exact:true}).click();await page.locator("select[name=profile]").selectOption({label:"Profissional de teste · Pessoa"});await page.getByLabel("Função",{exact:true}).fill("Direção");await page.getByRole("button",{name:"Vincular à obra"}).click();await confirm(page);
+  await page.getByRole("link",{name:"Profissional de teste",exact:true}).click();await expect(page.getByRole("heading",{name:"Profissional de teste"})).toBeVisible();await expect(page.getByText("Direção",{exact:true})).toBeVisible();
+  await page.reload();await page.getByRole("link",{name:"Quando Floresce",exact:true}).click();await page.getByRole("tab",{name:"Trailers",exact:true}).click();await page.getByLabel("Título da mídia").fill("Trailer de demonstração");await page.getByRole("button",{name:"Adicionar trailer"}).click();await confirm(page);await expect(page.getByRole("heading",{name:"Trailer de demonstração"})).toBeVisible();
+  await page.goto("/admin/obras");await page.getByLabel("Workspace",{exact:true}).selectOption({label:"Cinema de teste"});await expect(page.getByRole("heading",{name:"Quando Floresce",exact:true})).toBeVisible();await expect(page.locator(".workspace-grid .workspace-card")).toHaveCount(1);
+  await page.setViewportSize({width:390,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+test("organização pode participar de várias obras e remover um vínculo sem apagar o perfil",async({page})=>{
+  await page.goto("/admin/perfis");await page.getByLabel("Tipo",{exact:true}).selectOption("Organização");await page.getByLabel("Nome do perfil",{exact:true}).fill("Estúdio de teste");await page.getByRole("button",{name:"Criar perfil",exact:true}).click();await confirm(page);
+  for(const slug of ["quando-floresce","depois-da-chuva"]){
+    await page.goto("/admin/obras/"+slug);await page.getByRole("tab",{name:"Créditos",exact:true}).click();await page.locator("select[name=profile]").selectOption({label:"Estúdio de teste · Organização"});await page.getByLabel("Função",{exact:true}).fill("Produção");await page.getByRole("button",{name:"Vincular à obra"}).click();await confirm(page);
+  }
+  await page.getByRole("link",{name:"Estúdio de teste",exact:true}).click();await expect(page.getByRole("link",{name:"Quando Floresce",exact:true})).toBeVisible();await expect(page.getByRole("link",{name:"Depois da Chuva",exact:true})).toBeVisible();
+  await page.getByRole("link",{name:"Quando Floresce",exact:true}).click();await page.getByRole("tab",{name:"Créditos",exact:true}).click();await page.getByRole("button",{name:"Remover crédito de Estúdio de teste",exact:true}).click();await confirm(page);
+  await page.goto("/admin/perfis");await page.getByRole("link").filter({has:page.getByRole("heading",{name:"Estúdio de teste",exact:true})}).click();await expect(page.getByRole("link",{name:"Quando Floresce",exact:true})).toHaveCount(0);await expect(page.getByRole("link",{name:"Depois da Chuva",exact:true})).toBeVisible();
+});

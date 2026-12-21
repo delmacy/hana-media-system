@@ -28,7 +28,7 @@ test("12 destinos editoriais e componentes compartilhados",async({page})=>{
   for(const [i,path] of admin.entries()){
     await page.goto("/admin"+path);
     await expect(page.locator('[data-admin-page="PG-'+(101+i)+'"]')).toBeVisible();
-    if(i===2)await expect(page.locator(".vtile")).toHaveCount(9);
+    if(i===2)await expect(page.locator(".workspace-grid .workspace-card")).toHaveCount(9);
     if(i===3)await expect(button(page,"Editar obra")).toBeVisible();
   }
 });
@@ -105,7 +105,7 @@ test("publicação só após confirmação e motivo privado",async({page})=>{
   await page.getByLabel("Título").fill("Flor de teste");
   await button(page,"Salvar obra").click();
   await page.getByLabel("Motivo").fill("Nota interna exclusiva");
-  await button(page,"Confirmar").click();await expect(page.locator(".vhero h1")).toHaveText("Flor de teste");
+  await button(page,"Confirmar").click();await expect(page.getByRole("heading",{name:"Flor de teste",exact:true})).toBeVisible();
   await open(page,"/");await expect(page.locator(".vhero h1")).toHaveText("Flor de teste");
   expect(await page.evaluate(()=>localStorage.getItem("hana.preview.catalog.v2"))).not.toContain("Nota interna exclusiva");
   await expect(button(page,"Editar obra")).toHaveCount(0);
@@ -150,11 +150,10 @@ test("admin cria rascunho, adiciona temporada e publica",async({page})=>{
   await page.getByLabel("Título").fill("Obra sintética");
   await button(page,"Salvar obra").click();await confirm();
   await open(page,"/buscar");await expect(button(page,"Obra sintética")).toHaveCount(0);
-  await page.goto("/admin/obras");await button(page,"Obra sintética").click();
-  await button(page,"Ver ficha").click();
+  await page.goto("/admin/obras");await page.getByRole("link").filter({has:page.getByRole("heading",{name:"Obra sintética",exact:true})}).click();
   await page.getByRole("link",{name:"Gerir episódios"}).click();
   await page.getByLabel("Quantidade de episódios").fill("3");await button(page,"Salvar temporada").click();await confirm();
-  await page.goto("/admin/obras");await button(page,"Obra sintética").click();
+  await page.goto("/admin/obras");await page.getByRole("link").filter({has:page.getByRole("heading",{name:"Obra sintética",exact:true})}).click();
   await button(page,"Editar obra").click();await page.getByLabel("Publicação").selectOption("Publicada");
   await button(page,"Salvar obra").click();await confirm();
   await open(page,"/buscar");await button(page,"Obra sintética").click();await button(page,"Ver ficha").click();
