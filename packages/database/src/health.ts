@@ -602,6 +602,32 @@ const relationalMigrations = [{
     ON access.playback_session(account_id, expires_at)
     WHERE revoked_at IS NULL;
   CREATE INDEX playback_session_episode_idx ON access.playback_session(episode_id);`,
+}, {
+  version: 19,
+  source: "add catalog editor grants and configurable media registration",
+  sql: `CREATE TABLE identity.catalog_editor (
+    account_id UUID PRIMARY KEY REFERENCES identity.accounts(id) ON DELETE RESTRICT,
+    granted_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  );
+  CREATE TABLE media_category (
+    id UUID PRIMARY KEY, name TEXT NOT NULL CHECK (length(btrim(name)) BETWEEN 1 AND 80),
+    media_type TEXT NOT NULL CHECK (media_type IN ('video','image','audio','file')), revision INTEGER NOT NULL DEFAULT 1 CHECK (revision>0),
+    created_by UUID NOT NULL REFERENCES identity.accounts(id), created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  );
+  CREATE UNIQUE INDEX media_category_name_unique ON media_category(lower(btrim(name)));
+  ALTER TABLE media_asset ALTER COLUMN episode_id DROP NOT NULL;
+  ALTER TABLE media_asset ADD COLUMN work_id UUID REFERENCES catalog_work_ref(work_id) ON DELETE RESTRICT;
+  ALTER TABLE media_asset ADD COLUMN category_id UUID REFERENCES media_category(id) ON DELETE RESTRICT;
+  ALTER TABLE media_asset ADD COLUMN title TEXT;
+  ALTER TABLE media_asset ADD COLUMN original_filename TEXT;
+  ALTER TABLE media_asset ADD COLUMN content_type TEXT;
+  ALTER TABLE media_asset ADD CONSTRAINT media_asset_catalog_target CHECK (episode_id IS NOT NULL OR work_id IS NOT NULL);
+  CREATE INDEX media_asset_work_idx ON media_asset(work_id, created_at);
+  CREATE TABLE media_upload_audit (
+    id UUID PRIMARY KEY, asset_id UUID NOT NULL REFERENCES media_asset(id),
+    actor_id UUID NOT NULL REFERENCES identity.accounts(id), action TEXT NOT NULL,
+    reason TEXT NOT NULL, occurred_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  );`,
 }];
 
 export type PostgreSqlMigrationRecord = { readonly version: number; readonly checksum: string };
@@ -674,6 +700,10 @@ const graphMigrations = [{
   version: 11,
   source: "add graph work slug lookup index",
   cypher: "CREATE INDEX hana_catalog_work_slug IF NOT EXISTS FOR (n:Work) ON (n.slug)",
+}, {
+  version: 12,
+  source: "add shared catalog genre code identity",
+  cypher: "CREATE CONSTRAINT hana_catalog_genre_code IF NOT EXISTS FOR (n:Genre) REQUIRE n.code IS UNIQUE",
 }];
 
 export async function checkPostgres(connectionString: string): Promise<boolean> {

@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { AdminCatalogController, AdminCatalogService } from "./admin-catalog";
 import { Controller, DynamicModule, Get, Module, Res } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { healthStatus, readinessStatus } from "./health";
@@ -26,7 +27,7 @@ class HealthController {
   }
 }
 
-@Module({ controllers: [HealthController, CatalogController, MyPassController], providers: [CatalogReadService, MyPassService] })
+@Module({ controllers: [AdminCatalogController, HealthController, CatalogController, MyPassController], providers: [AdminCatalogService, CatalogReadService, MyPassService] })
 export class AppModule {
   static register(playbackConfig?: SyntheticPlaybackRouteConfig): DynamicModule {
     return { module: AppModule, imports: [PlaybackModule.register(playbackConfig)] };

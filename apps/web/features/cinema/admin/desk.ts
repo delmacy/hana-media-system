@@ -23,6 +23,7 @@ export function mediaState(job:Job,now:number){
 }
 export function seed(works:Work[]) {
   return {
+    persistent:false as boolean,
     items:works.map((work):RecordItem=>({work,state:"Publicada"})),
     workspace:workspaceSeed(works.map(work=>({work,state:"Publicada"}))),
     rows:defaultRows,universe:"Doramas",prices:[{cents:990,start:0}],
