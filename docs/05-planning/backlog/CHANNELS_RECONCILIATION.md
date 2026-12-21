@@ -28,6 +28,36 @@ recuperação, fornecedores e aparelhos reais sem declarar homologação externa
   Ver site aponta para a origem do cliente; o logo mantém a navegação administrativa.
 - O CI executa a jornada persistente nos modos local e operacional; o segundo
   verifica também recusa de sessão legada, ausência de escrita e prova antiga.
-- Até aqui passaram lint, tipos, build, 217 testes Node, 42 componentes e Chromium
-  de identidade/canais/operações com fornecedores sintéticos. As regressões da
-  árvore e o CI do head reconciliado ainda precisam concluir.
+- Lint, tipos, build, 217 testes Node sem skips, 42 componentes e Chromium
+  de identidade/canais/operações passaram, com fornecedores sintéticos.
+
+## Evidência integrada · 21/12/2026
+
+Canais e amostra foram integrados juntos pela
+[PR #207](https://github.com/delmacy/hana-media-system/pull/207), em f8b290b.
+A árvore integrada é idêntica ao head 7fc10fe aprovado. #192, #193 e o rascunho
+intermediário #206 foram encerrados após essa verificação.
+
+- [CI completo](https://github.com/delmacy/hana-media-system/actions/runs/50805821084)
+  e [links](https://github.com/delmacy/hana-media-system/actions/runs/50805821302)
+  passaram no head combinado, incluindo a nova amostra offline.
+- Passaram árvore persistente legada e operacional, 48 E2E, 23 Cinema,
+  painel de escopo/móvel e 27 testes de governança. Snapshots intactos.
+- O teste operacional cobre sessão legada sem MFA, host incorreto, grants de
+  leitura/escrita, prova antiga, operador desativado e revogação.
+- Falhas de preparação corrigidas: campos inválidos no cookie de teste e build
+  ausente de @hana/integrations no job de navegador. O CI combinado passou com
+  as correções. A execução isolada de #206 ficou na instalação do Chromium e
+  foi cancelada após sua substituição pelo head completo aprovado de #207.
+- Cloud: SQL atualizado de 19 para23, grafo12, cinco universos e editor local
+  preservados; checksums anteriores intactos. Frontend/API respondem200 na
+  interface de rede; readiness confirma os dois bancos. Login BFF com a origem
+  Cloud e leitura/reload do painel no Chromium passaram. A sessão local expirada
+  foi renovada; fornecedores reais e modo operacional permanecem desligados.
+
+As validações por localhost sem a origem Cloud receberam403 como esperado pela
+configuração de origem; a verificação do BFF usou a origem publicada. Não houve
+relaxamento de origem, sessão, tolerância ou controle de autorização.
+
+Homologação de fornecedores, cadastro/recuperação, ciclo de credenciais e
+aparelhos reais continuam pendentes. Integração de código não é aceite comercial.

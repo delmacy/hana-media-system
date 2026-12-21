@@ -1,6 +1,6 @@
 # INT-RECON-004 — Amostra offline com catálogo atual
 
-Base: de8ab47, reconciliação de canais #206 (dependência de integração).
+Base: de8ab47, reconciliação de canais no rascunho #206; conjunto integrado em #207.
 Autorização: integrar PRs pendentes preservando universos e árvore.
 Referências: BO-02/03/04, FO-05, QA-001, ADR-DATA-001.
 
@@ -31,3 +31,17 @@ verifica compatibilidade das obras e dos episódios, não entrega esse conector.
 Amostra offline não comprova transporte Bunny, callbacks, playback licenciado
 real, tradução automática ou cadastro de profissionais persistente. Não altera
 migrações, snapshots, tolerâncias, lockfile ou o painel atual.
+
+## Evidência integrada · 21/12/2026
+
+[PR #207](https://github.com/delmacy/hana-media-system/pull/207), main f8b290b,
+head validado 7fc10fe. [CI](https://github.com/delmacy/hana-media-system/actions/runs/50805821084)
+e [links](https://github.com/delmacy/hana-media-system/actions/runs/50805821302)
+aprovados. A execução local também passou: quatro importações/revisões, busca
+bilíngue, campos tipados/episódios da árvore, curadoria, integridade e reprodução
+com salto dos quatro MP4, duas larguras e nenhuma requisição HTTP da galeria.
+Alvos remoto, banco de desenvolvimento e modo produção foram recusados.
+
+Os bancos descartáveis foram removidos após o teste. Nenhuma obra fictícia foi
+adicionada aos cinco universos do banco de desenvolvimento. Nenhuma publicação
+Bunny, mensagem real, cobrança, GitHub Pages ou deploy foi realizada.
