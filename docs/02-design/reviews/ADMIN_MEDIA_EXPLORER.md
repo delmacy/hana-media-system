@@ -13,7 +13,7 @@ ARIA tree incompleto. Enter/Espaço ativam os botões; Tab percorre os controles
 
 O usuário adiciona temporadas vazias e episódios individualmente. O formulário
 permanece aberto durante a confirmação, preservando texto e arquivo se ela for
-cancelada. Temporadas duplicadas são rejeitadas. A edição em lote anterior continua
+cancelada. Alternar as abas da ficha também preserva esse formulário. Temporadas duplicadas são rejeitadas. A edição em lote anterior continua
 acessível. Visão geral, créditos e publicação permanecem disponíveis na ficha.
 
 As mídias têm vínculo estável com a obra. Fotos e thumbnails podem também apontar

@@ -1,13 +1,13 @@
 "use client";
 import Link from "next/link";
-import { useState, useRef, type ReactNode } from "react";
+import { useState, useRef, useEffect, type ReactNode } from "react";
 import { ChevronRight, Folder, Film, Clapperboard, Image as ImageIcon, Plus, FileVideo, Camera } from "lucide-react";
 import type { Desk, RecordItem } from "./desk";
 import type { Attachment } from "./workspace-model";
 import type { Propose } from "./studio";
 
 type Kind = Attachment["kind"];
-type Draft = { kind: Kind | "Temporada" | "Episódio"; season?: string; episodeId?: string; revision: number };
+type Draft = { kind: Kind | "Temporada" | "Episódio"; season?: string; episodeId?: string };
 const groups: {kind:Kind;label:string;icon:typeof Film}[] = [
   {kind:"Filme",label:"Filmes",icon:Film}, {kind:"Trailer",label:"Trailers",icon:Clapperboard},
   {kind:"Thumbnail",label:"Thumbnails",icon:ImageIcon}, {kind:"Foto",label:"Fotos",icon:Camera},
@@ -33,8 +33,11 @@ export function MediaExplorer({data,item,propose}:{data:Desk;item:RecordItem;pro
   const [draft,setDraft]=useState<Draft>();
   const [error,setError]=useState("");
   const [busy,setBusy]=useState(false);
-  const editing=!!draft && draft.revision===data.log.length;
-  const begin=(kind:Draft["kind"],season?:string,episodeId?:string)=>{setError("");setDraft({kind,season,episodeId,revision:data.log.length});reveal();};
+  const [submitted,setSubmitted]=useState<{kind:"season"|"episode"|"asset";id:string}>();
+  const committed=submitted && (submitted.kind==="season"?w.seasons.some(s=>s.number===submitted.id):submitted.kind==="episode"?w.seasons.some(s=>s.episodes.some(e=>e.id===submitted.id)):assets.some(a=>a.id===submitted.id));
+  useEffect(()=>{if(committed){setDraft(undefined);setSubmitted(undefined);}},[committed]);
+  const editing=!!draft;
+  const begin=(kind:Draft["kind"],season?:string,episodeId?:string)=>{setError("");setDraft({kind,season,episodeId});setSubmitted(undefined);reveal();};
   const selectedSeason=w.seasons.find(s=>selected==="season:"+s.number);
   const selectedEpisode=w.seasons.flatMap(s=>s.episodes).find(e=>selected==="episode:"+e.id);
   const selectedAsset=assets.find(a=>selected==="asset:"+a.id);
@@ -51,7 +54,7 @@ export function MediaExplorer({data,item,propose}:{data:Desk;item:RecordItem;pro
         const number=String(Number(values.get("number")));
         if(!Number.isInteger(Number(number))||Number(number)<1||Number(number)>999||w.seasons.some(s=>s.number===number))throw Error("Informe um número de temporada disponível, de 1 a 999.");
         saveWork({...w,seasons:[...w.seasons,{number,episodes:[]}].sort((a,b)=>Number(a.number)-Number(b.number))},"Adicionar temporada "+number);
-        select("season:"+number);
+        setSubmitted({kind:"season",id:number});select("season:"+number);
       } else if(draft.kind==="Episódio") {
         const season=w.seasons.find(s=>s.number===draft.season);
         if(!season || !title)throw Error("Informe o título do episódio.");
@@ -60,7 +63,7 @@ export function MediaExplorer({data,item,propose}:{data:Desk;item:RecordItem;pro
         const number=String(Math.max(0,...season.episodes.map(e=>Number(e.number)))+1);
         const ep={id:"t"+season.number+"e"+number,number,title,durationMs:null};
         saveWork({...w,seasons:w.seasons.map(s=>s.number===season.number?{...s,episodes:[...s.episodes,ep]}:s)},"Adicionar "+title,file?.size?[{name:file.name,status:"Na fila",workId:w.id,episodeId:ep.id,start:Date.now(),attempt:1},...data.queue]:data.queue);
-        select("episode:"+ep.id);
+        setSubmitted({kind:"episode",id:ep.id});select("episode:"+ep.id);
       } else {
         if(!title)throw Error("Informe o título da mídia.");
         const isImage=draft.kind==="Thumbnail"||draft.kind==="Foto";
@@ -71,7 +74,7 @@ export function MediaExplorer({data,item,propose}:{data:Desk;item:RecordItem;pro
         } else if(file?.size && !file.type.startsWith("video/")&&!file.name.toLowerCase().endsWith(".mkv"))throw Error("Selecione um arquivo de vídeo.");
         const asset:Attachment={id:crypto.randomUUID(),workId:w.id,kind:draft.kind,title,file:file?.size?file.name:"",preview,episodeId:String(values.get("episodeId")||"")||undefined};
         propose("Adicionar "+draft.kind+" · "+title,{workspace:{...data.workspace,attachments:[...data.workspace.attachments,asset]}});
-        select("asset:"+asset.id);
+        setSubmitted({kind:"asset",id:asset.id});select("asset:"+asset.id);
       }
     } catch(e){setError(e instanceof Error?e.message:"Não foi possível preparar a mídia.");}finally{setBusy(false);}
   }

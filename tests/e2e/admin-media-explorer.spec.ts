@@ -12,6 +12,9 @@ test("explorer adds season, episode and its thumbnail without losing the draft",
   await expect(tree.getByRole("button",{name:"Adicionar episódio à temporada 3",exact:true})).toBeVisible();
   await tree.getByRole("button",{name:"Adicionar episódio à temporada 3",exact:true}).click();
   await detail.getByLabel("Título do episódio").fill("Um novo começo");
+  await page.getByRole("tab",{name:"Visão geral",exact:true}).click();
+  await page.getByRole("tab",{name:"Mídias",exact:true}).click();
+  await expect(detail.getByLabel("Título do episódio")).toHaveValue("Um novo começo");
   await detail.getByRole("button",{name:"Adicionar episódio",exact:true}).click();
   await page.getByRole("dialog",{name:"Confirmar alteração"}).getByRole("button",{name:"Cancelar",exact:true}).click();
   await expect(detail.getByLabel("Título do episódio")).toHaveValue("Um novo começo");
