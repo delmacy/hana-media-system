@@ -76,4 +76,4 @@ export { universeTemplates } from "./admin-catalog.js";
 export type { AdminBatchWork, AdminBatchResult } from "./admin-catalog.js";
 
 export { bunnyEnvironments } from "./admin-catalog.js";
-export type { BunnyEnvironment, BunnyLibrary, BunnyCollection } from "./admin-catalog.js";
+export type { BunnyEnvironment, BunnyLibrary, BunnyCollection, BunnyVideo, BunnyCollectionVideos } from "./admin-catalog.js";

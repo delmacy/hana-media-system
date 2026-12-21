@@ -1,4 +1,4 @@
-import { saveBunnyLibrary, saveBunnyCollection } from "./bunny-catalog";
+import { listBunnyCollectionVideos, saveBunnyLibrary, saveBunnyCollection } from "./bunny-catalog";
 import { BadRequestException, ConflictException, Controller, Delete, ForbiddenException, Get, HttpException, Injectable, NotFoundException, OnModuleDestroy, Param, Post, Put, Query, Req, Res, ServiceUnavailableException, UnauthorizedException } from "@nestjs/common";
 import { createHash, randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -235,6 +235,7 @@ export class AdminCatalogController {
   @Post("works/:id/episodes") async episode(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse,@Param("id") workId:string){const actor=await this.actor(req,res);return this.service.child(actor,workId,"episode",await json(req));}
   @Put("bunny/libraries/:environment") async bunnyLibrary(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse,@Param("environment") environment:string){const actor=await this.actor(req,res);return saveBunnyLibrary(this.service.stores().pool,actor,environment,await json(req));}
   @Put("works/:id/bunny/:environment") async bunnyCollection(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse,@Param("id") workId:string,@Param("environment") environment:string){const actor=await this.actor(req,res);await this.service.project();return saveBunnyCollection(this.service.stores().pool,actor,id(workId),environment,await json(req));}
+  @Get("works/:id/bunny/:environment/videos") async bunnyVideos(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse,@Param("id") workId:string,@Param("environment") environment:string,@Query("page") page?:string){await this.actor(req,res);return listBunnyCollectionVideos(this.service.stores().pool,id(workId),environment,page===undefined?1:Number(page));}
   @Post("categories") async category(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse){const actor=await this.actor(req,res);return this.service.category(actor,await json(req));}
   @Put("categories/:id") async rename(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse,@Param("id") categoryId:string){const actor=await this.actor(req,res);return this.service.renameCategory(actor,categoryId,await json(req));}
   @Post("works/:id/media") async media(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse,@Param("id") workId:string){const actor=await this.actor(req,res);return this.service.media(actor,workId,await json(req));}

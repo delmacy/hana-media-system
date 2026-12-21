@@ -124,7 +124,14 @@ IDs ilustrativos: use os IDs das bibliotecas/coleções criadas na conta Bunny.
 Não enviar chaves de API ou URLs. Nenhuma chamada externa é feita; a interface
 exibe **verificação no Bunny pendente**. Registrar vínculo não importa, move,
 publica ou libera os vídeos, nem muda referências de mídia já cadastradas.
-A futura sincronização precisa conferir a biblioteca e a coleção de cada vídeo.
+O botão **Sincronizar vídeos** da ficha consulta a coleção pela API oficial do Bunny
+(`GET /library/{libraryId}/videos?collection={collectionId}`) e mostra os resultados
+sem alterar a árvore de temporadas, episódios ou mídias do HANA. A chave fica apenas
+no processo da API e deve ser fornecida por `HANA_BUNNY_API_KEY_PRODUCTION` e/ou
+`HANA_BUNNY_API_KEY_TEST`; nunca é enviada ao navegador. A URL padrão é
+`https://video.bunnycdn.com`. `HANA_BUNNY_API_BASE_URL` só deve ser usado em testes
+controlados (em produção a API rejeita URL sem HTTPS). Sem chave, a consulta retorna
+503 de forma explícita; não há fallback para chamadas diretas do cliente.
 
 Revisão é a próxima versão esperada: primeira1, depois2 etc. Conflito409 preserva
 o cadastro existente; releia a ficha antes de reenviar. Para desvincular envie

@@ -1,6 +1,8 @@
 export type BunnyEnvironment = "production"|"test";
 export type BunnyLibrary = {environment:BunnyEnvironment; libraryId:string; revision:number};
 export type BunnyCollection = {environment:BunnyEnvironment; collectionId:string|null; revision:number};
+export type BunnyVideo = {guid:string; title:string; collectionId:string|null; status:number|null; encodeProgress:number|null; durationSeconds:number|null; thumbnailFileName:string|null; dateUploaded:string|null; storageSize:number|null; views:number|null};
+export type BunnyCollectionVideos = {environment:BunnyEnvironment; libraryId:string; collectionId:string; fetchedAt:string; page:number; itemsPerPage:number; totalItems:number; videos:BunnyVideo[]};
 export const bunnyEnvironments = [{environment:"production",name:"HANA — Produção"},{environment:"test",name:"HANA — Testes"}] as const;
 export type MediaCategory = { id:string; name:string; revision?:number; mediaType:"video"|"image"|"audio"|"file" };
 export type AdminEpisode = { id:string; number:string; title:string; revision:number; durationMs:number|null };
