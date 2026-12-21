@@ -130,6 +130,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Build shared runtime contracts
+        run: npm run build --workspace @hana/contracts
       - name: Type-check browser tests
         run: npm run typecheck:e2e
       - name: Install headless Chromium
@@ -139,7 +141,7 @@ jobs:
       - name: Run Cinema journeys on canonical routes
         run: npx playwright test --config playwright.cinema.config.ts
       - name: Build persistent catalog API
-        run: npm run build --workspace @hana/contracts && npm run build --workspace @hana/config && npm run build --workspace @hana/database && npm run build --workspace @hana/api
+        run: npm run build --workspace @hana/config && npm run build --workspace @hana/database && npm run build --workspace @hana/api
       - name: Verify persistent administrative catalog with real stores
         run: node scripts/test-persistent-admin.mjs
       - name: Verify scope dashboard filters and mobile layout

@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Controller, Delete, ForbiddenException, Get, Injectable, NotFoundException, OnModuleDestroy, Param, Post, Put, Query, Req, Res, ServiceUnavailableException, UnauthorizedException } from "@nestjs/common";
+import { BadRequestException, ConflictException, Controller, Delete, ForbiddenException, Get, HttpException, Injectable, NotFoundException, OnModuleDestroy, Param, Post, Put, Query, Req, Res, ServiceUnavailableException, UnauthorizedException } from "@nestjs/common";
 import { createHash, randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
@@ -6,7 +6,7 @@ import { resolve, join } from "node:path";
 import neo4j, { type Driver } from "neo4j-driver";
 import { Pool } from "pg";
 import { getActiveAuthSession, saveCatalogSnapshot, projectPendingCatalogEvents, projectPendingSqlCatalogEvents, authorUniverse, authorWorkUniverse } from "@hana/database";
-import { isHanaId, type AdminUniverse, type AdminCatalog, type AdminWork, type AdminMedia, type MediaCategory } from "@hana/contracts";
+import { universeTemplates, isHanaId, type AdminBatchResult, type AdminUniverse, type AdminCatalog, type AdminWork, type AdminMedia, type MediaCategory } from "@hana/contracts";
 
 const maxUpload=64*1024*1024;
 type Input=Record<string,unknown>;
@@ -14,7 +14,7 @@ function id(value:unknown):string{if(!isHanaId(value))throw new BadRequestExcept
 function text(value:unknown,max:number,optional=false):string{if(typeof value!=="string"||value.trim().length>max||(!optional&&!value.trim()))throw new BadRequestException();return value.trim();}
 function fields(value:unknown,allowed:string[]):Input{if(!value||typeof value!=="object"||Array.isArray(value)||Object.keys(value).some(k=>!allowed.includes(k)))throw new BadRequestException();return value as Input;}
 async function bytes(req:IncomingMessage,max:number){const chunks:Buffer[]=[];let size=0;for await(const part of req){const chunk=Buffer.from(part);size+=chunk.length;if(size>max)throw new BadRequestException("Payload too large");chunks.push(chunk);}return Buffer.concat(chunks);}
-async function json(req:IncomingMessage){if(!req.headers["content-type"]?.startsWith("application/json"))throw new BadRequestException();try{return JSON.parse((await bytes(req,128*1024)).toString());}catch{throw new BadRequestException();}}
+async function json(req:IncomingMessage,max=128*1024){if(!req.headers["content-type"]?.startsWith("application/json"))throw new BadRequestException();try{return JSON.parse((await bytes(req,max)).toString());}catch{throw new BadRequestException();}}
 function number(v:unknown){const n=typeof v==="object"&&v!==null&&"toNumber" in v?(v as {toNumber:()=>number}).toNumber():Number(v);return Number.isFinite(n)?n:0;}
 
 @Injectable()
@@ -22,7 +22,7 @@ export class AdminCatalogService implements OnModuleDestroy {
   readonly pool?:Pool;
   readonly graph?:Driver;
   private timer?:ReturnType<typeof setInterval>;
-  private projecting=false;
+  private projection:Promise<void>=Promise.resolve();
   private readonly directory=process.env.HANA_MEDIA_DIRECTORY?resolve(process.env.HANA_MEDIA_DIRECTORY):undefined;
   constructor(){
     if(process.env.DATABASE_URL)this.pool=new Pool({connectionString:process.env.DATABASE_URL,max:5,connectionTimeoutMillis:3000,statement_timeout:10000});
@@ -40,10 +40,15 @@ export class AdminCatalogService implements OnModuleDestroy {
     if(session.kind!=="admin"||!(await pool.query("SELECT 1 FROM identity.catalog_editor WHERE account_id=$1",[session.accountId])).rowCount)throw new ForbiddenException();
     return session.accountId;
   }
-  async project(){if(this.projecting)return;this.projecting=true;try{const {graph}=this.stores();await projectPendingCatalogEvents(process.env.DATABASE_URL!,graph,1000);await projectPendingSqlCatalogEvents(this.stores().pool,graph,1000);}finally{this.projecting=false;}}
+  async project(){
+    // A caller must wait for its own drain, including when a timer drain was already running.
+    // Returning early here lets batch membership/media writes race the Work SQL reference.
+    const run=this.projection.catch(()=>undefined).then(async()=>{const {graph,pool}=this.stores();await projectPendingCatalogEvents(process.env.DATABASE_URL!,graph,1000);await projectPendingSqlCatalogEvents(pool,graph,1000);});
+    this.projection=run;await run;
+  }
   async document(workId?:string,cursor?:string,universe?:string):Promise<AdminCatalog>{
     const {pool,graph}=this.stores();if(workId)id(workId);if(cursor)id(cursor);if(universe&&universe!=="unassigned")id(universe);
-    const universes=(await pool.query<AdminUniverse>(`SELECT u.id,u.name,(SELECT count(*)::int FROM catalog_work_universe m JOIN catalog_work_ref w ON w.work_id=m.work_id WHERE m.universe_id=u.id AND m.association_status='active' AND w.tombstoned_at IS NULL) AS "workCount" FROM catalog_universe u ORDER BY lower(u.name),u.id`)).rows;
+    const universes=(await pool.query<AdminUniverse>(`SELECT u.id,u.name,u.theme_key AS "themeKey",(SELECT count(*)::int FROM catalog_work_universe m JOIN catalog_work_ref w ON w.work_id=m.work_id WHERE m.universe_id=u.id AND m.association_status='active' AND w.tombstoned_at IS NULL) AS "workCount" FROM catalog_universe u ORDER BY lower(u.name),u.id`)).rows;
     if(universe&&universe!=="unassigned"&&!universes.some(u=>u.id===universe))throw new NotFoundException();
     const unassignedCount=(await pool.query(`SELECT count(*)::int AS count FROM catalog_work_ref w WHERE w.tombstoned_at IS NULL AND NOT EXISTS(SELECT 1 FROM catalog_work_universe m WHERE m.work_id=w.work_id AND m.association_status='active')`)).rows[0].count;
     const scoped=universe&&!workId?(await pool.query<{id:string}>(`SELECT w.work_id AS id FROM catalog_work_ref w WHERE w.tombstoned_at IS NULL AND ($2::uuid IS NULL OR w.work_id>$2) AND ${universe==="unassigned"?"NOT EXISTS(SELECT 1 FROM catalog_work_universe m WHERE m.work_id=w.work_id AND m.association_status='active')":"EXISTS(SELECT 1 FROM catalog_work_universe m WHERE m.work_id=w.work_id AND m.universe_id=$1::uuid AND m.association_status='active')"} AND $1::text IS NOT NULL ORDER BY w.work_id LIMIT 51`,[universe,cursor??null])).rows:undefined;
@@ -60,13 +65,14 @@ export class AdminCatalogService implements OnModuleDestroy {
         for(const r of rows.records){const s=r.get("s").properties;let season=works[0].seasons.find(v=>v.id===s.id);if(!season){season={id:s.id,number:s.number,title:s.title??"",revision:number(s.revision),episodes:[]};works[0].seasons.push(season);}const e=r.get("e")?.properties;if(e)season.episodes.push({id:e.id,number:e.number,title:e.title??"",revision:number(e.revision),durationMs:e.durationMs==null?null:number(e.durationMs)});}
       }
       const categories=(await pool.query<MediaCategory>('SELECT id,name,revision,media_type AS "mediaType" FROM media_category ORDER BY lower(name) LIMIT 500')).rows;
-      const media=workId?(await pool.query<AdminMedia>(`SELECT id,work_id AS "workId",episode_id AS "episodeId",category_id AS "categoryId",title,coalesce(original_filename,'') AS file,content_type AS "contentType",size_bytes::float8 AS "sizeBytes",status,version FROM media_asset WHERE work_id=$1 AND category_id IS NOT NULL AND status<>'archived' ORDER BY created_at,id LIMIT 1000`,[workId])).rows:[];
+      const media=workId?(await pool.query<AdminMedia>(`SELECT id,work_id AS "workId",episode_id AS "episodeId",category_id AS "categoryId",title,coalesce(original_filename,'') AS file,content_type AS "contentType",size_bytes::float8 AS "sizeBytes",status,version,provider,provider_namespace AS "providerNamespace",external_id AS "externalId" FROM media_asset WHERE work_id=$1 AND category_id IS NOT NULL AND status<>'archived' ORDER BY created_at,id LIMIT 1000`,[workId])).rows:[];
       return {works,categories,media,universes,unassignedCount,nextCursor:more?(scoped?scoped[49].id:works.at(-1)!.id):null};
     }finally{await session.close();}
   }
   async universe(actor:string,body:unknown){
-    const b=fields(body,["id","name","reason"]),universeId=id(b.id),name=text(b.name,120),reason=text(b.reason,500);
-    try{await authorUniverse(this.stores().pool,{id:universeId,revision:1,code:universeId,name,themeKey:"default",visibility:"private",status:"active",actorId:actor,reason});}catch(e){if(e instanceof TypeError)throw new BadRequestException();throw new ConflictException();}
+    const b=fields(body,["id","name","themeKey","reason"]),universeId=id(b.id),name=text(b.name,120),reason=text(b.reason??"Universo criado",500);
+    const themeKey=text(b.themeKey??"default",40);if(themeKey!=="default"&&!universeTemplates.some(t=>t.key===themeKey))throw new BadRequestException();
+    try{await authorUniverse(this.stores().pool,{id:universeId,revision:1,code:universeId,name,themeKey,visibility:"private",status:"active",actorId:actor,reason});}catch(e){if(e instanceof TypeError)throw new BadRequestException();throw new ConflictException();}
     await this.project().catch(()=>undefined);return {id:universeId};
   }
   async membership(actor:string,workId:string,body:unknown){
@@ -124,9 +130,68 @@ export class AdminCatalogService implements OnModuleDestroy {
       await client.query("INSERT INTO media_upload_audit(id,asset_id,actor_id,action,reason) VALUES ($1,$2,$3,'registered',$4)",[randomUUID(),assetId,actor,reason]);await client.query("COMMIT");return {id:assetId};
     }catch(e){await client.query("ROLLBACK");if(e instanceof BadRequestException||e instanceof ServiceUnavailableException)throw e;throw new ConflictException();}finally{client.release();}
   }
+  /** Register an external reference only; no provider request, publication or playback grant. */
+  async indexMedia(actor:string,workId:string,body:unknown){
+    id(workId);const b=fields(body,["id","categoryId","title","libraryId","videoId"]);
+    const assetId=id(b.id),categoryId=id(b.categoryId),title=text(b.title,120),libraryId=text(b.libraryId,20),videoId=id(b.videoId);
+    if(!/^[1-9][0-9]{0,14}$/.test(libraryId))throw new BadRequestException();
+    await this.project();const c=await this.stores().pool.connect();
+    try{
+      await c.query("BEGIN");await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))",[workId]);
+      if(!(await c.query("SELECT 1 FROM catalog_work_ref WHERE work_id=$1 AND tombstoned_at IS NULL",[workId])).rowCount)throw new ServiceUnavailableException();
+      if(!(await c.query("SELECT 1 FROM media_category WHERE id=$1 AND media_type='video'",[categoryId])).rowCount)throw new BadRequestException("A categoria deve ser de vídeo.");
+      const old=(await c.query("SELECT * FROM media_asset WHERE id=$1",[assetId])).rows[0];
+      if(old){if(old.work_id!==workId||old.category_id!==categoryId||old.title!==title||old.provider!=="bunny-stream"||old.provider_namespace!==libraryId||old.external_id!==videoId||old.status==='archived')throw new ConflictException();}
+      else{
+        if(Number((await c.query("SELECT count(*) FROM media_asset WHERE work_id=$1 AND status<>'archived'",[workId])).rows[0].count)>=1000)throw new ConflictException();
+        await c.query("INSERT INTO media_asset(id,work_id,category_id,title,media_kind,provider,provider_namespace,external_id,status) VALUES($1,$2,$3,$4,'editorial','bunny-stream',$5,$6,'registered')",[assetId,workId,categoryId,title,libraryId,videoId]);
+        await c.query("INSERT INTO media_upload_audit(id,asset_id,actor_id,action,reason) VALUES($1,$2,$3,'indexed','Referência Bunny cadastrada; validação pendente')",[randomUUID(),assetId,actor]);
+      }
+      await c.query("COMMIT");return {id:assetId};
+    }catch(e){await c.query("ROLLBACK");if(e instanceof HttpException)throw e;throw new ConflictException();}finally{c.release();}
+  }
+  async batch(actor:string,kind:"works"|"universes",body:unknown){
+    const b=fields(body,["schemaVersion","items"]);
+    if(b.schemaVersion!==1||!Array.isArray(b.items)||b.items.length<1||b.items.length>50)throw new BadRequestException("Envie de 1 a 50 itens, schemaVersion 1.");
+    const results:AdminBatchResult[]=[];
+    for(const [index,value] of b.items.entries()){
+      let stage:AdminBatchResult["stage"]=kind==="works"?"work":"universe";let target:string|undefined;
+      try{
+        const item=fields(value,kind==="works"?["id","title","workType","genres","summary","country","universeId","media"]:["id","name","themeKey"]);target=id(item.id);
+        if(kind==="universes"){
+          const name=text(item.name,120),themeKey=text(item.themeKey??"default",40);
+          if(themeKey!=="default"&&!universeTemplates.some(t=>t.key===themeKey))throw new BadRequestException();
+          try{await this.universe(actor,{id:target,name,themeKey});}catch(e){
+            if(!(e instanceof ConflictException))throw e;
+            const old=(await this.stores().pool.query("SELECT name,theme_key,source_revision,status FROM catalog_universe WHERE id=$1",[target])).rows[0];
+            if(!old||old.name!==name||old.theme_key!==themeKey||Number(old.source_revision)!==1||old.status!=="active")throw e;
+          }
+        }else{
+          const input={id:target,revision:1,title:text(item.title,120),workType:text(item.workType,80),genres:item.genres,summary:text(item.summary??"",4000,true),country:text(item.country??"",120,true),reason:"Cadastro por API em lote"};
+          if(!Array.isArray(input.genres)||input.genres.length>20)throw new BadRequestException();
+          input.genres=input.genres.map(g=>text(g,80));
+          if(new Set((input.genres as string[]).map(g=>g.toLowerCase())).size!==(input.genres as string[]).length)throw new BadRequestException();
+          const universe=item.universeId===undefined?undefined:id(item.universeId);
+          if(universe&&!(await this.stores().pool.query("SELECT 1 FROM catalog_universe WHERE id=$1 AND status='active'",[universe])).rowCount)throw new NotFoundException("Universo não encontrado.");
+          const media=item.media??[];if(!Array.isArray(media)||media.length>50)throw new BadRequestException();
+          // Validate the complete item before creating its work. Provider IDs are never URLs.
+          for(const source of media){const m=fields(source,["id","categoryId","title","libraryId","videoId"]);id(m.id);id(m.categoryId);id(m.videoId);text(m.title,120);if(!/^[1-9][0-9]{0,14}$/.test(text(m.libraryId,20)))throw new BadRequestException();}
+          try{await this.work(actor,input);}catch(e){
+            if(!(e instanceof ConflictException))throw e;
+            const old=(await this.document(target)).works[0];
+            if(old.revision!==1||old.title!==input.title||old.workType!==input.workType||old.summary!==input.summary||old.country!==input.country||JSON.stringify(old.genres)!==JSON.stringify(input.genres))throw e;
+          }
+          if(universe){stage="membership";await this.membership(actor,target,{universeId:universe,reason:"Organização por API em lote"});}
+          stage="media";for(const source of media)await this.indexMedia(actor,target,source);
+        }
+        results.push({index,id:target,status:"completed",stage});
+      }catch(e){const status=e instanceof HttpException?e.getStatus():503;results.push({index,id:target,status:"failed",stage,httpStatus:status,message:status===409?"ID ou referência já utilizado com outros dados.":status===400?"Campos inválidos; revise o item.":status===404?"Obra ou universo não encontrado.":"Operação incompleta; reenvie o mesmo item para retomar."});}
+    }
+    return {schemaVersion:1,results,completed:results.filter(r=>r.status==="completed").length,failed:results.filter(r=>r.status==="failed").length};
+  }
   async asset(assetId:string){id(assetId);const {pool}=this.stores();const row=(await pool.query("SELECT a.*,c.media_type FROM media_asset a JOIN media_category c ON c.id=a.category_id WHERE a.id=$1 AND a.status<>'archived'",[assetId])).rows[0];if(!row)throw new NotFoundException();return row;}
   async upload(actor:string,assetId:string,req:IncomingMessage){
-    if(!this.directory)throw new ServiceUnavailableException();const asset=await this.asset(assetId);
+    if(!this.directory)throw new ServiceUnavailableException();const asset=await this.asset(assetId);if(asset.provider!=="local")throw new ConflictException("Mídia externa não recebe upload local.");
     let file:string,reason:string;try{file=text(decodeURIComponent(String(req.headers["x-filename"]||"")),240);reason=text(decodeURIComponent(String(req.headers["x-change-reason"]||"")),500);}catch{throw new BadRequestException();}const mime=text(req.headers["content-type"],100).split(";")[0];const content=await bytes(req,asset.media_type==="image"?2*1024*1024:maxUpload);if(!content.length)throw new BadRequestException();
     if(asset.media_type==="image"){
       const valid=mime==="image/png"&&content.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))||mime==="image/jpeg"&&content[0]===255&&content[1]===216&&content[2]===255||mime==="image/webp"&&content.subarray(0,4).toString()==="RIFF"&&content.subarray(8,12).toString()==="WEBP";
@@ -138,7 +203,7 @@ export class AdminCatalogService implements OnModuleDestroy {
   }
   async download(assetId:string,res:ServerResponse){const asset=await this.asset(assetId);if(!this.directory||!asset.object_ref||!/^[a-f0-9-]{73}$/.test(asset.object_ref))throw new NotFoundException();let content:Buffer;try{content=await readFile(join(this.directory,asset.object_ref));}catch{throw new NotFoundException();}res.setHeader("Content-Type",asset.media_type==="image"?asset.content_type:"application/octet-stream");res.setHeader("X-Content-Type-Options","nosniff");res.setHeader("Content-Disposition",asset.media_type==="image"?"inline":"attachment");res.end(content);}
   async archive(actor:string,assetId:string,body:unknown){const b=fields(body,["reason"]);const reason=text(b.reason,500);await this.asset(assetId);const {pool}=this.stores();const c=await pool.connect();try{await c.query("BEGIN");await c.query("UPDATE media_asset SET status='archived',is_active=false,version=version+1 WHERE id=$1",[assetId]);await c.query("INSERT INTO media_upload_audit(id,asset_id,actor_id,action,reason) VALUES($1,$2,$3,'archived',$4)",[randomUUID(),assetId,actor,reason]);await c.query("COMMIT");}catch(e){await c.query("ROLLBACK");throw e;}finally{c.release();}return {id:assetId};}
-  async onModuleDestroy(){if(this.timer)clearInterval(this.timer);await Promise.all([this.pool?.end(),this.graph?.close()]);}
+  async onModuleDestroy(){if(this.timer)clearInterval(this.timer);await this.projection.catch(()=>undefined);await Promise.all([this.pool?.end(),this.graph?.close()]);}
 }
 
 @Controller("api/v1/admin/catalog")
@@ -151,6 +216,8 @@ export class AdminCatalogController {
   @Get("works/:id") async detail(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse,@Param("id") workId:string){await this.actor(req,res);return this.service.document(workId);}
   @Post("universes") async universe(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse){const actor=await this.actor(req,res);return this.service.universe(actor,await json(req));}
   @Post("works/:id/universes") async membership(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse,@Param("id") workId:string){const actor=await this.actor(req,res);return this.service.membership(actor,workId,await json(req));}
+  @Post("works/batch") async workBatch(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse){const actor=await this.actor(req,res);return this.service.batch(actor,"works",await json(req,1024*1024));}
+  @Post("universes/batch") async universeBatch(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse){const actor=await this.actor(req,res);return this.service.batch(actor,"universes",await json(req,1024*1024));}
   @Post("works") async work(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse){const actor=await this.actor(req,res);return this.service.work(actor,await json(req));}
   @Post("works/:id/seasons") async season(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse,@Param("id") workId:string){const actor=await this.actor(req,res);return this.service.child(actor,workId,"season",await json(req));}
   @Post("works/:id/episodes") async episode(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse,@Param("id") workId:string){const actor=await this.actor(req,res);return this.service.child(actor,workId,"episode",await json(req));}

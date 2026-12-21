@@ -55,6 +55,29 @@ test("persistent catalog enforces admin grants, revisions, hierarchy and private
     const second=await (await call("?universe="+universe+"&cursor="+first.nextCursor)).json() as {works:{id:string}[];nextCursor:null};
     assert.equal(second.works.length,2);assert.equal(second.nextCursor,null);assert.equal(new Set([...first.works,...second.works].map(w=>w.id)).size,52);
 
+    const batchWorks=Array.from({length:50},()=>randomUUID()),batchMedia=Array.from({length:50},()=>randomUUID()),videoCategory=randomUUID();
+    extraWorks.push(...batchWorks);ids.push(...batchWorks,...batchMedia,videoCategory);
+    assert.equal((await call("/categories","POST",{id:videoCategory,name:"Vídeos "+videoCategory,mediaType:"video",reason:"Teste de indexação"})).status,201);
+    const manifest={schemaVersion:1,items:batchWorks.map((id,i)=>({id,title:"Lote "+i,workType:"Filme",genres:["Drama"],universeId:secondUniverse,media:[{id:batchMedia[i],categoryId:videoCategory,title:"Principal",libraryId:"12345",videoId:randomUUID()}]}))};
+    assert.equal((await fetch(base+"/api/v1/admin/catalog/works/batch",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(manifest)})).status,401);
+    assert.equal((await call("/works/batch","POST",{schemaVersion:1,items:[]})).status,400);
+    assert.equal((await call("/works/batch","POST",{schemaVersion:1,items:[...manifest.items,manifest.items[0]]})).status,400);
+    const batch=await (await call("/works/batch","POST",manifest)).json() as {completed:number;failed:number};
+    assert.equal(batch.completed,50,JSON.stringify(batch));assert.equal(batch.failed,0);
+    assert.equal((await (await call("/works/batch","POST",manifest)).json() as {completed:number}).completed,50);
+    assert.equal(Number((await pool.query("SELECT count(*) FROM media_asset WHERE id=ANY($1::uuid[]) AND provider='bunny-stream' AND status='registered' AND is_active=false",[batchMedia])).rows[0].count),50);
+    assert.equal(Number((await pool.query("SELECT count(*) FROM media_upload_audit WHERE asset_id=ANY($1::uuid[])",[batchMedia])).rows[0].count),50);
+    const conflict=await (await call("/works/batch","POST",{schemaVersion:1,items:[{...manifest.items[0],title:"Changed"},manifest.items[1]]})).json() as {completed:number;failed:number;results:{httpStatus:number}[]};
+    assert.equal(conflict.completed,1);assert.equal(conflict.failed,1);assert.equal(conflict.results[0].httpStatus,409);
+    const invalidId=randomUUID();
+    const invalid=await (await call("/works/batch","POST",{schemaVersion:1,items:[{...manifest.items[0],id:invalidId,media:[{...manifest.items[0].media[0],libraryId:"http://127.0.0.1"}]}]})).json() as {failed:number};assert.equal(invalid.failed,1);assert.equal((await call("/works/"+invalidId)).status,404);
+    const duplicate=await (await call("/works/batch","POST",{schemaVersion:1,items:[{...manifest.items[1],media:[{...manifest.items[0].media[0],id:randomUUID()}]}]})).json() as {failed:number;results:{stage:string;httpStatus:number}[]};assert.equal(duplicate.failed,1);assert.equal(duplicate.results[0].stage,"media");assert.equal(duplicate.results[0].httpStatus,409);
+    assert.equal((await fetch(base+`/api/v1/admin/catalog/media/${batchMedia[0]}/content`,{method:"PUT",headers:{Authorization:"Bearer "+tokens[0],"Content-Type":"video/mp4","X-Filename":"test.mp4","X-Change-Reason":"Teste"},body:"test"})).status,409);
+    const preset=ids[9];const universeManifest={schemaVersion:1,items:[{id:preset,name:"Doramas de teste "+preset,themeKey:"doramas"}]};
+    assert.equal((await (await call("/universes/batch","POST",universeManifest)).json() as {completed:number}).completed,1);
+    assert.equal((await (await call("/universes/batch","POST",universeManifest)).json() as {completed:number}).completed,1);
+    assert.equal((await (await call("/universes/batch","POST",{schemaVersion:1,items:[{...universeManifest.items[0],name:"Different"}]})).json() as {failed:number}).failed,1);
+
     assert.equal((await call(`/works/${work}/seasons`,"POST",{id:season,number:"1",title:"Temporada 1",reason:"Teste"})).status,201);
     assert.equal((await call(`/works/${other}/episodes`,"POST",{id:episode,seasonId:season,number:"1",title:"Episódio",reason:"Teste"})).status,404);
     assert.equal((await call(`/works/${work}/episodes`,"POST",{id:episode,seasonId:season,number:"1",title:"Episódio",reason:"Teste"})).status,201);
@@ -73,6 +96,7 @@ test("persistent catalog enforces admin grants, revisions, hierarchy and private
     assert.equal((await upload(png,"image/png")).status,200);
     const content=await call(`/media/${media}/content`);assert.equal(content.status,200);assert.equal(content.headers.get("cache-control"),"private, no-store");assert.deepEqual(Buffer.from(await content.arrayBuffer()),png);
     await app.close();app=await createApi();await app.listen(0,"127.0.0.1");base=await app.getUrl();
+    const indexed=await (await call(`/works/${batchWorks[0]}`)).json() as {media:{provider:string;externalId:string}[]};assert.equal(indexed.media[0].provider,"bunny-stream");assert.equal(indexed.media[0].externalId,manifest.items[0].media[0].videoId);
     const doc=await (await call(`/works/${work}`)).json() as {works:{workType:string;genres:string[];seasons:{episodes:{id:string}[]}[]}[];media:{id:string}[]};
     assert.equal(doc.works[0].workType,"Documentário");assert.deepEqual(doc.works[0].genres,["História","Biografia"]);assert.equal(doc.works[0].seasons[0].episodes[0].id,episode);assert.equal(doc.media[0].id,media);
     assert.equal((await call(`/media/${media}/content`)).status,200);
@@ -84,7 +108,7 @@ test("persistent catalog enforces admin grants, revisions, hierarchy and private
     await pool.query("DELETE FROM media_upload_audit WHERE actor_id=$1",[actor]);await pool.query("DELETE FROM media_asset WHERE work_id=ANY($1::uuid[])",[[work,other,...extraWorks]]);await pool.query("DELETE FROM media_category WHERE created_by=$1",[actor]);
     const associations=(await pool.query("DELETE FROM catalog_work_universe WHERE work_id=ANY($1::uuid[]) RETURNING id",[[work,other,...extraWorks]])).rows.map(r=>r.id);
     await pool.query("DELETE FROM catalog_integration_outbox WHERE aggregate_id=ANY($1::uuid[])",[[...ids,...associations]]);
-    await pool.query("DELETE FROM catalog_universe WHERE id=ANY($1::uuid[])",[[ids[7],ids[8]]]);
+    await pool.query("DELETE FROM catalog_universe WHERE id=ANY($1::uuid[])",[[ids[7],ids[8],ids[9]]]);
     await pool.query("DELETE FROM catalog_admin_audit WHERE actor_id=$1",[actor]);await pool.query("DELETE FROM catalog_integration_inbox WHERE aggregate_id=ANY($1::uuid[])",[ids]);await pool.query("DELETE FROM catalog_episode_ref WHERE episode_id=$1",[episode]);await pool.query("DELETE FROM catalog_season_ref WHERE season_id=$1",[season]);await pool.query("DELETE FROM catalog_work_ref WHERE work_id=ANY($1::uuid[])",[[work,other,...extraWorks]]);
     await pool.query("DELETE FROM identity.sessions WHERE account_id=$1",[actor]);await pool.query("DELETE FROM identity.catalog_editor WHERE account_id=$1",[actor]);await pool.query("DELETE FROM identity.accounts WHERE id=$1",[actor]);
     const s=graph.session();try{await s.run("MATCH (n) WHERE n.id IN $ids OR n.aggregateId IN $ids DETACH DELETE n",{ids});}finally{await s.close();}await graph.close();await pool.end();await rm(dir,{recursive:true,force:true});

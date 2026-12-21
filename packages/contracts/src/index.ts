@@ -71,3 +71,6 @@ export type {
 } from "./playback.js";
 
 export type { AdminUniverse, MediaCategory, AdminEpisode, AdminSeason, AdminWork, AdminMedia, AdminCatalog } from "./admin-catalog.js";
+
+export { universeTemplates } from "./admin-catalog.js";
+export type { AdminBatchWork, AdminBatchResult } from "./admin-catalog.js";
