@@ -24,6 +24,7 @@ function useMotion(vertical:boolean,latest:boolean) {
           1-((box.left-rect.left)*2+box.width)/Math.max(rect.width,1);
         const offset=artworkOffset(pos,lag,latest,reduced.matches);
         image.style.setProperty("--pan",offset+"px");
+        if (latest) row.style.setProperty("--shelf-lag", (reduced.matches ? 0 : Math.max(-14, Math.min(14, lag * .35))) + "px");
       }
       if(!reduced.matches && latest && Math.abs(lag)>.2) frame=requestAnimationFrame(draw);
     };
@@ -57,7 +58,7 @@ export function Shelf({title,items,mode="",latest=false,history=false}:{
     <div className="vhead"><h2>{title}</h2>{!grid && <>
       <button aria-label={"Anterior em "+title} onClick={()=>move(-1)}><ChevronLeft/></button>
       <button aria-label={"Avançar em "+title} onClick={()=>move(1)}><ChevronRight/></button></>}</div>
-    <div ref={ref} data-motion={latest?"inertia":grid?"vertical":"horizontal"} className={"vtrack "+
+    <div ref={ref} data-inertia={latest ? "" : undefined} data-motion={latest?"inertia":grid?"vertical":"horizontal"} className={"vtrack "+
       (grid?mode==="lista"?"vlist":"vgrid "+mode:mode==="cinema"?"vwide":"")}>
       {items.map((w,i)=>{
         const progress=viewer.history[w.id];

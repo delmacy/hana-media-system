@@ -45,3 +45,16 @@ A implementação está em `apps/web/features/cinema`. A rota de servidor resolv
 - Executar `npm run lint`, `npm run typecheck`, `npm run build`, `node scripts/check-cinema-build.mjs`, `npm test`, `npm run test:components` e `npm run typecheck:e2e`. O teste do build copia os ativos públicos e estáticos para o pacote standalone e sobe o servidor gerado pelo Next.js com um serviço HTTP local efêmero, valida o contrato de leitura e bloqueia a regressão de rotas administrativas e arquivos de demonstração.
 - Executar em sequência `npm run test:e2e` e `npx playwright test --config playwright.cinema.config.ts`. A suíte anterior ativa a prévia clássica em desenvolvimento. A segunda usa as rotas canônicas. As duas integram o job obrigatório de navegador. Cada alteração deve incluir a regressão do comportamento e dos consumidores afetados.
 - Ainda dependem de integração os destaques, identidade e sessões reais, direitos, entrega autorizada do vídeo, progresso remoto, atendimento, cobrança e mutações administrativas. Sem esses contratos a versão de produção recusa operações e retorna 404 para o admin. Finalizar textos legais, revisão visual comparativa e homologação física antes da liberação.
+
+## Movimento das imagens
+
+A Home e as prateleiras usam as camadas do protótipo publicado em `60a9455`.
+O deslocamento vertical acompanha a posição na janela, o horizontal acompanha a
+prateleira e o mouse acrescenta deslocamento nos dois eixos, inclusive no destaque.
+Apenas as imagens se movem. Textos, botões e áreas de toque mantêm sua posição.
+O perfil `prefers-reduced-motion: reduce` desativa as transformações. O observador
+de conteúdo e os listeners são removidos ao desmontar a tela.
+
+A prévia Cloud abre `/` com `HANA_CLASSIC_PREVIEW=0` e `next dev` na porta 3000.
+`/dev/home` permanece como prévia clássica. As operações demonstrativas usam dados
+sintéticos, sem publicação externa.

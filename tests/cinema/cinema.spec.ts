@@ -207,3 +207,33 @@ test("comentários, extras e controle de mídia com a janela estreita",async({pa
   await button(page,"Voltar 10 segundos").click();
   await expect.poll(()=>page.locator("video").evaluate((v:HTMLVideoElement)=>v.currentTime)).toBe(0);
 });
+
+test("parallax mantém os controles fixos e acompanha página, prateleira e mouse", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await open(page, "/");
+  const hero = page.locator(".vhero");
+  const art = hero.locator(".vart");
+  await page.mouse.move(5, 5);
+  const initial = await art.evaluate(el => getComputedStyle(el).transform);
+  const box = await hero.boundingBox();
+  await page.mouse.move(box!.x + box!.width * .8, box!.y + box!.height * .2);
+  await expect(hero).toHaveAttribute("data-art-hover", "");
+  await expect.poll(() => art.evaluate(el => getComputedStyle(el).transform)).not.toBe(initial);
+  expect(await hero.boundingBox()).toEqual(box);
+  const cover = page.locator(".vface").first();
+  const before = await cover.evaluate(el => el.style.getPropertyValue("--hana-base-y"));
+  await page.evaluate(() => window.scrollBy(0, 250));
+  await expect.poll(() => cover.evaluate(el => el.style.getPropertyValue("--hana-base-y"))).not.toBe(before);
+  const row = page.locator(".vtrack").filter({ has: page.locator(".vtile:nth-child(7)") }).first();
+  await row.scrollIntoViewIfNeeded();
+  const scrollingCover = row.locator(".vface").nth(2);
+  const horizontal = await scrollingCover.evaluate(el => el.style.getPropertyValue("--hana-base-x"));
+  await row.evaluate(el => el.scrollLeft += 180);
+  await expect.poll(() => scrollingCover.evaluate(el => el.style.getPropertyValue("--hana-base-x"))).not.toBe(horizontal);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect.poll(() => art.evaluate(el => getComputedStyle(el).transform)).toBe("none");
+  await expect(hero).not.toHaveAttribute("data-art-hover", "");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect.poll(() => art.evaluate(el => getComputedStyle(el).transform)).not.toBe("none");
+});

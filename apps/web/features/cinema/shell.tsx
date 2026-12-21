@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useArtworkMotion } from "./artwork-motion";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { House, Grid2X2, Search, Library, Menu, X, CircleUserRound } from "lucide-react";
 import { pages, type PageId, type Screen } from "./model";
@@ -33,6 +34,7 @@ function Navigation() {
   </>;
 }
 function Body() {
+  const artwork = useArtworkMotion();
   const {screen,works,notice,message,ready,editor}=useCinema();
   const {id}=screen;
   const work=works.find(w=>w.slug===screen.slug);
@@ -41,7 +43,7 @@ function Body() {
     const t=setTimeout(()=>message(""),3100);
     return ()=>clearTimeout(t);
   },[notice,message]);
-  return <div className={"cinema"+(id===4?" immersive":"")} data-page={"PG-"+String(id).padStart(3,"0")} data-ready={ready}>
+  return <div ref={artwork} className={"cinema"+(id===4?" immersive":"")} data-page={"PG-"+String(id).padStart(3,"0")} data-ready={ready}>
     {id!==4 && <Navigation/>}
     {editor?.menu}
     <main>
