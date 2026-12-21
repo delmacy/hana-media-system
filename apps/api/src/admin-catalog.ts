@@ -8,6 +8,7 @@ import neo4j, { type Driver } from "neo4j-driver";
 import { Pool } from "pg";
 import { getActiveAuthSession, saveCatalogSnapshot, projectPendingCatalogEvents, projectPendingSqlCatalogEvents, authorUniverse, authorWorkUniverse } from "@hana/database";
 import { universeTemplates, isHanaId, type AdminBatchResult, type AdminUniverse, type AdminCatalog, type AdminWork, type AdminMedia, type MediaCategory } from "@hana/contracts";
+import { FreeMediaGateway } from "@hana/integrations";
 
 const maxUpload=64*1024*1024;
 type Input=Record<string,unknown>;
@@ -236,6 +237,7 @@ export class AdminCatalogController {
   @Put("bunny/libraries/:environment") async bunnyLibrary(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse,@Param("environment") environment:string){const actor=await this.actor(req,res);return saveBunnyLibrary(this.service.stores().pool,actor,environment,await json(req));}
   @Put("works/:id/bunny/:environment") async bunnyCollection(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse,@Param("id") workId:string,@Param("environment") environment:string){const actor=await this.actor(req,res);await this.service.project();return saveBunnyCollection(this.service.stores().pool,actor,id(workId),environment,await json(req));}
   @Get("works/:id/bunny/:environment/videos") async bunnyVideos(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse,@Param("id") workId:string,@Param("environment") environment:string,@Query("page") page?:string){await this.actor(req,res);return listBunnyCollectionVideos(this.service.stores().pool,id(workId),environment,page===undefined?1:Number(page));}
+  @Get("gateway/:source/search") async freeMediaSearch(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse,@Param("source") source:string,@Query("q") query?:string,@Query("page") page?:string,@Query("rows") rows?:string){await this.actor(req,res);if(source!=="internet-archive")throw new BadRequestException("Fonte de acervo não permitida.");const gateway=new FreeMediaGateway({environment:process.env.NODE_ENV==="production"?"production":"development"});return gateway.search({text:query??"",page:page===undefined?1:Number(page),rows:rows===undefined?20:Number(rows)});}
   @Post("categories") async category(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse){const actor=await this.actor(req,res);return this.service.category(actor,await json(req));}
   @Put("categories/:id") async rename(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse,@Param("id") categoryId:string){const actor=await this.actor(req,res);return this.service.renameCategory(actor,categoryId,await json(req));}
   @Post("works/:id/media") async media(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse,@Param("id") workId:string){const actor=await this.actor(req,res);return this.service.media(actor,workId,await json(req));}

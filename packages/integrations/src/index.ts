@@ -5,3 +5,5 @@ export { expectedMockPaymentReference, MOCK_PAYMENT_ORIGIN, signMockPaymentWebho
 export type { MockPaymentResource, MockPaymentStatus, MockPaymentWebhook, MockPaymentWebhookBody, VerifiedPaymentWebhook } from "./payment-webhook.js";
 export { LocalMediaGateway, LocalMediaProvider, publishLocalMediaFile, stageLocalMediaFile, validateIngestionManifest } from "./ingestion.js";
 export type { IngestionManifest, IngestionManifestItem, IngestionMediaKind, LocalMediaFile, LocalMediaFileInput, LocalMediaGatewayOptions, LocalPublishedMedia } from "./ingestion.js";
+export { FreeMediaGateway } from "./free-media-gateway.js";
+export type { FreeMediaCandidate, FreeMediaGatewayOptions, FreeMediaRights, FreeMediaSearchQuery, FreeMediaSearchResult, FreeMediaSource } from "./free-media-gateway.js";

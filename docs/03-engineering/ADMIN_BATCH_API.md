@@ -151,3 +151,20 @@ Amostra grátis por episódios é evolução separada: selecionar episódios da 
 obra para degustação, sem duplicar arquivos ou criar outra biblioteca. Ainda não
 implementada; identidade obrigatória/opcional, janela e território precisam de
 política antes de alterar a autorização de reprodução.
+
+## Gateway de acervos gratuitos
+
+O gateway administrativo de descoberta usa fontes allowlisted e retorna somente
+metadados para revisão editorial. A primeira fonte é o Internet Archive:
+
+`GET /api/v1/admin/catalog/gateway/internet-archive/search?q=...&page=1&rows=20`
+
+O BFF expõe a mesma rota sob `/api/admin/catalog/gateway/internet-archive/search`.
+O servidor restringe a consulta a filmes/vídeos da API oficial do Archive, aplica
+timeout e limite de paginação, e classifica cada resultado como `public-domain`,
+`creative-commons` ou `unknown`. Só os dois primeiros recebem `importable: true`;
+direitos desconhecidos exigem revisão e não podem virar mídia publicada. O gateway
+não baixa, hospeda, faz proxy de vídeo nem autoriza playback. URLs arbitrárias,
+redirecionamentos de origem e fontes não registradas são rejeitados. Em produção,
+é necessário habilitar explicitamente `HANA_FREE_MEDIA_GATEWAY_ENABLED=1`; testes
+usam fetch sintético e não acessam provedores externos.
