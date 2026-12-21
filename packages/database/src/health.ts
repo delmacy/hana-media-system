@@ -739,6 +739,23 @@ const relationalMigrations = [{
   );
   CREATE INDEX delivery_event_received ON identity.delivery_event(received_at);
   CREATE INDEX challenge_receipt_key ON identity.challenge_delivery(provider_ref) WHERE provider_ref IS NOT NULL;`,
+}, {
+  version: 24,
+  source: "bind works to isolated Bunny libraries and collections without authorizing playback",
+  sql: `CREATE TABLE catalog_bunny_library (
+    id UUID NOT NULL UNIQUE DEFAULT gen_random_uuid(),
+    environment TEXT PRIMARY KEY CHECK(environment IN ('production','test')),
+    library_id TEXT NOT NULL UNIQUE CHECK(library_id ~ '^[1-9][0-9]{0,14}$'),
+    revision INTEGER NOT NULL CHECK(revision > 0)
+  );
+  CREATE TABLE catalog_bunny_collection (
+    work_id UUID NOT NULL REFERENCES catalog_work_ref(work_id) ON DELETE RESTRICT,
+    environment TEXT NOT NULL REFERENCES catalog_bunny_library(environment) ON DELETE RESTRICT,
+    collection_id UUID,
+    revision INTEGER NOT NULL CHECK(revision > 0),
+    PRIMARY KEY(work_id,environment),
+    UNIQUE(environment,collection_id)
+  );`,
 }];
 
 export type PostgreSqlMigrationRecord = { readonly version: number; readonly checksum: string };

@@ -35,6 +35,30 @@ test("persistent catalog enforces admin grants, revisions, hierarchy and private
       const row=(await metadata.run("MATCH (w:Work {id:$id})-[:HAS_GENRE]->(g:Genre) RETURN w.aliases AS aliases,collect(g.code) AS genres",{id:work})).records[0];
       assert.deepEqual(row.get("aliases"),["Título alternativo"]);assert.deepEqual(row.get("genres").sort(),["biografia","história"]);
     }finally{await metadata.close();}
+    const libraryId=String(10000000000+parseInt(randomUUID().slice(0,8),16)),collection=randomUUID();
+    const library={libraryId,revision:1,reason:"Configurar biblioteca"},binding={collectionId:collection,revision:1,reason:"Vincular coleção"};
+    assert.equal((await call("/bunny/libraries/production","PUT",library,tokens[1])).status,403);
+    assert.equal((await call(`/works/${work}/bunny/production`,"PUT",binding)).status,400);
+    assert.equal((await call("/bunny/libraries/production","PUT",{...library,libraryId:"https://example.invalid"})).status,400);
+    assert.equal((await call("/bunny/libraries/production","PUT",{...library,apiKey:"not-accepted"})).status,400);
+    assert.equal((await call("/bunny/libraries/production","PUT",library)).status,200);
+    assert.equal((await call("/bunny/libraries/test","PUT",library)).status,409);
+    assert.equal((await call("/bunny/libraries/test","PUT",{...library,libraryId:String(Number(libraryId)+1)})).status,200);
+    assert.equal((await call(`/works/${work}/bunny/production`,"PUT",{...binding,collectionId:"invalid"})).status,400);
+    assert.equal((await call(`/works/${randomUUID()}/bunny/production`,"PUT",binding)).status,404);
+    assert.equal((await call(`/works/${work}/bunny/production`,"PUT",binding)).status,200);
+    assert.equal((await call(`/works/${other}/bunny/production`,"PUT",binding)).status,409);
+    assert.equal((await call(`/works/${work}/bunny/test`,"PUT",binding)).status,200);
+    assert.equal((await call("/bunny/libraries/production","PUT",{...library,libraryId:String(Number(libraryId)+2),revision:2})).status,409);
+    const raced=await Promise.all([randomUUID(),randomUUID()].map(collectionId=>call(`/works/${work}/bunny/production`,"PUT",{...binding,collectionId,revision:2})));
+    assert.deepEqual(raced.map(r=>r.status).sort(),[200,409]);
+    assert.equal((await call(`/works/${work}/bunny/production`,"PUT",{...binding,collectionId:null,revision:3})).status,200);
+    assert.equal((await call(`/works/${work}/bunny/production`,"PUT",binding)).status,409);
+    assert.equal((await call(`/works/${other}/bunny/production`,"PUT",binding)).status,200);
+    const bunny=(await (await call(`/works/${work}`)).json()) as {works:{bunnyCollections:{environment:string;collectionId:string|null;revision:number}[]}[]};
+    assert.equal(bunny.works[0].bunnyCollections.find(l=>l.environment==="test")?.collectionId,collection);
+    assert.equal(bunny.works[0].bunnyCollections.find(l=>l.environment==="production")?.revision,3);
+    assert.equal(Number((await pool.query("SELECT count(*) FROM catalog_admin_audit WHERE actor_id=$1 AND action LIKE 'bunny.%'",[actor])).rows[0].count),7);
     const universe=ids[7],secondUniverse=ids[8];
     assert.equal((await fetch(base+"/api/v1/admin/catalog/universes",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:universe,name:"Universo",reason:"Teste"})})).status,401);
     assert.equal((await call("/universes","POST",{id:universe,name:"Universo "+universe,reason:"Organizar acervo"})).status,201);
@@ -96,6 +120,8 @@ test("persistent catalog enforces admin grants, revisions, hierarchy and private
     assert.equal((await upload(png,"image/png")).status,200);
     const content=await call(`/media/${media}/content`);assert.equal(content.status,200);assert.equal(content.headers.get("cache-control"),"private, no-store");assert.deepEqual(Buffer.from(await content.arrayBuffer()),png);
     await app.close();app=await createApi();await app.listen(0,"127.0.0.1");base=await app.getUrl();
+    const persistedBunny=await (await call(`/works/${work}`)).json() as {works:{bunnyCollections:{environment:string;collectionId:string|null}[]}[]};
+    assert.equal(persistedBunny.works[0].bunnyCollections.find(l=>l.environment==="test")?.collectionId,collection);
     const indexed=await (await call(`/works/${batchWorks[0]}`)).json() as {media:{provider:string;externalId:string}[]};assert.equal(indexed.media[0].provider,"bunny-stream");assert.equal(indexed.media[0].externalId,manifest.items[0].media[0].videoId);
     const doc=await (await call(`/works/${work}`)).json() as {works:{workType:string;genres:string[];seasons:{episodes:{id:string}[]}[]}[];media:{id:string}[]};
     assert.equal(doc.works[0].workType,"Documentário");assert.deepEqual(doc.works[0].genres,["História","Biografia"]);assert.equal(doc.works[0].seasons[0].episodes[0].id,episode);assert.equal(doc.media[0].id,media);
@@ -105,6 +131,7 @@ test("persistent catalog enforces admin grants, revisions, hierarchy and private
     assert.equal((await call("/session","DELETE")).status,200);assert.equal((await call("/session")).status,401);
   }finally{
     await app.close();await projectPendingCatalogEvents(process.env.DATABASE_URL!,graph).catch(()=>undefined);
+    await pool.query("DELETE FROM catalog_bunny_collection WHERE work_id=ANY($1::uuid[])",[[work,other]]);await pool.query("DELETE FROM catalog_bunny_library");
     await pool.query("DELETE FROM media_upload_audit WHERE actor_id=$1",[actor]);await pool.query("DELETE FROM media_asset WHERE work_id=ANY($1::uuid[])",[[work,other,...extraWorks]]);await pool.query("DELETE FROM media_category WHERE created_by=$1",[actor]);
     const associations=(await pool.query("DELETE FROM catalog_work_universe WHERE work_id=ANY($1::uuid[]) RETURNING id",[[work,other,...extraWorks]])).rows.map(r=>r.id);
     await pool.query("DELETE FROM catalog_integration_outbox WHERE aggregate_id=ANY($1::uuid[])",[[...ids,...associations]]);

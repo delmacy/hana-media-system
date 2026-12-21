@@ -125,8 +125,8 @@ test("PostgreSQL disposable database proves fresh, invalid history, v16 failure 
 
 test("PostgreSQL fresh migration and repeat upgrade are idempotent", { skip: !process.env.DATABASE_URL }, async () => {
   assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!, 1), [1]);
-  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]);
-  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]);
+  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]);
+  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]);
 });
 
 test("PostgreSQL disposable database upgrades from v17, rolls back failed v18, and replays v18 idempotently", { skip: !process.env.DATABASE_URL }, async () => {
@@ -154,8 +154,8 @@ test("PostgreSQL disposable database upgrades from v17, rolls back failed v18, a
 
       await client.query(`DROP TRIGGER ${triggerName} ON hana_schema_migrations`);
       await client.query(`DROP FUNCTION public.${functionName}()`);
-      assert.deepEqual(await migratePostgres(databaseUrl.toString()), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]);
-      assert.deepEqual(await migratePostgres(databaseUrl.toString()), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]);
+      assert.deepEqual(await migratePostgres(databaseUrl.toString()), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]);
+      assert.deepEqual(await migratePostgres(databaseUrl.toString()), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]);
       const recorded = await client.query("SELECT version, checksum FROM hana_schema_migrations WHERE version = 18");
       assert.deepEqual(recorded.rows, [{ version: 18, checksum: postgresMigrationChecksum(18) }]);
       assert.equal((await client.query("SELECT to_regclass('access.playback_session') AS playback_session")).rows[0].playback_session, "access.playback_session");
@@ -570,10 +570,36 @@ test("channel migrations upgrade v21 without changing catalog grants or preferen
     await migratePostgres(url.href,22);
     assert.equal((await client.query("SELECT to_regclass('identity.delivery_event') AS relation")).rows[0].relation,null);
     const expected=Array.from({length:23},(_,i)=>i+1);
-    assert.deepEqual(await migratePostgres(url.href),expected);assert.deepEqual(await migratePostgres(url.href),expected);
+    assert.deepEqual(await migratePostgres(url.href,23),expected);assert.deepEqual(await migratePostgres(url.href,23),expected);
     assert.deepEqual((await client.query("SELECT version,checksum FROM hana_schema_migrations WHERE version<=21 ORDER BY version")).rows,before);
     assert.deepEqual((await client.query("SELECT grants FROM operations.operators WHERE account_id=$1",[account])).rows[0].grants,['catalog:read']);
     assert.equal((await client.query("SELECT speed FROM engagement.preferences WHERE account_id=$1",[account])).rows[0].speed,"1.25");
     assert.equal((await client.query("SELECT to_regclass('identity.delivery_event') AS relation")).rows[0].relation,'identity.delivery_event');
+  }finally{await client.end();await admin.query(`DROP DATABASE ${name}`);await admin.end();}
+});
+
+
+test("Bunny bindings upgrade v23 atomically, preserve catalog and replay without rewriting IDs",{skip:!process.env.DATABASE_URL},async()=>{
+  const admin=new Client({connectionString:process.env.DATABASE_URL});const name=`hana_bunny_${randomUUID().replaceAll("-","")}`;
+  const url=new URL(process.env.DATABASE_URL!);url.pathname=`/${name}`;await admin.connect();await admin.query(`CREATE DATABASE ${name}`);
+  const client=new Client({connectionString:url.href});
+  try{
+    await migratePostgres(url.href,23);await client.connect();const work=randomUUID(),collection=randomUUID();
+    await client.query("INSERT INTO catalog_work_ref(work_id,source_revision) VALUES($1,3)",[work]);
+    const before=(await client.query("SELECT version,checksum FROM hana_schema_migrations ORDER BY version")).rows;
+    await client.query("CREATE FUNCTION reject_bunny() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.version=24 THEN RAISE EXCEPTION 'bunny rollback'; END IF; RETURN NEW; END $$");
+    await client.query("CREATE TRIGGER reject_bunny BEFORE INSERT ON hana_schema_migrations FOR EACH ROW EXECUTE FUNCTION reject_bunny()");
+    await assert.rejects(migratePostgres(url.href),/bunny rollback/);
+    assert.equal((await client.query("SELECT to_regclass('catalog_bunny_library') AS relation")).rows[0].relation,null);
+    await client.query("DROP TRIGGER reject_bunny ON hana_schema_migrations");await client.query("DROP FUNCTION reject_bunny()");
+    await migratePostgres(url.href);
+    await client.query("INSERT INTO catalog_bunny_library(environment,library_id,revision) VALUES('production','12345',1)");
+    await client.query("INSERT INTO catalog_bunny_collection(work_id,environment,collection_id,revision) VALUES($1,'production',$2,1)",[work,collection]);
+    assert.deepEqual(await migratePostgres(url.href),Array.from({length:24},(_,i)=>i+1));
+    assert.deepEqual((await client.query("SELECT version,checksum FROM hana_schema_migrations WHERE version<=23 ORDER BY version")).rows,before);
+    assert.equal((await client.query("SELECT collection_id FROM catalog_bunny_collection WHERE work_id=$1",[work])).rows[0].collection_id,collection);
+    assert.equal(Number((await client.query("SELECT source_revision FROM catalog_work_ref WHERE work_id=$1",[work])).rows[0].source_revision),3);
+    await assert.rejects(client.query("INSERT INTO catalog_bunny_library(environment,library_id,revision) VALUES('test','12345',1)"),/unique/);
+    await assert.rejects(client.query("INSERT INTO catalog_bunny_library(environment,library_id,revision) VALUES('other','67890',1)"),/check/);
   }finally{await client.end();await admin.query(`DROP DATABASE ${name}`);await admin.end();}
 });

@@ -106,3 +106,41 @@ No modo operacional (`HANA_OPERATIONS_ENABLED=1`), os lotes exigem sessão
 administrativa com prova MFA recente e grant `catalog:write`. Uma sessão legada
 com `catalog_editor`, sem prova operacional, não autoriza escrita nesse modo.
 Consulte [configuração de identidade](../04-infrastructure/IDENTIDADE_CANAIS.md).
+
+## Bibliotecas e coleções da obra (ADM-CATALOG-005)
+
+Configure duas bibliotecas Stream distintas: **HANA — Produção** (`production`)
+e **HANA — Testes** (`test`). Cada obra pode ter uma coleção em cada ambiente.
+Universos, tipo da obra, gêneros e árvore de temporadas/mídias permanecem no HANA.
+Bibliotecas não representam universos ou categorias de conteúdo.
+
+- `PUT /api/v1/admin/catalog/bunny/libraries/:environment` recebe
+  `{ "libraryId": "12345", "revision": 1, "reason": "Configurar biblioteca" }`.
+- `PUT /api/v1/admin/catalog/works/:id/bunny/:environment` recebe
+  `{ "collectionId": "00000000-0000-4000-8000-000000000601", "revision": 1,
+  "reason": "Vincular coleção da obra" }`.
+
+IDs ilustrativos: use os IDs das bibliotecas/coleções criadas na conta Bunny.
+Não enviar chaves de API ou URLs. Nenhuma chamada externa é feita; a interface
+exibe **verificação no Bunny pendente**. Registrar vínculo não importa, move,
+publica ou libera os vídeos, nem muda referências de mídia já cadastradas.
+A futura sincronização precisa conferir a biblioteca e a coleção de cada vídeo.
+
+Revisão é a próxima versão esperada: primeira1, depois2 etc. Conflito409 preserva
+o cadastro existente; releia a ficha antes de reenviar. Para desvincular envie
+`collectionId: null` com a próxima revisão e motivo. O registro da revisão fica
+preservado, impedindo uma gravação antiga de recriar o vínculo silenciosamente.
+Só é possível substituir a biblioteca se todas suas coleções estiverem desvinculadas.
+Uma biblioteca não pode ocupar os dois ambientes; uma coleção, dentro da mesma
+biblioteca, não pode pertencer a duas obras. O HANA não altera nem apaga o Bunny.
+
+Leitura pelo documento administrativo: `bunnyLibraries` contém ambiente, libraryId
+e revision; cada obra inclui `bunnyCollections` com ambiente, collectionId e revision.
+O navegador usa as mesmas rotas sem o prefixo `/v1` pelo BFF, com cookie e checagem
+de origem. Permissões administrativas/MFA e auditoria SQL são as mesmas do catálogo.
+Migração24 aditiva; nenhuma migração anterior é alterada.
+
+Amostra grátis por episódios é evolução separada: selecionar episódios da própria
+obra para degustação, sem duplicar arquivos ou criar outra biblioteca. Ainda não
+implementada; identidade obrigatória/opcional, janela e território precisam de
+política antes de alterar a autorização de reprodução.

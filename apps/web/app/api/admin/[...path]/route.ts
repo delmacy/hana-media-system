@@ -12,7 +12,7 @@ async function handle(req:NextRequest,{params}:{params:Promise<{path:string[]}>}
   const adminOrigin=operational?process.env.HANA_ADMIN_ORIGIN:process.env.HANA_ADMIN_WEB_ORIGIN;
   const path=(await params).path.join("/");
   if(operational&&path==="session"&&req.method==="POST")return new NextResponse(null,{status:404,headers});
-  if(!/^(session|catalog(?:\/works(?:\/[a-f0-9-]{36}(?:\/(?:seasons|episodes|media|universes))?)?|\/universes|\/categories(?:\/[a-f0-9-]{36})?|\/media\/[a-f0-9-]{36}(?:\/content)?)?)$/.test(path))return new NextResponse(null,{status:404,headers});
+  if(!/^(session|catalog(?:\/works(?:\/[a-f0-9-]{36}(?:\/(?:seasons|episodes|media|universes|bunny\/(?:production|test)))?)?|\/bunny\/libraries\/(?:production|test)|\/universes|\/categories(?:\/[a-f0-9-]{36})?|\/media\/[a-f0-9-]{36}(?:\/content)?)?)$/.test(path))return new NextResponse(null,{status:404,headers});
   if(req.method!=="GET"){
     const origin=req.headers.get("origin");const allowed=(operational?[adminOrigin]:[new URL(req.url).origin,adminOrigin]).filter(Boolean);
     if(!origin||!allowed.includes(origin))return new NextResponse(null,{status:403,headers});

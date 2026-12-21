@@ -1,3 +1,4 @@
+import { saveBunnyLibrary, saveBunnyCollection } from "./bunny-catalog";
 import { BadRequestException, ConflictException, Controller, Delete, ForbiddenException, Get, HttpException, Injectable, NotFoundException, OnModuleDestroy, Param, Post, Put, Query, Req, Res, ServiceUnavailableException, UnauthorizedException } from "@nestjs/common";
 import { createHash, randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -74,7 +75,10 @@ export class AdminCatalogService implements OnModuleDestroy {
       }
       const categories=(await pool.query<MediaCategory>('SELECT id,name,revision,media_type AS "mediaType" FROM media_category ORDER BY lower(name) LIMIT 500')).rows;
       const media=workId?(await pool.query<AdminMedia>(`SELECT id,work_id AS "workId",episode_id AS "episodeId",category_id AS "categoryId",title,coalesce(original_filename,'') AS file,content_type AS "contentType",size_bytes::float8 AS "sizeBytes",status,version,provider,provider_namespace AS "providerNamespace",external_id AS "externalId" FROM media_asset WHERE work_id=$1 AND category_id IS NOT NULL AND status<>'archived' ORDER BY created_at,id LIMIT 1000`,[workId])).rows:[];
-      return {works,categories,media,universes,unassignedCount,nextCursor:more?(scoped?scoped[49].id:works.at(-1)!.id):null};
+      const bunnyLibraries=(await pool.query('SELECT environment,library_id AS "libraryId",revision FROM catalog_bunny_library ORDER BY environment')).rows;
+      const links=(await pool.query('SELECT work_id,environment,collection_id AS "collectionId",revision FROM catalog_bunny_collection WHERE work_id=ANY($1::uuid[])',[works.map(w=>w.id)])).rows;
+      for(const w of works)w.bunnyCollections=links.filter(l=>l.work_id===w.id).map(({work_id,...link})=>link);
+      return {works,categories,media,universes,unassignedCount,bunnyLibraries,nextCursor:more?(scoped?scoped[49].id:works.at(-1)!.id):null};
     }finally{await session.close();}
   }
   async universe(actor:string,body:unknown){
@@ -229,6 +233,8 @@ export class AdminCatalogController {
   @Post("works") async work(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse){const actor=await this.actor(req,res);return this.service.work(actor,await json(req));}
   @Post("works/:id/seasons") async season(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse,@Param("id") workId:string){const actor=await this.actor(req,res);return this.service.child(actor,workId,"season",await json(req));}
   @Post("works/:id/episodes") async episode(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse,@Param("id") workId:string){const actor=await this.actor(req,res);return this.service.child(actor,workId,"episode",await json(req));}
+  @Put("bunny/libraries/:environment") async bunnyLibrary(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse,@Param("environment") environment:string){const actor=await this.actor(req,res);return saveBunnyLibrary(this.service.stores().pool,actor,environment,await json(req));}
+  @Put("works/:id/bunny/:environment") async bunnyCollection(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse,@Param("id") workId:string,@Param("environment") environment:string){const actor=await this.actor(req,res);await this.service.project();return saveBunnyCollection(this.service.stores().pool,actor,id(workId),environment,await json(req));}
   @Post("categories") async category(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse){const actor=await this.actor(req,res);return this.service.category(actor,await json(req));}
   @Put("categories/:id") async rename(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse,@Param("id") categoryId:string){const actor=await this.actor(req,res);return this.service.renameCategory(actor,categoryId,await json(req));}
   @Post("works/:id/media") async media(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse,@Param("id") workId:string){const actor=await this.actor(req,res);return this.service.media(actor,workId,await json(req));}

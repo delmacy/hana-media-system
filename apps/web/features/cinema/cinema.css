@@ -463,3 +463,5 @@
 .deskLive .tabs{flex-wrap:wrap}
 .deskLive .deskField{display:grid;grid-template-columns:32% minmax(0,1fr);gap:10px;padding:8px 0;border-bottom:1px solid #ffffff14}
 .deskLive button:disabled{opacity:.55;cursor:default}
+
+.bunny-binding{border-top:1px solid var(--line,#ffffff26);margin-top:24px;padding-top:16px;overflow-wrap:anywhere}.bunny-binding dl{display:block}.bunny-binding dl>div{margin:12px 0}.bunny-binding dd{margin:4px 0}.bunny-binding code,.bunny-form code{overflow-wrap:anywhere}.bunny-form input[type=checkbox]{width:auto;margin-right:8px}
