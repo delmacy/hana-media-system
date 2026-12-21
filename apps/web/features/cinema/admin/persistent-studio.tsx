@@ -54,7 +54,7 @@ export function PersistentStudio({workId,initialUniverse}:{index:number;workId?:
       const detail:AdminCatalog|undefined=selection?await request("catalog/works/"+selection):undefined;
       if(detail){const w=detail.works[0];const belongs=scope==="unassigned"?!w.universeIds?.length:w.universeIds?.includes(scope);if(!belongs)throw Error("A obra não está neste universo. Selecione-a no universo correspondente.");if(!works.some(v=>v.id===w.id))works=[...works,w];else works=works.map(v=>v.id===w.id?w:v);}
       setListing({...next,works});setDocument(detail);setData(detail?desk(detail):undefined);setSelectedId(selection);setUniverse(scope);setLogin(false);setError("");location(scope,selection);
-    }catch(e){const err=e as Error&{status?:number};if(err.status===401||err.status===403){setLogin(true);setData(undefined);setListing(undefined);}setError(err.message);}finally{setBusy(false);}
+    }catch(e){const err=e as Error&{status?:number};if(err.status===401||err.status===403){setLogin(true);setTreeBusy(false);setData(undefined);setListing(undefined);}setError(err.message);}finally{setBusy(false);}
   }
   useEffect(()=>{void (async()=>{if(workId&&!initialUniverse){try{const detail:AdminCatalog=await request("catalog/works/"+workId);await load(detail.works[0].universeIds?.[0]||"unassigned",workId);}catch(e){setError((e as Error).message);await load();}}else await load(initialUniverse||"unassigned",workId);})();},[]);
   const propose:Propose=(action,patch)=>{setPending({action,patch});setError("");};
