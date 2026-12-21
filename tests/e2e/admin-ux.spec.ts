@@ -33,10 +33,10 @@ test("catalog preserves filters across work navigation and tabs support keyboard
   await page.getByText("Filtros por código", { exact: true }).click();
   await page.getByLabel("Código HANA da obra", { exact: true }).fill("quando-floresce");
   await page.locator(".workspace-grid a").first().click();
-  await page.getByRole("tab", { name: "Visão geral", exact: true }).focus();
+  await page.getByRole("tab", { name: "Mídias", exact: true }).focus();
   await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("tab", { name: "Conteúdo", exact: true })).toBeFocused();
-  await expect(page.getByRole("tabpanel")).toHaveAccessibleName("Conteúdo");
+  await expect(page.getByRole("tab", { name: "Visão geral", exact: true })).toBeFocused();
+  await expect(page.getByRole("tabpanel")).toHaveAccessibleName("Visão geral");
   await page.keyboard.press("End");
   await expect(page.getByRole("tab", { name: "Publicação", exact: true })).toBeFocused();
   await page.getByRole("link", { name: "Voltar ao acervo" }).click();

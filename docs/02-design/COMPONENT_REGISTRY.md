@@ -187,3 +187,11 @@ e preservação de busca na aba do navegador. Estado **prototype (dev-only)**,
 sem integração de cadastro no servidor. Contrato, limites e aceite em
 [UX-ADMIN-002](reviews/ADMIN_UX_PREVIEW.md); regressão em
 `tests/e2e/admin-ux.spec.ts`.
+
+## Explorador da obra · UX-ADMIN-003
+
+BLK-109/111 ganham composição **prototype (dev-only)** em
+`apps/web/features/cinema/admin/media-explorer.tsx`. Recebe Desk, RecordItem e
+callback Propose; organiza temporadas, episódios e anexos por obra em listas
+expansíveis com ações contextuais e painel de detalhes. Compatibilidade local,
+limites e aceite em [UX-ADMIN-003](reviews/ADMIN_MEDIA_EXPLORER.md).
