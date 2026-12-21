@@ -380,3 +380,58 @@
  .studio .workspace-tabs{gap:6px}
  .studio .workspace-tabs button{padding:10px 12px}
 }
+
+/* BLK-109 / BLK-111: work media explorer, disclosure tree + inspector. */
+.studio .work-heading-actions{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:-12px}
+.studio .work-code{display:flex;align-items:center;gap:12px;color:#c2b9d2}
+.studio .work-code input{margin:0;width:min(320px,100%);padding:6px 10px;font-size:13px}
+.studio .work-code+.workspace-note{font-size:12px;margin:8px 0}
+.media-explorer{border:1px solid var(--admin-border);border-radius:12px;overflow:hidden;background:#15111d}
+.studio .media-toolbar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 20px;border-bottom:1px solid var(--admin-border)}
+.studio .media-toolbar h2{font-size:18px;margin:0}
+.studio .media-toolbar p{font-size:13px;margin:4px 0 0}
+.studio .media-toolbar>span{font-size:12px;color:#c2b9d2;white-space:nowrap}
+.media-columns{display:grid;grid-template-columns:minmax(260px,40%) minmax(0,1fr);min-height:530px}
+.media-tree{padding:14px 8px;background:#110e17;border-right:1px solid var(--admin-border);min-width:0}
+.media-root{display:flex;align-items:center;gap:8px;padding:8px 12px 16px;font-size:14px}
+.media-root strong{overflow-wrap:anywhere}
+.studio .media-tree ul,.studio .media-file-list{list-style:none;padding:0;margin:0}
+.studio .media-tree ul ul{margin-left:17px;padding-left:8px;border-left:1px solid #3c3449}
+.media-tree-row{display:flex;align-items:center;gap:2px}
+.studio .media-explorer button{display:inline-flex;align-items:center;gap:8px;text-align:left;font-size:14px}
+.studio .media-node{background:transparent;border-color:transparent;border-radius:6px;flex:1;min-width:0;padding:8px}
+.studio .media-node span{overflow-wrap:anywhere;flex:1;min-width:0}
+.studio .media-node small{font-size:12px;color:#c2b9d2;margin-left:auto}
+.studio .media-node[aria-pressed=true]{background:#30263e;border-color:#8c72be;color:#eee6ff}
+.studio .media-node svg{flex-shrink:0;color:#c4b5fd}
+.studio .media-chevron{padding:0;justify-content:center;width:28px;flex-shrink:0;border:0;background:transparent}
+.studio .media-add{padding:0;justify-content:center;width:36px;flex-shrink:0;border:0;background:transparent;color:#c4b5fd}
+.studio .media-leaf{width:100%;font-size:13px}
+.studio .media-empty{font-size:12px;color:#aaa3b5;line-height:1.5;padding:8px}
+.media-inspector{padding:24px;min-width:0}
+.studio .media-inspector h3{font-size:22px;margin:12px 0 20px;overflow-wrap:anywhere}
+.studio .media-breadcrumb{font-size:12px;margin:0;color:#aaa3b5;overflow-wrap:anywhere}
+.studio .media-inspector .member{padding:0;margin:0;max-width:100%}
+.studio .media-file-list{margin:20px 0}
+.studio .media-file-list li{border-bottom:1px solid #302639}
+.studio .media-file-list button{width:100%;background:transparent;border:0;min-height:56px;padding:10px 6px}
+.studio .media-file-list button span{flex:1;overflow-wrap:anywhere}
+.studio .media-file-list button small{font-size:12px;color:#c2b9d2}
+.studio .media-file-list svg{flex-shrink:0;color:#c4b5fd}
+.studio .media-inspector>a{display:inline-flex;align-items:center;min-height:48px;color:#c4b5fd;font-size:13px}
+.studio .media-blank{padding:40px 16px;text-align:center;color:#aaa3b5;border:1px dashed #40374d;border-radius:8px;margin:20px 0}
+.studio .media-form-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.studio .media-preview{display:grid;place-items:center;min-height:180px;background:#0d0b12;border:1px solid #40374d;border-radius:8px;color:#c4b5fd}
+.studio .media-preview img{max-height:260px;max-width:100%;object-fit:contain}
+.studio .media-inspector dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;font-size:14px;margin:24px 0}
+.studio .media-inspector dt{color:#aaa3b5}.studio .media-inspector dd{margin:0;overflow-wrap:anywhere}
+@media(max-width:1000px){.media-columns{grid-template-columns:minmax(240px,45%) minmax(0,1fr)}.media-inspector{padding:16px}}
+@media(max-width:760px){
+ .media-columns{grid-template-columns:minmax(0,1fr)}
+ .media-tree{border-right:0;border-bottom:1px solid var(--admin-border);max-height:340px;overflow:auto}
+ .studio .media-toolbar{padding:14px;align-items:flex-start;flex-direction:column;gap:6px}
+ .studio .work-code{display:block}.studio .work-code input{margin-top:6px}
+ .studio .work-heading-actions{align-items:flex-start}.studio .work-heading-actions button{flex-shrink:0}
+ .studio .media-inspector h3{font-size:20px}
+}
+@media(min-width:761px){.media-tree{max-height:65dvh;min-height:530px;overflow:auto}}
