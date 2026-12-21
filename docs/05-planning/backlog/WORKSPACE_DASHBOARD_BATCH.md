@@ -31,3 +31,7 @@ O upload direto TUS e a reconciliação autenticada do Bunny real continuam suje
 indexação solicitada, não um uploader nem descoberta automática da biblioteca.
 
 Contrato e exemplos: [API de lotes](../../03-engineering/ADMIN_BATCH_API.md).
+
+O job de navegador compila `@hana/contracts` antes de iniciar Next.js: os modelos
+de universo são uma dependência compartilhada de runtime, não apenas tipos.
+Nenhuma asserção ou gate de CI foi removido.
