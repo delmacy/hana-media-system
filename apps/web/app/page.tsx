@@ -1,11 +1,9 @@
-import { ConsumerShell } from "@hana/ui/consumer-shell";
+import { CinemaRoute, type Query } from "../features/cinema/server";
+import { redirect } from "next/navigation";
 
-export default function Home() {
-  return <ConsumerShell pathname="/">
-    <main aria-labelledby="home-title">
-      <p>HANA Media System</p>
-      <h1 id="home-title">Doramas</h1>
-      <p>Obras publicadas aparecerão aqui.</p>
-    </main>
-  </ConsumerShell>;
+export default async function Home({ searchParams }: { searchParams: Promise<Query> }) {
+  if (process.env.HANA_CLASSIC_PREVIEW !== "1" || process.env.NODE_ENV !== "development") {
+    return <CinemaRoute parts={[]} query={await searchParams} />;
+  }
+  redirect("/dev/home");
 }

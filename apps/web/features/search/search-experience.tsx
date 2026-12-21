@@ -2,7 +2,9 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { Search, X } from "lucide-react";
 import { WorkCard } from "@hana/ui/cards";
+import { CatalogFilterDrawer } from "../shared/catalog-filter-drawer";
 import { filterCatalogWorks } from "../catalog/catalog-model";
 import { catalogFixtures } from "../catalog/fixtures";
 import { workHubFixtures } from "../work-hub/work-hub-model";
@@ -39,32 +41,28 @@ export function SearchExperience({ initialQuery }: { initialQuery: string }) {
     router.push(`/dev/obra/${encodeURIComponent(workId)}?returnTo=${encodeURIComponent(returnTo)}`);
   }
 
-  const choices = (label: string, values: readonly string[], value: string, onChange: (next: string) => void) => (
-    <fieldset className="hana-search__filter">
-      <legend>{label}</legend>
-      <div className="hana-search__choices">
-        {[{ value: "all", label: "Todos" }, ...values.map((item) => ({ value: item, label: item }))].map((choice) => (
-          <button key={choice.value} type="button" aria-pressed={value === choice.value} onClick={() => onChange(choice.value)}>{choice.label}</button>
-        ))}
-      </div>
-    </fieldset>
-  );
-
   return <main className="hana-search" aria-labelledby="search-title">
     <p className="hana-search__eyebrow">HANA · DORAMAS · AMBIENTE DE DESENVOLVIMENTO</p>
     <h1 id="search-title">Buscar obras</h1>
-    <a className="hana-search__back" href="/dev/home">Voltar à Home demonstrativa</a>
     <p>Pesquise títulos e títulos alternativos do catálogo local.</p>
     <form className="hana-search__form" role="search" onSubmit={submitSearch}>
       <label htmlFor="catalog-search">Título ou título alternativo</label>
       <div className="hana-search__input-row">
         <input id="catalog-search" type="search" maxLength={120} value={draft} onChange={(event) => setDraft(event.currentTarget.value)} />
-        <button type="submit">Buscar</button>
-        <button type="button" onClick={clearSearch} disabled={!draft && !query}>Limpar busca</button>
+        <button type="submit"><Search size={18} aria-hidden="true" /><span>Buscar</span></button>
+        {(draft || query) && <button type="button" aria-label="Limpar busca" onClick={clearSearch}><X size={18} aria-hidden="true" /><span>Limpar</span></button>}
       </div>
     </form>
-    {choices("País de origem", countries, country, setCountry)}
-    {choices("Gênero", genres, genre, setGenre)}
+    <CatalogFilterDrawer
+      countries={countries}
+      genres={genres}
+      country={country}
+      genre={genre}
+      resultCount={results.length}
+      onCountryChange={setCountry}
+      onGenreChange={setGenre}
+      onClear={() => { setCountry("all"); setGenre("all"); }}
+    />
     <section className="hana-search__results" aria-labelledby="search-results-title">
       <div className="hana-search__result-header">
         <h2 id="search-results-title">Resultados</h2>

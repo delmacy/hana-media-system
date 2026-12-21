@@ -45,9 +45,12 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build
+      - name: Check production Cinema and route isolation
+        run: node scripts/check-cinema-build.mjs
       - name: Verify HANA agent routing and packet constraints
         run: node --test scripts/validate-agent-packet.test.mjs
       - run: npm test
+      - run: npm run test:components
   compose-config:
     name: compose-configuration
     runs-on: ubuntu-latest
@@ -109,6 +112,8 @@ jobs:
         run: npx playwright install chromium --with-deps
       - name: Run browser regressions
         run: npm run test:e2e
+      - name: Run Cinema journeys on canonical routes
+        run: npx playwright test --config playwright.cinema.config.ts
       - name: Verify scope dashboard filters and mobile layout
         run: node scripts/check-scope-ui.mjs
       - name: Upload browser failure artifacts

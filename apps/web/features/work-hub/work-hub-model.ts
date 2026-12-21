@@ -59,9 +59,23 @@ export function canOpenFixturePlayback(work: Pick<WorkHubFixture, "hanaAvailabil
 
 /** Allow only local development destinations when a fixture Hub returns to its origin. */
 export function getSafeWorkHubReturnPath(candidate: string | undefined) {
-  if (candidate === "/dev/home" || candidate?.startsWith("/dev/catalogo?") || candidate === "/dev/catalogo" || candidate?.startsWith("/dev/buscar?") || candidate === "/dev/buscar" || candidate === "/dev/biblioteca") {
-    if (candidate.startsWith("//") || candidate.includes("\\") || candidate.includes("#")) return "/dev/home";
-    return candidate;
+  if (candidate && candidate.length <= 2048 && !candidate.startsWith("//") && !candidate.includes("\\") && !candidate.includes("#")) {
+    const basePath = candidate.split("?", 1)[0];
+    const knownWorkHubPath = basePath.startsWith("/dev/obra/")
+      ? (() => {
+          const encodedSlug = basePath.slice("/dev/obra/".length);
+          if (!encodedSlug || encodedSlug.includes("/")) return false;
+          try { return Boolean(getWorkHubFixture(decodeURIComponent(encodedSlug))); }
+          catch { return false; }
+        })()
+      : false;
+    const allowedPage = candidate === "/dev/home"
+      || candidate.startsWith("/dev/catalogo?")
+      || candidate === "/dev/catalogo"
+      || candidate.startsWith("/dev/buscar?")
+      || candidate === "/dev/buscar"
+      || candidate === "/dev/biblioteca";
+    if (allowedPage || knownWorkHubPath) return candidate;
   }
   return "/dev/home";
 }
