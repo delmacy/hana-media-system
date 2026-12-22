@@ -11,6 +11,7 @@ import { ApiErrorFilter } from "./api-error.filter";
 import { loadRuntimeConfig } from "@hana/config";
 import { CatalogController, CatalogReadService } from "./catalog";
 import { MyPassController, MyPassService } from "./http/my-pass";
+import { MercadoPagoWebhookController } from "./http/mercado-pago-webhook";
 import type { SyntheticPlaybackRouteConfig } from "./http/playback";
 
 type StatusResponse = { status(code: number): StatusResponse };
@@ -31,7 +32,7 @@ class HealthController {
   }
 }
 
-@Module({ controllers: [AdminCatalogController, HealthController, CatalogController, MyPassController, WhatsAppReceipts], providers: [AdminCatalogService, CatalogReadService, MyPassService] })
+@Module({ controllers: [AdminCatalogController, HealthController, CatalogController, MyPassController, WhatsAppReceipts, MercadoPagoWebhookController], providers: [AdminCatalogService, CatalogReadService, MyPassService] })
 export class AppModule {
   static register(playbackConfig?: SyntheticPlaybackRouteConfig, login?: WebLogin, delivery?: Delivery, checkout?: HostedCheckout): DynamicModule {
     return { module: AppModule, imports: [WebIdentityModule.register(login,delivery,playbackConfig,checkout)] };

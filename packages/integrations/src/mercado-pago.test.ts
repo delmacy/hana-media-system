@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { MercadoPagoCheckoutProvider, verifyMercadoPagoSignature } from "./mercado-pago.js";
+import { MercadoPagoCheckoutProvider, parseVerifiedMercadoPagoPayment, verifyMercadoPagoSignature } from "./mercado-pago.js";
 
 const intent = { id: "00000000-0000-4000-8000-000000000901", accountId: "00000000-0000-4000-8000-000000000902", offerVersionId: "00000000-0000-4000-8000-000000000903", amountMinor: "990", currency: "BRL", orderKey: "hana-order-901", provider: "mercado-pago", providerContext: "sandbox", providerIntentRef: null, status: "pending" } as const;
 
@@ -27,4 +27,36 @@ test("Mercado Pago x-signature validates the official manifest and expires", () 
   assert.equal(verifyMercadoPagoSignature({ secret, signature, requestId: "req-901", dataId: "payment-901", nowMs }), true);
   assert.equal(verifyMercadoPagoSignature({ secret, signature, requestId: "req-902", dataId: "payment-901", nowMs }), false);
   assert.equal(verifyMercadoPagoSignature({ secret, signature, requestId: "req-901", dataId: "payment-901", nowMs: nowMs + 6 * 60_000 }), false);
+});
+
+test("Mercado Pago payment normalization binds approval to the persisted checkout", () => {
+  const result = parseVerifiedMercadoPagoPayment({
+    id: "payment-901",
+    status: "approved",
+    external_reference: "hana-order-901",
+    transaction_amount: 9.90,
+    currency_id: "BRL",
+    date_approved: "2026-12-19T12:00:00.000Z",
+    metadata: { hana_checkout_intent_id: "00000000-0000-4000-8000-000000000901" },
+  }, { checkoutIntentId: "00000000-0000-4000-8000-000000000901", orderKey: "hana-order-901", amountMinor: "990", currency: "BRL" });
+  assert.deepEqual(result, {
+    provider: "mercado-pago",
+    providerPaymentRef: "payment-901",
+    eventKey: "payment:payment-901",
+    orderKey: "hana-order-901",
+    checkoutIntentId: "00000000-0000-4000-8000-000000000901",
+    amountMinor: "990",
+    currency: "BRL",
+    confirmedAt: "2026-12-19T12:00:00.000Z",
+  });
+});
+
+test("Mercado Pago payment normalization rejects pending, mismatched, and incomplete evidence", () => {
+  const expected = { checkoutIntentId: "00000000-0000-4000-8000-000000000901", orderKey: "hana-order-901", amountMinor: "990", currency: "BRL" as const };
+  const base = { id: "payment-901", status: "approved", external_reference: expected.orderKey, transaction_amount: 9.90, currency_id: "BRL", date_approved: "2026-12-19T12:00:00.000Z", metadata: { hana_checkout_intent_id: expected.checkoutIntentId } };
+  assert.throws(() => parseVerifiedMercadoPagoPayment({ ...base, status: "pending" }, expected), /not approved/);
+  assert.throws(() => parseVerifiedMercadoPagoPayment({ ...base, external_reference: "other-order" }, expected), /reference/);
+  assert.throws(() => parseVerifiedMercadoPagoPayment({ ...base, transaction_amount: 9.91 }, expected), /amount/);
+  assert.throws(() => parseVerifiedMercadoPagoPayment({ ...base, metadata: {} }, expected), /metadata/);
+  assert.throws(() => parseVerifiedMercadoPagoPayment({ ...base, date_approved: "2026-12-19T12:00:00Z" }, expected), /instant/);
 });

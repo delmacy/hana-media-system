@@ -11,6 +11,27 @@ export type MercadoPagoOptions = {
   readonly backUrls: { readonly success: string; readonly failure: string; readonly pending: string };
 };
 
+export type MercadoPagoPaymentResource = {
+  readonly id?: unknown;
+  readonly status?: unknown;
+  readonly external_reference?: unknown;
+  readonly transaction_amount?: unknown;
+  readonly currency_id?: unknown;
+  readonly date_approved?: unknown;
+  readonly metadata?: unknown;
+};
+
+export type VerifiedMercadoPagoPayment = {
+  readonly provider: "mercado-pago";
+  readonly providerPaymentRef: string;
+  readonly eventKey: string;
+  readonly orderKey: string;
+  readonly checkoutIntentId: string;
+  readonly amountMinor: string;
+  readonly currency: "BRL";
+  readonly confirmedAt: string;
+};
+
 function assertIntent(intent: PaymentCheckoutIntent): void {
   if (intent.provider !== "mercado-pago" || intent.status !== "pending") throw new TypeError("Mercado Pago requires a pending Mercado Pago checkout intent");
   if (intent.currency !== "BRL" || !/^[1-9]\d*$/.test(intent.amountMinor)) throw new TypeError("Mercado Pago checkout terms are invalid");
@@ -46,6 +67,44 @@ export class MercadoPagoCheckoutProvider {
     if (typeof payload.id !== "string" || typeof payload.init_point !== "string") throw new Error("Mercado Pago checkout response is incomplete");
     return { providerIntentRef: payload.id, checkoutUrl: payload.init_point, sandboxCheckoutUrl: typeof payload.sandbox_init_point === "string" ? payload.sandbox_init_point : null };
   }
+}
+
+/**
+ * Converts an authenticated Mercado Pago payment resource into the narrow
+ * evidence contract consumed by the payment inbox. Notification fields are
+ * deliberately not accepted here: callers must fetch the resource using the
+ * server-side access token and verify x-signature before calling this parser.
+ */
+export function parseVerifiedMercadoPagoPayment(
+  resource: MercadoPagoPaymentResource,
+  expected: { readonly checkoutIntentId: string; readonly orderKey: string; readonly amountMinor: string; readonly currency: "BRL" },
+): VerifiedMercadoPagoPayment {
+  if (!resource || typeof resource !== "object") throw new TypeError("Mercado Pago payment resource is invalid");
+  if (resource.status !== "approved") throw new TypeError("Mercado Pago payment is not approved");
+  if (typeof resource.id !== "string" || !/^[A-Za-z0-9_-]{1,240}$/.test(resource.id)) throw new TypeError("Mercado Pago payment id is invalid");
+  if (typeof resource.external_reference !== "string" || resource.external_reference !== expected.orderKey) throw new TypeError("Mercado Pago order reference does not match checkout");
+  if (resource.currency_id !== expected.currency) throw new TypeError("Mercado Pago currency does not match checkout");
+  if (typeof resource.transaction_amount !== "number" || !Number.isFinite(resource.transaction_amount) || resource.transaction_amount <= 0) throw new TypeError("Mercado Pago amount is invalid");
+  const amountMinor = Math.round(resource.transaction_amount * 100).toString();
+  if (amountMinor !== expected.amountMinor || !Number.isSafeInteger(Number(amountMinor))) throw new TypeError("Mercado Pago amount does not match checkout");
+  if (typeof resource.date_approved !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?(?:Z|[+-]\d{2}:\d{2})$/.test(resource.date_approved) || !Number.isFinite(new Date(resource.date_approved).getTime())) {
+    throw new TypeError("Mercado Pago approval instant must be an exact UTC instant");
+  }
+  const confirmedAt = new Date(resource.date_approved).toISOString();
+  const metadata = resource.metadata;
+  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) throw new TypeError("Mercado Pago metadata is missing");
+  const checkoutIntentId = (metadata as Record<string, unknown>).hana_checkout_intent_id;
+  if (checkoutIntentId !== expected.checkoutIntentId) throw new TypeError("Mercado Pago checkout metadata does not match");
+  return {
+    provider: "mercado-pago",
+    providerPaymentRef: resource.id,
+    eventKey: `payment:${resource.id}`,
+    orderKey: expected.orderKey,
+    checkoutIntentId,
+    amountMinor,
+    currency: expected.currency,
+    confirmedAt,
+  };
 }
 
 /** Verifies Mercado Pago's x-signature manifest without trusting notification payload fields. */

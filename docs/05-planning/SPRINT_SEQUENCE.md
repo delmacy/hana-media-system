@@ -149,3 +149,16 @@ Mesmo antecipando contratos, fixtures e testes, estes itens continuam inevitavel
 - aprovação de staging e de piloto após o RC.
 
 Nenhum desses bloqueios deve ser simulado como aprovado. Se permanecer aberto, a sprint pode produzir documentação e testes unitários, mas o gate correspondente fica `BLOCKED` e a próxima sprint não inicia.
+
+## Estado de execução registrado
+
+| Sprint | Estado atual | Evidência | Pendência que mantém o gate |
+|---|---|---|---|
+| S007 | concluída | lint, typecheck, build, testes unitários e checks documentais verdes | nenhuma |
+| S008 | concluída no código atual | migrations, catálogo editorial, discovery, proveniência e testes PostgreSQL/Neo4j verdes | aceite formal do gate ainda é documental |
+| S009 | implementação técnica concluída, homologação pendente | Mercado Pago Checkout Pro, `x-signature`, consulta autenticada, inbox idempotente e ativação transacional; testes com bancos reais verdes | sandbox oficial, política comercial e credenciais não produtivas |
+| S010 | parcialmente antecipada | Bunny, playback, canais, observabilidade e testes negativos já existentes | relatório formal de gate e integração com o sandbox |
+| S011 | parcialmente antecipada | Compose, readiness, migrations, restore e smoke cobertos por CI/testes | execução de staging separado e medição operacional |
+| S012 | não liberada | matriz e suíte já preparadas | depende de S009–S011 e decisão de piloto |
+
+O código não marca S009 como aprovado em produção: o webhook só habilita o fluxo quando os segredos de sandbox estão configurados e a homologação comprovar o comportamento do provedor. As sprints seguintes podem continuar com testes sintéticos, mas seus gates permanecem fechados até essa evidência externa.
