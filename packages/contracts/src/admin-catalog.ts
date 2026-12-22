@@ -21,3 +21,35 @@ export const universeTemplates = [
 ] as const;
 export type AdminBatchWork = { id:string; title:string; workType:string; genres:string[]; summary?:string; country?:string; universeId?:string; media?:{id:string;categoryId:string;title:string;libraryId:string;videoId:string}[] };
 export type AdminBatchResult = { index:number; id?:string; status:"completed"|"failed"; stage:"universe"|"work"|"membership"|"media"; httpStatus?:number; message?:string };
+
+/** Editorial placement is independent from the technical representation of an asset. */
+export type MediaAttachment = {
+  id:string;
+  assetId:string;
+  target:{scope:"work"|"season"|"episode"; id:string};
+  editorialCategoryId:string;
+  sortOrder:number;
+  revision:number;
+};
+
+export type MediaRendition = {
+  id:string;
+  assetId:string;
+  role:"source"|"master"|"derived"|"delivery";
+  technicalType:"video"|"audio"|"subtitle"|"image"|"file";
+  codec:string|null;
+  container:string|null;
+  width:number|null;
+  height:number|null;
+  bitrateBps:number|null;
+  audioCodec:string|null;
+  audioChannels:number|null;
+  manifestRef:string|null;
+  provider:string;
+  providerNamespace:string|null;
+  externalId:string|null;
+  status:"registered"|"processing"|"ready"|"failed"|"retired";
+  sizeBytes:number|null;
+  durationMs:number|null;
+  revision:number;
+};

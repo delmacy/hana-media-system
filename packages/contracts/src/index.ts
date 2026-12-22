@@ -73,7 +73,7 @@ export type {
 export type { AdminUniverse, MediaCategory, AdminEpisode, AdminSeason, AdminWork, AdminMedia, AdminCatalog } from "./admin-catalog.js";
 
 export { universeTemplates } from "./admin-catalog.js";
-export type { AdminBatchWork, AdminBatchResult } from "./admin-catalog.js";
+export type { AdminBatchWork, AdminBatchResult, MediaAttachment, MediaRendition } from "./admin-catalog.js";
 
 export { bunnyEnvironments } from "./admin-catalog.js";
 export type { BunnyEnvironment, BunnyLibrary, BunnyCollection, BunnyVideo, BunnyCollectionVideos } from "./admin-catalog.js";

@@ -209,3 +209,25 @@ Um pacote só pode ser aceito quando:
 
 Este documento não cria cobrança, conta externa, deploy, scraper operacional ou
 alteração de schema. Ele é o gate de planejamento para essas execuções.
+
+## 8. Execução da primeira onda
+
+Após a aprovação operacional do WBS, a primeira onda foi iniciada no commit
+`02d96b0` (documentação) e continuada na implementação do modelo editorial e
+técnico de mídia. O estado atual é:
+
+| Pacote | Estado | Evidência |
+|---|---|---|
+| 1.1–1.5 | concluído como governança documental | este WBS, índice documental e Definition of Done transversal |
+| 2.1 | implementado | migration 25 cria `media_attachment`, com alvo exclusivo em obra, temporada ou episódio |
+| 2.2 | implementado | `editorial_category_id` fica no attachment; tipo técnico deixa de ser inferido da categoria |
+| 2.3 | implementado | migration 25 cria `media_rendition` com codec, container, dimensões, bitrate, áudio, manifest e estado |
+| 2.4–2.7 | não iniciado | dependem do aceite do modelo e do refinamento de linhagem/replay |
+
+Os contratos compartilhados `MediaAttachment` e `MediaRendition` foram adicionados
+sem alterar a API de upload existente. O teste de migração usa dados sintéticos e
+verifica tanto o vínculo editorial quanto uma rendition técnica pronta. A suíte
+de banco executada com PostgreSQL/Neo4j descartáveis validou a migration 25 e o
+teste do modelo; há uma falha histórica de ordenação no teste de projeção de
+catálogo que permanece separada desta mudança e deve ser resolvida antes do
+`GATE-MODEL`.
