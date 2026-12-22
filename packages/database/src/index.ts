@@ -2,6 +2,8 @@ export { readVisibleCatalogWorksByIds, searchVisibleCatalogWorks, visibleCatalog
 export type { CatalogReadContext, CatalogSearchInput, CatalogWorkCard } from "./catalog-read.js";
 export { importMetadataCandidate, reviewMetadataCandidate } from "./metadata-import.js";
 export type { MetadataCandidateState, MetadataImportActor, MetadataReference } from "./metadata-import.js";
+export { beginDiscoveryImport, completeDiscoveryImport, persistDiscoveryCandidate, reviewDiscoveryCandidate } from "./discovery-candidates.js";
+export type { DiscoveryActor, DiscoveryCandidateState } from "./discovery-candidates.js";
 export { readEditorialCuration, replaceEditorialShelfItems, replaceEditorialStage, saveEditorialShelf, saveStagePlacement } from "./editorial-curation.js";
 export type { EditorialActor, ShelfInput, ShelfItemInput } from "./editorial-curation.js";
 export { migrateGraph, migratePostgres } from "./health.js";

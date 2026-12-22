@@ -1,4 +1,4 @@
-import { saveBunnyLibrary, saveBunnyCollection } from "./bunny-catalog";
+import { listBunnyCollectionVideos, saveBunnyLibrary, saveBunnyCollection } from "./bunny-catalog";
 import { BadRequestException, ConflictException, Controller, Delete, ForbiddenException, Get, HttpException, Injectable, NotFoundException, OnModuleDestroy, Param, Post, Put, Query, Req, Res, ServiceUnavailableException, UnauthorizedException } from "@nestjs/common";
 import { createHash, randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -8,6 +8,8 @@ import neo4j, { type Driver } from "neo4j-driver";
 import { Pool } from "pg";
 import { getActiveAuthSession, saveCatalogSnapshot, projectPendingCatalogEvents, projectPendingSqlCatalogEvents, authorUniverse, authorWorkUniverse } from "@hana/database";
 import { universeTemplates, isHanaId, type AdminBatchResult, type AdminUniverse, type AdminCatalog, type AdminWork, type AdminMedia, type MediaCategory } from "@hana/contracts";
+import { FreeMediaGateway } from "@hana/integrations";
+import { PublicWebDiscoveryGateway, TelegramBotDiscoveryGateway } from "@hana/integrations";
 
 const maxUpload=64*1024*1024;
 type Input=Record<string,unknown>;
@@ -235,6 +237,10 @@ export class AdminCatalogController {
   @Post("works/:id/episodes") async episode(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse,@Param("id") workId:string){const actor=await this.actor(req,res);return this.service.child(actor,workId,"episode",await json(req));}
   @Put("bunny/libraries/:environment") async bunnyLibrary(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse,@Param("environment") environment:string){const actor=await this.actor(req,res);return saveBunnyLibrary(this.service.stores().pool,actor,environment,await json(req));}
   @Put("works/:id/bunny/:environment") async bunnyCollection(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse,@Param("id") workId:string,@Param("environment") environment:string){const actor=await this.actor(req,res);await this.service.project();return saveBunnyCollection(this.service.stores().pool,actor,id(workId),environment,await json(req));}
+  @Get("works/:id/bunny/:environment/videos") async bunnyVideos(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse,@Param("id") workId:string,@Param("environment") environment:string,@Query("page") page?:string){await this.actor(req,res);return listBunnyCollectionVideos(this.service.stores().pool,id(workId),environment,page===undefined?1:Number(page));}
+  @Get("gateway/:source/search") async freeMediaSearch(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse,@Param("source") source:string,@Query("q") query?:string,@Query("page") page?:string,@Query("rows") rows?:string){await this.actor(req,res);if(source!=="internet-archive")throw new BadRequestException("Fonte de acervo não permitida.");const gateway=new FreeMediaGateway({environment:process.env.NODE_ENV==="production"?"production":"development"});return gateway.search({text:query??"",page:page===undefined?1:Number(page),rows:rows===undefined?20:Number(rows)});}
+  @Get("gateway/web/inspect") async inspectWeb(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse,@Query("url") target?:string){await this.actor(req,res);const hosts=(process.env.HANA_DISCOVERY_ALLOWED_HOSTS??"").split(",").map(host=>host.trim().toLowerCase()).filter(Boolean);if(!hosts.length)throw new ServiceUnavailableException("Nenhum domínio de descoberta está allowlisted.");return new PublicWebDiscoveryGateway({environment:process.env.NODE_ENV==="production"?"production":"development",allowedHosts:hosts}).inspect(target??"");}
+  @Post("gateway/telegram/update") async telegramUpdate(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse){await this.actor(req,res);const expected=process.env.HANA_TELEGRAM_WEBHOOK_SECRET;if(!expected||req.headers["x-telegram-bot-api-secret-token"]!==expected)throw new UnauthorizedException();const allowed=new Set((process.env.HANA_TELEGRAM_ALLOWED_CHAT_IDS??"").split(",").map(value=>Number(value.trim())).filter(Number.isSafeInteger));if(!allowed.size)throw new ServiceUnavailableException("Nenhum canal Telegram está allowlisted.");const candidate=new TelegramBotDiscoveryGateway({allowedChatIds:allowed}).ingest(await json(req));return {accepted:Boolean(candidate),candidate};}
   @Post("categories") async category(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse){const actor=await this.actor(req,res);return this.service.category(actor,await json(req));}
   @Put("categories/:id") async rename(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse,@Param("id") categoryId:string){const actor=await this.actor(req,res);return this.service.renameCategory(actor,categoryId,await json(req));}
   @Post("works/:id/media") async media(@Req() req:IncomingMessage,@Res({passthrough:true}) res:ServerResponse,@Param("id") workId:string){const actor=await this.actor(req,res);return this.service.media(actor,workId,await json(req));}

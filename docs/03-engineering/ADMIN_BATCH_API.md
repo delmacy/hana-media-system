@@ -124,7 +124,14 @@ IDs ilustrativos: use os IDs das bibliotecas/coleções criadas na conta Bunny.
 Não enviar chaves de API ou URLs. Nenhuma chamada externa é feita; a interface
 exibe **verificação no Bunny pendente**. Registrar vínculo não importa, move,
 publica ou libera os vídeos, nem muda referências de mídia já cadastradas.
-A futura sincronização precisa conferir a biblioteca e a coleção de cada vídeo.
+O botão **Sincronizar vídeos** da ficha consulta a coleção pela API oficial do Bunny
+(`GET /library/{libraryId}/videos?collection={collectionId}`) e mostra os resultados
+sem alterar a árvore de temporadas, episódios ou mídias do HANA. A chave fica apenas
+no processo da API e deve ser fornecida por `HANA_BUNNY_API_KEY_PRODUCTION` e/ou
+`HANA_BUNNY_API_KEY_TEST`; nunca é enviada ao navegador. A URL padrão é
+`https://video.bunnycdn.com`. `HANA_BUNNY_API_BASE_URL` só deve ser usado em testes
+controlados (em produção a API rejeita URL sem HTTPS). Sem chave, a consulta retorna
+503 de forma explícita; não há fallback para chamadas diretas do cliente.
 
 Revisão é a próxima versão esperada: primeira1, depois2 etc. Conflito409 preserva
 o cadastro existente; releia a ficha antes de reenviar. Para desvincular envie
@@ -144,3 +151,30 @@ Amostra grátis por episódios é evolução separada: selecionar episódios da 
 obra para degustação, sem duplicar arquivos ou criar outra biblioteca. Ainda não
 implementada; identidade obrigatória/opcional, janela e território precisam de
 política antes de alterar a autorização de reprodução.
+
+## Gateway de acervos gratuitos
+
+O gateway administrativo de descoberta usa fontes allowlisted e retorna somente
+metadados para revisão editorial. A primeira fonte é o Internet Archive:
+
+`GET /api/v1/admin/catalog/gateway/internet-archive/search?q=...&page=1&rows=20`
+
+O BFF expõe a mesma rota sob `/api/admin/catalog/gateway/internet-archive/search`.
+O servidor restringe a consulta a filmes/vídeos da API oficial do Archive, aplica
+timeout e limite de paginação, e classifica cada resultado como `public-domain`,
+`creative-commons` ou `unknown`. Só os dois primeiros recebem `importable: true`;
+direitos desconhecidos exigem revisão e não podem virar mídia publicada. O gateway
+não baixa, hospeda, faz proxy de vídeo nem autoriza playback. URLs arbitrárias,
+redirecionamentos de origem e fontes não registradas são rejeitados. Em produção,
+é necessário habilitar explicitamente `HANA_FREE_MEDIA_GATEWAY_ENABLED=1`; testes
+usam fetch sintético e não acessam provedores externos.
+
+Para páginas autorizadas, `GET /api/v1/admin/catalog/gateway/web/inspect?url=...`
+exige `HANA_DISCOVERY_ALLOWED_HOSTS`, verifica `robots.txt` e extrai título,
+descrição, licença e referências `<video>` sem baixar o arquivo. Para Telegram,
+`POST /api/v1/admin/catalog/gateway/telegram/update` aceita apenas `channel_post`
+entregue pelo webhook oficial, valida `X-Telegram-Bot-Api-Secret-Token` e restringe
+IDs por `HANA_TELEGRAM_ALLOWED_CHAT_IDS`. A extensão do operador pode gerar um
+manifesto/export local, mas o sistema não captura cookies, sessões, tokens ou
+credenciais da extensão. Postagens sem prova de licença ficam `importable: false`
+até a revisão editorial.

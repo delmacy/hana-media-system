@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { assertProviderAllowed } from "./contracts.js";
+import { assertMediaProviderCapabilities, assertProviderAllowed, type MediaProviderCapabilities } from "./contracts.js";
 import { ChannelMock, MediaMock, MetadataMock, MockProviderError, PaymentMock } from "./mock.js";
 import { signMockPaymentWebhook, type MockPaymentWebhook, type MockPaymentWebhookBody, type MockPaymentResource } from "./payment-webhook.js";
 
@@ -23,6 +23,20 @@ const signFixture = (event: MockPaymentWebhook, body: MockPaymentWebhookBody, re
   body,
   resource,
   headers: { "x-signature": `ts=0,v1=${signMockPaymentWebhook(body, "local-only-payment-mock-secret")}` },
+});
+
+test("media capability contracts are provider-neutral and fail closed for unsigned production delivery", () => {
+  const capabilities: MediaProviderCapabilities = {
+    provider: "bunny-stream",
+    environment: "production",
+    supportsCollections: true,
+    supportsRenditions: true,
+    supportsSignedPlayback: true,
+    supportsWebhooks: true,
+  };
+  assert.doesNotThrow(() => assertMediaProviderCapabilities(capabilities));
+  assert.throws(() => assertMediaProviderCapabilities({ ...capabilities, supportsSignedPlayback: false }), /signed playback/);
+  assert.throws(() => assertMediaProviderCapabilities({ ...capabilities, provider: "Bad Provider" }), /provider name/);
 });
 
 test("payment mock is deterministic and idempotent by key", async () => {

@@ -1,10 +1,22 @@
 "use client";
 import { useState } from "react";
-import { bunnyEnvironments, type AdminWork, type BunnyEnvironment, type BunnyLibrary } from "@hana/contracts";
+import { bunnyEnvironments, type AdminWork, type BunnyCollectionVideos, type BunnyEnvironment, type BunnyLibrary } from "@hana/contracts";
 
 export function BunnySummary({work,libraries,disabled,edit}:{work:AdminWork;libraries:BunnyLibrary[];disabled:boolean;edit:()=>void}){
+  const [environment,setEnvironment]=useState<BunnyEnvironment>("production");
+  const [result,setResult]=useState<BunnyCollectionVideos>();
+  const [busy,setBusy]=useState(false),[error,setError]=useState("");
+  const link=work.bunnyCollections?.find(item=>item.environment===environment);
+  async function sync(){
+    setBusy(true);setError("");setResult(undefined);
+    try{const response=await fetch(`/api/admin/catalog/works/${work.id}/bunny/${environment}/videos`,{cache:"no-store"});const payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(typeof payload.message==="string"?payload.message:"Não foi possível consultar a coleção Bunny.");setResult(payload as BunnyCollectionVideos);}
+    catch(e){setError((e as Error).message);}finally{setBusy(false);}
+  }
   return <section className="bunny-binding" aria-label="Bunny Stream"><h3>Bunny Stream</h3><p>Uma coleção desta obra em cada ambiente. Os universos e a árvore continuam no HANA.</p>
-    <dl>{bunnyEnvironments.map(({environment,name})=>{const library=libraries.find(l=>l.environment===environment),link=work.bunnyCollections?.find(l=>l.environment===environment);return <div key={environment}><dt>{name}</dt><dd>{!library?"Biblioteca não configurada":<><span>Biblioteca <code>{library.libraryId}</code></span><br/>{link?.collectionId?<><span>Coleção <code>{link.collectionId}</code></span><br/><small>Vínculo salvo · verificação no Bunny pendente</small></>:"Obra sem coleção vinculada"}</>}</dd></div>;})}</dl>
+    <dl>{bunnyEnvironments.map(({environment,name})=>{const library=libraries.find(l=>l.environment===environment),itemLink=work.bunnyCollections?.find(l=>l.environment===environment);return <div key={environment}><dt>{name}</dt><dd>{!library?"Biblioteca não configurada":<><span>Biblioteca <code>{library.libraryId}</code></span><br/>{itemLink?.collectionId?<><span>Coleção <code>{itemLink.collectionId}</code></span><br/><small>Vínculo salvo</small></>:"Obra sem coleção vinculada"}</>}</dd></div>;})}</dl>
+    <div className="bunny-actions"><label>Consultar ambiente<select value={environment} disabled={busy} onChange={e=>{setEnvironment(e.target.value as BunnyEnvironment);setResult(undefined);setError("");}}>{bunnyEnvironments.map(item=><option key={item.environment} value={item.environment}>{item.name}</option>)}</select></label><button type="button" disabled={disabled||busy||!link?.collectionId} onClick={sync}>{busy?"Consultando…":"Sincronizar vídeos"}</button></div>
+    {error&&<p role="alert">{error}</p>}
+    {result&&<div className="bunny-video-list" aria-label="Vídeos da coleção Bunny"><p><strong>{result.totalItems}</strong> vídeo(s) retornado(s) pelo Bunny · consulta {new Date(result.fetchedAt).toLocaleString("pt-BR")}</p>{result.videos.length===0?<p>Nenhum vídeo nesta coleção.</p>:<ul>{result.videos.map(video=><li key={video.guid}><strong>{video.title}</strong><code>{video.guid}</code><small>Status {video.status??"—"} · {video.durationSeconds===null?"duração —":`${Math.round(video.durationSeconds)}s`} · encode {video.encodeProgress===null?"—":`${video.encodeProgress}%`}</small></li>)}</ul>}</div>}
     <button disabled={disabled} onClick={edit}>Vincular coleção Bunny</button><p>Este vínculo não envia, move ou publica vídeos.</p>
   </section>;
 }

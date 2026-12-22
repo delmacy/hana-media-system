@@ -218,9 +218,18 @@ export async function projectPendingCatalogEvents(connectionString: string, driv
   const events = await pendingGraphEvents(driver, limit);
   let applied = 0;
   let pending = 0;
+  const aggregatesCommitted = new Set<string>();
   for (const event of events) {
+    // Apply at most one revision per aggregate in a pass. A later revision
+    // remains pending until the next cycle, even when both revisions share a
+    // batch or graph timestamps have insufficient precision to order them.
+    if (aggregatesCommitted.has(event.aggregateId)) {
+      pending += 1;
+      continue;
+    }
     const committed = await applyCatalogEventToSql(connectionString, event);
     if (committed) {
+      aggregatesCommitted.add(event.aggregateId);
       await acknowledgeGraphEvent(driver, event.eventId);
       applied += 1;
     } else pending += 1;

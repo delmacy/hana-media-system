@@ -756,6 +756,122 @@ const relationalMigrations = [{
     PRIMARY KEY(work_id,environment),
     UNIQUE(environment,collection_id)
   );`,
+}, {
+  version: 25,
+  source: "add editorial media attachments and normalized technical renditions",
+  sql: `CREATE TABLE media_attachment (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    asset_id UUID NOT NULL REFERENCES media_asset(id) ON DELETE RESTRICT,
+    work_id UUID REFERENCES catalog_work_ref(work_id) ON DELETE RESTRICT,
+    season_id UUID REFERENCES catalog_season_ref(season_id) ON DELETE RESTRICT,
+    episode_id UUID REFERENCES catalog_episode_ref(episode_id) ON DELETE RESTRICT,
+    editorial_category_id UUID NOT NULL REFERENCES media_category(id) ON DELETE RESTRICT,
+    sort_order INTEGER NOT NULL DEFAULT 0 CHECK (sort_order >= 0),
+    revision INTEGER NOT NULL DEFAULT 1 CHECK (revision > 0),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CHECK (num_nonnulls(work_id, season_id, episode_id) = 1)
+  );
+  CREATE UNIQUE INDEX media_attachment_target_unique
+    ON media_attachment(asset_id, (COALESCE(work_id, season_id, episode_id)));
+  CREATE INDEX media_attachment_work_order_idx ON media_attachment(work_id, sort_order, id) WHERE work_id IS NOT NULL;
+  CREATE INDEX media_attachment_season_order_idx ON media_attachment(season_id, sort_order, id) WHERE season_id IS NOT NULL;
+  CREATE INDEX media_attachment_episode_order_idx ON media_attachment(episode_id, sort_order, id) WHERE episode_id IS NOT NULL;
+  CREATE TABLE media_rendition (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    asset_id UUID NOT NULL REFERENCES media_asset(id) ON DELETE RESTRICT,
+    role TEXT NOT NULL CHECK (role IN ('source', 'master', 'derived', 'delivery')),
+    technical_type TEXT NOT NULL CHECK (technical_type IN ('video', 'audio', 'subtitle', 'image', 'file')),
+    codec TEXT,
+    container TEXT,
+    width INTEGER CHECK (width IS NULL OR width > 0),
+    height INTEGER CHECK (height IS NULL OR height > 0),
+    bitrate_bps BIGINT CHECK (bitrate_bps IS NULL OR bitrate_bps >= 0),
+    audio_codec TEXT,
+    audio_channels INTEGER CHECK (audio_channels IS NULL OR audio_channels > 0),
+    manifest_ref TEXT,
+    provider TEXT NOT NULL,
+    provider_namespace TEXT,
+    external_id TEXT,
+    status TEXT NOT NULL CHECK (status IN ('registered', 'processing', 'ready', 'failed', 'retired')),
+    size_bytes BIGINT CHECK (size_bytes IS NULL OR size_bytes >= 0),
+    duration_ms BIGINT CHECK (duration_ms IS NULL OR duration_ms >= 0),
+    revision INTEGER NOT NULL DEFAULT 1 CHECK (revision > 0),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CHECK ((provider_namespace IS NULL) = (external_id IS NULL))
+  );
+  CREATE UNIQUE INDEX media_rendition_provider_ref_unique
+    ON media_rendition(provider, provider_namespace, external_id) WHERE external_id IS NOT NULL;
+  CREATE INDEX media_rendition_asset_status_idx ON media_rendition(asset_id, status, role);
+  CREATE UNIQUE INDEX media_rendition_active_role_unique
+    ON media_rendition(asset_id, role) WHERE status = 'ready' AND role = 'delivery';`,
+}, {
+  version: 26,
+  source: "add media lineage and provenance records",
+  sql: `ALTER TABLE media_rendition
+    ADD COLUMN parent_rendition_id UUID REFERENCES media_rendition(id) ON DELETE RESTRICT,
+    ADD COLUMN lineage_reason TEXT;
+  ALTER TABLE media_rendition
+    ADD CONSTRAINT media_rendition_not_self_parent CHECK (parent_rendition_id IS NULL OR parent_rendition_id <> id);
+  CREATE INDEX media_rendition_parent_idx ON media_rendition(parent_rendition_id) WHERE parent_rendition_id IS NOT NULL;
+  CREATE TABLE media_provenance (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    asset_id UUID NOT NULL REFERENCES media_asset(id) ON DELETE RESTRICT,
+    rendition_id UUID REFERENCES media_rendition(id) ON DELETE RESTRICT,
+    source_kind TEXT NOT NULL CHECK (source_kind IN ('owned', 'licensed', 'authorized_external', 'synthetic')),
+    provider TEXT NOT NULL,
+    provider_namespace TEXT,
+    external_id TEXT,
+    landing_url TEXT CHECK (landing_url IS NULL OR landing_url ~ '^https?://'),
+    captured_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    attribution TEXT,
+    evidence_ref TEXT,
+    metadata_hash TEXT CHECK (metadata_hash IS NULL OR metadata_hash ~ '^[0-9a-f]{64}$'),
+    revision INTEGER NOT NULL DEFAULT 1 CHECK (revision > 0),
+    UNIQUE (provider, provider_namespace, external_id),
+    CHECK ((provider_namespace IS NULL) = (external_id IS NULL))
+  );
+  CREATE INDEX media_provenance_asset_idx ON media_provenance(asset_id, captured_at DESC);
+  CREATE INDEX media_provenance_rendition_idx ON media_provenance(rendition_id, captured_at DESC) WHERE rendition_id IS NOT NULL;`,
+}, {
+  version: 27,
+  source: "persist reviewable discovery candidates and import boundary",
+  sql: `CREATE TABLE discovery_candidate (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    source_kind TEXT NOT NULL CHECK (source_kind IN ('public-web', 'telegram', 'whatsapp')),
+    provider_namespace TEXT NOT NULL CHECK (length(btrim(provider_namespace)) BETWEEN 1 AND 120),
+    external_id TEXT NOT NULL CHECK (length(btrim(external_id)) BETWEEN 1 AND 500),
+    title TEXT NOT NULL CHECK (length(btrim(title)) BETWEEN 1 AND 500),
+    description TEXT,
+    landing_url TEXT NOT NULL CHECK (landing_url ~ '^https?://'),
+    rights_declaration TEXT NOT NULL CHECK (rights_declaration IN ('public-domain', 'creative-commons', 'unknown')),
+    media_urls JSONB NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(media_urls) = 'array'),
+    evidence JSONB NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(evidence) = 'object'),
+    state TEXT NOT NULL DEFAULT 'discovered' CHECK (state IN ('discovered', 'needs_review', 'approved', 'rejected', 'importing', 'imported', 'expired')),
+    target_work_id UUID REFERENCES catalog_work_ref(work_id) ON DELETE RESTRICT,
+    captured_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    reviewed_by UUID,
+    review_reason TEXT,
+    imported_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (source_kind, provider_namespace, external_id),
+    CHECK ((state IN ('approved', 'rejected') AND reviewed_by IS NOT NULL AND review_reason IS NOT NULL)
+      OR (state NOT IN ('approved', 'rejected') AND reviewed_by IS NULL AND review_reason IS NULL)),
+    CHECK ((state = 'imported' AND target_work_id IS NOT NULL AND imported_at IS NOT NULL)
+      OR (state <> 'imported'))
+  );
+  CREATE INDEX discovery_candidate_state_idx ON discovery_candidate(state, captured_at DESC);
+  CREATE INDEX discovery_candidate_target_idx ON discovery_candidate(target_work_id) WHERE target_work_id IS NOT NULL;`,
+}, {
+  version: 28,
+  source: "allow reviewed discovery candidates through import completion",
+  sql: `ALTER TABLE discovery_candidate DROP CONSTRAINT discovery_candidate_check;
+  ALTER TABLE discovery_candidate ADD CONSTRAINT discovery_candidate_review_check CHECK (
+    (state IN ('approved', 'rejected', 'importing', 'imported') AND reviewed_by IS NOT NULL AND review_reason IS NOT NULL)
+    OR (state IN ('discovered', 'needs_review', 'expired') AND reviewed_by IS NULL AND review_reason IS NULL)
+  );`,
 }];
 
 export type PostgreSqlMigrationRecord = { readonly version: number; readonly checksum: string };

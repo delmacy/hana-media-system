@@ -13,6 +13,24 @@ async function call(data:object,write=false):Promise<Result>{
 function money(item:Item){return (Number(item.amount)/100).toLocaleString("pt-BR",{style:"currency",currency:item.currency});}
 const state:Record<string,string>={open:"Em atendimento",closed:"Encerrado",pending:"Aguardando confirmação",paid:"Pago",failed:"Recusado",cancelled:"Cancelado"};
 const names:Record<string,string>={support:"Atendimento",erasure:"Exclusão de conta","renewal-stop":"Cancelar renovação","renewal-start":"Retomar renovação"};
+function ConfirmedPass(){
+  const [expiry,setExpiry]=useState<string>();
+  useEffect(()=>{
+    const controller=new AbortController();
+    fetch("/api/identity/pass",{method:"POST",cache:"no-store",redirect:"error",signal:controller.signal,
+      headers:{"Content-Type":"application/json","X-Hana-Request":"1"},body:"{}"})
+      .then(async r=>r.ok?await r.json():null)
+      .then(data=>{
+        if(!controller.signal.aborted && data?.active===true && typeof data.validUntil==="string" &&
+          Date.parse(data.validUntil)>Date.now())setExpiry(data.validUntil);
+      }).catch(()=>{ /* A paid order alone does not establish access. */ });
+    return ()=>controller.abort();
+  },[]);
+  return expiry?<div role="status">
+    <p>Seu passe Doramas está ativo até {new Date(expiry).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}.</p>
+    <Link className="m-cta m-main" href="/catalogo/doramas">Ver acervo de Doramas</Link>
+  </div>:<Link className="m-line" href="/conta/passes">Conferir vigência do passe</Link>;
+}
 export function RenewalRequest(){
   const [message,notify]=useState("");
   const [busy,wait]=useState(false);
@@ -46,6 +64,17 @@ export function CustomerService({id}:{id:PageId}){
   const [requestId]=useState(()=>crypto.randomUUID());
   const [payment,link]=useState<string>();
   const [version,refresh]=useState(0);
+  const pending=view==="orders"&&items?.[0]?.status==="pending";
+  useEffect(()=>{
+    if(!pending || guest)return;
+    let attempts=0;
+    const timer=window.setInterval(()=>{
+      if(document.visibilityState==="hidden")return;
+      refresh(v=>v+1);
+      if(++attempts>=36)window.clearInterval(timer);
+    },10000);
+    return ()=>window.clearInterval(timer);
+  },[pending,guest]);
   useEffect(()=>{
     let active=true;
     const channel="BroadcastChannel" in window?new BroadcastChannel("hana.session"):null;
@@ -94,7 +123,7 @@ export function CustomerService({id}:{id:PageId}){
       <small>{item.id} · {new Date(item.createdAt).toLocaleString("pt-BR")}</small></div>)}
     {view==="offers"&&<>
       <h2>Single Pass · Doramas</h2>
-      {items.length?<p>{money(items[0])} · {items[0].period}</p>:<p>Nenhuma oferta vigente disponível para contratação.</p>}
+      {items.length?<p>{money(items[0])} · {["monthly","single-pass","month"].includes(items[0].period)?"1 mês de acesso":items[0].period}</p>:<p>Nenhuma oferta vigente disponível para contratação.</p>}
       {items[0]?.checkoutReady===1&&<form onSubmit={async e=>{
         e.preventDefault();if(busy)return;
         wait(true);notify("");
@@ -118,6 +147,8 @@ export function CustomerService({id}:{id:PageId}){
     </>}
     {view==="orders"&&<>
       <h2>{id===19?"Último pedido":"Últimos pedidos"}</h2>
+      {pending&&<p role="status">Aguardamos a confirmação do provedor. Você pode acompanhar o pedido aqui.</p>}
+      {items[0]?.status==="paid"&&<ConfirmedPass key={items[0].id+"-"+version}/>}
       {!items.length&&<p>Nenhum pedido registrado.</p>}
       {items.slice(0,id===19?1:25).map(item=><article key={item.id}>
         <p>{money(item)} · {state[item.status]||"Em análise"}</p>

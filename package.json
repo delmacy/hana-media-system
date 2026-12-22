@@ -17,6 +17,7 @@
     "test:components": "npm run test:components --workspace @hana/web",
     "typecheck:e2e": "tsc --noEmit -p tests/e2e/tsconfig.json",
     "test:e2e": "playwright test",
+    "release:manifest": "node scripts/release-manifest.mjs",
     "build": "npm run build --workspaces --if-present",
     "check": "npm run lint && npm run typecheck && npm run build && npm test && npm run test:components"
   },
