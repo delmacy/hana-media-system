@@ -834,6 +834,44 @@ const relationalMigrations = [{
   );
   CREATE INDEX media_provenance_asset_idx ON media_provenance(asset_id, captured_at DESC);
   CREATE INDEX media_provenance_rendition_idx ON media_provenance(rendition_id, captured_at DESC) WHERE rendition_id IS NOT NULL;`,
+}, {
+  version: 27,
+  source: "persist reviewable discovery candidates and import boundary",
+  sql: `CREATE TABLE discovery_candidate (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    source_kind TEXT NOT NULL CHECK (source_kind IN ('public-web', 'telegram', 'whatsapp')),
+    provider_namespace TEXT NOT NULL CHECK (length(btrim(provider_namespace)) BETWEEN 1 AND 120),
+    external_id TEXT NOT NULL CHECK (length(btrim(external_id)) BETWEEN 1 AND 500),
+    title TEXT NOT NULL CHECK (length(btrim(title)) BETWEEN 1 AND 500),
+    description TEXT,
+    landing_url TEXT NOT NULL CHECK (landing_url ~ '^https?://'),
+    rights_declaration TEXT NOT NULL CHECK (rights_declaration IN ('public-domain', 'creative-commons', 'unknown')),
+    media_urls JSONB NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(media_urls) = 'array'),
+    evidence JSONB NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(evidence) = 'object'),
+    state TEXT NOT NULL DEFAULT 'discovered' CHECK (state IN ('discovered', 'needs_review', 'approved', 'rejected', 'importing', 'imported', 'expired')),
+    target_work_id UUID REFERENCES catalog_work_ref(work_id) ON DELETE RESTRICT,
+    captured_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    reviewed_by UUID,
+    review_reason TEXT,
+    imported_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (source_kind, provider_namespace, external_id),
+    CHECK ((state IN ('approved', 'rejected') AND reviewed_by IS NOT NULL AND review_reason IS NOT NULL)
+      OR (state NOT IN ('approved', 'rejected') AND reviewed_by IS NULL AND review_reason IS NULL)),
+    CHECK ((state = 'imported' AND target_work_id IS NOT NULL AND imported_at IS NOT NULL)
+      OR (state <> 'imported'))
+  );
+  CREATE INDEX discovery_candidate_state_idx ON discovery_candidate(state, captured_at DESC);
+  CREATE INDEX discovery_candidate_target_idx ON discovery_candidate(target_work_id) WHERE target_work_id IS NOT NULL;`,
+}, {
+  version: 28,
+  source: "allow reviewed discovery candidates through import completion",
+  sql: `ALTER TABLE discovery_candidate DROP CONSTRAINT discovery_candidate_check;
+  ALTER TABLE discovery_candidate ADD CONSTRAINT discovery_candidate_review_check CHECK (
+    (state IN ('approved', 'rejected', 'importing', 'imported') AND reviewed_by IS NOT NULL AND review_reason IS NOT NULL)
+    OR (state IN ('discovered', 'needs_review', 'expired') AND reviewed_by IS NULL AND review_reason IS NULL)
+  );`,
 }];
 
 export type PostgreSqlMigrationRecord = { readonly version: number; readonly checksum: string };

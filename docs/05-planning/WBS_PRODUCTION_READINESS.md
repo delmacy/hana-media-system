@@ -226,6 +226,11 @@ técnico de mídia. O estado atual é:
 | 2.5 | implementado | `media_provenance` preserva provider, namespace, external ID, URL, evidência, atribuição e hash |
 | 2.6 | implementado | `MediaProviderCapabilities`/`MediaProviderContract` isolam Bunny, local e futuros providers do domínio |
 | 2.7 | implementado | migration 26, replay idempotente e regra de uma revisão por agregado por ciclo passam nos bancos descartáveis |
+| 3.1 | implementado | migration 27 persiste `discovery_candidate` com fonte, external ID, direitos declarados, URLs e evidência |
+| 3.2 | implementado | estados de candidato e transições de revisão/importação ficam no backend |
+| 3.3–3.4 | implementado | adapters allowlisted de web público e Telegram Bot API já existentes são cobertos por testes |
+| 3.7–3.8 | implementado | revisão manual obrigatória e fronteira `approved → importing → imported` persistentes |
+| 3.5, 3.6, 3.9 | não iniciado | WhatsApp, deduplicação/proveniência ampliada e testes de abuso do discovery ainda são a próxima fatia |
 
 Os contratos compartilhados `MediaAttachment`, `MediaRendition` e `MediaProvenance` foram adicionados
 sem alterar a API de upload existente. O teste de migração usa dados sintéticos e
