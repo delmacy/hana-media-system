@@ -21,6 +21,40 @@ node --env-file=.env -e "fetch('https://api.mercadopago.com/users/me',{headers:{
 
 Espere `http: 200`, `vendedor: true` e `teste: true`. Se algum campo divergir, pare antes do checkout. Para 401, confira o token. Para 403, confira a permissão e a rede de origem. Um erro de conexão ou de certificado precisa ser investigado no computador. Não desative a validação TLS.
 
+## Cartões de teste no Windows, sem Docker
+
+No PowerShell na raiz do projeto, com Node.js 24 atualizado e o Edge instalado, execute a preparação uma vez se a API ainda não foi compilada.
+
+```powershell
+npm ci
+npm run build -w @hana/config -w @hana/contracts -w @hana/integrations -w @hana/database -w @hana/api
+```
+
+**Teste automático offline**. Execute `npm run test:mp` para validar os campos, as proteções e os oito cenários em um formulário simulado. O teste intercepta as chamadas ao provedor e não lê o `.env`. No Linux, instale o Chromium do Playwright. O CI também testa o webhook, o passe e a reprodução com PostgreSQL descartável em `tests/integration/mercado-pago.test.mjs`.
+
+**Preenchimento no sandbox**. Use o arquivo da etapa 1 com as URLs de retorno e notificação HTTPS da amostra, descomente `PAYMENT_PROVIDER=mercado-pago` e mantenha `HANA_MERCADO_PAGO_CONTEXT=sandbox`. Para o checkout brasileiro, configure `HANA_MERCADO_PAGO_CHECKOUT_ORIGIN=https://sandbox.mercadopago.com.br`. Execute um cenário por vez.
+
+```powershell
+npm run test:mp:sandbox
+npm run test:mp:sandbox -- CONT visa
+npm run test:mp:sandbox -- FUND master
+```
+
+Cada execução consulta o vendedor de teste brasileiro, cria uma preferência avulsa de R$ 9,90 e abre um perfil temporário do navegador. Selecione cartão de crédito ou débito conforme a bandeira. O teste aguarda até 90 segundos e preenche os campos reconhecidos com dados fictícios do painel **Developers → Cartões de teste**. O padrão é `APRO master`. Também há `visa`, `amex` e `elo` (débito pré-pago). Use apenas uma conta de comprador de teste se o provedor pedir identificação.
+
+| Código do titular | Resultado a simular |
+|---|---|
+| APRO | Aprovação |
+| CONT | Pendência |
+| OTHE | Recusa geral |
+| CALL | Pedido de autorização |
+| FUND | Saldo insuficiente |
+| SECU | Código de segurança inválido |
+| EXPI | Validade inválida |
+| FORM | Erro de formulário |
+
+O teste não clica em pagar, não resolve verificações de identidade e não salva o link ou o perfil. Feche o navegador após conferir os campos. Se a interface mudar ou bloquear a automação, o comando informa os campos ausentes ou interrompe o teste. O nome do titular só seleciona a simulação. A preferência isolada não cria um pedido no HANA nem concede um passe. A homologação de pagamento e webhook exige a jornada integrada das etapas seguintes.
+
 ## 2. Iniciar a API do HANA
 
 Instale npm 11 ou superior e Docker Desktop com contêineres Linux. Defina senhas locais aleatórias e distintas em `POSTGRES_PASSWORD` e `NEO4J_PASSWORD`. Adicione as linhas abaixo ao mesmo `.env`, substituindo os dois marcadores pelos valores correspondentes. Na URL, codifique caracteres reservados da senha. O Node não expande referências a outras variáveis dentro do arquivo.

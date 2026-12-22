@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes, randomUUID, createHmac } from "node:crypto";
 import test from "node:test";
+import { outcomes } from "../mercado-pago/cases.mjs";
 import { Client, Pool } from "pg";
 import { createApi } from "../../apps/api/dist/main.js";
 import { configuredMercadoPagoCheckout } from "../../apps/api/dist/mercado-pago-checkout.js";
@@ -68,13 +69,13 @@ test("Checkout Pro grants one pass after a verified payment and protects playbac
   Object.assign(process.env, { DATABASE_URL: db.href, MERCADOPAGO_USER_ID: seller,
     HANA_WEB_API_SECRET: key, HANA_MERCADO_PAGO_WEBHOOK_SECRET: key, HANA_MERCADO_PAGO_ACCESS_TOKEN: "synthetic-test",
     PAYMENT_PROVIDER: "mercado-pago", HANA_MERCADO_PAGO_CONTEXT: "sandbox",
-    HANA_MERCADO_PAGO_CHECKOUT_ORIGIN: "https://sandbox.mercadopago.com",
+    HANA_MERCADO_PAGO_CHECKOUT_ORIGIN: "https://sandbox.mercadopago.com.br",
     HANA_MERCADO_PAGO_API_BASE_URL: "https://api.mercadopago.com",
     ...Object.fromEntries(["NOTIFICATION","SUCCESS","FAILURE","PENDING"].map(k => ["HANA_MERCADO_PAGO_" + k + "_URL", "https://example.test/" + k])) });
 
   const http = globalThis.fetch;
   let resource, preference, pool, app;
-  const sandboxUrl = "https://sandbox.mercadopago.com/checkout/v1/redirect?pref_id=demo";
+  const sandboxUrl = "https://sandbox.mercadopago.com.br/checkout/v1/redirect?pref_id=demo";
   t.mock.method(globalThis, "fetch", async (url, opts) => {
     if (String(url).startsWith("http://127.0.0.1:")) return http(url, opts);
     assert.equal(opts.redirect, "error");
@@ -132,9 +133,15 @@ test("Checkout Pro grants one pass after a verified payment and protects playbac
     resource = payment;
     assert.equal((await callback("1201", true)).status, 400);
     assert.equal((await callback("1202")).status, 400);
-    for (const status of ["pending","rejected"]) {
-      resource = { ...payment, status };
-      assert.equal((await (await callback()).json()).activated, false);
+    for (const [code, status] of Object.entries(outcomes)) {
+      if (code === "APRO") continue;
+      await t.test(code + " keeps the pass and playback locked", async () => {
+        resource = { ...payment, status, date_approved: null };
+        const response = await callback();
+        assert.equal(response.status, 200);
+        assert.equal((await response.json()).activated, false);
+        await verifyAccess(app, ownerToken, episode, false);
+      });
     }
     for (const patch of [{ id: 111 }, { collector_id: 43 }, { live_mode: true }, { currency_id: "USD" },
       { transaction_amount: 9.901 }, { transaction_amount_refunded: 1 }, { external_reference: "other" },
@@ -144,7 +151,7 @@ test("Checkout Pro grants one pass after a verified payment and protects playbac
     }
     await verifyAccess(app, ownerToken, episode, false);
     assert.equal((await pool.query("SELECT * FROM commercial.payment_inbox")).rowCount, 0);
-    resource = payment;
+    resource = { ...payment, status: outcomes.APRO };
     const accepted = await callback();
     assert.equal(accepted.status, 200);
     assert.equal((await accepted.json()).applied.alreadyApplied, false);
