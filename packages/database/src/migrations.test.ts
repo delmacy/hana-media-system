@@ -151,6 +151,7 @@ test("media model separates editorial placement from normalized technical rendit
     await assert.rejects(pool.query("INSERT INTO media_rendition(id,asset_id,role,technical_type,provider,status) VALUES($1,$2,'delivery','video','local','ready')", [randomUUID(), ids.asset]));
     await assert.rejects(pool.query("UPDATE media_rendition SET parent_rendition_id=id WHERE id=$1", [ids.rendition]));
   } finally {
+    await pool.query("DELETE FROM media_provenance WHERE asset_id=$1", [ids.asset]).catch(() => undefined);
     await pool.query("DELETE FROM media_rendition WHERE asset_id=$1", [ids.asset]).catch(() => undefined);
     await pool.query("DELETE FROM media_attachment WHERE asset_id=$1", [ids.asset]).catch(() => undefined);
     await pool.query("DELETE FROM media_asset WHERE id=$1", [ids.asset]).catch(() => undefined);
