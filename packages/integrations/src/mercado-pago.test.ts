@@ -58,5 +58,5 @@ test("Mercado Pago payment normalization rejects pending, mismatched, and incomp
   assert.throws(() => parseVerifiedMercadoPagoPayment({ ...base, external_reference: "other-order" }, expected), /reference/);
   assert.throws(() => parseVerifiedMercadoPagoPayment({ ...base, transaction_amount: 9.91 }, expected), /amount/);
   assert.throws(() => parseVerifiedMercadoPagoPayment({ ...base, metadata: {} }, expected), /metadata/);
-  assert.throws(() => parseVerifiedMercadoPagoPayment({ ...base, date_approved: "2026-12-19T12:00:00Z" }, expected), /instant/);
+  assert.throws(() => parseVerifiedMercadoPagoPayment({ ...base, date_approved: "2026-12-19T12:00:00.000" }, expected), /instant/);
 });
