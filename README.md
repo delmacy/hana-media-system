@@ -19,6 +19,8 @@ npm run check
 
 Esse fluxo roda Next.js, API, worker e testes unitários sem Docker nem privilégios administrativos. Testes de integração de banco rodam quando `DATABASE_URL` e `GRAPH_URI` estão configurados; no GitHub Actions, usam PostgreSQL e Neo4j descartáveis e reais. Para executar os serviços de banco localmente com Docker, copie `.env.example` para `.env`, troque os segredos e rode `docker compose up -d`. O Compose publica os bancos somente em loopback (`127.0.0.1`), na rede interna `data`.
 
+Para testar o pagamento no Windows, siga o [guia de acesso direto à API do Mercado Pago](docs/03-engineering/MERCADO_PAGO_SANDBOX.md). A primeira consulta verifica a conta de teste sem criar cobranças.
+
 ## Arquitetura aprovada
 
 - Next.js para Front Office e Backoffice; NestJS como monólito modular de API e worker.

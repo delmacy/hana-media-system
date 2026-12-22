@@ -15,7 +15,7 @@ function configured(name: string): string {
 }
 
 async function readJson(req: IncomingMessage): Promise<WebhookBody> {
-  if (req.headers["content-type"] !== "application/json" || req.headers["transfer-encoding"] || Number(req.headers["content-length"]) > 32 * 1024) throw new BadRequestException();
+  if (!/^application\/json(?:;\s*charset=utf-8)?$/i.test(req.headers["content-type"] ?? "") || Number(req.headers["content-length"]) > 32 * 1024) throw new BadRequestException();
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const part of req) {
@@ -33,19 +33,20 @@ async function readJson(req: IncomingMessage): Promise<WebhookBody> {
 }
 
 function paymentId(body: WebhookBody): string {
-  if (body.type !== "payment" || !body.data || typeof body.data !== "object" || Array.isArray(body.data) || typeof (body.data as Record<string, unknown>).id !== "string") throw new BadRequestException();
-  const value = (body.data as Record<string, unknown>).id as string;
-  if (!/^[A-Za-z0-9_-]{1,240}$/.test(value)) throw new BadRequestException();
+  if (body.type !== "payment" || !body.data || typeof body.data !== "object" || Array.isArray(body.data)) throw new BadRequestException();
+  const raw = (body.data as Record<string, unknown>).id;
+  const value = typeof raw === "number" && Number.isSafeInteger(raw) && raw > 0 ? String(raw) : raw;
+  if (typeof value !== "string" || !/^[A-Za-z0-9_-]{1,240}$/.test(value)) throw new BadRequestException();
   return value;
 }
 
 async function fetchPayment(id: string, accessToken: string): Promise<MercadoPagoPaymentResource> {
   const base = (process.env.HANA_MERCADO_PAGO_API_BASE_URL ?? "https://api.mercadopago.com").replace(/\/$/, "");
-  if (!base.startsWith("https://")) throw new ServiceUnavailableException("Mercado Pago API URL must use HTTPS.");
+  if (base !== "https://api.mercadopago.com") throw new ServiceUnavailableException("Use the official Mercado Pago API origin.");
   let response: Response;
   try {
     response = await fetch(`${base}/v1/payments/${encodeURIComponent(id)}`, {
-      headers: { Authorization: `Bearer ${accessToken}`, Accept: "application/json" }, signal: AbortSignal.timeout(10_000),
+      headers: { Authorization: `Bearer ${accessToken}`, Accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(10_000),
     });
   } catch {
     throw new BadGatewayException("Mercado Pago payment lookup failed.");
@@ -67,14 +68,33 @@ export async function receiveMercadoPagoWebhook(pool: Pool, body: WebhookBody, h
   const requestId = headers.requestId;
   if (typeof signature !== "string" || typeof requestId !== "string" || !verifyMercadoPagoSignature({ secret: configured("HANA_MERCADO_PAGO_WEBHOOK_SECRET"), signature, requestId, dataId: id })) throw new BadRequestException();
   const resource = await fetcher(id, configured("HANA_MERCADO_PAGO_ACCESS_TOKEN"));
+  if (String(resource.id) !== id) throw new BadRequestException();
+  const context = process.env.HANA_MERCADO_PAGO_CONTEXT?.trim() || "sandbox";
+  if (["pending","in_process","rejected","cancelled"].includes(String(resource.status)))
+    return { accepted: true as const, activated: false as const };
+  return settleMercadoPago(pool, resource, context, configured("MERCADOPAGO_USER_ID"));
+}
+
+/** Internal only. Supply a resource retrieved from the trusted seller API. */
+async function settleMercadoPago(pool: Pool, resource: MercadoPagoPaymentResource, context: string, seller: string) {
+  if (!["sandbox","production"].includes(context) || resource.live_mode !== (context === "production") ||
+      !/^[1-9]\d+$/.test(seller) || String(resource.collector_id) !== seller ||
+      (context === "sandbox" && (process.env.APP_ENV === "production" || process.env.NODE_ENV === "production")))
+    throw new BadRequestException();
   const metadata = resource.metadata;
   const intentId = metadata && typeof metadata === "object" && !Array.isArray(metadata) ? (metadata as Record<string, unknown>).hana_checkout_intent_id : undefined;
   if (typeof intentId !== "string" || !isHanaId(intentId)) throw new BadRequestException();
   const intent = await getCheckoutIntent(pool, intentId);
   if (!intent || intent.provider !== "mercado-pago" || (intent.status !== "pending" && intent.status !== "paid")) throw new BadRequestException();
-  const verified = parseVerifiedMercadoPagoPayment(resource, { checkoutIntentId: intent.id, orderKey: intent.orderKey, amountMinor: intent.amountMinor, currency: "BRL" });
-  const context = process.env.HANA_MERCADO_PAGO_CONTEXT?.trim() || "sandbox";
-  if (intent.providerContext !== context) throw new BadRequestException();
+  const tags = metadata as Record<string, unknown>;
+  if (intent.providerContext !== context || intent.currency !== "BRL" || tags.hana_account_id !== intent.accountId ||
+      tags.hana_offer_version_id !== intent.offerVersionId) throw new BadRequestException();
+  let verified;
+  try {
+    verified = parseVerifiedMercadoPagoPayment(resource, { checkoutIntentId: intent.id, orderKey: intent.orderKey, amountMinor: intent.amountMinor, currency: "BRL" });
+  } catch { throw new BadRequestException(); }
+  const timestamp = Date.parse(verified.confirmedAt);
+  if (timestamp < intent.createdAt.getTime() - 60_000 || timestamp > Date.now() + 60_000) throw new BadRequestException();
   if (intent.status === "paid") {
     const prior = await pool.query<{ id: string; paymentTransactionId: string; subscriptionId: string; entitlementId: string }>(
       `SELECT inbox.id, payment.id AS "paymentTransactionId", subscription.id AS "subscriptionId", entitlement.id AS "entitlementId"
@@ -92,7 +112,10 @@ export async function receiveMercadoPagoWebhook(pool: Pool, body: WebhookBody, h
      FROM commercial.offer_version offer
      JOIN commercial.offer_universe_eligibility eligibility ON eligibility.offer_version_id = offer.id AND eligibility.available
      JOIN catalog_universe universe ON universe.id = eligibility.universe_id
-     WHERE offer.id = $1 AND offer.state IN ('active','test')`, [intent.offerVersionId]);
+     JOIN commercial.pass_group g ON g.id = offer.pass_group_id AND g.code = 'SINGLE'
+     WHERE offer.id = $1 AND offer.state = 'active' AND offer.eligible_count = 1
+       AND offer.amount_minor = $2 AND offer.currency = 'BRL'
+       AND offer.billing_period IN ('single-pass','monthly','month')`, [intent.offerVersionId, intent.amountMinor]);
   if (trusted.rows.length !== 1 || trusted.rows[0].universeCode !== "doramas" || trusted.rows[0].eligibleCount !== "1") throw new BadRequestException();
   const period = calculateSubscriptionPeriod(verified.confirmedAt, "America/Sao_Paulo");
   const event = await recordPendingPayment(pool, {
@@ -105,7 +128,8 @@ export async function receiveMercadoPagoWebhook(pool: Pool, body: WebhookBody, h
     contract.eventProvider === "mercado-pago" && contract.eventContext === context && contract.eventState === "pending" &&
     contract.orderStatus === "pending" && contract.orderAmountMinor === contract.amountMinor && contract.orderCurrency === "BRL" &&
     contract.currency === "BRL" && contract.universeCode === "doramas" && contract.eligibleUniverseIds.length === 1 &&
-    contract.billingPeriod === "single-pass"
+    contract.offerState === "active" && contract.eligibleUniverseIds[0] === contract.universeId &&
+    ["single-pass","monthly","month"].includes(contract.billingPeriod)
   );
   return { accepted: true as const, paymentId: event.id, applied };
 }
@@ -118,8 +142,10 @@ export class MercadoPagoWebhookController {
   @HttpCode(200)
   async receive(@Req() req: IncomingMessage, @Res({ passthrough: true }) response: ServerResponse) {
     response.setHeader("Cache-Control", "no-store");
-    if (!this.pool) throw new ServiceUnavailableException();
+    if (process.env.PAYMENT_PROVIDER !== "mercado-pago" || !this.pool) throw new ServiceUnavailableException();
     const body = await readJson(req);
+    const queryIds = new URL(req.url ?? "/", "https://local.invalid").searchParams.getAll("data.id");
+    if (queryIds.length && (queryIds.length !== 1 || queryIds[0] !== paymentId(body))) throw new BadRequestException();
     const signature = req.headers["x-signature"];
     const requestId = req.headers["x-request-id"];
     return receiveMercadoPagoWebhook(this.pool, body, { signature: typeof signature === "string" ? signature : undefined, requestId: typeof requestId === "string" ? requestId : undefined });

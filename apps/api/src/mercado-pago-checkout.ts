@@ -11,6 +11,7 @@ function required(source: NodeJS.ProcessEnv, name: string): string {
 export function configuredMercadoPagoCheckout(source: NodeJS.ProcessEnv = process.env): HostedCheckout | null {
   if ((source.PAYMENT_PROVIDER ?? "mock") !== "mercado-pago") return null;
   const context = source.HANA_MERCADO_PAGO_CONTEXT?.trim() || (source.APP_ENV === "production" ? "production" : "sandbox");
+  if (context !== "sandbox" && context !== "production") throw new Error("Invalid Mercado Pago context");
   const notificationUrl = required(source, "HANA_MERCADO_PAGO_NOTIFICATION_URL");
   const backUrls = {
     success: required(source, "HANA_MERCADO_PAGO_SUCCESS_URL"),
@@ -33,8 +34,8 @@ export function configuredMercadoPagoCheckout(source: NodeJS.ProcessEnv = proces
     open: async order => {
       const result = await provider.createCheckout({
         id: order.id,
-        accountId: "server",
-        offerVersionId: order.offer,
+        accountId: order.accountId,
+        offerVersionId: order.offerVersionId,
         amountMinor: order.amount,
         currency: order.currency,
         orderKey: order.orderKey,
@@ -43,7 +44,9 @@ export function configuredMercadoPagoCheckout(source: NodeJS.ProcessEnv = proces
         providerIntentRef: null,
         status: "pending",
       });
-      return context === "sandbox" ? (result.sandboxCheckoutUrl ?? result.checkoutUrl) : result.checkoutUrl;
+      if (context !== "sandbox") return result.checkoutUrl;
+      if (!result.sandboxCheckoutUrl) throw new Error("Mercado Pago sandbox checkout is unavailable");
+      return result.sandboxCheckoutUrl;
     },
   };
 }

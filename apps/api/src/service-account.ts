@@ -7,8 +7,9 @@ import type {ConsumerSessionPrincipal} from "./session-consumer";
 export type HostedCheckout={
   provider:string;context:string;origin:string;
   // Provider must retry the same order idempotently. Never use a redirect as proof of payment.
-  open:(order:{id:string;orderKey:string;offer:string;amount:string;currency:string})=>Promise<string>;
+  open:(order:CheckoutOrder)=>Promise<string>;
 };
+type CheckoutOrder={id:string;orderKey:string;accountId:string;offerVersionId:string;offer:string;amount:string;currency:string};
 const offers=`SELECT v.id,v.amount_minor::text AS amount,v.currency,v.billing_period AS period,v.revision
         FROM commercial.offer_version v JOIN commercial.pass_group g ON v.pass_group_id=g.id
         JOIN commercial.offer_universe_eligibility e ON v.id=e.offer_version_id
@@ -18,9 +19,8 @@ const offers=`SELECT v.id,v.amount_minor::text AS amount,v.currency,v.billing_pe
         AND v.eligible_count=1 AND v.currency='BRL' AND EXISTS(SELECT FROM commercial.provider_offer_mapping m
           WHERE m.offer_version_id=v.id AND m.sync_state='synced')
         ORDER BY v.effective_from DESC,v.revision DESC LIMIT 1`;
-async function checkout(pool:Pool,id:string,input:Record<string,unknown>,adapter:HostedCheckout|null){
+async function prepareCheckout(pool:Pool,id:string,input:Record<string,unknown>,adapter:Pick<HostedCheckout,"provider"|"context">):Promise<CheckoutOrder>{
   fields(input,["kind","offer","requestId","amount","revision"]);
-  if(!adapter)throw new ServiceUnavailableException();
   if(typeof input.offer!=="string"||!isHanaId(input.offer)||typeof input.requestId!=="string"||!isHanaId(input.requestId))throw new BadRequestException();
   const c=await pool.connect();
   let order;
@@ -34,16 +34,21 @@ async function checkout(pool:Pool,id:string,input:Record<string,unknown>,adapter
     const active=await c.query(`SELECT 1 FROM commercial.entitlement WHERE account_id=$1 AND state='active'
       AND period_starts_at<=now() AND period_ends_at>now() AND universe_id IN (SELECT id FROM catalog_universe WHERE code='doramas')`,[id]);
     if(active.rowCount)throw new ConflictException();
-    const prior=await c.query("SELECT * FROM commercial.checkout_intent WHERE account_id=$1 AND status='pending' ORDER BY created_at DESC LIMIT 1 FOR UPDATE",[id]);
+    const prior=await c.query("SELECT *,order_key AS \"orderKey\" FROM commercial.checkout_intent WHERE account_id=$1 AND status='pending' ORDER BY created_at DESC LIMIT 1 FOR UPDATE",[id]);
     const priorOrder=prior.rows[0];
     if(priorOrder&&(priorOrder.offer_version_id!==current.id||priorOrder.amount_minor!==current.amount||priorOrder.currency!==current.currency||
       priorOrder.provider!==adapter.provider||priorOrder.provider_context!==adapter.context))throw new ConflictException();
     const intent=priorOrder??await createCheckoutIntent(pool,{accountId:id,offerVersionId:current.id,amountMinor:Number(current.amount),
       currency:current.currency,orderKey:"web:"+id+":"+input.requestId,provider:adapter.provider,providerContext:adapter.context},c);
     if(intent.status!=="pending")throw new ConflictException();
-    order={id:intent.id,orderKey:intent.orderKey,offer:current.provider_offer_id,amount:current.amount,currency:current.currency};
+    order={id:intent.id,orderKey:intent.orderKey,accountId:id,offerVersionId:current.id,offer:current.provider_offer_id,amount:current.amount,currency:current.currency};
     await c.query("COMMIT");
   }catch(error){await c.query("ROLLBACK");throw error;}finally{c.release();}
+  return order;
+}
+async function checkout(pool:Pool,id:string,input:Record<string,unknown>,adapter:HostedCheckout|null){
+  if(!adapter)throw new ServiceUnavailableException();
+  const order=await prepareCheckout(pool,id,input,adapter);
   const url=new URL(await adapter.open(order));
   if(url.origin!==adapter.origin||url.protocol!=="https:"||url.username||url.password)throw new ServiceUnavailableException();
   return {ok:true,protocol:order.id,checkout:url.href};

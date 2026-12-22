@@ -1,0 +1,166 @@
+// Network calls to the provider are stubbed. The Nest routes, session, SQL and playback policy are real.
+import assert from "node:assert/strict";
+import { createHash, randomBytes, randomUUID, createHmac } from "node:crypto";
+import test from "node:test";
+import { Client, Pool } from "pg";
+import { createApi } from "../../apps/api/dist/main.js";
+import { configuredMercadoPagoCheckout } from "../../apps/api/dist/mercado-pago-checkout.js";
+import { authorEpisodeRights, createPublicationPlan, migratePostgres, publishProgressiveEpisode } from "@hana/database";
+
+const rights = { scope: "synthetic-web-playback", territory: "ZZ", channel: "synthetic-web" };
+const policy = { rights, validityMs: 60000, slotLimit: 3 };
+
+async function seed(pool) {
+  const [account, other, group, offer, universe, work, season, episode, asset, actorId, right, publication] =
+    Array.from({ length: 12 }, () => randomUUID());
+  await pool.query("INSERT INTO identity.accounts(id,status) VALUES ($1,'active'),($2,'active')", [account, other]);
+  await pool.query("INSERT INTO catalog_universe(id,code,name,theme_key,visibility,status) VALUES($1,'doramas','Doramas','doramas','public','active')", [universe]);
+  await pool.query("INSERT INTO commercial.pass_group(id,code,name,quantity_rule,active) VALUES($1,'SINGLE','Single','one',true)", [group]);
+  await pool.query("INSERT INTO commercial.offer_version(id,pass_group_id,revision,amount_minor,currency,billing_period,eligible_count,effective_from,state) VALUES($1,$2,1,990,'BRL','monthly',1,now(),'active')", [offer, group]);
+  await pool.query("INSERT INTO commercial.offer_universe_eligibility(offer_version_id,universe_id,available) VALUES($1,$2,true)", [offer, universe]);
+  await pool.query("INSERT INTO commercial.provider_offer_mapping(offer_version_id,provider,provider_namespace,provider_offer_id,sync_state) VALUES($1,'mercado-pago','sandbox',$2,'synced')", [offer, "single-doramas-test"]);
+  await pool.query("INSERT INTO catalog_work_ref(work_id,source_revision) VALUES($1,1)", [work]);
+  await pool.query("INSERT INTO catalog_season_ref(season_id,work_id,source_revision) VALUES($1,$2,1)", [season, work]);
+  await pool.query("INSERT INTO catalog_episode_ref(episode_id,season_id,source_revision) VALUES($1,$2,1)", [episode, season]);
+  await pool.query("INSERT INTO catalog_work_universe(work_id,universe_id,association_status) VALUES($1,$2,'active')", [work, universe]);
+  await pool.query("INSERT INTO media_asset(id,episode_id,media_kind,provider,object_ref,status,is_active) VALUES($1,$2,'episode-video','local',$3,'ready',true)", [asset, episode, "synthetic/" + asset + ".mp4"]);
+  const actor = { actorId, reason: "Synthetic checkout playback fixture" };
+  await authorEpisodeRights(pool, { ...actor, ...rights, id: right, workId: work, episodeId: episode, status: "valid",
+    validFrom: new Date(Date.now() - 60000), validTo: new Date(Date.now() + 86400000),
+    licenseRef: "synthetic-" + right, evidenceRef: "synthetic-" + actorId });
+  await pool.query("INSERT INTO media_validation(id,asset_id,technical_status,rights_review_ref,reviewer_id) VALUES($1,$2,'validated',$3,$4)", [randomUUID(), asset, right, actorId]);
+  await createPublicationPlan(pool, { ...actor, id: publication, workId: work, mode: "progressive", expectedEpisodeIds: [episode], operationKey: "synthetic-" + publication });
+  assert.equal(await publishProgressiveEpisode(pool, { ...actor, planId: publication, episodeId: episode, rights }), true);
+  return { account, other, offer, episode };
+}
+
+async function session(pool, account) {
+  const token = randomBytes(32).toString("base64url");
+  await pool.query("INSERT INTO identity.sessions(account_id,token_digest,expires_at) VALUES ($1,$2,now()+interval '2 hours')",
+    [account, createHash("sha256").update(token).digest()]);
+  return token;
+}
+
+async function verifyAccess(app, token, episode, active) {
+  const base = await app.getUrl();
+  // Do not send loopback credentials via any configured internet proxy.
+  const headers = { Authorization: "Bearer " + token };
+  const status = await fetch(base + "/api/v1/me/passes/doramas", { headers, redirect: "error" });
+  assert.equal(status.status, 200);
+  assert.equal((await status.json()).active, active);
+  const playback = await fetch(base + "/api/v1/playback/authorizations", {
+    headers: { ...headers, "Content-Type": "application/json" }, method: "POST", redirect: "error",
+    body: JSON.stringify({ episodeId: episode }),
+  });
+  assert.equal(playback.status, active ? 200 : 403);
+  if (active) assert.equal((await playback.json()).episodeId, episode);
+}
+
+test("Checkout Pro grants one pass after a verified payment and protects playback", async t => {
+  const db = new URL(process.env.DATABASE_URL);
+  assert.ok(process.env.NODE_ENV === "test" && process.env.APP_ENV !== "production" &&
+    ["127.0.0.1","localhost"].includes(db.hostname) && !db.search);
+  const database = "hana_mp_contract_" + randomUUID().replaceAll("-", "");
+  const seller = "42";
+  const key = randomBytes(32).toString("hex");
+  const admin = new Client({ connectionString: db.href });
+  db.pathname = "/" + database;
+  Object.assign(process.env, { DATABASE_URL: db.href, MERCADOPAGO_USER_ID: seller,
+    HANA_WEB_API_SECRET: key, HANA_MERCADO_PAGO_WEBHOOK_SECRET: key, HANA_MERCADO_PAGO_ACCESS_TOKEN: "synthetic-test",
+    PAYMENT_PROVIDER: "mercado-pago", HANA_MERCADO_PAGO_CONTEXT: "sandbox",
+    HANA_MERCADO_PAGO_CHECKOUT_ORIGIN: "https://sandbox.mercadopago.com",
+    HANA_MERCADO_PAGO_API_BASE_URL: "https://api.mercadopago.com",
+    ...Object.fromEntries(["NOTIFICATION","SUCCESS","FAILURE","PENDING"].map(k => ["HANA_MERCADO_PAGO_" + k + "_URL", "https://example.test/" + k])) });
+
+  const http = globalThis.fetch;
+  let resource, preference, pool, app;
+  const sandboxUrl = "https://sandbox.mercadopago.com/checkout/v1/redirect?pref_id=demo";
+  t.mock.method(globalThis, "fetch", async (url, opts) => {
+    if (String(url).startsWith("http://127.0.0.1:")) return http(url, opts);
+    assert.equal(opts.redirect, "error");
+    if (url === "https://api.mercadopago.com/checkout/preferences") {
+      const body = JSON.parse(opts.body);
+      if (preference) assert.deepEqual(preference, body);
+      preference = body;
+      assert.equal(opts.headers["X-Idempotency-Key"], "hana:" + body.metadata.hana_checkout_intent_id);
+      return Response.json({ id: "demo", init_point: "https://www.mercadopago.com", sandbox_init_point: sandboxUrl });
+    }
+    assert.equal(url, "https://api.mercadopago.com/v1/payments/1201");
+    return Response.json(resource);
+  });
+
+  await admin.connect();
+  await admin.query("CREATE DATABASE " + database);
+  try {
+    await migratePostgres(db.href);
+    pool = new Pool({ connectionString: db.href });
+    const { account, other, offer, episode } = await seed(pool);
+    const ownerToken = await session(pool, account);
+    const outsiderToken = await session(pool, other);
+    app = await createApi({ checkout: configuredMercadoPagoCheckout(), syntheticPlayback: policy });
+    await app.listen(0, "127.0.0.1");
+    const base = await app.getUrl();
+    const callback = (query = "1201", bad = false) => {
+      const ts = Math.floor(Date.now() / 1000);
+      const sig = createHmac("sha256", key).update("id:1201;request-id:req;ts:" + ts + ";").digest("hex");
+      return http(base + "/api/v1/webhooks/mercado-pago?data.id=" + query, {
+        method: "POST", headers: { "Content-Type": "application/json; charset=utf-8", "x-request-id": "req",
+          "x-signature": bad ? "invalid" : "ts=" + ts + ",v1=" + sig },
+        body: JSON.stringify({ type: "payment", data: { id: 1201 }, status: "approved" }),
+      });
+    };
+    const checkout = (amount = "990") => http(base + "/api/v1/web-identity/serviceChange", {
+      method: "POST", headers: { "x-hana-web-key": key, Authorization: "Bearer " + ownerToken, "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: "checkout", offer, requestId: randomUUID(), amount, revision: 1 }),
+    });
+    assert.equal((await checkout("1")).status, 409);
+    process.env.PAYMENT_PROVIDER = "mock";
+    assert.equal((await callback()).status, 503);
+    process.env.PAYMENT_PROVIDER = "mercado-pago";
+    const first = await checkout();
+    assert.equal(first.status, 200);
+    const result = await first.json();
+    assert.equal(result.checkout, sandboxUrl);
+    assert.deepEqual(await (await checkout()).json(), result);
+    assert.equal(preference.metadata.hana_account_id, account);
+    assert.equal(preference.metadata.hana_offer_version_id, offer);
+    assert.ok(!("payer" in preference) && !("purpose" in preference) && !("payment_methods" in preference));
+    assert.ok(preference.external_reference);
+    const payment = { id: 1201, collector_id: 42, live_mode: false, status: "approved", date_approved: new Date().toISOString(),
+      metadata: preference.metadata, external_reference: preference.external_reference, transaction_amount: 9.90,
+      currency_id: "BRL", transaction_amount_refunded: 0 };
+    resource = payment;
+    assert.equal((await callback("1201", true)).status, 400);
+    assert.equal((await callback("1202")).status, 400);
+    for (const status of ["pending","rejected"]) {
+      resource = { ...payment, status };
+      assert.equal((await (await callback()).json()).activated, false);
+    }
+    for (const patch of [{ id: 111 }, { collector_id: 43 }, { live_mode: true }, { currency_id: "USD" },
+      { transaction_amount: 9.901 }, { transaction_amount_refunded: 1 }, { external_reference: "other" },
+      { metadata: { ...payment.metadata, hana_account_id: other } }, { metadata: { ...payment.metadata, hana_offer_version_id: randomUUID() } }]) {
+      resource = { ...payment, ...patch };
+      assert.equal((await callback()).status, 400);
+    }
+    await verifyAccess(app, ownerToken, episode, false);
+    assert.equal((await pool.query("SELECT * FROM commercial.payment_inbox")).rowCount, 0);
+    resource = payment;
+    const accepted = await callback();
+    assert.equal(accepted.status, 200);
+    assert.equal((await accepted.json()).applied.alreadyApplied, false);
+    assert.equal((await (await callback()).json()).applied.alreadyApplied, true);
+    assert.equal((await checkout()).status, 409);
+    await verifyAccess(app, ownerToken, episode, true);
+    await verifyAccess(app, outsiderToken, episode, false);
+    for (const table of ["payment_inbox","payment_transaction","subscription","entitlement","payment_audit","outbox"]) {
+      assert.equal((await pool.query("SELECT * FROM commercial." + table)).rowCount, 1, table);
+    }
+    await pool.query("UPDATE commercial.entitlement SET state='revoked' WHERE account_id=$1", [account]);
+    await verifyAccess(app, ownerToken, episode, false);
+  } finally {
+    await app?.close();
+    await pool?.end();
+    await admin.query("DROP DATABASE " + database);
+    await admin.end();
+  }
+});

@@ -18,6 +18,9 @@ export type MercadoPagoPaymentResource = {
   readonly transaction_amount?: unknown;
   readonly currency_id?: unknown;
   readonly date_approved?: unknown;
+  readonly live_mode?: unknown;
+  readonly collector_id?: unknown;
+  readonly transaction_amount_refunded?: unknown;
   readonly metadata?: unknown;
 };
 
@@ -49,8 +52,9 @@ export class MercadoPagoCheckoutProvider {
 
   async createCheckout(intent: PaymentCheckoutIntent, title = "HANA Pass"): Promise<MercadoPagoCheckout> {
     assertIntent(intent);
+    if (!Number.isSafeInteger(Number(intent.amountMinor))) throw new TypeError("Invalid amount");
     const response = await this.fetcher(`${this.baseUrl}/checkout/preferences`, {
-      method: "POST",
+      method: "POST", redirect: "error",
       headers: { Authorization: `Bearer ${this.options.accessToken}`, "Content-Type": "application/json", "X-Idempotency-Key": `hana:${intent.id}` },
       body: JSON.stringify({
         items: [{ id: intent.offerVersionId, title, quantity: 1, currency_id: intent.currency, unit_price: Number(intent.amountMinor) / 100 }],
@@ -81,12 +85,16 @@ export function parseVerifiedMercadoPagoPayment(
 ): VerifiedMercadoPagoPayment {
   if (!resource || typeof resource !== "object") throw new TypeError("Mercado Pago payment resource is invalid");
   if (resource.status !== "approved") throw new TypeError("Mercado Pago payment is not approved");
-  if (typeof resource.id !== "string" || !/^[A-Za-z0-9_-]{1,240}$/.test(resource.id)) throw new TypeError("Mercado Pago payment id is invalid");
+  const paymentId = typeof resource.id === "number" && Number.isSafeInteger(resource.id) && resource.id > 0 ? String(resource.id) : resource.id;
+  if (typeof paymentId !== "string" || !/^[A-Za-z0-9_-]{1,240}$/.test(paymentId)) throw new TypeError("Mercado Pago payment id is invalid");
   if (typeof resource.external_reference !== "string" || resource.external_reference !== expected.orderKey) throw new TypeError("Mercado Pago order reference does not match checkout");
   if (resource.currency_id !== expected.currency) throw new TypeError("Mercado Pago currency does not match checkout");
   if (typeof resource.transaction_amount !== "number" || !Number.isFinite(resource.transaction_amount) || resource.transaction_amount <= 0) throw new TypeError("Mercado Pago amount is invalid");
-  const amountMinor = Math.round(resource.transaction_amount * 100).toString();
-  if (amountMinor !== expected.amountMinor || !Number.isSafeInteger(Number(amountMinor))) throw new TypeError("Mercado Pago amount does not match checkout");
+  const amountMinor = expected.amountMinor;
+  if (!/^[1-9]\d*$/.test(amountMinor) || !Number.isSafeInteger(Number(amountMinor)) ||
+      resource.transaction_amount !== Number(amountMinor) / 100 ||
+      (resource.transaction_amount_refunded !== undefined && resource.transaction_amount_refunded !== 0))
+    throw new TypeError("Mercado Pago amount does not match checkout");
   if (typeof resource.date_approved !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?(?:Z|[+-]\d{2}:\d{2})$/.test(resource.date_approved) || !Number.isFinite(new Date(resource.date_approved).getTime())) {
     throw new TypeError("Mercado Pago approval instant must be an exact UTC instant");
   }
@@ -97,8 +105,8 @@ export function parseVerifiedMercadoPagoPayment(
   if (checkoutIntentId !== expected.checkoutIntentId) throw new TypeError("Mercado Pago checkout metadata does not match");
   return {
     provider: "mercado-pago",
-    providerPaymentRef: resource.id,
-    eventKey: `payment:${resource.id}`,
+    providerPaymentRef: paymentId,
+    eventKey: `payment:${paymentId}`,
     orderKey: expected.orderKey,
     checkoutIntentId,
     amountMinor,
