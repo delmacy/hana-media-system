@@ -12,6 +12,7 @@ import { loadRuntimeConfig } from "@hana/config";
 import { CatalogController, CatalogReadService } from "./catalog";
 import { MyPassController, MyPassService } from "./http/my-pass";
 import { MercadoPagoWebhookController } from "./http/mercado-pago-webhook";
+import { configuredMercadoPagoCheckout } from "./mercado-pago-checkout";
 import type { SyntheticPlaybackRouteConfig } from "./http/playback";
 
 type StatusResponse = { status(code: number): StatusResponse };
@@ -48,7 +49,7 @@ export async function createApi(options: { readonly checkout?: HostedCheckout; r
 
 export async function bootstrap() {
   loadRuntimeConfig(process.env);
-  const app = await createApi();
+  const app = await createApi({ checkout: configuredMercadoPagoCheckout() ?? undefined });
   await app.listen(Number(process.env.PORT ?? 3001), "0.0.0.0");
   return app;
 }

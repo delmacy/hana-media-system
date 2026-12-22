@@ -7,7 +7,7 @@ import type {ConsumerSessionPrincipal} from "./session-consumer";
 export type HostedCheckout={
   provider:string;context:string;origin:string;
   // Provider must retry the same order idempotently. Never use a redirect as proof of payment.
-  open:(order:{id:string;offer:string;amount:string;currency:string})=>Promise<string>;
+  open:(order:{id:string;orderKey:string;offer:string;amount:string;currency:string})=>Promise<string>;
 };
 const offers=`SELECT v.id,v.amount_minor::text AS amount,v.currency,v.billing_period AS period,v.revision
         FROM commercial.offer_version v JOIN commercial.pass_group g ON v.pass_group_id=g.id
@@ -41,7 +41,7 @@ async function checkout(pool:Pool,id:string,input:Record<string,unknown>,adapter
     const intent=priorOrder??await createCheckoutIntent(pool,{accountId:id,offerVersionId:current.id,amountMinor:Number(current.amount),
       currency:current.currency,orderKey:"web:"+id+":"+input.requestId,provider:adapter.provider,providerContext:adapter.context},c);
     if(intent.status!=="pending")throw new ConflictException();
-    order={id:intent.id,offer:current.provider_offer_id,amount:current.amount,currency:current.currency};
+    order={id:intent.id,orderKey:intent.orderKey,offer:current.provider_offer_id,amount:current.amount,currency:current.currency};
     await c.query("COMMIT");
   }catch(error){await c.query("ROLLBACK");throw error;}finally{c.release();}
   const url=new URL(await adapter.open(order));
