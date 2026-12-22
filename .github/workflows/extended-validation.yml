@@ -55,11 +55,25 @@ jobs:
       - run: npx playwright install chromium --with-deps
       - run: npm run typecheck:e2e
       - run: npm run test:e2e
-      - name: Upload browser diagnostics
+      - name: Generate release manifest after passing validation
+        env:
+          RELEASE_TEST_STATUS: passed
+        run: npm run release:manifest > release-manifest.json
+      - name: Upload validation artifacts
         if: failure()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: extended-validation-browser-failure-${{ github.run_id }}
-          path: test-results/
+          path: |
+            test-results/
+            release-manifest.json
           if-no-files-found: ignore
           retention-days: 7
+      - name: Upload release manifest
+        if: success()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: release-manifest-${{ github.sha }}
+          path: release-manifest.json
+          if-no-files-found: error
+          retention-days: 30

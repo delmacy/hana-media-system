@@ -164,6 +164,8 @@ PR de fork/código não confiável não recebe secrets de produção nem executa
 
 Após merge e checks, workflow confiável constrói imagens de web/api/worker, registra em registry (GHCR proposto), tags de commit/release e digest imutável. Registrar manifesto de release com commit, digests, revisões dos modelos SQL/grafo, resultado de testes e versão/configuração esperada. Não usar latest como identidade da implantação. Não embutir segredos em imagens, layers ou logs. Staging recebe manifesto e configuração própria.
 
+O comando `npm run release:manifest` gera um manifesto verificável com SHA do commit, versão do pacote, ambiente, estado dos testes e hashes SHA-256 de lockfile, Compose, migrações e workflows. O workflow de validação estendida publica esse manifesto somente após os testes sintéticos passarem; ele não contém segredos nem autoriza promoção.
+
 ## 12. Homologação em staging
 
 Aplicar migrações revisadas, verificar readiness/health, smoke e E2E com ambiente isolado. Avaliar compatibilidade dos canais, navegador/dispositivo, integração real de mídia e pagamentos, latência, logs e consumo. Registrar evidências e limitações. No início, staging mockado valida apenas software e contratos; antes de promover release comercial, homologar integrações reais necessárias e garantir que nenhuma rota mock esteja acessível na produção.
