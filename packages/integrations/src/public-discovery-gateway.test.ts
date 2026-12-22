@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { PublicWebDiscoveryGateway, TelegramBotDiscoveryGateway } from "./public-discovery-gateway.js";
+import { PublicWebDiscoveryGateway, TelegramBotDiscoveryGateway, WhatsAppDiscoveryGateway } from "./public-discovery-gateway.js";
 
 test("public web discovery verifies robots and extracts only metadata", async () => {
   const calls: string[] = [];
@@ -20,4 +20,21 @@ test("telegram discovery accepts only allowlisted channel posts", () => {
   assert.equal(candidate?.source, "telegram"); assert.equal(candidate?.importable, false); assert.equal(candidate?.externalId, "telegram:-100123:9");
   assert.equal(gateway.ingest({ channel_post: { chat: { id: -100999, type: "channel" }, message_id: 1, text: "Não permitido" } }), null);
   assert.equal(gateway.ingest({ message: { chat: { id: -100123, type: "group" } } }), null);
+});
+
+test("whatsapp discovery accepts only allowlisted webhook senders", () => {
+  const gateway = new WhatsAppDiscoveryGateway({ allowedSenderIds: new Set(["5511999999999"]) });
+  const candidate = gateway.ingest({ entry: [{ changes: [{ value: { messages: [{ id: "wamid.1", from: "5511999999999", type: "text", text: { body: "Fonte autorizada" } }] } }] }] });
+  assert.equal(candidate?.source, "whatsapp");
+  assert.equal(candidate?.importable, false);
+  assert.equal(gateway.ingest({ entry: [{ changes: [{ value: { messages: [{ id: "wamid.2", from: "5511888888888", type: "text", text: { body: "Não permitido" } }] } }] }] }), null);
+});
+
+test("web discovery rejects non-allowlisted hosts and robots denial", async () => {
+  const gateway = new PublicWebDiscoveryGateway({ environment: "production", allowedHosts: ["catalog.example"], fetch: async input => {
+    if (String(input).endsWith("/robots.txt")) return new Response("User-agent: *\nDisallow: /", { status: 200 });
+    return new Response("<title>blocked</title>", { status: 200 });
+  } });
+  await assert.rejects(gateway.inspect("https://attacker.example/item"), /not allowlisted/);
+  await assert.rejects(gateway.inspect("https://catalog.example/item"), /disallows discovery/);
 });

@@ -7,5 +7,5 @@ export { LocalMediaGateway, LocalMediaProvider, publishLocalMediaFile, stageLoca
 export type { IngestionManifest, IngestionManifestItem, IngestionMediaKind, LocalMediaFile, LocalMediaFileInput, LocalMediaGatewayOptions, LocalPublishedMedia } from "./ingestion.js";
 export { FreeMediaGateway } from "./free-media-gateway.js";
 export type { FreeMediaCandidate, FreeMediaGatewayOptions, FreeMediaRights, FreeMediaSearchQuery, FreeMediaSearchResult, FreeMediaSource } from "./free-media-gateway.js";
-export { PublicWebDiscoveryGateway, TelegramBotDiscoveryGateway } from "./public-discovery-gateway.js";
-export type { DiscoveryCandidate, DiscoveryRights, TelegramChannelPost, TelegramGatewayOptions, TelegramUpdate } from "./public-discovery-gateway.js";
+export { PublicWebDiscoveryGateway, TelegramBotDiscoveryGateway, WhatsAppDiscoveryGateway } from "./public-discovery-gateway.js";
+export type { DiscoveryCandidate, DiscoveryRights, TelegramChannelPost, TelegramGatewayOptions, TelegramUpdate, WhatsAppGatewayOptions, WhatsAppMessage, WhatsAppWebhook } from "./public-discovery-gateway.js";

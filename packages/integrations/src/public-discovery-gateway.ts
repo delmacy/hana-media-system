@@ -2,7 +2,7 @@ import type { ProviderEnvironment } from "./contracts.js";
 
 export type DiscoveryRights = "public-domain" | "creative-commons" | "unknown";
 export type DiscoveryCandidate = {
-  readonly source: "public-web" | "telegram";
+  readonly source: "public-web" | "telegram" | "whatsapp";
   readonly externalId: string;
   readonly title: string;
   readonly description: string | null;
@@ -93,5 +93,35 @@ export class TelegramBotDiscoveryGateway {
     if (!title) return null;
     const externalId = `telegram:${post.chat.id}:${post.message_id}`;
     return { source: "telegram", externalId, title, description: post.caption?.trim() || null, landingUrl: `https://t.me/c/${String(Math.abs(post.chat.id)).replace(/^100/, "")}/${post.message_id}`, rights: "unknown", importable: false, mediaUrls: [] };
+  }
+}
+
+export type WhatsAppMessage = {
+  readonly id: string;
+  readonly from: string;
+  readonly timestamp?: string;
+  readonly type: string;
+  readonly text?: { readonly body?: string };
+  readonly image?: { readonly caption?: string };
+  readonly video?: { readonly caption?: string; readonly id?: string };
+  readonly document?: { readonly caption?: string; readonly filename?: string; readonly id?: string };
+};
+export type WhatsAppWebhook = { readonly entry?: readonly { readonly changes?: readonly { readonly value?: { readonly messages?: readonly WhatsAppMessage[] } }[] }[] };
+export type WhatsAppGatewayOptions = { readonly allowedSenderIds: ReadonlySet<string> };
+
+/** Consumes authorized WhatsApp Cloud webhook messages as discovery metadata only. */
+export class WhatsAppDiscoveryGateway {
+  constructor(private readonly options: WhatsAppGatewayOptions) {
+    if (!options.allowedSenderIds.size) throw new Error("At least one WhatsApp sender must be allowlisted");
+  }
+  ingest(update: unknown): DiscoveryCandidate | null {
+    if (!update || typeof update !== "object") return null;
+    const entries = (update as WhatsAppWebhook).entry ?? [];
+    const message = entries.flatMap(entry => entry.changes ?? []).flatMap(change => change.value?.messages ?? [])
+      .find(item => this.options.allowedSenderIds.has(item.from));
+    if (!message || !message.id) return null;
+    const title = message.text?.body?.trim() || message.image?.caption?.trim() || message.video?.caption?.trim() || message.document?.caption?.trim() || message.document?.filename?.trim();
+    if (!title) return null;
+    return { source: "whatsapp", externalId: `whatsapp:${message.from}:${message.id}`, title, description: null, landingUrl: `https://wa.me/${message.from}`, rights: "unknown", importable: false, mediaUrls: [] };
   }
 }

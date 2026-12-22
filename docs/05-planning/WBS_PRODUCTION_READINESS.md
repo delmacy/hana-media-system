@@ -230,7 +230,9 @@ técnico de mídia. O estado atual é:
 | 3.2 | implementado | estados de candidato e transições de revisão/importação ficam no backend |
 | 3.3–3.4 | implementado | adapters allowlisted de web público e Telegram Bot API já existentes são cobertos por testes |
 | 3.7–3.8 | implementado | revisão manual obrigatória e fronteira `approved → importing → imported` persistentes |
-| 3.5, 3.6, 3.9 | não iniciado | WhatsApp, deduplicação/proveniência ampliada e testes de abuso do discovery ainda são a próxima fatia |
+| 3.5 | implementado | adapter WhatsApp Cloud webhook aceita somente remetentes allowlisted e produz candidato não importável |
+| 3.6 | implementado | chave única de fonte/namespace/external ID e evidência persistida impedem duplicação silenciosa |
+| 3.9 | implementado | testes cobrem host não allowlisted, robots deny e remetente WhatsApp não autorizado |
 
 Os contratos compartilhados `MediaAttachment`, `MediaRendition` e `MediaProvenance` foram adicionados
 sem alterar a API de upload existente. O teste de migração usa dados sintéticos e
