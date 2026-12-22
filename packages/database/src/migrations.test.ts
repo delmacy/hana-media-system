@@ -125,8 +125,8 @@ test("PostgreSQL disposable database proves fresh, invalid history, v16 failure 
 
 test("PostgreSQL fresh migration and repeat upgrade are idempotent", { skip: !process.env.DATABASE_URL }, async () => {
   assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!, 1), [1]);
-  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25]);
-  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25]);
+  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26]);
+  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26]);
 });
 
 test("media model separates editorial placement from normalized technical renditions", { skip: !process.env.DATABASE_URL }, async () => {
@@ -142,10 +142,14 @@ test("media model separates editorial placement from normalized technical rendit
     await pool.query("INSERT INTO media_asset(id,episode_id,media_kind,provider,status) VALUES($1,$2,'editorial','local','draft')", [ids.asset, ids.episode]);
     await pool.query("INSERT INTO media_attachment(id,asset_id,work_id,editorial_category_id) VALUES($1,$2,$3,$4)", [ids.attachment, ids.asset, ids.work, ids.category]);
     await pool.query("INSERT INTO media_rendition(id,asset_id,role,technical_type,provider,status,codec,container,width,height,bitrate_bps) VALUES($1,$2,'delivery','video','local','ready','h264','mp4',1920,1080,4000000)", [ids.rendition, ids.asset]);
-    const row = (await pool.query("SELECT a.work_id, a.editorial_category_id, r.technical_type, r.codec FROM media_attachment a JOIN media_rendition r ON r.asset_id=a.asset_id WHERE a.id=$1", [ids.attachment])).rows[0];
-    assert.deepEqual(row, { work_id: ids.work, editorial_category_id: ids.category, technical_type: "video", codec: "h264" });
+    const childRendition = randomUUID();
+    await pool.query("INSERT INTO media_rendition(id,asset_id,parent_rendition_id,role,technical_type,provider,status,lineage_reason) VALUES($1,$2,$3,'derived','video','local','registered','synthetic transcode')", [childRendition, ids.asset, ids.rendition]);
+    await pool.query("INSERT INTO media_provenance(id,asset_id,rendition_id,source_kind,provider,provider_namespace,external_id,landing_url,evidence_ref) VALUES($1,$2,$3,'authorized_external','local','test','external-1','https://example.invalid/source','synthetic-evidence')", [randomUUID(), ids.asset, childRendition]);
+    const row = (await pool.query("SELECT a.work_id, a.editorial_category_id, r.technical_type, r.codec, child.lineage_reason, p.source_kind FROM media_attachment a JOIN media_rendition r ON r.asset_id=a.asset_id JOIN media_rendition child ON child.parent_rendition_id=r.id JOIN media_provenance p ON p.rendition_id=child.id WHERE a.id=$1", [ids.attachment])).rows[0];
+    assert.deepEqual(row, { work_id: ids.work, editorial_category_id: ids.category, technical_type: "video", codec: "h264", lineage_reason: "synthetic transcode", source_kind: "authorized_external" });
     await assert.rejects(pool.query("INSERT INTO media_attachment(id,asset_id,work_id,season_id,editorial_category_id) VALUES($1,$2,$3,$4,$5)", [randomUUID(), ids.asset, ids.work, ids.season, ids.category]));
     await assert.rejects(pool.query("INSERT INTO media_rendition(id,asset_id,role,technical_type,provider,status) VALUES($1,$2,'delivery','video','local','ready')", [randomUUID(), ids.asset]));
+    await assert.rejects(pool.query("UPDATE media_rendition SET parent_rendition_id=id WHERE id=$1", [ids.rendition]));
   } finally {
     await pool.query("DELETE FROM media_rendition WHERE asset_id=$1", [ids.asset]).catch(() => undefined);
     await pool.query("DELETE FROM media_attachment WHERE asset_id=$1", [ids.asset]).catch(() => undefined);
@@ -184,8 +188,8 @@ test("PostgreSQL disposable database upgrades from v17, rolls back failed v18, a
 
       await client.query(`DROP TRIGGER ${triggerName} ON hana_schema_migrations`);
       await client.query(`DROP FUNCTION public.${functionName}()`);
-      assert.deepEqual(await migratePostgres(databaseUrl.toString()), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25]);
-      assert.deepEqual(await migratePostgres(databaseUrl.toString()), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25]);
+      assert.deepEqual(await migratePostgres(databaseUrl.toString()), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26]);
+      assert.deepEqual(await migratePostgres(databaseUrl.toString()), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26]);
       const recorded = await client.query("SELECT version, checksum FROM hana_schema_migrations WHERE version = 18");
       assert.deepEqual(recorded.rows, [{ version: 18, checksum: postgresMigrationChecksum(18) }]);
       assert.equal((await client.query("SELECT to_regclass('access.playback_session') AS playback_session")).rows[0].playback_session, "access.playback_session");
@@ -625,7 +629,7 @@ test("Bunny bindings upgrade v23 atomically, preserve catalog and replay without
     await migratePostgres(url.href);
     await client.query("INSERT INTO catalog_bunny_library(environment,library_id,revision) VALUES('production','12345',1)");
     await client.query("INSERT INTO catalog_bunny_collection(work_id,environment,collection_id,revision) VALUES($1,'production',$2,1)",[work,collection]);
-    assert.deepEqual(await migratePostgres(url.href),Array.from({length:25},(_,i)=>i+1));
+    assert.deepEqual(await migratePostgres(url.href),Array.from({length:26},(_,i)=>i+1));
     assert.deepEqual((await client.query("SELECT version,checksum FROM hana_schema_migrations WHERE version<=23 ORDER BY version")).rows,before);
     assert.equal((await client.query("SELECT collection_id FROM catalog_bunny_collection WHERE work_id=$1",[work])).rows[0].collection_id,collection);
     assert.equal(Number((await client.query("SELECT source_revision FROM catalog_work_ref WHERE work_id=$1",[work])).rows[0].source_revision),3);

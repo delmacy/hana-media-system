@@ -222,12 +222,15 @@ técnico de mídia. O estado atual é:
 | 2.1 | implementado | migration 25 cria `media_attachment`, com alvo exclusivo em obra, temporada ou episódio |
 | 2.2 | implementado | `editorial_category_id` fica no attachment; tipo técnico deixa de ser inferido da categoria |
 | 2.3 | implementado | migration 25 cria `media_rendition` com codec, container, dimensões, bitrate, áudio, manifest e estado |
-| 2.4–2.7 | não iniciado | dependem do aceite do modelo e do refinamento de linhagem/replay |
+| 2.4 | implementado | `media_rendition.parent_rendition_id` e `lineage_reason` rastreiam derivações e substituições |
+| 2.5 | implementado | `media_provenance` preserva provider, namespace, external ID, URL, evidência, atribuição e hash |
+| 2.6 | implementado | `MediaProviderCapabilities`/`MediaProviderContract` isolam Bunny, local e futuros providers do domínio |
+| 2.7 | parcial | migration 26 e replay do modelo passam; o teste histórico de ordenação do outbox de catálogo ainda falha e bloqueia o gate |
 
-Os contratos compartilhados `MediaAttachment` e `MediaRendition` foram adicionados
+Os contratos compartilhados `MediaAttachment`, `MediaRendition` e `MediaProvenance` foram adicionados
 sem alterar a API de upload existente. O teste de migração usa dados sintéticos e
 verifica tanto o vínculo editorial quanto uma rendition técnica pronta. A suíte
 de banco executada com PostgreSQL/Neo4j descartáveis validou a migration 25 e o
-teste do modelo; há uma falha histórica de ordenação no teste de projeção de
-catálogo que permanece separada desta mudança e deve ser resolvida antes do
-`GATE-MODEL`.
+teste do modelo; a migration 26 também foi validada. Há uma falha histórica de
+ordenação no teste de projeção de catálogo que permanece separada desta mudança
+e deve ser resolvida antes do `GATE-MODEL`.

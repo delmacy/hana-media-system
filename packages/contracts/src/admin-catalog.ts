@@ -53,3 +53,19 @@ export type MediaRendition = {
   durationMs:number|null;
   revision:number;
 };
+
+export type MediaProvenance = {
+  id:string;
+  assetId:string;
+  renditionId:string|null;
+  sourceKind:"owned"|"licensed"|"authorized_external"|"synthetic";
+  provider:string;
+  providerNamespace:string|null;
+  externalId:string|null;
+  landingUrl:string|null;
+  capturedAt:string;
+  attribution:string|null;
+  evidenceRef:string|null;
+  metadataHash:string|null;
+  revision:number;
+};

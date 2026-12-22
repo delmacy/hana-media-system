@@ -1,5 +1,5 @@
-export type { ChannelProvider, MediaProvider, MetadataProvider, PaymentCheckoutIntent, PaymentProvider, ProviderEnvironment } from "./contracts.js";
-export { assertProviderAllowed } from "./contracts.js";
+export type { ChannelProvider, MediaProvider, MediaProviderCapabilities, MediaProviderContract, MetadataProvider, PaymentCheckoutIntent, PaymentProvider, ProviderEnvironment } from "./contracts.js";
+export { assertMediaProviderCapabilities, assertProviderAllowed } from "./contracts.js";
 export { ChannelMock, MediaMock, MetadataMock, MockProviderError, PaymentMock } from "./mock.js";
 export { expectedMockPaymentReference, MOCK_PAYMENT_ORIGIN, signMockPaymentWebhook, verifyMockPaymentWebhook } from "./payment-webhook.js";
 export type { MockPaymentResource, MockPaymentStatus, MockPaymentWebhook, MockPaymentWebhookBody, VerifiedPaymentWebhook } from "./payment-webhook.js";

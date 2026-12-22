@@ -806,6 +806,34 @@ const relationalMigrations = [{
   CREATE INDEX media_rendition_asset_status_idx ON media_rendition(asset_id, status, role);
   CREATE UNIQUE INDEX media_rendition_active_role_unique
     ON media_rendition(asset_id, role) WHERE status = 'ready' AND role = 'delivery';`,
+}, {
+  version: 26,
+  source: "add media lineage and provenance records",
+  sql: `ALTER TABLE media_rendition
+    ADD COLUMN parent_rendition_id UUID REFERENCES media_rendition(id) ON DELETE RESTRICT,
+    ADD COLUMN lineage_reason TEXT;
+  ALTER TABLE media_rendition
+    ADD CONSTRAINT media_rendition_not_self_parent CHECK (parent_rendition_id IS NULL OR parent_rendition_id <> id);
+  CREATE INDEX media_rendition_parent_idx ON media_rendition(parent_rendition_id) WHERE parent_rendition_id IS NOT NULL;
+  CREATE TABLE media_provenance (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    asset_id UUID NOT NULL REFERENCES media_asset(id) ON DELETE RESTRICT,
+    rendition_id UUID REFERENCES media_rendition(id) ON DELETE RESTRICT,
+    source_kind TEXT NOT NULL CHECK (source_kind IN ('owned', 'licensed', 'authorized_external', 'synthetic')),
+    provider TEXT NOT NULL,
+    provider_namespace TEXT,
+    external_id TEXT,
+    landing_url TEXT CHECK (landing_url IS NULL OR landing_url ~ '^https?://'),
+    captured_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    attribution TEXT,
+    evidence_ref TEXT,
+    metadata_hash TEXT CHECK (metadata_hash IS NULL OR metadata_hash ~ '^[0-9a-f]{64}$'),
+    revision INTEGER NOT NULL DEFAULT 1 CHECK (revision > 0),
+    UNIQUE (provider, provider_namespace, external_id),
+    CHECK ((provider_namespace IS NULL) = (external_id IS NULL))
+  );
+  CREATE INDEX media_provenance_asset_idx ON media_provenance(asset_id, captured_at DESC);
+  CREATE INDEX media_provenance_rendition_idx ON media_provenance(rendition_id, captured_at DESC) WHERE rendition_id IS NOT NULL;`,
 }];
 
 export type PostgreSqlMigrationRecord = { readonly version: number; readonly checksum: string };
