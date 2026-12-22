@@ -1,0 +1,117 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { chromium } from "@playwright/test";
+import { sandboxPreference } from "./sandbox.mjs";
+import { testCard } from "./cards.mjs";
+import { outcomes } from "./cases.mjs";
+import { checkoutUrl, fillCheckout, sandbox } from "./checkout.mjs";
+
+const link = sandbox + "/checkout/v1/redirect?pref_id=demo";
+const secure = "https://secure-fields.mercadopago.com";
+
+test("only named Brazilian test scenarios and a sandbox preference are accepted", () => {
+  assert.equal(checkoutUrl(link), link);
+  for (const origin of ["https://www.mercadopago.com.br", sandbox + ".invalid", "http://sandbox.mercadopago.com.br"]) {
+    assert.throws(() => checkoutUrl(link.replace(sandbox, origin)));
+  }
+  assert.throws(() => checkoutUrl(sandbox + "/checkout/v1/redirect"));
+  assert.throws(() => testCard("REAL"));
+  assert.throws(() => testCard("APRO", "constructor"));
+  assert.throws(() => testCard("APRO", "custom"));
+});
+
+test("checkout requires a matching Brazilian test seller and never sends card data to the backend", async t => {
+  const env = {
+    PAYMENT_PROVIDER: "mercado-pago", HANA_MERCADO_PAGO_CONTEXT: "sandbox",
+    HANA_MERCADO_PAGO_ACCESS_TOKEN: "synthetic", MERCADOPAGO_USER_ID: "42",
+    ...Object.fromEntries(["NOTIFICATION", "SUCCESS", "PENDING", "FAILURE"].map(key =>
+      ["HANA_MERCADO_PAGO_" + key + "_URL", "https://example.test/" + key])),
+  };
+  const seller = { id: 42, site_id: "MLB", test_data: { test_user: true } };
+  let reply, created = 0;
+  const request = t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.equal(options.redirect, "error");
+    if (url === "https://api.mercadopago.com/users/me") return Response.json(reply);
+    assert.equal(url, "https://api.mercadopago.com/checkout/preferences");
+    assert.equal(options.method, "POST");
+    const body = JSON.parse(options.body);
+    assert.deepEqual(Object.keys(body).sort(), [
+      "auto_return", "back_urls", "external_reference", "items", "metadata", "notification_url",
+    ]);
+    assert.equal(body.items[0].unit_price, 9.90);
+    assert.equal(body.items[0].currency_id, "BRL");
+    created++;
+    return Response.json({ id: "demo", init_point: "https://example.test", sandbox_init_point: link });
+  });
+  await assert.rejects(sandboxPreference({ ...env, HANA_MERCADO_PAGO_CONTEXT: "production" }));
+  await assert.rejects(sandboxPreference({ ...env, APP_ENV: "production" }));
+  assert.equal(request.mock.callCount(), 0);
+  for (reply of [{ ...seller, id: 43 }, { ...seller, site_id: "MLA" }, { ...seller, test_data: {} }]) {
+    await assert.rejects(sandboxPreference(env), /vendedor/);
+  }
+  assert.equal(created, 0);
+  reply = seller;
+  assert.equal(await sandboxPreference(env), link);
+  assert.equal(created, 1);
+});
+
+test("offline Brazilian checkout", async t => {
+  const browser = await chromium.launch({ channel: process.platform === "win32" ? "msedge" : undefined });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ serviceWorkers: "block" });
+  const form = '<form><label>Número do cartão<input></label>' +
+    '<input autocomplete="cc-name"><input placeholder="MM/AA" maxlength="5">' +
+    '<label>CPF<input></label><button>Confirmar pagamento</button></form>' +
+    '<iframe src="' + secure + '/cvv"></iframe><iframe src="https://example.test/cvv"></iframe>' +
+    '<script>document.onsubmit = e => { e.preventDefault(); window.submitted = true; }</script>';
+  // Fulfill every request, including subframes, without contacting any provider.
+  await page.route("**/*", route => route.fulfill({
+    contentType: "text/html; charset=utf-8",
+    body: route.request().frame() === page.mainFrame() ? form : '<input name="securityCode">',
+  }));
+
+  const brands = ["master", "visa", "amex", "elo"];
+  for (const [index, code] of Object.keys(outcomes).entries()) {
+    const brand = brands[index % brands.length];
+    await t.test(code + " · " + brand, async () => {
+      await page.goto(link);
+      const card = testCard(code, brand);
+      assert.deepEqual(await fillCheckout(page, code, brand, 1000), []);
+      const values = await page.locator("input").evaluateAll(inputs => inputs.map(i => i.value));
+      assert.ok(values[0] === card.number && values[1] === code && values[2] === "11/30" && values[3] === card.cpf);
+      assert.ok(await page.frame({ url: secure + "/cvv" }).locator("input").inputValue() === card.security);
+      assert.equal(await page.frame({ url: "https://example.test/cvv" }).locator("input").inputValue(), "");
+      assert.equal(await page.evaluate(() => window.submitted), undefined);
+    });
+  }
+  await t.test("handles split expiry fields and formatted numbers", async () => {
+    await page.goto(link);
+    await page.locator('[placeholder="MM/AA"]').evaluate(input => {
+      input.outerHTML = '<input autocomplete="cc-exp-month"><input autocomplete="cc-exp-year" maxlength="4">';
+    });
+    await page.getByLabel("Número do cartão").evaluate(input => {
+      input.oninput = () => { input.value = input.value.replaceAll(" ", "").match(/.{1,4}/g).join(" "); };
+    });
+    assert.deepEqual(await fillCheckout(page, "APRO", "visa", 1000), []);
+    assert.equal(await page.locator('[autocomplete="cc-exp-year"]').inputValue(), "2030");
+  });
+  await t.test("preserves existing values and reports incomplete forms", async () => {
+    await page.goto(link);
+    await page.locator('[autocomplete="cc-name"]').fill("Preenchido");
+    await page.getByLabel("CPF").evaluate(input => input.remove());
+    assert.deepEqual(await fillCheckout(page, "APRO", "master", 0), ["holder", "cpf"]);
+    assert.equal(await page.locator('[autocomplete="cc-name"]').inputValue(), "Preenchido");
+  });
+  await t.test("does not fill a standalone login or submit a form", async () => {
+    await page.goto(link);
+    await page.setContent('<form><label>CPF<input></label><button>Entrar</button></form>');
+    const missing = await fillCheckout(page, "APRO", "master", 0);
+    assert.ok(missing.includes("cpf"));
+    assert.equal(await page.locator("input").inputValue(), "");
+  });
+  await t.test("stops on an unexpected top-level origin", async () => {
+    await page.goto("https://example.test/");
+    await assert.rejects(fillCheckout(page, "APRO", "master", 0), /saiu do sandbox/);
+    assert.equal(await page.locator("input").first().inputValue(), "");
+  });
+});

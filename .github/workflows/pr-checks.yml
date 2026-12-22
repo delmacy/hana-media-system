@@ -55,6 +55,8 @@ jobs:
       - run: npm run test:components
       - name: Install isolated browser for integrated identity
         run: npx playwright install chromium --only-shell --with-deps
+      - name: Verify Brazilian test cards in an offline browser
+        run: npm run test:mp
       - name: Verify web identity, account library and cross-device playback
         env:
           NODE_ENV: test
