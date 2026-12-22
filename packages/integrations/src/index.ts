@@ -3,6 +3,8 @@ export { assertMediaProviderCapabilities, assertProviderAllowed } from "./contra
 export { ChannelMock, MediaMock, MetadataMock, MockProviderError, PaymentMock } from "./mock.js";
 export { expectedMockPaymentReference, MOCK_PAYMENT_ORIGIN, signMockPaymentWebhook, verifyMockPaymentWebhook } from "./payment-webhook.js";
 export type { MockPaymentResource, MockPaymentStatus, MockPaymentWebhook, MockPaymentWebhookBody, VerifiedPaymentWebhook } from "./payment-webhook.js";
+export { MercadoPagoCheckoutProvider, verifyMercadoPagoSignature } from "./mercado-pago.js";
+export type { MercadoPagoCheckout, MercadoPagoOptions } from "./mercado-pago.js";
 export { LocalMediaGateway, LocalMediaProvider, publishLocalMediaFile, stageLocalMediaFile, validateIngestionManifest } from "./ingestion.js";
 export type { IngestionManifest, IngestionManifestItem, IngestionMediaKind, LocalMediaFile, LocalMediaFileInput, LocalMediaGatewayOptions, LocalPublishedMedia } from "./ingestion.js";
 export { FreeMediaGateway } from "./free-media-gateway.js";

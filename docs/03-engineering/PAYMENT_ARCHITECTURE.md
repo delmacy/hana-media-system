@@ -3,7 +3,7 @@
 **ID:** ARQ-09
 **Versão:** 0.1.0
 **Data:** 2026-12-11
-**Status:** baseline de engenharia consolidada. Políticas comerciais pendentes, provedor, custos e contratos externos sujeitos a decisão e homologação.
+**Status:** baseline de engenharia consolidada. Mercado Pago selecionado como provedor inicial do MVP; custos, contrato, recorrência e homologação sandbox ainda pendentes.
 **Referências:** [Business Model](../01-product/BUSINESS_MODEL.md), [MVP Scope](../01-product/MVP_SCOPE.md), [System Architecture](SYSTEM_ARCHITECTURE.md), [Backend Architecture](BACKEND_ARCHITECTURE.md), [Data Architecture](DATA_ARCHITECTURE.md), [Identity and Access](IDENTITY_AND_ACCESS.md), [Channel Gateway](CHANNEL_GATEWAY.md), [Media Architecture](MEDIA_ARCHITECTURE.md), [Screen Specifications](../02-design/SCREEN_SPECIFICATIONS.md), [Component Registry](../02-design/COMPONENT_REGISTRY.md), [Deployment](../04-infrastructure/DEPLOYMENT.md).
 
 ## 1. Objetivo e invariantes
@@ -85,6 +85,12 @@ Interface conceitual, não API final:
 Nem todos fornecedores oferecem mesmos recursos. Capabilities explícitas e operações unsupported; não fingir recorrência Pix quando fornecedor só oferece cobrança manual mensal. Adaptadores encapsulam SDK/API, autenticação e status externos, timeouts, retries seguros, rate limits, erros tipados invalid/unauthorized/unsupported/transient/permanent/uncertain. Idempotency key externa quando suportada; persistir intenção e reconciliar resultado incerto antes de tentar novamente. Sem secrets, token de pagamento ou dados brutos de cartão no frontend/logs. Provider namespaces (conta comercial, ambiente), IDs externos como referência, não identidade canônica.
 
 ## 6. Seleção do fornecedor
+
+**Decisão registrada:** Mercado Pago é o primeiro provedor do MVP, usando
+Checkout Pro hospedado. O adapter inicial cobre criação de preferência, referência
+externa, idempotência e verificação de `x-signature`; não habilita cobrança real,
+recorrência ou produção. Essas capacidades dependem de sandbox, contrato e
+configuração comercial aprovados.
 
 Candidatos Hotmart (referência inicial), Asaas, Mercado Pago e alternativas compatíveis. Não há ranking, tarifas ou capacidades confirmadas nesta revisão. Comparação e evidências antes de contratação:
 | Critério | Pergunta/gate |
