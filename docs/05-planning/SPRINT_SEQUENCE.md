@@ -20,6 +20,37 @@ Não são issues nem autorização de execução. Antes do despacho, cada sprint
 | S011 | Staging, recuperação e capacidade | 7.1–7.9 | S010 / GATE-OPS | ambiente descartável reproduzível |
 | S012 | Regressão, RC e decisão de lançamento | 8.1–8.8 | S011 / GATE-STAGING | decisão formal de piloto ou retorno |
 
+## Critério comum de passagem
+
+Nenhum gate passa por ausência de erro apenas. O pacote precisa demonstrar, no SHA candidato:
+
+1. todos os testes obrigatórios da sprint verdes;
+2. nenhum teste obrigatório `skipped`, `todo`, `continue-on-error` ou mascarado;
+3. testes negativos e de fronteira previstos executados;
+4. evidências versionadas, logs redigidos e links reproduzíveis;
+5. revisão do dono e do revisor independente;
+6. zero bloqueador aberto e todas as pendências classificadas como não bloqueantes;
+7. rollback ou retorno para a sprint de origem documentado.
+
+Uma falha de teste mantém o gate aberto. O coordenador pode continuar tarefas independentes da mesma sprint, mas não pode iniciar a sprint seguinte usando uma exceção implícita.
+
+## Testes antecipados e gates por sprint
+
+Os testes de contrato e de decisão são antecipados para a primeira sprint possível. Assim, as sprints posteriores ficam responsáveis apenas por provar integração e comportamento real.
+
+| Sprint | Testes que devem ser preparados/executados | Gate de passagem |
+|---|---|---|
+| S007 | `render-planning --check`, validação de links Markdown, schema dos exemplos de contrato, DAG sem ciclo, checklist DoR/DoD e teste negativo de segredo em documentação | GATE-FOUNDATION: contratos versionados, exemplos válidos, nenhum segredo, revisão dupla e todos os checks documentais verdes |
+| S008 | testes unitários da máquina de estados, deduplicação/replay, proveniência sem direitos, allowlist/termos, rejeições de fonte e casos SSRF/rate-limit planejados | GATE-MODEL e GATE-DISCOVERY: transições inválidas rejeitadas, evidência de direitos obrigatória, política de fontes aprovada e casos negativos cobertos |
+| S009 | testes de tabela para oferta/eligibilidade, assinatura de webhook, idempotência, estados de pagamento, expiração, revogação e isolamento entre contas/universos | GATE-COMMERCIAL e GATE-ACCESS: sandbox simulado sem cobrança real, webhook falso/duplicado tratado, nenhum entitlement concedido por estado inválido |
+| S010 | integração PostgreSQL/Neo4j reais, contrato Bunny com dados sintéticos, E2E de autorização temporária, amostra grátis, retirada, falhas de banco, logs sem segredo e scans de segurança | GATE-DISCOVERY, GATE-COMMERCIAL, GATE-ACCESS e GATE-OPS: jornada sintética reproduzível, conta autorizada funciona, conta errada/expirada é recusada e observabilidade está disponível |
+| S011 | `compose` descartável, readiness dos dois bancos, migração limpa e de upgrade, backup/restore de cada banco, restore integrado, smoke HTTP e teste de rollback | GATE-STAGING: ambiente recriável, RPO/RTO demonstrados, restauração consistente e smoke sem falha crítica |
+| S012 | suíte completa de CI, regressão por domínio, Playwright crítico, jornada comercial sandbox, canais, discovery, performance/restore estendidos conforme risco e teste de rollback do RC | GATE-RC: checks do commit integrado verdes, sem bloqueador, evidência assinada e decisão formal de piloto ou retorno |
+
+### Trabalho antecipável antes do S007
+
+Enquanto a aprovação do WBS aguarda, podem ser preparados sem bloquear produto: catálogo de comandos de teste, fixtures sintéticas, seeds determinísticos, matriz de riscos, convenção de artefatos e esqueleto de checks documentais. Eles só entram no gate quando o dono e o SHA forem registrados; não devem criar uma falsa aprovação de implementação.
+
 ## S007 — Fundação sem bloqueios de integração
 
 Objetivo: retirar ambiguidades de produto e preparar contratos que possam ser revisados sem depender de bancos, gateways ou fontes externas.
@@ -105,3 +136,16 @@ Uma tarefa é movida para a sprint seguinte quando exige uma saída ainda não p
 `S007 → S008 → S009 → S010 → S011 → S012`
 
 Esta ordem vai do menos bloqueante (governança e contratos) ao mais dependente (release integrado). Não há previsão de datas nesta versão; a duração e a capacidade devem ser estimadas somente após cada pacote passar pela Definition of Ready.
+
+## Bloqueios inevitáveis restantes
+
+Mesmo antecipando contratos, fixtures e testes, estes itens continuam inevitavelmente dependentes:
+
+- decisão do produto sobre recorrência, reembolso, chargeback e amostra grátis;
+- credenciais e homologação sandbox do Mercado Pago, sem uso de produção;
+- contrato e autorização de acesso ao Bunny para uma coleção sintética;
+- disponibilidade de PostgreSQL e Neo4j descartáveis para integração e restore;
+- decisão formal de direitos/takedown para qualquer fonte externa;
+- aprovação de staging e de piloto após o RC.
+
+Nenhum desses bloqueios deve ser simulado como aprovado. Se permanecer aberto, a sprint pode produzir documentação e testes unitários, mas o gate correspondente fica `BLOCKED` e a próxima sprint não inicia.
