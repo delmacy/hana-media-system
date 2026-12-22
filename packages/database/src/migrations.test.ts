@@ -329,6 +329,7 @@ test("catalog projection replays safely, preserves tombstones, and waits for mis
   } finally {
     await client.query("DELETE FROM catalog_episode_ref WHERE episode_id = $1", [episodeId]);
     await client.query("DELETE FROM catalog_season_ref WHERE season_id = $1", [seasonId]);
+    await client.query("DELETE FROM catalog_integration_inbox WHERE aggregate_id IN ($1, '00000000-0000-4000-8000-000000000324')", [workId]);
     await client.query("DELETE FROM catalog_work_ref WHERE work_id IN ($1, '00000000-0000-4000-8000-000000000324')", [workId]);
     await session.run("MATCH (n:CatalogOutbox) WHERE n.aggregateId STARTS WITH '00000000-0000-4000-8000-00000000032' DELETE n");
     await session.run("MATCH (n) WHERE n.id STARTS WITH '00000000-0000-4000-8000-00000000032' DETACH DELETE n");

@@ -225,12 +225,12 @@ técnico de mídia. O estado atual é:
 | 2.4 | implementado | `media_rendition.parent_rendition_id` e `lineage_reason` rastreiam derivações e substituições |
 | 2.5 | implementado | `media_provenance` preserva provider, namespace, external ID, URL, evidência, atribuição e hash |
 | 2.6 | implementado | `MediaProviderCapabilities`/`MediaProviderContract` isolam Bunny, local e futuros providers do domínio |
-| 2.7 | parcial | migration 26 e replay do modelo passam; o teste histórico de ordenação do outbox de catálogo ainda falha e bloqueia o gate |
+| 2.7 | implementado | migration 26, replay idempotente e regra de uma revisão por agregado por ciclo passam nos bancos descartáveis |
 
 Os contratos compartilhados `MediaAttachment`, `MediaRendition` e `MediaProvenance` foram adicionados
 sem alterar a API de upload existente. O teste de migração usa dados sintéticos e
 verifica tanto o vínculo editorial quanto uma rendition técnica pronta. A suíte
-de banco executada com PostgreSQL/Neo4j descartáveis validou a migration 25 e o
-teste do modelo; a migration 26 também foi validada. Há uma falha histórica de
-ordenação no teste de projeção de catálogo que permanece separada desta mudança
-e deve ser resolvida antes do `GATE-MODEL`.
+de banco executada com PostgreSQL/Neo4j descartáveis validou as migrations 25 e
+26. A regra de uma revisão por agregado por ciclo tornou o replay determinístico;
+o `GATE-MODEL` está pronto para aceite formal e o próximo pacote pode ser
+refinado.
