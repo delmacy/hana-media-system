@@ -51,6 +51,8 @@ jobs:
       - run: npm run build
       - run: node scripts/render-planning.cjs --check
       - run: npm test
+      - name: Recover synthetic PostgreSQL and Neo4j backups in new containers
+        run: npm run test:restore:dev
       - run: npm run test:components
       - run: npx playwright install chromium --with-deps
       - run: npm run typecheck:e2e

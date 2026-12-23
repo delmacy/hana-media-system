@@ -111,3 +111,21 @@ Consultadas em 2026-12-11, revalidar versões selecionadas:
 - Neo4j online backup: https://neo4j.com/docs/operations-manual/current/backup-restore/online-backup/
 - Neo4j restore dump: https://neo4j.com/docs/operations-manual/current/backup-restore/restore-dump/
 - Neo4j backup planning: https://neo4j.com/docs/operations-manual/current/backup-restore/planning/
+
+## Ensaio local de recuperação conjunta · PLN-007 B05 e D04
+
+Após instalar as dependências e compilar o monorepo, executar em um host Linux de desenvolvimento descartável com Docker local e as mesmas imagens do Compose já instaladas. O fluxo de validação estendida também executa o ensaio.
+
+```sh
+NODE_ENV=test APP_ENV=test npm run test:restore:dev
+```
+
+O [ensaio](../../scripts/dev-restore.mjs) cria origem e destino com nomes aleatórios, portas efêmeras no loopback e senhas geradas para o processo. Não aceita endereços, arquivos de backup, credenciais de serviço ou destinos externos. São usadas apenas cópias sintéticas. A identificação da execução correlaciona as etapas e os tempos sem registrar conexões ou conteúdo das bases.
+
+1. Migrar os dois bancos novos e gravar uma obra no grafo. Aplicar o primeiro evento no SQL e simular interrupção antes de reconhecer o recebimento. Gravar a revisão 2 somente no grafo.
+2. Gerar o arquivo PostgreSQL em memória com `pg_dump`. Parar o Neo4j Community para obter o dump nativo em volume temporário.
+3. Carregar o grafo em outro volume e restaurar o SQL em uma instância vazia com `pg_restore` transacional. Confirmar revisões divergentes antes de projetar.
+4. Reexecutar a fila até convergir. Exigir dois eventos únicos aplicados, revisão 2 no SQL, fila vazia após repetição e nenhum passe gerado.
+5. Remover apenas recursos criados pela execução. Se houver erro de limpeza, conferir os nomes com o identificador da execução antes de qualquer intervenção.
+
+O tempo medido de recuperação começa no carregamento do grafo e inclui inicialização do destino e reconciliação. Volume reduzido, credenciais descartáveis e cópias locais não permitem inferir RPO ou RTO de produção. Continuam necessários ensaios de restauração de cópias externas protegidas, retomada das integrações e medição com a carga prevista em homologação.
