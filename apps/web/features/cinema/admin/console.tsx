@@ -15,6 +15,7 @@ const sections=[
 const routes=["","universes","works","tree","tree","queue","stage","offers","subscriptions","payments","customers","audit"];
 const labels:Record<string,string>={
   aliases:"Títulos alternativos, separados por vírgula",summary:"Sinopse",country:"País",language:"Idioma",genre:"Gênero",cast:"Elenco, separado por vírgulas",credits:"Créditos",
+  access_review:"Diagnóstico do pedido",publication_review:"Revisão da publicação",closed_at:"Encerramento",
   plan_state:"Estado do plano",account_state:"Situação da conta",access_state:"Estado do acesso",pass_name:"Passe",pass_code:"Modalidade",price:"Preço mensal em reais",eligible_names:"Universos elegíveis",
   synced:"Sincronizada com o provedor",format:"Formato",rating:"Classificação",year:"Ano",attribution:"Fonte e atribuição",
   asset_id:"Ativo",version:"Versão do ativo",error_code:"Motivo da falha",license:"Código da licença",protocol:"Protocolo",name:"Nome",visibility:"Visibilidade",checked_at:"Consultado em",episodeId:"Código do episódio",plan_id:"Plano de publicação",count:"Número de episódios a confirmar",
@@ -172,6 +173,7 @@ export function OperationsConsole({index,selection,persistentCatalog=false}:{ind
       {tab==="works"&&can("catalog")&&action("Nova obra","work",{id:crypto.randomUUID(),revision:0},["title","slug"])}
       {tab==="tree"&&can("curation")&&action("Preparar publicação integral","plan",{id:crypto.randomUUID(),workId:parent,mode:"integral"},["count"])}
       {tab==="tree"&&can("catalog")&&action("Adicionar temporada","season",{id:crypto.randomUUID(),parent,revision:0},["number","title"])}
+      {tab==="customer"&&can("support")&&action("Abrir protocolo","openSupport",{id:parent})}
       {tab==="customer"&&can("support")&&action("Encerrar todas as sessões de cliente","revoke",{id:parent,all:true})}
       {tab==="shelves"&&can("curation")&&action("Criar prateleira em rascunho","shelf",{id:crypto.randomUUID()},["title","universeId","code","position"])}
       {tab==="stage"&&can("curation")&&action("Novo destaque","placement",{id:crypto.randomUUID(),state:"active",revision:0},["workId","universeId","position"])}
@@ -222,6 +224,7 @@ export function OperationsConsole({index,selection,persistentCatalog=false}:{ind
         {tab==="customer"&&can("accounts")&&row.account_state==="active"&&action("Suspender conta","suspendCustomer",{id:parent})}
         {tab==="customer"&&can("accounts")&&row.account_state==="support-suspended"&&action("Reativar conta","restoreCustomer",{id:parent})}
         {tab==="customer"&&row.id&&can("support")&&action("Encerrar esta sessão","revoke",{id:parent,session:row.id})}
+        {tab==="customer"&&row.protocol&&row.kind==="support"&&row.status==="open"&&can("support")&&action("Resolver atendimento","close",{id:row.protocol})}
         {tab==="requests"&&row.kind==="support"&&row.status==="open"&&can("support")&&action("Resolver atendimento","close",{id:row.id})}
         {tab==="queue"&&can("quality")&&row.status==="review"&&action("Aprovar revisão técnica","approveMedia",{id:row.id,revision:row.revision},["license"])}
         {tab==="queue"&&can("media")&&["queued","failed","paused"].includes(String(row.status))&&
@@ -243,6 +246,7 @@ export function OperationsConsole({index,selection,persistentCatalog=false}:{ind
         {intent.op==="draftOffer"&&<p>Preço do Single Pass Doramas em reais, com duas casas decimais. Esta versão não altera pedidos existentes.</p>}
         {intent.op==="activateOffer"&&<p>A versão {intent.values.revision} substituirá a oferta atual para novas compras.</p>}
         {intent.op==="closeOffer"&&<p>Novas compras da versão {intent.values.revision} serão interrompidas. Pedidos e passes anteriores serão preservados.</p>}
+        {intent.op==="openSupport"&&<p>Registre apenas o problema. Não inclua códigos, documentos ou dados de pagamento.</p>}
         {intent.op==="enqueue"&&<p>Registra a tarefa no episódio. A transferência depende do serviço de mídia.</p>}
         {intent.op==="approveMedia"&&<p>Confirme a revisão do conteúdo e a licença. A versão ativa será substituída.</p>}
         {intent.op==="confirmSchedule"&&<p>A execução de teste exige o worker ativo e revalida a mídia, a licença e a permissão no horário marcado.</p>}

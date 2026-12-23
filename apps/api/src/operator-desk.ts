@@ -17,7 +17,7 @@ const scopes:Record<string,string>={
   shelves:"curation:read",shelf:"curation:write",compose:"curation:write",rights:"curation:read",schedule:"curation:read",
   stage:"curation:read",placement:"curation:write",
   suspendCustomer:"accounts:write",restoreCustomer:"accounts:write",
-  customers:"support:read",customer:"support:read",requests:"support:read",close:"support:write",revoke:"support:write",
+  customers:"support:read",customer:"support:read",requests:"support:read",openSupport:"support:write",close:"support:write",revoke:"support:write",
   draftOffer:"finance:write",activateOffer:"finance:write",closeOffer:"finance:write",
   reconciliation:"finance:read",offers:"finance:read",payments:"finance:read",subscriptions:"finance:read",audit:"audit:read"
 };
@@ -53,7 +53,13 @@ const reports:Record<string,string>={
     ORDER BY (state='pending') DESC,fetched_at DESC,id`,
   rights:`SELECT id,work_id,episode_id,status,valid_from,valid_to FROM content_rights
     ORDER BY valid_to NULLS LAST,id`,
-  schedule:`SELECT p.work_id,p.mode,p.id AS plan_id,p.revision,p.state AS plan_state,i.id,i.episode_id,i.state,i.scheduled_at,i.published_at FROM publication_item i
+  schedule:`SELECT p.work_id,p.mode,p.id AS plan_id,p.revision,p.state AS plan_state,i.id,i.episode_id,i.state,i.scheduled_at,i.published_at,
+    CASE WHEN p.state='blocked' THEN 'Revisar autorização, mídia e licença'
+         WHEN i.state='suspended' THEN 'Episódio suspenso pela curadoria'
+         WHEN EXISTS (SELECT FROM content_rights r WHERE r.episode_id=i.episode_id)
+           AND NOT EXISTS (SELECT FROM content_rights r WHERE r.episode_id=i.episode_id AND r.status='valid'
+             AND r.valid_from<=now() AND (r.valid_to IS NULL OR r.valid_to>now())) THEN 'Sem licença vigente para o episódio'
+    END AS publication_review FROM publication_item i
     JOIN publication_plan p ON p.id=i.plan_id ORDER BY i.scheduled_at DESC NULLS LAST,i.id`,
   reconciliation:`SELECT o.id,o.account_id,o.amount_minor,o.currency,o.status,o.created_at,
     CASE WHEN EXISTS(SELECT FROM commercial.payment_audit a WHERE a.target_id=o.id
@@ -140,13 +146,25 @@ export async function handleDesk(pool:Pool,c:PoolClient,op:string,input:Input,ac
       AND revoked_at IS NULL AND expires_at>now() AND COALESCE(last_seen_at,created_at)>now()-interval '90 days' AND created_at>now()-interval '180 days' ORDER BY created_at DESC LIMIT 50`,[id]);
     const links=await c.query("SELECT provider,status,verified_at FROM identity.external_identities WHERE account_id=$1 AND verified_at IS NOT NULL",[id]);
     const passes=await c.query("SELECT state,period_starts_at,period_ends_at FROM commercial.entitlement WHERE account_id=$1 ORDER BY period_ends_at DESC LIMIT 20",[id]);
-    const tickets=await c.query("SELECT id AS protocol,kind,status,created_at FROM operations.request WHERE account_id=$1 ORDER BY created_at DESC LIMIT 25",[id]);
+    const tickets=await c.query("SELECT id AS protocol,kind,status,created_at,closed_at FROM operations.request WHERE account_id=$1 ORDER BY created_at DESC LIMIT 25",[id]);
     const account=await c.query("SELECT status AS account_state FROM identity.accounts WHERE id=$1",[id]);
     if(!account.rowCount)throw new NotFoundException();
     const orders=grants.includes("finance:read") ? (await c.query(
       `SELECT o.id AS checkout_intent_id, o.amount_minor, o.currency, o.status, o.created_at,
-        v.revision, p.confirmed_at, e.state AS access_state, e.period_ends_at
+        v.revision, p.confirmed_at, e.state AS access_state, e.period_ends_at,
+        CASE WHEN EXISTS(SELECT FROM commercial.payment_audit a WHERE a.target_id=o.id
+                  AND a.target_type='checkout_intent' AND a.action='payment.review.required') THEN 'Revisão financeira pendente'
+             WHEN o.status='pending' THEN 'Aguardando confirmação do provedor'
+             WHEN o.status<>'paid' THEN 'Pedido sem aprovação'
+             WHEN p.id IS NULL OR p.amount_minor<>o.amount_minor OR p.currency<>o.currency THEN 'Conferir transação'
+             WHEN e.id IS NULL THEN 'Pagamento sem passe associado'
+             WHEN e.state<>'active' THEN 'Passe inativo'
+             WHEN e.period_starts_at>now() THEN 'Vigência futura'
+             WHEN e.period_ends_at<=now() THEN 'Passe expirado'
+             WHEN customer.status<>'active' THEN 'Conta indisponível'
+             ELSE 'Passe vigente. Conferir sessão, obra e licença' END AS access_review
        FROM commercial.checkout_intent o JOIN commercial.offer_version v ON v.id=o.offer_version_id
+       JOIN identity.accounts customer ON customer.id=o.account_id
        LEFT JOIN commercial.payment_transaction p ON p.checkout_intent_id=o.id
        LEFT JOIN commercial.subscription s ON s.payment_transaction_id=p.id AND s.account_id=o.account_id
        LEFT JOIN commercial.entitlement e ON e.subscription_id=s.id AND e.account_id=o.account_id
@@ -181,6 +199,16 @@ export async function handleDesk(pool:Pool,c:PoolClient,op:string,input:Input,ac
     if(!r.rowCount)throw new NotFoundException();
     await c.query("UPDATE access.playback_session SET revoked_at=now() WHERE consumer_session_id=ANY($1::uuid[]) AND revoked_at IS NULL",[r.rows.map(s=>s.id)]);
     return {affected:r.rowCount};
+  }
+  if(op==="openSupport"){
+    const request=await c.query(`INSERT INTO operations.request(account_id,kind,description)
+      SELECT id,'support',$2 FROM identity.accounts WHERE id=$1
+      ON CONFLICT(account_id,kind,description) WHERE status='open' DO NOTHING
+      RETURNING id`,[target,reason]);
+    if(!request.rowCount)throw new ConflictException();
+    await c.query("INSERT INTO operations.audit(actor,action,target,reason) VALUES($1,'support.opened',$2,$3)",
+      [actor,request.rows[0].id,reason]);
+    return {affected:1};
   }
   if(op==="close"){
     const r=await c.query("UPDATE operations.request SET status='closed',closed_at=now() WHERE id=$1 AND status='open' AND kind='support'",[target]);
