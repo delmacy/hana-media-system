@@ -24,17 +24,31 @@ const fields = {
 };
 
 function checkPage(page) {
+  if (page.isClosed()) throw new Error("A janela do checkout foi fechada durante o preenchimento.");
   if (new URL(page.url()).origin !== sandbox) throw new Error("O navegador saiu do sandbox brasileiro.");
+}
+
+// A frame can disappear after page.frames() or while Playwright is resolving a locator.
+// Only a removed child frame is recoverable. Never mask a closed page or browser.
+async function inFrame(page, frame, action) {
+  checkPage(page);
+  if (frame.isDetached() || !URL.canParse(frame.url()) || !frameOrigins.has(new URL(frame.url()).origin)) return;
+  try {
+    return await action();
+  } catch (error) {
+    if (frame === page.mainFrame() || !frame.isDetached() || page.isClosed() ||
+        !page.context().browser()?.isConnected()) throw error;
+    checkPage(page);
+  }
 }
 
 async function findInput(page, [label, autocomplete, name]) {
   for (const frame of page.frames()) {
-    if (!URL.canParse(frame.url()) || !frameOrigins.has(new URL(frame.url()).origin)) continue;
     const selector = 'input[data-checkout="' + name + '" i],input[name="' + name + '" i],input[id="' + name + '" i]' +
       (autocomplete ? ',input[autocomplete="' + autocomplete + '"]' : "");
     const match = frame.locator(selector).or(frame.getByLabel(label)).or(frame.getByPlaceholder(label))
       .and(frame.locator('input:visible:enabled:not([readonly],[type=password],[type=email])'));
-    if (await match.count() === 1) return match;
+    if (await inFrame(page, frame, () => match.count()) === 1) return { frame, input: match };
   }
 }
 
@@ -48,28 +62,33 @@ export async function fillCheckout(page, code, brand, timeout = 60_000) {
     for (const key of missing) {
       // Never fill a standalone CPF or security challenge before a card number.
       if (key !== "number" && missing.has("number")) continue;
-      const input = await findInput(page, fields[key]);
-      if (key === "expiry" && !input) {
+      const match = await findInput(page, fields[key]);
+      if (key === "expiry" && !match) {
         const month = await findInput(page, fields.month);
         const year = await findInput(page, fields.year);
         if (month && year) {
           const [mm, yy] = card.expiry.split("/");
           card.month = mm;
-          card.year = await year.getAttribute("maxlength") === "4" ? "20" + yy : yy;
+          const length = await inFrame(page, year.frame, () => year.input.getAttribute("maxlength", { timeout: 2000 }));
+          if (length === undefined) continue;
+          card.year = length === "4" ? "20" + yy : yy;
           missing.delete(key);
           missing.add("month").add("year");
         }
       }
-      if (!input) continue;
-      checkPage(page);
+      if (!match) continue;
+      const { frame, input } = match;
       const value = card[key];
       const options = { timeout: 2000 };
       const normalize = text => key === "holder" ? text.trim() : text.replace(/\D/g, "");
-      if (!(await input.inputValue(options))) {
+      const current = await inFrame(page, frame, () => input.inputValue(options));
+      if (current === undefined) continue;
+      if (!current) {
         // Simulate typing so masked number, expiry and CPF fields format their own separators.
-        await input.pressSequentially(value, options);
+        await inFrame(page, frame, () => input.pressSequentially(value, options));
       }
-      if (normalize(await input.inputValue(options)) === normalize(value)) missing.delete(key);
+      const confirmed = await inFrame(page, frame, () => input.inputValue(options));
+      if (confirmed !== undefined && normalize(confirmed) === normalize(value)) missing.delete(key);
     }
     if (!missing.size || Date.now() >= deadline) break;
     await page.waitForTimeout(400);

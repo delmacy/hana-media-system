@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { chromium } from "@playwright/test";
-import { sandboxPreference } from "./sandbox.mjs";
+import { sandboxFailure, sandboxPreference } from "./sandbox.mjs";
 import { testCard } from "./cards.mjs";
 import { outcomes } from "./cases.mjs";
 import { checkoutUrl, fillCheckout, sandbox } from "./checkout.mjs";
@@ -18,6 +18,16 @@ test("only named Brazilian test scenarios and a sandbox preference are accepted"
   assert.throws(() => testCard("REAL"));
   assert.throws(() => testCard("APRO", "constructor"));
   assert.throws(() => testCard("APRO", "custom"));
+});
+
+test("sandbox diagnostics identify the failing operation without leaking Playwright details", () => {
+  const details = "https://example.test/?pref_id=private\nCall log: private";
+  assert.equal(sandboxFailure(new Error("page.goto: net::ERR_CONNECTION_RESET at " + details)),
+    "Falha de rede (net::ERR_CONNECTION_RESET).");
+  const closed = new Error("locator.count: Target page, context or browser has been closed\n" + details);
+  assert.equal(sandboxFailure(closed), "A página ou a conexão com o navegador foi encerrada.");
+  assert.equal(sandboxFailure(new Error("Checkout Pro retornou HTTP 403")), "Checkout Pro retornou HTTP 403");
+  assert.ok(!sandboxFailure(new Error(details)).includes("private"));
 });
 
 test("checkout requires a matching Brazilian test seller and never sends card data to the backend", async t => {
@@ -51,7 +61,9 @@ test("checkout requires a matching Brazilian test seller and never sends card da
   }
   assert.equal(created, 0);
   reply = seller;
-  assert.equal(await sandboxPreference(env), link);
+  const steps = [];
+  assert.equal(await sandboxPreference(env, step => steps.push(step)), link);
+  assert.deepEqual(steps, ["Consulta do vendedor de teste", "Criação da preferência de teste"]);
   assert.equal(created, 1);
 });
 
@@ -108,6 +120,24 @@ test("offline Brazilian checkout", async t => {
     const missing = await fillCheckout(page, "APRO", "master", 0);
     assert.ok(missing.includes("cpf"));
     assert.equal(await page.locator("input").inputValue(), "");
+  });
+  await t.test("a detached secure frame from the previous form cannot break a login scan", async t => {
+    await page.goto(link);
+    const snapshot = page.frames();
+    const child = page.frame({ url: secure + "/cvv" });
+    assert.ok(child);
+    const detached = page.waitForEvent("framedetached", frame => frame === child);
+    await page.setContent('<form><label>CPF<input></label><button>Entrar</button></form>');
+    await detached;
+    // Reproduce an old frame list even when the browser removes the iframe immediately.
+    t.mock.method(page, "frames", () => snapshot);
+    assert.deepEqual(await fillCheckout(page, "APRO", "master", 0), Object.keys(testCard()));
+    assert.equal(await page.getByLabel("CPF").inputValue(), "");
+  });
+  await t.test("closing the checkout is still an error", async () => {
+    const closed = await browser.newPage();
+    await closed.close();
+    await assert.rejects(fillCheckout(closed, "APRO", "master", 0), /janela do checkout foi fechada/);
   });
   await t.test("stops on an unexpected top-level origin", async () => {
     await page.goto("https://example.test/");
