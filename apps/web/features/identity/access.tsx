@@ -31,6 +31,57 @@ function announceLogout(){
   window.location.replace("/login");
 }
 
+function EmailProof({intent,destination}:{intent:"recover"|"enroll";destination:string}){
+  const [enabled,enable]=useState(false);
+  const [verify,step]=useState(false);
+  const [error,warn]=useState("");
+  const [pending,busy]=useState(false);
+  const [email,address]=useState("");
+  const [code,otp]=useState("");
+  const [done,finish]=useState(false);
+  const enroll=intent==="enroll";
+  useEffect(()=>{
+    const controller=new AbortController();
+    call("methods",{},controller.signal).then(data=>enable(data.registration===true)).catch(()=>{});
+    return ()=>controller.abort();
+  },[]);
+  if(!enabled)return null;
+  if(done)return <p role="status">E-mail de recuperação confirmado.</p>;
+  async function submit(){
+    if(pending)return;
+    busy(true);warn("");
+    try{
+      const body={email:email.trim().toLowerCase(),intent};
+      if(!verify){
+        await call("challenge",body);step(true);
+      }else{
+        await call("verify",{...body,code});
+        await call("session",{});
+        if(enroll)finish(true);
+        else window.location.replace(destination);
+      }
+    }catch{
+      warn("Não foi possível confirmar. Confira o código ou entre novamente antes de repetir.");
+    }finally{busy(false);}
+  }
+  return <details className="m-box m-pad">
+    <summary>{enroll?"Adicionar e-mail de recuperação":"Recuperar acesso por e-mail"}</summary>
+    <form onSubmit={event=>{event.preventDefault();void submit();}}>
+      <p>{enroll?"Opcional. Entre há menos de cinco minutos para vincular seu primeiro e-mail.":
+        "Use o e-mail já verificado na sua conta. A recuperação encerra as outras sessões."}</p>
+      <label>E-mail de recuperação<input type="email" autoComplete="email" maxLength={254}
+        required readOnly={verify} value={email} onChange={e=>address(e.target.value)}/></label>
+      {verify && <><p>Se o endereço for elegível, use o código em até cinco minutos.</p>
+        <label>Código do e-mail<input required inputMode="numeric" autoComplete="one-time-code"
+          maxLength={6} pattern="[0-9]{6}" value={code} onChange={e=>otp(e.target.value)}/></label></>}
+      {error&&<p role="alert">{error}</p>}
+      <button className="m-cta" disabled={pending}>{pending?"Aguarde…":verify?"Confirmar e-mail":"Solicitar código por e-mail"}</button>
+      {verify&&<button type="button" disabled={pending} className="m-line"
+        onClick={()=>{step(false);otp("");warn("");}}>Recomeçar</button>}
+    </form>
+  </details>;
+}
+
 export function Login({screen,linkTelegram}:{screen:Screen;linkTelegram?:string}){
   const [enabled,enable]=useState<boolean>();
   const [phone,number]=useState("");
@@ -75,7 +126,7 @@ export function Login({screen,linkTelegram}:{screen:Screen;linkTelegram?:string}
   }
   if(enabled===undefined)return <p role="status">Verificando canais de acesso…</p>;
   if(!enabled)return <section className="m-box m-pad"><p role="status">Login indisponível no momento.</p><Link className="m-line" href="/ajuda">Preciso de ajuda</Link></section>;
-  return <form className="m-box m-pad" onSubmit={e=>{e.preventDefault();void submit(verify);}}>
+  return <><form className="m-box m-pad" onSubmit={e=>{e.preventDefault();void submit(verify);}}>
     <div className="m-label">{register?"Criar conta com WhatsApp":"Acesso por WhatsApp"}</div>
     {register && <p>Confirme o código para criar sua conta. Se já tiver cadastro, escolha Entrar e peça um código de acesso.</p>}
     <label>Celular com código do país<input type="tel" autoComplete="tel" maxLength={24} placeholder="+55 51 99999-9999"
@@ -93,7 +144,9 @@ export function Login({screen,linkTelegram}:{screen:Screen;linkTelegram?:string}
     {verify && <button type="button" className="m-cta" disabled={pending||wait>0} onClick={()=>void submit(false)}>
       {wait?"Reenviar em "+wait+" s":"Reenviar código"}</button>}
     <Link className="m-line" href="/ajuda">Preciso de ajuda</Link>
-  </form>;
+  </form>
+    {registration && !linkTelegram && <EmailProof intent="recover" destination={screen.destination && screen.destination!=="/"?screen.destination:"/conta"}/>}
+  </>;
 }
 
 type Intent = { action:"revoke"|"others"|"all";label:string;id?:string };
@@ -173,6 +226,7 @@ export function Account({screen}:{screen:Screen}){
       {canEnd && <button className="m-cta" disabled={pending} onClick={()=>void end("logout")}>Sair deste navegador</button>}
       {error && <p role="alert">{error}</p>}
     </div>
+    {id===9 && <EmailProof intent="enroll" destination="/conta"/>}
     {pass && <div className="m-pass"><span className="m-label">Doramas</span><h2>Single Pass</h2>
       <p>{data.active && data.validUntil?"Vigente até "+date(data.validUntil):"Sem passe vigente"}</p></div>}
     {id===10&&data.active&&<RenewalRequest/>}

@@ -141,7 +141,9 @@ export async function gateway(request:NextRequest,action:string,library=false) {
   const keys=action==="telegram"?["initData"]:action==="challenge"?["phone"]:action==="verify"?["phone","code"]:action==="revoke"?["sessionId"]:[];
   if((action==="challenge"||action==="verify")&&Object.hasOwn(body,"linkTelegram"))keys.push("linkTelegram");
   if((action==="challenge"||action==="verify")&&Object.hasOwn(body,"intent")){
-    if(body.intent!=="register" || Object.hasOwn(body,"linkTelegram"))return reject(400);
+    if(body.intent==="enroll"||body.intent==="recover")keys[0]="email";
+    else if(body.intent!=="register")return reject(400);
+    if(Object.hasOwn(body,"linkTelegram"))return reject(400);
     keys.push("intent");
   }
   if(!operator && !service && (isOperation(action)?!validKeys(action,body):Object.keys(body).length!==keys.length || keys.some(k=>typeof body[k]!=="string")))return reject(400);
@@ -151,6 +153,11 @@ export async function gateway(request:NextRequest,action:string,library=false) {
   if(operator&&(body.op==="mfa"||body.op==="reauth"))internal["X-Hana-Context"]=bucket;
   if(action==="challenge"||action==="verify"||action==="telegram"){
     internal["X-Hana-Context"]=bucket;
+    if(body.intent==="enroll"){
+      const bearer=request.cookies.get(session)?.value;
+      if(!bearer || !token.test(bearer))return expired();
+      internal.Authorization="Bearer "+bearer;
+    }
     if(action==="verify"){
       const id=request.cookies.get(challenge)?.value;
       if(!previous || !id || !uuid.test(id))return reject(401);

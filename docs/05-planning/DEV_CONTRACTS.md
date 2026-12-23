@@ -12,7 +12,8 @@ O cadastro é uma intenção explícita diferente de login. Na prévia com entre
 | --- | --- | --- |
 | Número novo | Cadastro explícito, código entregue, mesmo contexto, finalidade e telefone | Criar conta, vínculo e sessão de consumidor na mesma transação apenas depois da prova válida |
 | Número já vinculado | Login com novo código, conta e vínculo ativos | Conservar o UUID. Recusar cadastro duplicado sem promover a tentativa a login |
-| Número perdido, reciclado ou desvinculado | Encaminhar a suporte. Segurança e produto ainda precisam definir a prova adicional e prazo de contestação | Não transferir histórico, apagar vínculo ou criar conta substituta automaticamente |
+| E-mail opcional na prévia | Adicionar o primeiro endereço na central com sessão de consumidor recém-criada e código de finalidade exclusiva. Recuperar no login somente com código para identidade já ativa e verificada | Preservar UUID, auditar sem gravar endereço na auditoria, encerrar sessões e reservas anteriores na recuperação. Recusar contas administrativas, suspensão, repetição, mudança de contexto ou substituição do e-mail |
+| Número perdido, reciclado ou desvinculado | Recuperação com e-mail previamente verificado. Sem esse vínculo, encaminhar a suporte. Segurança e produto ainda precisam definir a prova adicional e prazo de contestação | Não transferir histórico, apagar vínculo ou criar conta substituta automaticamente |
 | Troca de número | Sessão recente e prova da nova posse são necessárias. Falta definir confirmação pelo canal anterior e recuperação excepcional | Manter mudança desabilitada até aprovação. Ao efetivar, preservar UUID, registrar motivo e invalidar sessões anteriores |
 | Código incorreto, reenviado, vencido ou reutilizado | Tentativas e limites no servidor. Nova emissão substitui a anterior na prévia | Resposta inicial neutra, sem sessão indevida. Duas confirmações não criam contas duplicadas |
 | Suspensão ou sessão revogada | Verificar status no servidor a cada uso | Negar ingresso e novas autorizações. Recuperação de conta não remove suspensão |
@@ -101,3 +102,10 @@ O [ensaio de amostra](../../tests/dev/sample.test.mjs) injeta uma política excl
 Na [jornada do navegador](../../scripts/check-account-library.mjs), o gateway local aceita somente endereço assinado de curta duração. O teste recusa acesso sem assinatura ou adulterado, expira a reserva e pede nova autorização. Na interface, recarregar revalida sessão e licença. O ensaio usa um clipe artificial e não mede disponibilidade de CDN.
 
 LT-001 executa cinco consumidores e mede separadamente o primeiro lote e cem decisões SQL aquecidas, incluindo negativas esperadas. Conferir `review` com os orçamentos p95 de 250 ms e p99 de 750 ms. Qualquer decisão incorreta falha o teste. Se ultrapassar os orçamentos, revisar fila de conexões, consultas e índices antes de ampliar o piloto. A medição não cobre latência de rede, vídeo ou capacidade de produção.
+
+
+## C01 · Recuperação na prévia
+
+A [decisão de identidade](../03-engineering/IDENTITY_AND_ACCESS.md) aprova e-mail opcional verificado. Em `createPreviewLogin`, o primeiro vínculo exige sessão criada nos últimos cinco minutos e confirmação no canal simulado. A prova está vinculada ao contexto, conta e sessão. Na tela de login, uma segunda prova independente permite recuperar a conta, sem trocar o telefone. O [teste de identidade](../../apps/api/src/identity-login.test.ts) verifica concorrência, recusa de substituição, sessão antiga e tentativa cruzada. O [teste de navegador](../../scripts/check-web-identity.mjs) usa duas janelas isoladas.
+
+O prazo curto é de ensaio. Não há entrega externa de e-mail ou fallback de produção. Para homologar, segurança deve revisar a reautenticação, o tratamento de números reciclados, a revogação do canal perdido e o provedor de entrega. Sem essa política, a recuperação do acesso por e-mail não impede uma nova tentativa pelo telefone anterior.

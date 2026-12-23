@@ -189,3 +189,54 @@ test("explicit enrollment only creates a new verified consumer once", { skip: !p
     await pool.end();
   }
 });
+
+test("email recovery requires prior proof, refuses takeover and revokes previous sessions once", {skip:!process.env.DATABASE_URL},async()=>{
+  await migratePostgres(process.env.DATABASE_URL!);
+  const pool=new Pool({connectionString:process.env.DATABASE_URL});
+  const channel=new ChannelMock();
+  const namespace="ci:"+randomUUID();
+  const service=new IdentityLoginService(pool,channel,"mock","test",allowedRateLimit,{...policy,previewRegistration:true});
+  const subjects=[randomUUID(),randomUUID()].map(accountId=>({accountId,sessionId:randomUUID()}));
+  const [owner,other]=subjects;
+  const at=new Date();
+  const ids:string[]=[];
+  async function issue(emailProof:NonNullable<LoginChannelIdentity["emailProof"]>,email="alice@example.invalid"){
+    const target={provider:"email",namespace,subject:email,recipient:email,emailProof,requestContext:"browser"};
+    const {challengeId}=await service.requestChallenge(target,at);
+    ids.push(challengeId);
+    return {...target,code:mockCode(channel),challengeId};
+  }
+  try{
+    for(const actor of subjects){
+      await pool.query("INSERT INTO identity.accounts(id,status) VALUES($1,'active')",[actor.accountId]);
+      await pool.query(`INSERT INTO identity.sessions(id,account_id,token_digest,created_at,expires_at)
+        VALUES($1,$2,$3,$4,$5)`,[actor.sessionId,actor.accountId,createHash("sha256").update(actor.sessionId).digest(),at,new Date(+at+600000)]);
+    }
+    assert.equal(await service.verifyChallenge(await issue("recover"),at),null);
+    const proof=await issue(owner);
+    assert.equal(await service.verifyChallenge({...proof,emailProof:"recover"},at),null);
+    assert.equal(await service.verifyChallenge({...proof,emailProof:other},at),null);
+    const session=await service.verifyChallenge(proof,at);
+    assert.equal(session?.accountId,owner.accountId);
+    assert.equal(await service.verifyChallenge(await issue(other),at),null);
+    assert.equal(await service.verifyChallenge(await issue({...owner,sessionId:session!.sessionId},"new@example.invalid"),at),null);
+    const recovery=await issue("recover");
+    const accepted=(await Promise.all([1,2].map(()=>service.verifyChallenge(recovery,at)))).filter(Boolean);
+    assert.equal(accepted.length,1);
+    assert.equal(accepted[0]?.accountId,owner.accountId);
+    const sessions=await pool.query("SELECT id FROM identity.sessions WHERE account_id=$1 AND revoked_at IS NULL",[owner.accountId]);
+    assert.deepEqual(sessions.rows,[{id:accepted[0]?.sessionId}]);
+    const pending=await issue("recover");
+    await pool.query("UPDATE identity.accounts SET status='suspended' WHERE id=$1",[owner.accountId]);
+    assert.equal(await service.verifyChallenge(pending,at),null);
+    assert.equal((await pool.query("SELECT FROM operations.audit WHERE actor=$1",[owner.accountId])).rowCount,2);
+  }finally{
+    const accounts=subjects.map(a=>a.accountId);
+    await pool.query("DELETE FROM operations.audit WHERE actor=ANY($1::uuid[])",[accounts]);
+    await pool.query("DELETE FROM identity.auth_challenges WHERE id=ANY($1::uuid[])",[ids]);
+    await pool.query("DELETE FROM identity.sessions WHERE account_id=ANY($1::uuid[])",[accounts]);
+    await pool.query("DELETE FROM identity.external_identities WHERE provider_namespace=$1",[namespace]);
+    await pool.query("DELETE FROM identity.accounts WHERE id=ANY($1::uuid[])",[accounts]);
+    await pool.end();
+  }
+});
