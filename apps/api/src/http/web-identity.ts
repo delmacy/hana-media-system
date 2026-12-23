@@ -94,7 +94,7 @@ class WebIdentityController implements OnModuleDestroy {
       if(process.env.HANA_OPERATIONS_ENABLED!=="1")throw new NotFoundException();
       if(input.op==="signin")throw new ForbiddenException();
       const context=req.headers["x-hana-context"];
-      return operate(this.pool,/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??"")?.[1],input,typeof context==="string"?context:"");
+      return operate(this.pool,/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??"")?.[1],input,typeof context==="string"?context:"",this.checkout);
     }
     if(action==="methods" || action==="challenge" || action==="verify" || action==="telegram"){
       const login=this.login??this.cloud;

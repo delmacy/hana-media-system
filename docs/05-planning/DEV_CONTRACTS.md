@@ -58,3 +58,18 @@ O grafo mantém a descrição. PostgreSQL mantém referências, direitos, pagame
 Medir carga fria e aquecida separadamente, iniciando com LT-001 de 1 a 5 usuários. Registrar versão, concorrência, duração, amostras, erros e percentis. Referências de [desempenho](../04-infrastructure/PERFORMANCE_BUDGET.md) para autorização p95 de 250 ms, progresso 200 ms, aceite durável de webhook 300 ms e erro técnico abaixo de 1% em carga normal. [Recuperação](../04-infrastructure/DISASTER_RECOVERY.md) propõe perda máxima de uma hora e recuperação conjunta em quatro horas, sujeita à medição e à edição do grafo.
 
 Interromper o ensaio por acesso indevido, duplicação financeira, perda de gravação confirmada ou vazamento. Desvio de meta requer diagnóstico e nova medição antes da recomendação de piloto. Infraestrutura e produto ainda devem aprovar a carga de referência e limites operacionais finais. Metas de laboratório não representam capacidade homologada.
+
+## B02, B03 e C02 · Gestão de ofertas
+
+Na origem administrativa, abrir **Ofertas** na operação com MFA. A consulta exige `finance:read`. Criar, ativar ou encerrar exige `finance:write`, segunda prova recente e motivo auditado. Nenhuma permissão é atribuída automaticamente. A criação fixa o escopo aprovado Single Pass Doramas, um mês e BRL. A entrada monetária aceita vírgula ou ponto e duas casas decimais.
+
+- Criar uma versão insere rascunho e elegibilidade na mesma transação. A versão anterior continua válida.
+- Apenas um mapeamento sincronizado para a versão, provedor e ambiente atuais permite ativar. A operação administrativa não pode declarar a sincronização. O ensaio usa o adaptador e o mapeamento sintéticos.
+- Ativação e encerramento bloqueiam novas vendas da versão anterior, mantendo preço e vínculo de pedidos já registrados. Um formulário desatualizado exige nova consulta. Versões antigas não podem substituir uma revisão mais nova já ativada.
+- [Ensaio integrado](../../scripts/check-web-identity.mjs) cobre a falta de permissão, criação na interface, mapeamento ausente e em outro ambiente, ativação concorrente, preservação de pedido anterior, retirada de venda e auditoria.
+
+## C01 e E03 · Suporte à conta
+
+A ficha de atendimento exige `support:read` e é auditada. A consulta de pedidos da conta requer também `finance:read`. Nenhuma ação de atendimento altera uma transação financeira. Para suspender e reativar clientes, conceder separadamente `accounts:write` a um operador autorizado. As duas ações exigem MFA recente e motivo.
+
+Suspender revoga sessões de consumo, reservas de reprodução e desafios da conta. Reativar permite somente novo login. Não altera vigência, vínculo ou histórico. A ação não abrange operadores, editores administrativos, a própria conta ou bloqueios impostos por outros mecanismos. A recuperação excepcional e a troca de número aguardam as decisões de A01.

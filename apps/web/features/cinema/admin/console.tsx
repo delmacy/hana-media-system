@@ -15,7 +15,8 @@ const sections=[
 const routes=["","universes","works","tree","tree","queue","stage","offers","subscriptions","payments","customers","audit"];
 const labels:Record<string,string>={
   aliases:"Títulos alternativos, separados por vírgula",summary:"Sinopse",country:"País",language:"Idioma",genre:"Gênero",cast:"Elenco, separado por vírgulas",credits:"Créditos",
-  format:"Formato",rating:"Classificação",year:"Ano",attribution:"Fonte e atribuição",
+  account_state:"Situação da conta",access_state:"Estado do acesso",pass_name:"Passe",pass_code:"Modalidade",price:"Preço mensal em reais",eligible_names:"Universos elegíveis",
+  synced:"Sincronizada com o provedor",format:"Formato",rating:"Classificação",year:"Ano",attribution:"Fonte e atribuição",
   asset_id:"Ativo",version:"Versão do ativo",error_code:"Motivo da falha",license:"Código da licença",protocol:"Protocolo",name:"Nome",visibility:"Visibilidade",checked_at:"Consultado em",episodeId:"Código do episódio",plan_id:"Plano de publicação",count:"Número de episódios a confirmar",
   validFrom:"Início da licença",validTo:"Fim da licença",scheduledAt:"Data programada",
   licenseRef:"Referência da licença",evidenceRef:"Referência da documentação",
@@ -27,19 +28,21 @@ const labels:Record<string,string>={
   display_name:"Nome",sessions:"Sessões",entitlement:"Passe vigente",description:"Descrição",kind:"Solicitação",status:"Situação",
   filename:"Nome do arquivo",attempt:"Tentativa",media_kind:"Tipo",provider:"Provedor",bytes:"Bytes",total:"Total",
   number:"Número",position:"Posição a partir de zero",workId:"Código da obra",universeId:"Código do universo",
-  work_id:"Obra",universe_id:"Universo",starts_at:"Início",ends_at:"Fim",amount_minor:"Valor em centavos",
+  work_id:"Obra",universe_id:"Universo",starts_at:"Início",ends_at:"Fim",amount_minor:"Valor",
   currency:"Moeda",period_starts_at:"Início",period_ends_at:"Fim",billing_period:"Periodicidade",confirmed_at:"Confirmação",
   effective_from:"Vigente desde",effective_to:"Vigente até",offer_version_id:"Oferta",checkout_intent_id:"Pedido"
 };
-const status:Record<string,string>={active:"Ativo",pending:"Pendente",open:"Aberto",closed:"Encerrado",failed:"Falha",
+const status:Record<string,string>={"support-suspended":"Suspensa pelo atendimento",active:"Ativo",pending:"Pendente",open:"Aberto",closed:"Encerrado",failed:"Falha",
   "renewal-stop":"Cancelar renovação","renewal-start":"Retomar renovação",draft:"Rascunho",scheduled:"Agendado",published:"Publicado",suspended:"Suspenso",
   paused:"Pausado",queued:"Na fila",hidden:"Oculto",support:"Atendimento",erasure:"Solicitação de exclusão",revoked:"Revogado",
   review:"Em revisão",processing:"Processando",complete:"Concluído",expired:"Expirado"};
 function display(key:string,v:Row[string]){
   if(v==null)return "—";
+  if(key==="amount_minor")return (Number(v)/100).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
+  if(key==="billing_period" && ["monthly","month","single-pass"].includes(String(v)))return "Mensal";
   if(typeof v==="boolean")return v?"Sim":"Não";
   if(/_at$|^effective_/.test(key))return new Date(String(v)).toLocaleString("pt-BR");
-  return ["state","kind","status"].includes(key)&&Object.hasOwn(status,v)?status[v]:String(v);
+  return ["state","kind","status","account_state","access_state"].includes(key)&&Object.hasOwn(status,v)?status[v]:String(v);
 }
 type Answer={rows?:Row[];grants?:string[];recent?:boolean};
 async function call(data:object):Promise<Answer>{
@@ -162,6 +165,10 @@ export function OperationsConsole({index,selection,persistentCatalog=false}:{ind
           <option value="expiring">Vencimento em 7 dias</option><option value="tickets">Solicitação aberta</option>
           <option value="pending">Pagamento pendente</option></select></label>}
         <button className="pill" disabled={pending}>Pesquisar</button></form>}
+      {tab==="offers"&&can("finance")&&<>
+        <p>Single Pass · Doramas · BRL. Uma nova versão começa como rascunho e só pode ser ativada após a sincronização.</p>
+        {action("Criar versão da oferta","draftOffer",{id:crypto.randomUUID(),price:"9,90"},["price"])}
+      </>}
       {tab==="works"&&can("catalog")&&action("Nova obra","work",{id:crypto.randomUUID(),revision:0},["title","slug"])}
       {tab==="tree"&&can("curation")&&action("Preparar publicação integral","plan",{id:crypto.randomUUID(),workId:parent,mode:"integral"},["count"])}
       {tab==="tree"&&can("catalog")&&action("Adicionar temporada","season",{id:crypto.randomUUID(),parent,revision:0},["number","title"])}
@@ -172,6 +179,12 @@ export function OperationsConsole({index,selection,persistentCatalog=false}:{ind
       <div className="m-grid">{rows.map((row,i)=><article className="m-box m-pad" key={i}>
         {tab==="tasks"&&<button className="m-cta" onClick={()=>void list(String(row.op),"",0,"pending")}>Ver pendências</button>}
         {Object.entries(row).filter(([name])=>name!=="op").map(([name,v])=><div className="deskField" key={name}><small>{labels[name]||name}</small><span>{display(name,v)}</span></div>)}
+        {tab==="offers"&&row.pass_code==="SINGLE"&&can("finance")&&<>
+          {row.state==="draft"&&(row.synced
+            ? action("Ativar versão","activateOffer",{id:row.id,revision:row.revision})
+            : <p>Aguardando confirmação do provedor.</p>)}
+          {row.state==="active"&&action("Encerrar novas vendas","closeOffer",{id:row.id,revision:row.revision})}
+        </>}
         {tab==="works"&&<>
           <button className="m-cta" onClick={()=>void list("tree",String(row.id))}>Temporadas e episódios</button>
           {can("catalog")&&action("Editar identificação","work",{id:row.id,title:row.title,slug:row.slug,revision:Number(row.revision)},["title","slug"])}
@@ -204,6 +217,8 @@ export function OperationsConsole({index,selection,persistentCatalog=false}:{ind
         {tab==="tree"&&can("catalog")&&action("Adicionar episódio","episode",{id:crypto.randomUUID(),parent:row.season_id,revision:0},["number","title"])}
         {tab==="tree"&&row.episode_id&&can("media")&&action("Enfileirar arquivo","enqueue",{id:row.episode_id},["filename"])}
         {tab==="customers"&&<button className="m-cta" onClick={()=>void list("customer",String(row.id))}>Abrir atendimento</button>}
+        {tab==="customer"&&can("accounts")&&row.account_state==="active"&&action("Suspender conta","suspendCustomer",{id:parent})}
+        {tab==="customer"&&can("accounts")&&row.account_state==="support-suspended"&&action("Reativar conta","restoreCustomer",{id:parent})}
         {tab==="customer"&&row.id&&can("support")&&action("Encerrar esta sessão","revoke",{id:parent,session:row.id})}
         {tab==="requests"&&row.kind==="support"&&row.status==="open"&&can("support")&&action("Resolver atendimento","close",{id:row.id})}
         {tab==="queue"&&can("quality")&&row.status==="review"&&action("Aprovar revisão técnica","approveMedia",{id:row.id,revision:row.revision},["license"])}
@@ -221,11 +236,16 @@ export function OperationsConsole({index,selection,persistentCatalog=false}:{ind
         {intent.values.workId&&<p>Obra {intent.values.workId}</p>}
         {intent.values.episodeId&&<p>Episódio {intent.values.episodeId}</p>}
         {intent.fields?.some(name=>["validFrom","scheduledAt"].includes(name))&&<p>Horário local de {Intl.DateTimeFormat().resolvedOptions().timeZone}</p>}
+        {intent.op==="suspendCustomer"&&<p>A suspensão bloqueia novos acessos e revoga sessões, códigos e autorizações de reprodução. Não cancela pagamentos.</p>}
+        {intent.op==="restoreCustomer"&&<p>O cliente precisará entrar novamente. Os prazos dos passes serão mantidos.</p>}
+        {intent.op==="draftOffer"&&<p>Preço do Single Pass Doramas em reais, com duas casas decimais. Esta versão não altera pedidos existentes.</p>}
+        {intent.op==="activateOffer"&&<p>A versão {intent.values.revision} substituirá a oferta atual para novas compras.</p>}
+        {intent.op==="closeOffer"&&<p>Novas compras da versão {intent.values.revision} serão interrompidas. Pedidos e passes anteriores serão preservados.</p>}
         {intent.op==="enqueue"&&<p>Registra a tarefa no episódio. A transferência depende do serviço de mídia.</p>}
         {intent.op==="approveMedia"&&<p>Confirme a revisão do conteúdo e a licença. A versão ativa será substituída.</p>}
         {intent.op==="plan"&&<p>Confira o plano no Calendário. A liberação exige confirmação após validação de mídia e direitos.</p>}
         {intent.fields?.map(name=><label key={name}>{labels[name]}{name==="summary"?<textarea name={name} maxLength={600} defaultValue={String(intent.values[name]??"")}/>:
-          <input name={name} required={intent.op!=="metadata"} maxLength={name==="works"?650:intent.op==="metadata"?240:160}
+          <input name={name} inputMode={name==="price"?"decimal":undefined} pattern={name==="price"?"(0|[1-9][0-9]{0,7})[,.][0-9]{2}":undefined} required={intent.op!=="metadata"} maxLength={name==="works"?650:intent.op==="metadata"?240:160}
           type={["position","count"].includes(name)?"number":["validFrom","validTo","scheduledAt"].includes(name)?"datetime-local":"text"} min={name==="count"?1:name==="position"?0:undefined} defaultValue={String(intent.values[name]??"")}/>}</label>)}
         <label>Motivo da operação<input name="reason" required minLength={3} maxLength={200}/></label>
         <button className="m-cta m-main" disabled={pending}>Confirmar</button>

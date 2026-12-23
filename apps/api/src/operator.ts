@@ -44,7 +44,8 @@ export async function audit(c:PoolClient,actor:string,action:string,target:strin
   await c.query("INSERT INTO operations.audit(actor,action,target,reason) VALUES($1,$2,$3,$4)",[actor,action,target,reason]);
 }
 
-export async function operate(pool:Pool,token:string|undefined,input:Record<string,unknown>,context=""){
+export async function operate(pool:Pool,token:string|undefined,input:Record<string,unknown>,context="",
+  checkout:import("./commercial-manager").CheckoutContext=null){
   const {op}=input;
   if(typeof op!=="string")throw new BadRequestException();
   const factors=op==="mfa"||op==="reauth"?await verifyFactors(pool,input,context):null;
@@ -93,7 +94,7 @@ export async function operate(pool:Pool,token:string|undefined,input:Record<stri
       if(write&&(reason.length<3||reason.length>200))throw new BadRequestException();
       const target=typeof input.id==="string"&&isHanaId(input.id)?input.id:null;
       if((write||input.id!==undefined)&&!target)throw new BadRequestException();
-      result=await handleDesk(pool,c,op,input,actor,target,reason);
+      result=await handleDesk(pool,c,op,input,actor,target,reason,checkout,grants);
       if(write||op==="customer")await audit(c,actor,op,target!,write?reason:"Consulta de suporte");
     }
     await c.query("COMMIT");return result;
