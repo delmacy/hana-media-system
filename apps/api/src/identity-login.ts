@@ -14,6 +14,7 @@ export type LoginChannelIdentity = {
   /** Resolve from verified server-side channel context or normalized login input; never copy an untrusted username/chat claim. */
   readonly recipient: string;
   readonly telegramLink?: TelegramProof;
+  readonly register?: true;
   /** Stable opaque bucket from trusted server context; never a raw/client-controlled IP or unique request ID. */
   readonly requestContext: string;
 };
@@ -31,6 +32,7 @@ export type LoginChallengePolicy = {
   readonly maxAttempts: number;
   readonly codeDigits: number;
   readonly replacePrevious?: boolean;
+  readonly previewRegistration?: boolean;
 };
 
 export type LoginChallengeAccepted = { readonly accepted: true; readonly challengeId: string };
@@ -56,8 +58,12 @@ function reference(serverKey: Uint8Array, identity: LoginChannelIdentity): strin
   return hmac(serverKey, "hana:identity-target:v1", value).toString("hex");
 }
 
+function purposeOf(identity: LoginChannelIdentity) {
+  return identity.register ? "register" : identity.telegramLink ? "telegram-link" : "login";
+}
+
 function proofDigest(serverKey: Uint8Array, challengeId: string, code: string,identity:LoginChannelIdentity): Buffer {
-  return hmac(serverKey, "hana:identity-challenge:v1", JSON.stringify([challengeId,code,identity.requestContext,identity.telegramLink?.digest.toString("hex")??"login"]));
+  return hmac(serverKey, "hana:identity-challenge:v1", JSON.stringify([challengeId,code,identity.requestContext,identity.telegramLink?.digest.toString("hex")??purposeOf(identity)]));
 }
 
 function matchesDigest(stored: Buffer, provided: Buffer): boolean {
@@ -76,6 +82,9 @@ export class IdentityLoginService {
     private readonly policy: LoginChallengePolicy,
   ) {
     assertProviderAllowed(environment, channelName);
+    if (policy.previewRegistration && (channelName !== "mock" || environment === "production" || process.env.APP_ENV === "production")) {
+      throw new Error("Registration requires an isolated preview");
+    }
     if (channelName !== "mock" && !(channelName==="whatsapp-cloud" && channel instanceof WhatsAppCloud)) throw new Error("Only the mock channel adapter or the official WhatsApp adapter may be used");
     if (!(policy.serverKey instanceof Uint8Array) || policy.serverKey.byteLength < 32) throw new TypeError("Identity server key must contain at least 32 bytes");
     if (!Number.isSafeInteger(policy.challengeTtlMs) || policy.challengeTtlMs <= 0) throw new TypeError("Challenge lifetime must be configured");
@@ -109,12 +118,12 @@ export class IdentityLoginService {
     const code = randomInt(0, 10 ** this.policy.codeDigits).toString().padStart(this.policy.codeDigits, "0");
     const expiresAt = new Date(now.getTime() + this.policy.challengeTtlMs);
     const c=await this.pool.connect();
-    const purpose=identity.telegramLink?"telegram-link":"login";
+    const purpose=purposeOf(identity);
     try{
       await c.query("BEGIN");
       if(this.policy.replacePrevious){
         await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))",[targetRef]);
-        await c.query("UPDATE identity.auth_challenges SET consumed_at=$2 WHERE target_ref=$1 AND purpose IN ('login','telegram-link') AND consumed_at IS NULL",[targetRef,now]);
+        await c.query("UPDATE identity.auth_challenges SET consumed_at=$2 WHERE target_ref=$1 AND purpose IN ('login','telegram-link','register') AND consumed_at IS NULL",[targetRef,now]);
       }
       await c.query(
         `INSERT INTO identity.auth_challenges(id,account_id,purpose,target_ref,secret_digest,expires_at)
@@ -148,6 +157,10 @@ export class IdentityLoginService {
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
+      // Take locks in the same order as resend. Two valid proofs must never create two accounts.
+      if (identity.register) {
+        await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [targetRef]);
+      }
       const result = await client.query<ChallengeRow>(
         `SELECT account_id,purpose,target_ref,secret_digest,expires_at,attempts,consumed_at
           FROM identity.auth_challenges WHERE id=$1 AND EXISTS(
@@ -157,7 +170,7 @@ export class IdentityLoginService {
         [identity.challengeId],
       );
       const challenge = result.rows[0];
-      if (!challenge || challenge.purpose !== (identity.telegramLink?"telegram-link":"login") || challenge.target_ref !== targetRef || challenge.consumed_at || challenge.expires_at <= now || challenge.attempts >= this.policy.maxAttempts) {
+      if (!challenge || challenge.purpose !== purposeOf(identity) || challenge.target_ref !== targetRef || challenge.consumed_at || challenge.expires_at <= now || challenge.attempts >= this.policy.maxAttempts) {
         await client.query("COMMIT");
         return null;
       }
@@ -169,6 +182,29 @@ export class IdentityLoginService {
         return null;
       }
 
+      let accountId = challenge.account_id;
+      if (identity.register && !accountId) {
+        // Retired, suspended and unverified bindings require separate recovery.
+        const created = await client.query<{ id: string }>(
+          `INSERT INTO identity.accounts(status, created_at, updated_at)
+           SELECT 'active', $4, $4 WHERE NOT EXISTS (
+             SELECT FROM identity.external_identities
+             WHERE provider=$1 AND provider_namespace=$2 AND subject=$3
+           ) RETURNING id`,
+          [identity.provider, identity.namespace, identity.subject, now],
+        );
+        accountId = created.rows[0]?.id ?? null;
+        if (accountId) {
+          await client.query(
+            `INSERT INTO identity.external_identities(account_id,provider,provider_namespace,subject,status,verified_at)
+             VALUES ($1,$2,$3,$4,'active',$5)`,
+            [accountId, identity.provider, identity.namespace, identity.subject, now],
+          );
+          await client.query("UPDATE identity.auth_challenges SET account_id=$2 WHERE id=$1", [identity.challengeId, accountId]);
+        }
+      } else if (identity.register) {
+        accountId = null;
+      }
       const linked = await client.query<{ account_id: string }>(
         `SELECT e.account_id FROM identity.external_identities e
          JOIN identity.accounts a ON a.id = e.account_id
@@ -177,7 +213,7 @@ export class IdentityLoginService {
          FOR SHARE OF e, a`,
         [identity.provider, identity.namespace, identity.subject],
       );
-      if (!linked.rows[0] || linked.rows[0].account_id !== challenge.account_id) {
+      if (!linked.rows[0] || linked.rows[0].account_id !== accountId) {
         await client.query("UPDATE identity.auth_challenges SET consumed_at = $2 WHERE id = $1", [identity.challengeId, now]);
         await client.query("COMMIT");
         return null;
@@ -216,6 +252,11 @@ export class IdentityLoginService {
   }
 
   private validateIdentity(identity: LoginChannelIdentity): void {
+    if (identity.register && (!this.policy.previewRegistration || identity.telegramLink ||
+        identity.provider !== "whatsapp" || identity.subject !== identity.recipient ||
+        !/^\+[1-9]\d{7,14}$/.test(identity.subject))) {
+      throw new TypeError("Registration unavailable");
+    }
     required(identity.provider, "Identity provider");
     required(identity.namespace, "Identity namespace");
     required(identity.subject, "Identity subject");

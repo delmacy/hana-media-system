@@ -1,0 +1,60 @@
+# DEV · Contratos e evidências dos primeiros módulos
+
+[PLN-007](MVP_MODULAR_DEV.md) · A01–A05 e B01 · Base e7a1a9e · [Identidade](../03-engineering/IDENTITY_AND_ACCESS.md) · [QA-001](TESTING_STRATEGY.md)
+
+Os exemplos abaixo são sintéticos. A aprovação de um teste isolado não autoriza comunicação com clientes, abertura do cadastro público ou venda.
+
+## A01 e B01 · Conta de consumidor
+
+O cadastro é uma intenção explícita diferente de login. Na prévia com entrega simulada, a API anuncia a capacidade em `methods.registration`. O site envia `intent=register` junto ao pedido de desafio e à verificação. O telefone chega normalizado no formato internacional. O navegador não escolhe o namespace, a duração, o destinatário de entrega, o UUID ou o perfil de acesso. A integração oficial continua com cadastro desligado até a definição de risco e privacidade.
+
+| Situação | Prova e controle | Efeito esperado |
+| --- | --- | --- |
+| Número novo | Cadastro explícito, código entregue, mesmo contexto, finalidade e telefone | Criar conta, vínculo e sessão de consumidor na mesma transação apenas depois da prova válida |
+| Número já vinculado | Login com novo código, conta e vínculo ativos | Conservar o UUID. Recusar cadastro duplicado sem promover a tentativa a login |
+| Número perdido, reciclado ou desvinculado | Encaminhar a suporte. Segurança e produto ainda precisam definir a prova adicional e prazo de contestação | Não transferir histórico, apagar vínculo ou criar conta substituta automaticamente |
+| Troca de número | Sessão recente e prova da nova posse são necessárias. Falta definir confirmação pelo canal anterior e recuperação excepcional | Manter mudança desabilitada até aprovação. Ao efetivar, preservar UUID, registrar motivo e invalidar sessões anteriores |
+| Código incorreto, reenviado, vencido ou reutilizado | Tentativas e limites no servidor. Nova emissão substitui a anterior na prévia | Resposta inicial neutra, sem sessão indevida. Duas confirmações não criam contas duplicadas |
+| Suspensão ou sessão revogada | Verificar status no servidor a cada uso | Negar ingresso e novas autorizações. Recuperação de conta não remove suspensão |
+| Vínculo com Telegram | Prova assinada recente e intenção de vínculo separada | Recusar combinação com cadastro e reutilização de código de login |
+| Operador | Origem administrativa, credencial individual, MFA e permissão por ação | Nenhuma sessão de cliente confere acesso administrativo |
+
+## A02 · Eventos financeiros e acesso
+
+A oferta imutável determina o valor em centavos e o universo do pedido. O pagamento representa um fato financeiro confirmado, a assinatura registra a vigência e o passe materializa o direito por universo. Revalidar sessão, publicação, mídia e licença mesmo quando existe passe.
+
+| Evento | Pedido e pagamento | Vigência e acesso |
+| --- | --- | --- |
+| Criar ou repetir pedido | Uma intenção por chave idempotente, conta e termos compatíveis | Sem efeito |
+| Voltar do checkout, evento inválido ou divergente | Não aceitar a tela como prova. Investigar divergência sem dados do cartão | Sem concessão |
+| Pendente ou recusado | Registrar estado verificado sem contabilizar venda aprovada | Não estender nem remover um período anterior válido |
+| Aprovado | Verificar autenticidade, consultar o recurso, conferir vendedor, ambiente, referência, oferta, moeda e total | Uma concessão. Início inclusivo e fim exclusivo |
+| Repetido, atrasado ou ausente | Deduplicar, consultar estado atual e reconciliar | Não repetir o efeito financeiro nem a concessão |
+| Fim de vigência | Manter o histórico e negar nova reserva sem direito válido | Exemplo em São Paulo, de 31/01/2028 às 12h até 29/02/2028 às 12h. Em 2027 o fim equivalente é 28/02 |
+| Renovação, interrupção ou reativação | Distinguir solicitação de pagamento efetivo. Produto e financeiro devem aprovar manual ou recorrente, fronteiras e tolerância | Nenhuma extensão por mera solicitação |
+| Reembolso ou contestação | Preservar evento original. Financeiro define tratamento integral, parcial, contestação aberta e reversão | Não conceder período adicional. Aplicação da política de suspensão e restituição pendente de decisão |
+
+## A03 e A04 · Cenário reproduzível
+
+[Gerador](../../tests/dev/scenario.mjs) com relógio avançável, mocks de canal, lançamento de Mini App, metadados, mídia e pagamento. A obra sintética tem ID estável, origem, tipo, gênero e coleção. Uma temporada contém três episódios com IDs próprios, referências de mídia e licença em território de teste. Trailer expirado, imagem, legenda e bastidor sem associação exercitam revisão. A categoria editorial é extensível. A aprovação técnica e o direito de publicação são independentes. Sem autorização comprovada, nenhuma mídia é liberada.
+
+O grafo mantém a descrição. PostgreSQL mantém referências, direitos, pagamentos e autorização. A coleção externa pertence à obra. A posição na coleção, o título e a ausência de código registral nunca substituem IDs internos. A amostra fica desabilitada.
+
+1. Preparar dependências com Node 24 e npm 11 ou posterior. Usar os serviços descartáveis de [PR checks](../../.github/workflows/pr-checks.yml) ou equivalentes locais, com PostgreSQL em banco dedicado `hana_test` e Neo4j isolado. Não apontar suites de teste para o acervo do desenvolvedor.
+2. Executar `npm run build`. Usar `NODE_ENV=test`, `DATABASE_URL` local e `GRAPH_URI`, `GRAPH_USER`, `GRAPH_PASSWORD` dos bancos descartáveis. Não carregar credenciais de provedores.
+3. Executar `npm run test:dev` para contratos e integração financeira. O preload intercepta TCP do processo Node antes da resolução de host, aceita loopback e faz o teste falhar em tentativa externa, mesmo tratada pelo adaptador. A proteção é específica dessa suíte. Não substitui isolamento de rede de navegadores, outros processos ou infraestrutura.
+4. Executar `npm test` para os módulos, incluindo migrações e grafo. Com Chromium instalado, executar `node scripts/check-cinema-build.mjs` para preparar os estáticos do standalone e depois `node scripts/check-web-identity.mjs`. O código de teste permanece no processo de teste.
+
+## A05 · Sinais operacionais e critérios de parada
+
+| Responsável | Dados mínimos e finalidade | Acesso e retenção |
+| --- | --- | --- |
+| Identidade e segurança | UUID, resultado da verificação e contadores para detectar abuso | Acesso restrito. Nunca registrar código, token, telefone, cookie ou mensagem. Expiração da prova em cinco minutos na prévia |
+| Financeiro | Referência opaca de pedido, evento, estado e contagem de duplicatas para conciliação | Consulta auditada. Prazo fiscal e de contestação a validar com jurídico |
+| Curadoria e operações | ID de obra, versão, licença, estado da fila e tentativas para recuperação | Ocultar URL de origem, assinatura de mídia e dados do fornecedor. Prazo da evidência de direitos a validar com jurídico |
+| Produto e suporte | Conta, progresso, tipo de protocolo e decisão de acesso para retomada e suporte | Dados individuais fora do grafo. Produto e privacidade definem prazos, exportação e exclusão antes da abertura pública |
+| Infraestrutura | Correlação opaca, duração, estado HTTP, atraso e resultado do restore | Sem payloads ou segredos. Descartar dados sintéticos ao final do ensaio. Prazo de logs e cópias reais sujeito a revisão de segurança |
+
+Medir carga fria e aquecida separadamente, iniciando com LT-001 de 1 a 5 usuários. Registrar versão, concorrência, duração, amostras, erros e percentis. Referências de [desempenho](../04-infrastructure/PERFORMANCE_BUDGET.md) para autorização p95 de 250 ms, progresso 200 ms, aceite durável de webhook 300 ms e erro técnico abaixo de 1% em carga normal. [Recuperação](../04-infrastructure/DISASTER_RECOVERY.md) propõe perda máxima de uma hora e recuperação conjunta em quatro horas, sujeita à medição e à edição do grafo.
+
+Interromper o ensaio por acesso indevido, duplicação financeira, perda de gravação confirmada ou vazamento. Desvio de meta requer diagnóstico e nova medição antes da recomendação de piloto. Infraestrutura e produto ainda devem aprovar a carga de referência e limites operacionais finais. Metas de laboratório não representam capacidade homologada.

@@ -63,7 +63,7 @@ const origin="http://127.0.0.1:3198";
 const bundle=new URL("../apps/web/.next/standalone/",import.meta.url);
 const cwd=existsSync(new URL("apps/web/server.js",bundle))?new URL("apps/web/",bundle):bundle;
 const browser=await chromium.launch();
-let server;
+let server,registeredAccount;
 async function issue(accountId,kind="consumer",age=0){
   const token=randomBytes(32).toString("base64url");
   const digest=createHash("sha256").update(token).digest();
@@ -359,6 +359,28 @@ try{
   await client.goto(origin+"/whatsapp?voltar="+encodeURIComponent("/conta/perfil"));
   await client.waitForURL(origin+"/conta/perfil");
   await client.close();
+  const signup=await browser.newPage();
+  signup.setDefaultTimeout(8000);
+  await signup.goto(origin+"/login");
+  await btn(signup,"Criar conta").click();
+  await signup.getByLabel("Celular com código do país").fill("+1 (555) 010-0098");
+  await btn(signup,"Solicitar código").click();
+  await signup.getByLabel("Código de acesso").waitFor();
+  const delivery=channel.messages.at(-1);
+  assert.equal(delivery.recipient,"+15550100098");
+  const findNew=()=>pool.query("SELECT account_id FROM identity.external_identities WHERE provider_namespace=$1 AND subject=$2",[namespace,delivery.recipient]);
+  assert.equal((await findNew()).rowCount,0);
+  const registrationCode=delivery.message.slice(-6);
+  assert.equal((await call(signup,"verify",{phone:delivery.recipient,code:registrationCode})).status,401);
+  await signup.getByLabel("Código de acesso").fill(registrationCode);
+  await btn(signup,"Confirmar e criar conta").click();
+  await signup.waitForURL(origin+"/conta");
+  const created=await findNew();
+  registeredAccount=created.rows[0]?.account_id;
+  assert.equal(created.rowCount,1);
+  assert.equal((await call(signup,"session")).data.kind,"consumer");
+  await signup.close();
+  console.log("Registration: explicit purpose, normalized phone and verified consumer session passed");
   console.log("WebView: client login, safe destination and session reuse passed");
   await pool.query("DELETE FROM identity.delivery_event WHERE provider_ref=$1",[ref]);
   console.log("Receipts: signed sender, deduplication and delayed delivery failure passed");
@@ -377,9 +399,9 @@ try{
   await pool.query("DELETE FROM commercial.pass_group WHERE id=$1",[group]);
   await pool.query("DELETE FROM operations.audit WHERE actor=$1",[other]);
   for(const table of ["sessions","devices","auth_challenges","external_identities"]){
-    await pool.query("DELETE FROM identity."+table+" WHERE account_id IN ($1,$2)",[account,other]);
+    await pool.query("DELETE FROM identity."+table+" WHERE account_id IN ($1,$2,$3)",[account,other,registeredAccount]);
   }
-  await pool.query("DELETE FROM identity.accounts WHERE id IN ($1,$2)",[account,other]);
+  await pool.query("DELETE FROM identity.accounts WHERE id IN ($1,$2,$3)",[account,other,registeredAccount]);
   await pool.query("DELETE FROM catalog_universe WHERE id=$1",[universe]);
   await pool.query("DELETE FROM identity.rate_limits WHERE scope LIKE $1",[namespace+":%"]);
   await pool.end();

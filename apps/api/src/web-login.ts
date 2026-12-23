@@ -8,7 +8,7 @@ import { WhatsAppCloud } from "./whatsapp-cloud";
 // No HTTP endpoint can enable it, read the outbox, set the namespace or choose a policy.
 export function createPreviewLogin(pool:Pool,channel:ChannelMock,serverKey:Uint8Array,namespace:string) {
   const environment=process.env.NODE_ENV;
-  if(environment!=="test" && environment!=="development")throw new Error("Preview login is disabled");
+  if(process.env.APP_ENV==="production" || (environment!=="test" && environment!=="development"))throw new Error("Preview login is disabled");
   return build(pool,channel,serverKey,namespace,environment);
 }
 function build(pool:Pool,channel:ChannelMock|WhatsAppCloud,serverKey:Uint8Array,namespace:string,environment:"test"|"development"|"production"){
@@ -21,8 +21,8 @@ function build(pool:Pool,channel:ChannelMock|WhatsAppCloud,serverKey:Uint8Array,
   const verify=new PostgresLoginRateLimit(pool,namespace,serverKey,{...policy,target:{limit:10,windowMs:60000}});
   const service=new IdentityLoginService(pool,channel,channel instanceof WhatsAppCloud?"whatsapp-cloud":"mock",environment,{
     allow:input=>(input.flow==="request"?request:verify).allow(input)
-  },{serverKey,challengeTtlMs:300000,codeDigits:6,maxAttempts:5,replacePrevious:true});
-  return {service,namespace};
+  },{serverKey,challengeTtlMs:300000,codeDigits:6,maxAttempts:5,replacePrevious:true,previewRegistration:environment!=="production"});
+  return {service,namespace,registration:environment!=="production"};
 }
 
 export function configuredLogin(pool:Pool){

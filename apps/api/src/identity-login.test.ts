@@ -132,3 +132,60 @@ test("login challenges use neutral responses, opaque references, and atomic dige
     await pool.end();
   }
 });
+
+test("explicit enrollment only creates a new verified consumer once", { skip: !process.env.DATABASE_URL }, async () => {
+  await migratePostgres(process.env.DATABASE_URL!);
+  const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+  const namespace = "ci:" + randomUUID();
+  const channel = new ChannelMock();
+  const signup = new IdentityLoginService(pool, channel, "mock", "test", allowedRateLimit,
+    { ...policy, previewRegistration: true });
+  const identity = { provider: "whatsapp", namespace, subject: "+15550100012",
+    recipient: "+15550100012", requestContext: "synthetic-context", register: true as const };
+  const {register: _, ...login} = identity;
+  const issued: string[] = [];
+  const at = new Date();
+  async function request() {
+    const {challengeId} = await signup.requestChallenge(identity, at);
+    issued.push(challengeId);
+    return { ...identity, challengeId, code: mockCode(channel) };
+  }
+  const bindings = () => pool.query("SELECT account_id FROM identity.external_identities WHERE provider_namespace=$1", [namespace]);
+  try {
+    const disabled = new IdentityLoginService(pool, channel, "mock", "test", allowedRateLimit, policy);
+    await assert.rejects(disabled.requestChallenge(identity), /unavailable/);
+    await assert.rejects(signup.requestChallenge({...identity, recipient:"+15550100013"}), /unavailable/);
+    await assert.rejects(signup.requestChallenge({...identity, provider:"telegram"}), /unavailable/);
+    const expired = await request();
+    assert.equal(await signup.verifyChallenge(expired, new Date(+at + policy.challengeTtlMs)), null);
+    const one = await request();
+    const two = await request();
+    assert.equal(await signup.verifyChallenge({...login, challengeId:one.challengeId, code:one.code},at),null);
+    assert.equal(await signup.verifyChallenge({...one,code:one.code==="000000"?"111111":"000000"},at),null);
+    assert.equal((await bindings()).rowCount,0);
+    const results = await Promise.all([one,two].map(data => signup.verifyChallenge(data,at)));
+    const registered = results.find(Boolean);
+    assert.ok(registered);
+    assert.equal(results.filter(Boolean).length,1);
+    assert.equal((await bindings()).rowCount,1);
+    assert.equal(await signup.verifyChallenge(one,at),null);
+    assert.equal(await signup.verifyChallenge(two,at),null);
+    assert.equal(await signup.verifyChallenge(await request(),at),null);
+    const access = await signup.requestChallenge(login,at);
+    issued.push(access.challengeId);
+    const signedIn = await signup.verifyChallenge({...login,...access,code:mockCode(channel)},at);
+    assert.equal(signedIn?.accountId,registered.accountId);
+    await pool.query("UPDATE identity.accounts SET status='suspended' WHERE id=$1",[registered.accountId]);
+    assert.equal(await signup.verifyChallenge(await request(),at),null);
+    await pool.query("UPDATE identity.external_identities SET status='unlinked' WHERE account_id=$1",[registered.accountId]);
+    assert.equal(await signup.verifyChallenge(await request(),at),null);
+    assert.equal((await bindings()).rowCount,1);
+  } finally {
+    const accounts=(await bindings()).rows.map(row=>row.account_id);
+    await pool.query("DELETE FROM identity.auth_challenges WHERE id=ANY($1::uuid[])",[issued]);
+    await pool.query("DELETE FROM identity.sessions WHERE account_id=ANY($1::uuid[])",[accounts]);
+    await pool.query("DELETE FROM identity.external_identities WHERE provider_namespace=$1",[namespace]);
+    await pool.query("DELETE FROM identity.accounts WHERE id=ANY($1::uuid[])",[accounts]);
+    await pool.end();
+  }
+});

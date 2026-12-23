@@ -8,7 +8,7 @@ import { pages, type Screen } from "../cinema/model";
 
 type Session = { label?:string;id:string;current:boolean;lastSeenAt:string;expiresAt:string };
 type ResponseData = {
-  permissions?:string[];whatsapp?:boolean;sessions?:Session[];signedOut?:boolean;
+  permissions?:string[];whatsapp?:boolean;registration?:boolean;sessions?:Session[];signedOut?:boolean;
   active?:boolean;validUntil?:string|null;
 };
 class RequestError extends Error {
@@ -34,6 +34,8 @@ function announceLogout(){
 export function Login({screen,linkTelegram}:{screen:Screen;linkTelegram?:string}){
   const [enabled,enable]=useState<boolean>();
   const [phone,number]=useState("");
+  const [registration,allowRegistration]=useState(false);
+  const [register,setRegister]=useState(false);
   const [code,otp]=useState("");
   const [verify,step]=useState(screen.id===26);
   const [pending,busy]=useState(false);
@@ -41,7 +43,7 @@ export function Login({screen,linkTelegram}:{screen:Screen;linkTelegram?:string}
   const [error,warn]=useState("");
   useEffect(()=>{
     const controller=new AbortController();
-    call("methods",{},controller.signal).then(data=>enable(data.whatsapp===true)).catch(()=>{
+    call("methods",{},controller.signal).then(data=>{enable(data.whatsapp===true);allowRegistration(data.registration===true);}).catch(()=>{
       if(!controller.signal.aborted)enable(false);
     });
     return ()=>controller.abort();
@@ -58,10 +60,10 @@ export function Login({screen,linkTelegram}:{screen:Screen;linkTelegram?:string}
     busy(true);warn("");
     try{
       if(!check){
-        await call("challenge",{phone:normalized,...(linkTelegram?{linkTelegram}:{})});
+        await call("challenge",{phone:normalized,...(linkTelegram?{linkTelegram}:register?{intent:"register"}:{})});
         count(60);step(true);otp("");
       }else{
-        await call("verify",{phone:normalized,code,...(linkTelegram?{linkTelegram}:{})});
+        await call("verify",{phone:normalized,code,...(linkTelegram?{linkTelegram}:register?{intent:"register"}:{})});
         try{await call("session",{});}catch{warn("Não foi possível manter a sessão. Confira os cookies ou abra o site no navegador e peça um novo código.");return;}
         window.location.replace(screen.destination && screen.destination!=="/"?screen.destination:"/conta");
       }
@@ -74,7 +76,8 @@ export function Login({screen,linkTelegram}:{screen:Screen;linkTelegram?:string}
   if(enabled===undefined)return <p role="status">Verificando canais de acesso…</p>;
   if(!enabled)return <section className="m-box m-pad"><p role="status">Login indisponível no momento.</p><Link className="m-line" href="/ajuda">Preciso de ajuda</Link></section>;
   return <form className="m-box m-pad" onSubmit={e=>{e.preventDefault();void submit(verify);}}>
-    <div className="m-label">Acesso por WhatsApp</div>
+    <div className="m-label">{register?"Criar conta com WhatsApp":"Acesso por WhatsApp"}</div>
+    {register && <p>Confirme o código para criar sua conta. Se já tiver cadastro, escolha Entrar e peça um código de acesso.</p>}
     <label>Celular com código do país<input type="tel" autoComplete="tel" maxLength={24} placeholder="+55 51 99999-9999"
        required readOnly={verify && wait>0} value={phone} onChange={e=>number(e.target.value)}/></label>
     {verify && <><p>Se o número for elegível, você receberá um código de seis dígitos. Ele vale por cinco minutos.</p>
@@ -82,7 +85,11 @@ export function Login({screen,linkTelegram}:{screen:Screen;linkTelegram?:string}
         required pattern="[0-9]{6}" value={code} onChange={e=>otp(e.target.value)}/></label></>}
     {error && <p role="alert">{error}</p>}
     {linkTelegram&&<label><input type="checkbox" required/> Quero vincular este Telegram à minha conta HANA verificada pelo WhatsApp.</label>}
-    <button disabled={pending} className="m-cta m-main">{pending?"Aguarde…":verify?(linkTelegram?"Confirmar código e vincular":"Confirmar código"):"Solicitar código"}</button>
+    <button disabled={pending||(!verify&&wait>0)} className="m-cta m-main">{pending?"Aguarde…":verify?(register?"Confirmar e criar conta":linkTelegram?"Confirmar código e vincular":"Confirmar código"):"Solicitar código"}</button>
+    {registration && !linkTelegram && <button type="button" className="m-line" disabled={pending}
+      onClick={()=>{setRegister(!register);step(false);otp("");warn("");}}>
+      {register?"Já tenho conta · Entrar":"Criar conta"}</button>}
+    {!verify && wait>0 && <p role="status">Aguarde {wait} s para solicitar outro código.</p>}
     {verify && <button type="button" className="m-cta" disabled={pending||wait>0} onClick={()=>void submit(false)}>
       {wait?"Reenviar em "+wait+" s":"Reenviar código"}</button>}
     <Link className="m-line" href="/ajuda">Preciso de ajuda</Link>

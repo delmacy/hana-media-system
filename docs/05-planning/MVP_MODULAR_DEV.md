@@ -27,6 +27,8 @@ Os ciclos abaixo detalham o trabalho restante de S008 a S012. Preservam os marco
 - Antes de iniciar cada pacote, registrar responsável, revisor, SHA, arquivos e riscos conforme [modelo de trabalho](WORK_PACKET_TEMPLATE.md). Encerrar com PR, teste positivo e negativo, resultado observável e evidência sem dados sensíveis. Registrar falhas e pendências separadamente de aprovações.
 - Os códigos WBS indicam rastreabilidade. Os requisitos de identidade, consumo e canais também seguem INT-01 a INT-08. A passagem a H1 exige D6 concluído e autorização para os recursos de teste correspondentes. Uma falha em H1 não impede o ensaio dos outros provedores.
 
+Consulte os [contratos, cenários e critérios operacionais de D1 e B01](DEV_CONTRACTS.md) para executar os testes isolados.
+
 ## Ponto de partida e decisões
 
 **Mercado Pago** — Conexão de teste alinhada. No notebook, o vendedor respondeu HTTP 200 e o Checkout Pro abriu a preferência de R$ 9,90. Reutilizar o adaptador e a configuração de sandbox. O [ensaio do formulário](../03-engineering/MERCADO_PAGO_SANDBOX.md) cria uma preferência isolada. A prova de pagamento vinculado a um pedido HANA, seguida de acesso efetivo, pertence a H2. A ativação do provedor em produção fica exclusivamente em P1.
