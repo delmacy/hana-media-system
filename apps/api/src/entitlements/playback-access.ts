@@ -1,10 +1,18 @@
 import type { PlaybackAuthorizationResponse, SyntheticPlaybackExpiryConfig } from "@hana/contracts";
-import { parseHanaId } from "@hana/contracts";
+import { isHanaId, parseHanaId } from "@hana/contracts";
 import { getDoramasEntitlementStatus } from "@hana/database";
 import type { Pool } from "pg";
 import type { ConsumerSessionPrincipal } from "../session-consumer.js";
 
 export type SyntheticPlaybackDecisionConfig = SyntheticPlaybackExpiryConfig & {
+  /** Test-only, explicit server policy. No browser input or production configuration. */
+  readonly sample?: {
+    readonly workId: string;
+    readonly episodeIds: readonly string[];
+    readonly startsAt: Date;
+    readonly endsAt: Date;
+    readonly territory: string;
+  };
   readonly rights: { readonly scope: string; readonly territory: string; readonly channel: string };
 };
 
@@ -13,6 +21,12 @@ function validDate(value: unknown): value is Date {
 }
 
 function validateConfig(config: SyntheticPlaybackDecisionConfig): void {
+  const sample = config?.sample;
+  if (sample && (process.env.NODE_ENV !== "test" || process.env.APP_ENV === "production" ||
+      !isHanaId(sample.workId) || !Array.isArray(sample.episodeIds) || !sample.episodeIds.length ||
+      !sample.episodeIds.every(isHanaId) || new Set(sample.episodeIds).size !== sample.episodeIds.length ||
+      !validDate(sample.startsAt) || !validDate(sample.endsAt) || sample.startsAt >= sample.endsAt ||
+      !sample.territory?.trim())) throw new TypeError("Invalid isolated sample policy");
   if (!config || !Number.isSafeInteger(config.validityMs) || config.validityMs <= 0 || !config.rights ||
       ![config.rights.scope, config.rights.territory, config.rights.channel].every((v) => typeof v === "string" && v.trim().length > 0)) {
     throw new TypeError("Synthetic playback configuration is invalid");
@@ -42,8 +56,14 @@ export async function authorizeSyntheticEpisodePlayback(
       !validDate(session.rows[0].expiresAt) || session.rows[0].expiresAt.getTime() <= at.getTime()) return null;
 
   const entitlement = await getDoramasEntitlementStatus(pool, principal.accountId, at);
-  if (entitlement.status !== "active" || entitlement.active !== true || entitlement.universeCandidates !== 1 ||
-      !validDate(entitlement.validUntil) || entitlement.validUntil.getTime() <= at.getTime()) return null;
+  if (entitlement.universeCandidates !== 1 || !entitlement.universeId) return null;
+  const sample = config.sample;
+  const trial = entitlement.status === "inactive" && entitlement.evidence.length === 0 && sample &&
+    sample.territory === config.rights.territory && sample.startsAt <= at && at < sample.endsAt &&
+    sample.episodeIds.includes(episodeId) ? sample : null;
+  if (!trial && (entitlement.status !== "active" || entitlement.active !== true)) return null;
+  const accessUntil = trial?.endsAt ?? entitlement.validUntil;
+  if (!validDate(accessUntil) || accessUntil <= at) return null;
 
   // Count all matching authoritative rows. Duplicate publication, assets, or applicable rights fail closed.
   // Requiring valid_to to be finite gives this decision a rights-expiry boundary to honor.
@@ -64,12 +84,18 @@ export async function authorizeSyntheticEpisodePlayback(
        JOIN content_rights_scope rs ON rs.content_rights_id = r.id AND rs.code = $3
        JOIN content_rights_territory rt ON rt.content_rights_id = r.id AND rt.code = $4
        JOIN content_rights_channel rc ON rc.content_rights_id = r.id AND rc.code = $5
-      WHERE e.episode_id = $1 AND e.tombstoned_at IS NULL`,
-    [episodeId, at, config.rights.scope, config.rights.territory, config.rights.channel]);
+      WHERE e.episode_id = $1 AND e.tombstoned_at IS NULL
+        AND ($6::uuid IS NULL OR (w.work_id=$6 AND EXISTS (
+          SELECT FROM content_rights_scope sample
+          WHERE sample.content_rights_id=r.id AND sample.code='synthetic-sample'
+        ) AND EXISTS (
+          SELECT FROM catalog_universe u WHERE u.id=wu.universe_id AND u.status='active' AND u.visibility='public'
+        )))`,
+    [episodeId, at, config.rights.scope, config.rights.territory, config.rights.channel, trial?.workId ?? null]);
   if (evidence.rowCount !== 1 || evidence.rows[0].count !== 1 || evidence.rows[0].universeId !== entitlement.universeId ||
       !validDate(evidence.rows[0].rightValidUntil) || evidence.rows[0].rightValidUntil.getTime() <= at.getTime()) return null;
 
-  const expiresAt = new Date(Math.min(at.getTime() + config.validityMs, entitlement.validUntil.getTime(),
+  const expiresAt = new Date(Math.min(at.getTime() + config.validityMs, accessUntil.getTime(),
     session.rows[0].expiresAt.getTime(), evidence.rows[0].rightValidUntil.getTime()));
   if (expiresAt.getTime() <= at.getTime()) return null;
   return { episodeId: parseHanaId(episodeId), expiresAt: expiresAt.toISOString() };
