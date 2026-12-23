@@ -9,6 +9,8 @@ Este sequenciamento agrupa as tarefas por ordem de bloqueio. Uma sprint só come
 
 Não são issues nem autorização de execução. Antes do despacho, cada sprint precisa de um pacote aprovado com dono, revisor, SHA, arquivos, evidências e orçamento.
 
+O [plano modular de execução](MVP_MODULAR_DEV.md) detalha as tarefas restantes por dependência, com seis ciclos isolados antes da homologação externa. Os ciclos técnicos preservam os critérios formais de aceite abaixo.
+
 ## Visão geral
 
 | Sprint | Foco | Tarefas WBS | Entrada obrigatória | Saída / desbloqueio |

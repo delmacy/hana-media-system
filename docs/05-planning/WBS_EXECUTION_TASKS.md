@@ -7,6 +7,8 @@
 
 Este documento desce um nível do [WBS de prontidão para produção](WBS_PRODUCTION_READINESS.md). Cada pacote de trabalho passa a ter tarefas planejáveis, dependências, evidências e critérios de aceite. As linhas abaixo não são tarefas já despachadas: são a unidade mínima para o Product Manager e o planejador aprovarem a próxima onda.
 
+Para executar o trabalho restante por módulo, consulte o [plano de DEV e homologação](MVP_MODULAR_DEV.md), com dependências, critérios de aceite e referências aos códigos deste WBS.
+
 ## Regras de abertura
 
 Uma tarefa só pode ser aberta quando houver dono, revisor, dependências resolvidas, base de código identificada e pacote de trabalho preenchido. Nenhuma tarefa deste documento autoriza cobrança real, publicação, uso de credenciais de produção, ingestão de mídias ou raspagem de fontes sem direitos.
