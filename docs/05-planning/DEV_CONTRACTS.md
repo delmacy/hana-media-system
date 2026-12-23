@@ -93,3 +93,11 @@ Para ensaiar agendamentos, habilitar `HANA_DEV_SCHEDULER=1` na API de teste e no
 Agendar no painel mantém a liberação manual até um operador com permissão `release:write` confirmar a revisão por MFA recente. A confirmação fixa episódio, mídia ativa, data UTC e contexto. A fila revalida autorização do operador, versão, integridade do plano, mídia e licença no instante da execução. A primeira pendência bloqueada impede avançar agendamentos posteriores da mesma obra. Revisar o plano e a licença, liberar manualmente quando elegível ou suspender o item e criar um novo plano. A fila não concede direitos. O agendamento de DEV não ativa um agendador em produção.
 
 O [teste de operação](../../apps/api/src/operator.test.ts) simula o instante anterior, o horário exato em dois executores e uma tentativa após expiração de licença. Os fluxos integral e progressivo preservam a validação transacional de direitos.
+
+## C04, D03 e E04 · Amostra, reprodução e carga
+
+O [ensaio de amostra](../../tests/dev/sample.test.mjs) injeta uma política exclusiva de teste para uma obra, janela, território e dois episódios explícitos. Exige sessão ativa, universo público e ativo, mídia e publicação válidas e licença que inclua também o escopo `synthetic-sample`. Não grava passe nem copia o vídeo. O terceiro episódio continua bloqueado. Essa hipótese de produto fica desligada no aplicativo.
+
+Na [jornada do navegador](../../scripts/check-account-library.mjs), o gateway local aceita somente endereço assinado de curta duração. O teste recusa acesso sem assinatura ou adulterado, expira a reserva e pede nova autorização. Na interface, recarregar revalida sessão e licença. O ensaio usa um clipe artificial e não mede disponibilidade de CDN.
+
+LT-001 executa cinco consumidores e mede separadamente o primeiro lote e cem decisões SQL aquecidas, incluindo negativas esperadas. Conferir `review` com os orçamentos p95 de 250 ms e p99 de 750 ms. Qualquer decisão incorreta falha o teste. Se ultrapassar os orçamentos, revisar fila de conexões, consultas e índices antes de ampliar o piloto. A medição não cobre latência de rede, vídeo ou capacidade de produção.

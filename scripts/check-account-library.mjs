@@ -2,12 +2,16 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { createHmac,randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { mkdtemp,readFile,rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join,dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { LocalMediaGateway,stageLocalMediaFile,publishLocalMediaFile } from "@hana/integrations";
 import { receiveMercadoPagoWebhook } from "../apps/api/dist/http/mercado-pago-webhook.js";
 import { authorEpisodeRights, createPublicationPlan, publishProgressiveEpisode } from "@hana/database";
 
 const context={scope:"synthetic-web-playback",territory:"ZZ",channel:"synthetic-web"};
-const workId=randomUUID(),seasonId=randomUUID(),episodeId=randomUUID();
+const assetId=randomUUID(),workId=randomUUID(),seasonId=randomUUID(),episodeId=randomUUID();
 const work={id:workId,slug:"obra-biblioteca",title:"Minha obra de teste",seasons:[
   {id:seasonId,number:"1",title:null,episodes:[{id:episodeId,number:"1",title:"Episódio integrado",durationMs:null}]}
 ]};
@@ -15,7 +19,12 @@ const work={id:workId,slug:"obra-biblioteca",title:"Minha obra de teste",seasons
 // The browser downloads the repository's synthetic clip directly from this loopback fixture.
 // Only catalog metadata and the media origin are stubbed. All private data uses Nest and SQL.
 export async function fixture(){
-  const video=await readFile(new URL("../apps/web/features/playback/fixtures/synthetic-sample.mp4",import.meta.url));
+  const sourceRoot=dirname(fileURLToPath(new URL("../apps/web/features/playback/fixtures/synthetic-sample.mp4",import.meta.url)));
+  const storageRoot=await mkdtemp(join(tmpdir(),"hana-playback-"));
+  const staged=await stageLocalMediaFile({sourceRoot,storageRoot,assetId,fileName:"synthetic-sample.mp4",kind:"episode-video"});
+  const asset=await publishLocalMediaFile(storageRoot,assetId,staged.objectRef,"episode-video");
+  const gateway=new LocalMediaGateway({storageRoot,environment:"test",signingSecret:randomUUID()});
+  const mediaOrigin=await gateway.start();
   const server=createServer((req,res)=>{
     const path=req.url.split("?")[0];
     if(path==="/api/v1/catalog/cards" || path==="/api/v1/catalog/home"){
@@ -26,18 +35,13 @@ export async function fixture(){
     if(path==="/api/v1/catalog/works/"+workId){
       res.setHeader("Content-Type","application/json");res.end(JSON.stringify(work));return;
     }
-    if(path!=="/synthetic.mp4"){res.writeHead(404);res.end();return;}
-    const m=/^bytes=(\d+)-(\d*)$/.exec(req.headers.range||"");
-    const start=m?Number(m[1]):0,end=Math.min(video.length-1,m?.[2]?Number(m[2]):video.length-1);
-    if(start>end){res.writeHead(416);res.end();return;}
-    res.setHeader("Accept-Ranges","bytes");res.setHeader("Content-Type","video/mp4");
-    if(m)res.setHeader("Content-Range","bytes "+start+"-"+end+"/"+video.length);
-    res.setHeader("Content-Length",end-start+1);
-    res.writeHead(m?206:200);res.end(video.subarray(start,end+1));
+    res.writeHead(404);res.end();
   });
   server.listen(0,"127.0.0.1");await once(server,"listening");
   const base="http://127.0.0.1:"+server.address().port;
-  return {base,policy:{rights:context,validityMs:120000,slotLimit:3},close:()=>server.close(),delivery:async(_,id)=>id===episodeId?base+"/synthetic.mp4":null};
+  return {base,mediaOrigin,policy:{rights:context,validityMs:120000,slotLimit:3},
+    close:async()=>{server.close();await gateway.close();await rm(storageRoot,{recursive:true,force:true});},
+    delivery:async(_,id,expiresAt)=>id===episodeId?mediaOrigin+gateway.issueTicket(asset,expiresAt):null};
 }
 async function request(page,action,body={}){
   return page.evaluate(async({action,body})=>{
@@ -49,17 +53,19 @@ const button=(page,name)=>page.getByRole("button",{name,exact:true});
 const link=(page,name)=>page.getByRole("link",{name,exact:true});
 const waitFor=(page,action,status=200)=>page.waitForResponse(r=>r.url().endsWith("/api/library/"+action)&&r.status()===status,{timeout:10000});
 
-export async function exercise({page,remote,outsider,origin,account,other,firstId,secondId,pool,base}){
+export async function exercise({page,remote,outsider,origin,account,other,firstId,secondId,pool,mediaOrigin}){
   for(const p of [page,remote,outsider])p.setDefaultTimeout(10000);
   const suffix=randomUUID(),intentIds=[];
-  const ids={work:workId,episode:episodeId,accountA:account,asset:randomUUID(),actor:randomUUID(),plan:randomUUID(),
+  const ids={work:workId,episode:episodeId,accountA:account,asset:assetId,actor:randomUUID(),plan:randomUUID(),
     rights:randomUUID(),passGroup:randomUUID(),offer:randomUUID()};
   const canonicalUniverseId=(await pool.query("SELECT id FROM catalog_universe WHERE code='doramas'")).rows[0].id;
+  const sample=await readFile(new URL("../apps/web/features/playback/fixtures/synthetic-sample.mp4",import.meta.url));
+  assert.equal((await fetch(mediaOrigin+"/media/"+assetId+".mp4")).status,404);
   const duration=await page.evaluate(url=>new Promise((resolve,reject)=>{
     const video=document.createElement("video");
     video.onloadedmetadata=()=>resolve(Math.round(video.duration*1000));video.onerror=()=>reject(Error("fixture"));
     video.src=url;
-  }),base+"/synthetic.mp4");
+  }),"data:video/mp4;base64,"+sample.toString("base64"));
   assert.ok(duration>1000);
   try{
     await pool.query("INSERT INTO catalog_work_ref(work_id,source_revision) VALUES($1,1)",[workId]);
@@ -67,7 +73,7 @@ export async function exercise({page,remote,outsider,origin,account,other,firstI
     await pool.query("INSERT INTO catalog_episode_ref(episode_id,season_id,source_revision) VALUES($1,$2,1)",[episodeId,seasonId]);
     assert.equal((await request(page,"resume",{workId,episodeId})).status,403);
     await pool.query("INSERT INTO catalog_work_universe(work_id, universe_id, association_status) VALUES ($1, $2, 'active')", [ids.work, canonicalUniverseId]);
-    await pool.query("INSERT INTO media_asset(id, episode_id, media_kind, provider, object_ref, status, is_active) VALUES ($1, $2, 'episode-video', 'local', $3, 'ready', true)", [ids.asset, ids.episode, `synthetic/${ids.asset}.mp4`]);
+    await pool.query("INSERT INTO media_asset(id, episode_id, media_kind, provider, object_ref, status, is_active) VALUES ($1, $2, 'episode-video', 'local', $3, 'ready', true)", [ids.asset, ids.episode, `published/${ids.asset}.mp4`]);
     await pool.query("UPDATE media_asset SET duration_ms=$1 WHERE id=$2",[duration,ids.asset]);
     const actor = { actorId: ids.actor, reason: "Synthetic playback authorization fixture" };
     const clockTime = new Date();
@@ -143,6 +149,13 @@ export async function exercise({page,remote,outsider,origin,account,other,firstI
     console.log("Library: private favorites, preferences and reservation checks passed");
     await button(page,"Episódio integrado").click();
     await page.waitForFunction(()=>document.querySelector("video")?.readyState>=1);
+    const ticket=new URL(await page.locator("video").evaluate(video=>video.currentSrc));
+    assert.equal(ticket.origin,mediaOrigin);
+    assert.ok(ticket.searchParams.has("signature"));
+    const seconds=Number(ticket.searchParams.get("expires"))-Math.floor(Date.now()/1000);
+    assert.ok(seconds>0 && seconds<=120);
+    ticket.searchParams.set("expires",String(Math.floor(Date.now()/1000)+240));
+    assert.equal((await fetch(ticket)).status,404);
     const target=Math.floor(duration*0.42);
     await Promise.all([waitFor(page,"checkpoint"),page.locator("video").evaluate((video,ms)=>{video.currentTime=ms/1000;},target)]);
     await button(remote,"Continuar").click();await link(remote,"Continuar assistindo").click();
@@ -171,6 +184,15 @@ export async function exercise({page,remote,outsider,origin,account,other,firstI
     await page.getByText("Ainda não há obras aqui.").waitFor();
     assert.equal((await request(remote,"library",{mode:"saved",cursor:""})).data.items.length,0);
     assert.equal((await request(outsider,"library",{mode:"history",cursor:""})).data.items.length,0);
+    await pool.query("UPDATE access.playback_session SET expires_at=clock_timestamp() WHERE consumer_session_id=$1 AND episode_id=$2 AND expires_at>now()",[secondId,episodeId]);
+    const renewed=await request(remote,"resume",{workId,episodeId});
+    assert.equal(renewed.status,200);
+    assert.equal(new URL(renewed.data.source).origin,mediaOrigin);
+    const ranges=await fetch(renewed.data.source,{headers:{Range:"bytes=0-7"}});
+    assert.equal(ranges.status,206);
+    assert.equal((await ranges.arrayBuffer()).byteLength,8);
+    const active=await pool.query("SELECT FROM access.playback_session WHERE consumer_session_id=$1 AND episode_id=$2 AND expires_at>now() AND revoked_at IS NULL",[secondId,episodeId]);
+    assert.equal(active.rowCount,1);
     await pool.query("UPDATE commercial.entitlement SET state='expired' WHERE account_id=$1 AND subscription_id IN (SELECT id FROM commercial.subscription WHERE checkout_intent_id=$2)",[account,order.id]);
     assert.equal((await request(remote,"resume",{workId,episodeId})).status,403);
     console.log("Journey: authenticated checkout, signed synthetic payment, desktop/mobile resume and expired pass passed");

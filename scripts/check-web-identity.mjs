@@ -96,7 +96,7 @@ try{
   // The Next child gets no database credentials or test delivery object.
   server=spawn(process.execPath,[fileURLToPath(new URL("server.js",cwd))],{cwd,stdio:"inherit",env:{
     PATH:process.env.PATH,NODE_ENV:"production",HOSTNAME:"127.0.0.1",PORT:"3198",
-    HANA_CATALOG_URL:media.base,HANA_MEDIA_ORIGIN:media.base,HANA_CATALOG_SCOPE:"doramas",HANA_CATALOG_TERRITORY:"BR",HANA_CATALOG_CHANNEL:"web",
+    HANA_CATALOG_URL:media.base,HANA_MEDIA_ORIGIN:media.mediaOrigin,HANA_CATALOG_SCOPE:"doramas",HANA_CATALOG_TERRITORY:"BR",HANA_CATALOG_CHANNEL:"web",
     HANA_ADMIN_ORIGIN:adminOrigin,HANA_OPERATOR_API_SECRET:adminSecret,HANA_OPERATIONS_ENABLED:"1",HANA_WEB_ORIGIN:origin,HANA_IDENTITY_API_URL:base,HANA_WEB_API_SECRET:secret
   }});
   for(let i=0;i<60;i++){try{await fetch(origin);break;}catch{await wait(250);}}
@@ -163,7 +163,7 @@ try{
   assert.equal((await call(await seeded(admin.token),"session")).status,401);
   const idle=await issue(account,"consumer",91*86400000);
   assert.equal((await call(await seeded(idle.token),"session")).status,401);
-  await exercise({page,remote,outsider,origin,account,other,firstId:list.data.sessions.find(s=>s.current).id,secondId:second.id,pool,base:media.base});
+  await exercise({page,remote,outsider,origin,account,other,firstId:list.data.sessions.find(s=>s.current).id,secondId:second.id,pool,mediaOrigin:media.mediaOrigin});
   assert.equal((await call(page,"revoke",{sessionId:second.id})).status,200);
   assert.equal((await remote.evaluate(async()=> (await fetch("/api/library/preferences",{method:"POST",headers:{"Content-Type":"application/json","X-Hana-Request":"1"},body:"{}"})).status)),401);
   assert.equal((await call(remote,"session")).status,401);
@@ -430,7 +430,7 @@ try{
   console.log("Operations: independent sign-in, read grants, finance denial and operator-only logout passed");
   console.log("Identity: owner-scoped sessions, pass, idle expiry, single, others and global logout passed");
 }finally{
-  server?.kill();media.close();
+  server?.kill();await media.close();
   await rm(vault,{recursive:true,force:true});
   await browser.close();
   await app.close();
