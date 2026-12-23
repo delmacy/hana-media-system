@@ -4,7 +4,7 @@ import { parseEnv } from "node:util";
 import { randomUUID } from "node:crypto";
 import { chromium } from "@playwright/test";
 import { testCard } from "./cards.mjs";
-import { checkoutUrl, fillCheckout, sandbox } from "./checkout.mjs";
+import { checkoutUrl, followCheckout, sandbox } from "./checkout.mjs";
 
 export async function sandboxPreference(env, report = () => {}) {
   if (env.NODE_ENV === "production" || env.APP_ENV === "production" ||
@@ -31,6 +31,12 @@ export async function sandboxPreference(env, report = () => {}) {
   }));
 }
 
+// browser.newPage() would close the popup along with its opener.
+export async function checkoutPage(browser) {
+  const context = await browser.newContext({ locale: "pt-BR", acceptDownloads: false });
+  return context.newPage();
+}
+
 async function run(report) {
   report("Configuração local");
   const [code = "APRO", brand = "master"] = process.argv.slice(2);
@@ -45,14 +51,16 @@ async function run(report) {
     headless: false, channel: process.platform === "win32" ? "msedge" : undefined,
   });
   try {
-    const page = await browser.newPage({ locale: "pt-BR", acceptDownloads: false });
+    const initial = await checkoutPage(browser);
     report("Abertura do Checkout Pro");
-    const response = await page.goto(link, { waitUntil: "domcontentloaded" });
+    const response = await initial.goto(link, { waitUntil: "domcontentloaded" }).catch(error => {
+      if (!initial.isClosed() || !browser.isConnected()) throw error;
+    });
     if (response && !response.ok()) throw Error("Checkout Pro retornou HTTP " + response.status());
     report("Preenchimento do formulário");
     console.log("Teste " + code + " · " + brand + " · R$ 9,90. Selecione o cartão no checkout.");
     console.log("O preenchimento aguarda até 90 segundos. A automação não confirma o pagamento.");
-    const missing = await fillCheckout(page, code, brand, 90_000);
+    const { page, missing } = await followCheckout(initial, code, brand, 90_000, { link, report });
     if (missing.length) {
       console.error("Campos não confirmados:", missing.join(", "));
       process.exitCode = 1;
