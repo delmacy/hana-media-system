@@ -18,3 +18,30 @@ test("release manifest contains an immutable commit and schema/config digests", 
     assert.match(artifact.sha256, /^[0-9a-f]{64}$/);
   }
 });
+
+import { mkdtemp, rm, writeFile, rename } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { digestTree } from "./build-digests.mjs";
+
+test("build digests detect missing, renamed, changed and unsafe files", async t => {
+  const root = await mkdtemp(join(tmpdir(), "hana-output-"));
+  t.after(() => rm(root, { recursive:true, force:true }));
+  const digest = () => digestTree(root, ["main.js"]);
+  const entry = join(root, "main.js");
+  await assert.rejects(digest, /Missing/);
+  await writeFile(entry, "");
+  await assert.rejects(digest, /Empty/);
+  await writeFile(entry, "entry");
+  await writeFile(join(root, "lib.js"), "one");
+  const first = await digest();
+  assert.equal(first.files, 2);
+  assert.deepEqual(await digest(), first);
+  await writeFile(join(root, "lib.js"), "two");
+  const changed = await digest();
+  assert.notEqual(changed.sha256, first.sha256);
+  await rename(join(root, "lib.js"), join(root, "new.js"));
+  assert.notEqual((await digest()).sha256, changed.sha256);
+  await writeFile(join(root, ".env.local"), "");
+  await assert.rejects(digest, /environment/);
+});

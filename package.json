@@ -22,6 +22,7 @@
     "test:mp": "node --test tests/mercado-pago/checkout.test.mjs",
     "test:mp:sandbox": "node tests/mercado-pago/sandbox.mjs",
     "test:e2e": "playwright test",
+    "check:staging": "node scripts/staging-plan.mjs",
     "release:manifest": "node scripts/release-manifest.mjs",
     "build": "npm run build --workspaces --if-present",
     "check": "npm run lint && npm run typecheck && npm run build && npm test && npm run test:components"

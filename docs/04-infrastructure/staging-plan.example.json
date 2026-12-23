@@ -1,0 +1,42 @@
+{
+  "schema": "hana.staging-plan.v1",
+  "zone": "staging.hana.invalid",
+  "data": "synthetic",
+  "outbound": false,
+  "deployment": false,
+  "origins": {
+    "HANA_WEB_ORIGIN": "https://web.staging.hana.invalid",
+    "HANA_ADMIN_ORIGIN": "https://admin.staging.hana.invalid",
+    "callbacks": "https://api.staging.hana.invalid"
+  },
+  "callbacks": {
+    "HANA_MERCADO_PAGO_NOTIFICATION_URL": "https://api.staging.hana.invalid/api/v1/webhooks/mercado-pago",
+    "HANA_MERCADO_PAGO_SUCCESS_URL": "https://web.staging.hana.invalid/pagamento/sucesso",
+    "HANA_MERCADO_PAGO_PENDING_URL": "https://web.staging.hana.invalid/pagamento/pendente",
+    "HANA_MERCADO_PAGO_FAILURE_URL": "https://web.staging.hana.invalid/pagamento/falha",
+    "whatsapp": "https://api.staging.hana.invalid/api/webhooks/whatsapp",
+    "telegram": "https://web.staging.hana.invalid/telegram"
+  },
+  "providers": {
+    "HANA_MERCADO_PAGO_CONTEXT": "sandbox",
+    "bunny": "HANA — Testes",
+    "whatsapp": "test-recipients",
+    "telegram": "test-bot",
+    "tvmaze": "manual-review"
+  },
+  "secretRefs": {
+    "DATABASE_URL": "vault://hana/staging/DATABASE_URL",
+    "GRAPH_PASSWORD": "vault://hana/staging/GRAPH_PASSWORD",
+    "HANA_WEB_API_SECRET": "vault://hana/staging/HANA_WEB_API_SECRET",
+    "HANA_OPERATOR_API_SECRET": "vault://hana/staging/HANA_OPERATOR_API_SECRET",
+    "HANA_OPERATOR_CREDENTIALS_FILE": "vault://hana/staging/HANA_OPERATOR_CREDENTIALS_FILE",
+    "HANA_LOGIN_KEY": "vault://hana/staging/HANA_LOGIN_KEY",
+    "HANA_MERCADO_PAGO_ACCESS_TOKEN": "vault://hana/staging/HANA_MERCADO_PAGO_ACCESS_TOKEN",
+    "HANA_MERCADO_PAGO_WEBHOOK_SECRET": "vault://hana/staging/HANA_MERCADO_PAGO_WEBHOOK_SECRET",
+    "HANA_META_APP_SECRET": "vault://hana/staging/HANA_META_APP_SECRET",
+    "HANA_META_VERIFY_TOKEN": "vault://hana/staging/HANA_META_VERIFY_TOKEN",
+    "HANA_WHATSAPP_TOKEN": "vault://hana/staging/HANA_WHATSAPP_TOKEN",
+    "HANA_TELEGRAM_BOT_TOKEN": "vault://hana/staging/HANA_TELEGRAM_BOT_TOKEN",
+    "HANA_BUNNY_API_KEY_TEST": "vault://hana/staging/HANA_BUNNY_API_KEY_TEST"
+  }
+}

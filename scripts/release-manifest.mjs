@@ -3,7 +3,11 @@ import { readFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 
-const root = resolve(new URL("..", import.meta.url).pathname);
+import { fileURLToPath } from "node:url";
+import { buildDigests } from "./build-digests.mjs";
+
+const root = fileURLToPath(new URL("..", import.meta.url));
+const includeBuilds = process.argv.includes("--require-builds");
 const files = [
   "package-lock.json",
   "compose.yaml",
@@ -37,6 +41,7 @@ const manifest = {
   environment: process.env.APP_ENV ?? "development",
   testStatus: process.env.RELEASE_TEST_STATUS ?? "not-run",
   artifacts: await Promise.all(files.map(digest)),
+  ...(includeBuilds ? { builds: await buildDigests(root) } : {}),
 };
 
 process.stdout.write(`${JSON.stringify(manifest, null, 2)}\n`);

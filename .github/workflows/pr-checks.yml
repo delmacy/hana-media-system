@@ -47,6 +47,11 @@ jobs:
       - run: npm run build
       - name: Check production Cinema and route isolation
         run: node scripts/check-cinema-build.mjs
+      - name: Verify staging plan and candidate digest format
+        run: |
+          node --test scripts/staging-plan.test.mjs scripts/release-manifest.test.mjs
+          npm run check:staging
+          npm run --silent release:manifest -- --require-builds > "$RUNNER_TEMP/hana-build.json"
       - name: Verify HANA agent routing and packet constraints
         run: node --test scripts/validate-agent-packet.test.mjs
       - name: Verify offline DEV scenarios, Mercado Pago checkout, activation and playback
