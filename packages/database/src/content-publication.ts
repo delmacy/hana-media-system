@@ -102,6 +102,8 @@ export async function createPublicationPlan(pool: Pool, input: PublicationPlanIn
   finally { if (!transaction) client.release(); }
 }
 
+export class PublicationEligibilityError extends Error {}
+
 async function validatePublishableEpisode(client: PoolClient, episodeId: string, context: RightsContext, at: Date): Promise<void> {
   const eligible = await client.query(`SELECT a.id
     FROM catalog_episode_ref e
@@ -117,7 +119,7 @@ async function validatePublishableEpisode(client: PoolClient, episodeId: string,
     JOIN content_rights_channel rc ON rc.content_rights_id = r.id AND rc.code = $5
     WHERE e.episode_id = $1 AND e.tombstoned_at IS NULL
     LIMIT 1 FOR SHARE OF e, s, a, r`, [episodeId, at, context.scope, context.territory, context.channel]);
-  if (!eligible.rows[0]) throw new Error("Episode lacks a ready active asset, technical validation, or explicit current rights for this scope/territory/channel");
+  if (!eligible.rows[0]) throw new PublicationEligibilityError("Episode lacks a ready active asset, technical validation, or explicit current rights for this scope/territory/channel");
 }
 
 async function recordPublicationEvent(client: PoolClient, input: { planId: string; itemId?: string; actorId: string; action: string; reason: string; details?: Record<string, unknown> }): Promise<void> {

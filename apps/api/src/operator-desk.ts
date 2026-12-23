@@ -3,12 +3,13 @@ import type { Pool, PoolClient } from "pg";
 import { isHanaId } from "@hana/contracts";
 import { authorEpisodeRights, createPublicationPlan, publishPlan, suspendPublicationItem, publishProgressiveEpisode, revokeEpisodeRights, reviewMetadataCandidate, authorWorkUniverse, saveEditorialShelf, replaceEditorialShelfItems, authorCatalogSnapshot, saveStagePlacement, projectPendingCatalogEvents } from "@hana/database";
 import { changeOffer, listOffers, type CheckoutContext } from "./commercial-manager";
+import { confirmSchedule, schedulingAvailable } from "./dev-schedule";
 import { details } from "./editorial-details";
 import { approveTransfer } from "./media-queue";
 import neo4j from "neo4j-driver";
 
 const scopes:Record<string,string>={
-  grantRights:"rights:write",withdrawRights:"rights:write",plan:"curation:write",release:"release:write",suspend:"release:write",
+  grantRights:"rights:write",withdrawRights:"rights:write",plan:"curation:write",confirmSchedule:"release:write",release:"release:write",suspend:"release:write",
   shelfState:"curation:write",stageState:"curation:write",
   universes:"catalog:read",candidates:"catalog:read",review:"catalog:write",associate:"catalog:write",
   metadata:"catalog:write",resolve:"catalog:read",works:"catalog:read",tree:"catalog:read",work:"catalog:write",season:"catalog:write",episode:"catalog:write",
@@ -52,7 +53,7 @@ const reports:Record<string,string>={
     ORDER BY (state='pending') DESC,fetched_at DESC,id`,
   rights:`SELECT id,work_id,episode_id,status,valid_from,valid_to FROM content_rights
     ORDER BY valid_to NULLS LAST,id`,
-  schedule:`SELECT p.work_id,p.mode,p.id AS plan_id,p.revision,i.id,i.episode_id,i.state,i.scheduled_at,i.published_at FROM publication_item i
+  schedule:`SELECT p.work_id,p.mode,p.id AS plan_id,p.revision,p.state AS plan_state,i.id,i.episode_id,i.state,i.scheduled_at,i.published_at FROM publication_item i
     JOIN publication_plan p ON p.id=i.plan_id ORDER BY i.scheduled_at DESC NULLS LAST,i.id`,
   reconciliation:`SELECT o.id,o.account_id,o.amount_minor,o.currency,o.status,o.created_at,
     CASE WHEN o.status='paid' AND p.id IS NULL THEN 'Sem transação'
@@ -94,6 +95,7 @@ export async function tasks(c:PoolClient,grants:string[]){
 }
 export async function handleDesk(pool:Pool,c:PoolClient,op:string,input:Input,actor:string,target:string|null,reason:string,checkout:CheckoutContext=null,grants:readonly string[]=[]){
   const offset=integer(input.offset??0);
+  if(op==="confirmSchedule")return confirmSchedule(c,uuid(target),integer(input.revision),actor,reason);
   if(op==="offers")return listOffers(c,checkout,offset);
   if(["draftOffer","activateOffer","closeOffer"].includes(op))return changeOffer(c,op,uuid(target),input,checkout);
   const q=typeof input.q==="string"?input.q.trim().slice(0,100):"";
@@ -106,7 +108,8 @@ export async function handleDesk(pool:Pool,c:PoolClient,op:string,input:Input,ac
   if(Object.hasOwn(reports,op)){
     if(q==="pending"&&!Object.hasOwn(pending,op))throw new BadRequestException();
     const query=q==="pending"?pendingQuery(op):reports[op];
-    return {rows:(await c.query(query+" LIMIT 25 OFFSET $1",[offset])).rows};
+    const rows=(await c.query(query+" LIMIT 25 OFFSET $1",[offset])).rows;
+    return {rows:op==="schedule"&&schedulingAvailable()?rows.map(row=>({...row,can_schedule:true})):rows};
   }
   if(op==="customers"){
     const filter=input.filter??"";

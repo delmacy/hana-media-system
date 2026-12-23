@@ -14,7 +14,7 @@ export type { PendingPayment, PendingPaymentInput, VerifiedPaymentProof } from "
 export { applyVerifiedPayment } from "./payment-activation.js";
 export type { AppliedPayment, ApplyVerifiedPaymentInput, PaymentActivationContract, PaymentActivationRule } from "./payment-activation.js";
 export { applyCatalogEventToSql, saveCatalogSnapshot, projectPendingCatalogEvents } from "./catalog-projection.js";
-export { publishPlan, suspendPublicationItem, authorEpisodeRights, createPublicationPlan, isEpisodePublishedAndRightsValid, publishProgressiveEpisode, revokeEpisodeRights } from "./content-publication.js";
+export { PublicationEligibilityError, publishPlan, suspendPublicationItem, authorEpisodeRights, createPublicationPlan, isEpisodePublishedAndRightsValid, publishProgressiveEpisode, revokeEpisodeRights } from "./content-publication.js";
 export { consumeAuthChallenge, createAuthChallenge } from "./identity-challenges.js";
 export type { ConsumeAuthChallengeInput, CreateAuthChallengeInput } from "./identity-challenges.js";
 export { SESSION_POLICY, createAuthSession, getActiveAuthSession, revokeAllAuthSessions, revokeAuthSession } from "./identity-sessions.js";

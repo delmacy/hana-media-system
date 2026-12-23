@@ -15,7 +15,7 @@ const sections=[
 const routes=["","universes","works","tree","tree","queue","stage","offers","subscriptions","payments","customers","audit"];
 const labels:Record<string,string>={
   aliases:"Títulos alternativos, separados por vírgula",summary:"Sinopse",country:"País",language:"Idioma",genre:"Gênero",cast:"Elenco, separado por vírgulas",credits:"Créditos",
-  account_state:"Situação da conta",access_state:"Estado do acesso",pass_name:"Passe",pass_code:"Modalidade",price:"Preço mensal em reais",eligible_names:"Universos elegíveis",
+  plan_state:"Estado do plano",account_state:"Situação da conta",access_state:"Estado do acesso",pass_name:"Passe",pass_code:"Modalidade",price:"Preço mensal em reais",eligible_names:"Universos elegíveis",
   synced:"Sincronizada com o provedor",format:"Formato",rating:"Classificação",year:"Ano",attribution:"Fonte e atribuição",
   asset_id:"Ativo",version:"Versão do ativo",error_code:"Motivo da falha",license:"Código da licença",protocol:"Protocolo",name:"Nome",visibility:"Visibilidade",checked_at:"Consultado em",episodeId:"Código do episódio",plan_id:"Plano de publicação",count:"Número de episódios a confirmar",
   validFrom:"Início da licença",validTo:"Fim da licença",scheduledAt:"Data programada",
@@ -32,7 +32,7 @@ const labels:Record<string,string>={
   currency:"Moeda",period_starts_at:"Início",period_ends_at:"Fim",billing_period:"Periodicidade",confirmed_at:"Confirmação",
   effective_from:"Vigente desde",effective_to:"Vigente até",offer_version_id:"Oferta",checkout_intent_id:"Pedido"
 };
-const status:Record<string,string>={"support-suspended":"Suspensa pelo atendimento",active:"Ativo",pending:"Pendente",open:"Aberto",closed:"Encerrado",failed:"Falha",
+const status:Record<string,string>={approved:"Agendamento confirmado",blocked:"Revisão necessária","support-suspended":"Suspensa pelo atendimento",active:"Ativo",pending:"Pendente",open:"Aberto",closed:"Encerrado",failed:"Falha",
   "renewal-stop":"Cancelar renovação","renewal-start":"Retomar renovação",draft:"Rascunho",scheduled:"Agendado",published:"Publicado",suspended:"Suspenso",
   paused:"Pausado",queued:"Na fila",hidden:"Oculto",support:"Atendimento",erasure:"Solicitação de exclusão",revoked:"Revogado",
   review:"Em revisão",processing:"Processando",complete:"Concluído",expired:"Expirado"};
@@ -42,7 +42,7 @@ function display(key:string,v:Row[string]){
   if(key==="billing_period" && ["monthly","month","single-pass"].includes(String(v)))return "Mensal";
   if(typeof v==="boolean")return v?"Sim":"Não";
   if(/_at$|^effective_/.test(key))return new Date(String(v)).toLocaleString("pt-BR");
-  return ["state","kind","status","account_state","access_state"].includes(key)&&Object.hasOwn(status,v)?status[v]:String(v);
+  return ["state","kind","status","account_state","access_state","plan_state"].includes(key)&&Object.hasOwn(status,v)?status[v]:String(v);
 }
 type Answer={rows?:Row[];grants?:string[];recent?:boolean};
 async function call(data:object):Promise<Answer>{
@@ -178,7 +178,7 @@ export function OperationsConsole({index,selection,persistentCatalog=false}:{ind
       <p role="status">{pending?"Consultando…":rows.length?rows.length+" registros nesta página":notice?"":"Nenhum registro."}</p>
       <div className="m-grid">{rows.map((row,i)=><article className="m-box m-pad" key={i}>
         {tab==="tasks"&&<button className="m-cta" onClick={()=>void list(String(row.op),"",0,"pending")}>Ver pendências</button>}
-        {Object.entries(row).filter(([name])=>name!=="op").map(([name,v])=><div className="deskField" key={name}><small>{labels[name]||name}</small><span>{display(name,v)}</span></div>)}
+        {Object.entries(row).filter(([name])=>name!=="op"&&name!=="can_schedule").map(([name,v])=><div className="deskField" key={name}><small>{labels[name]||name}</small><span>{display(name,v)}</span></div>)}
         {tab==="offers"&&row.pass_code==="SINGLE"&&can("finance")&&<>
           {row.state==="draft"&&(row.synced
             ? action("Ativar versão","activateOffer",{id:row.id,revision:row.revision})
@@ -210,6 +210,8 @@ export function OperationsConsole({index,selection,persistentCatalog=false}:{ind
           {action("Agendar episódio","plan",{id:crypto.randomUUID(),workId:parent,episodeId:row.episode_id,mode:"scheduled",count:1},["scheduledAt"])}
         </>}
         {tab==="schedule"&&row.state!=="suspended"&&can("release")&&<>
+          {row.can_schedule&&row.mode==="scheduled"&&row.plan_state==="draft"&&row.state==="scheduled"&&
+            action("Confirmar agendamento em DEV","confirmSchedule",{id:row.plan_id,revision:Number(row.revision)})}
           {row.state!=="published"&&action(row.mode==="integral"?"Publicar todos os episódios do plano":"Publicar episódio","release",
             {id:row.plan_id,revision:Number(row.revision),episodeId:row.episode_id,wholePlan:row.mode!=="progressive"})}
           {action("Suspender episódio neste plano","suspend",{id:row.plan_id,episodeId:row.episode_id,revision:Number(row.revision)})}
@@ -243,6 +245,7 @@ export function OperationsConsole({index,selection,persistentCatalog=false}:{ind
         {intent.op==="closeOffer"&&<p>Novas compras da versão {intent.values.revision} serão interrompidas. Pedidos e passes anteriores serão preservados.</p>}
         {intent.op==="enqueue"&&<p>Registra a tarefa no episódio. A transferência depende do serviço de mídia.</p>}
         {intent.op==="approveMedia"&&<p>Confirme a revisão do conteúdo e a licença. A versão ativa será substituída.</p>}
+        {intent.op==="confirmSchedule"&&<p>A execução de teste exige o worker ativo e revalida a mídia, a licença e a permissão no horário marcado.</p>}
         {intent.op==="plan"&&<p>Confira o plano no Calendário. A liberação exige confirmação após validação de mídia e direitos.</p>}
         {intent.fields?.map(name=><label key={name}>{labels[name]}{name==="summary"?<textarea name={name} maxLength={600} defaultValue={String(intent.values[name]??"")}/>:
           <input name={name} inputMode={name==="price"?"decimal":undefined} pattern={name==="price"?"(0|[1-9][0-9]{0,7})[,.][0-9]{2}":undefined} required={intent.op!=="metadata"} maxLength={name==="works"?650:intent.op==="metadata"?240:160}
