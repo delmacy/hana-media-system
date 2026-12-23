@@ -40,12 +40,12 @@ function paymentId(body: WebhookBody): string {
   return value;
 }
 
-async function fetchPayment(id: string, accessToken: string): Promise<MercadoPagoPaymentResource> {
+async function readSellerApi(path: string, accessToken: string): Promise<Record<string,unknown>> {
   const base = (process.env.HANA_MERCADO_PAGO_API_BASE_URL ?? "https://api.mercadopago.com").replace(/\/$/, "");
   if (base !== "https://api.mercadopago.com") throw new ServiceUnavailableException("Use the official Mercado Pago API origin.");
   let response: Response;
   try {
-    response = await fetch(`${base}/v1/payments/${encodeURIComponent(id)}`, {
+    response = await fetch(`${base}/v1/payments/${path}`, {
       headers: { Authorization: `Bearer ${accessToken}`, Accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(10_000),
     });
   } catch {
@@ -55,10 +55,39 @@ async function fetchPayment(id: string, accessToken: string): Promise<MercadoPag
   try {
     const value = await response.json();
     if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error();
-    return value as MercadoPagoPaymentResource;
+    return value as Record<string,unknown>;
   } catch {
     throw new BadGatewayException("Mercado Pago payment lookup returned invalid JSON.");
   }
+}
+
+async function fetchPayment(id: string, token: string): Promise<MercadoPagoPaymentResource> {
+  return readSellerApi(encodeURIComponent(id),token);
+}
+
+/** Internal recovery command, never an HTTP endpoint. A search result only identifies a candidate. */
+export async function reconcileMercadoPagoOrder(pool: Pool, orderId: string) {
+  if (!isHanaId(orderId) || process.env.PAYMENT_PROVIDER !== "mercado-pago" ||
+      process.env.HANA_MERCADO_PAGO_CONTEXT !== "sandbox" ||
+      process.env.APP_ENV === "production" || process.env.NODE_ENV === "production") throw new ServiceUnavailableException();
+  const order = await getCheckoutIntent(pool, orderId);
+  if (!order || order.provider !== "mercado-pago" || order.providerContext !== "sandbox") throw new BadRequestException();
+  if (order.status !== "pending") return { outcome:"unchanged" as const };
+  const token = configured("HANA_MERCADO_PAGO_ACCESS_TOKEN");
+  const query = new URLSearchParams({ external_reference:order.orderKey, limit:"2" });
+  const response = await readSellerApi("search?" + query,token);
+  const total = (response.paging as {total?:unknown}|undefined)?.total;
+  const results = response.results;
+  if (!Array.isArray(results) || total !== results.length || results.length > 1) return { outcome:"review" as const };
+  if (!results.length) return { outcome:"waiting" as const };
+  const id = paymentId({type:"payment",data:results[0]});
+  if (!/^[1-9]\d*$/.test(id)) throw new BadRequestException();
+  const resource = await fetchPayment(id,token);
+  if (String(resource.id)!==id || resource.external_reference!==order.orderKey ||
+      (resource.metadata as Record<string,unknown>|undefined)?.hana_checkout_intent_id!==order.id) throw new BadRequestException();
+  if (resource.status !== "approved") return { outcome:"waiting" as const };
+  const result = await settleMercadoPago(pool,resource,"sandbox",configured("MERCADOPAGO_USER_ID"));
+  return { outcome:"applied" as const, result };
 }
 
 /** Receives only server-fetched, x-signature verified payment evidence. */
@@ -70,8 +99,6 @@ export async function receiveMercadoPagoWebhook(pool: Pool, body: WebhookBody, h
   const resource = await fetcher(id, configured("HANA_MERCADO_PAGO_ACCESS_TOKEN"));
   if (String(resource.id) !== id) throw new BadRequestException();
   const context = process.env.HANA_MERCADO_PAGO_CONTEXT?.trim() || "sandbox";
-  if (["pending","in_process","rejected","cancelled"].includes(String(resource.status)))
-    return { accepted: true as const, activated: false as const };
   return settleMercadoPago(pool, resource, context, configured("MERCADOPAGO_USER_ID"));
 }
 
@@ -89,6 +116,30 @@ async function settleMercadoPago(pool: Pool, resource: MercadoPagoPaymentResourc
   const tags = metadata as Record<string, unknown>;
   if (intent.providerContext !== context || intent.currency !== "BRL" || tags.hana_account_id !== intent.accountId ||
       tags.hana_offer_version_id !== intent.offerVersionId) throw new BadRequestException();
+  if (resource.external_reference !== intent.orderKey || resource.currency_id !== intent.currency ||
+      resource.transaction_amount !== Number(intent.amountMinor)/100) throw new BadRequestException();
+  if (typeof resource.status === "string" && ["pending","in_process","rejected","cancelled"].includes(resource.status))
+    return { accepted: true as const, activated: false as const };
+  // Preserve the original accounting facts. The reversal policy requires a product decision.
+  const refunded = resource.transaction_amount_refunded;
+  const adjustment = resource.status === "approved" && typeof refunded === "number" && refunded > 0
+    ? "refund_reported" : resource.status;
+  if (typeof adjustment === "string" && ["refunded","charged_back","in_mediation","refund_reported"].includes(adjustment)) {
+    if (intent.status !== "paid" || (refunded !== undefined &&
+      (typeof refunded !== "number" || !Number.isFinite(refunded) || refunded<0 || refunded>Number(intent.amountMinor)/100 ||
+       Math.round(refunded*100)/100!==refunded))) throw new BadRequestException();
+    const prior=await pool.query(`SELECT id FROM commercial.payment_transaction
+      WHERE checkout_intent_id=$1 AND account_id=$2 AND provider='mercado-pago'
+        AND provider_context=$3 AND provider_payment_ref=$4 AND currency='BRL' AND amount_minor=$5`,
+      [intent.id,intent.accountId,context,String(resource.id),intent.amountMinor]);
+    if(prior.rowCount!==1)throw new BadRequestException();
+    const refundMinor=typeof refunded==="number"?Math.round(refunded*100):null;
+    await pool.query(`INSERT INTO commercial.payment_audit(id,idempotency_key,action,target_type,target_id,details)
+      VALUES(gen_random_uuid(),$1,'payment.review.required','checkout_intent',$2,$3)
+      ON CONFLICT(idempotency_key) DO NOTHING`,
+      [`review:${intent.id}:${adjustment}:${refundMinor}`,intent.id,{adjustment,refundMinor}]);
+    return {accepted:true as const,activated:false as const,review:true as const};
+  }
   let verified;
   try {
     verified = parseVerifiedMercadoPagoPayment(resource, { checkoutIntentId: intent.id, orderKey: intent.orderKey, amountMinor: intent.amountMinor, currency: "BRL" });

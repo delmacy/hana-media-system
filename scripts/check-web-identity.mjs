@@ -49,7 +49,7 @@ process.env.HANA_OPERATOR_API_SECRET=adminSecret;
 const adminOrigin="http://localhost:3198";
 const media=await fixture();
 const offer=randomUUID(),group=randomUUID();
-const checkout={provider:"synthetic",context:namespace,origin:"https://checkout.invalid",
+const checkout={provider:"mercado-pago",context:"sandbox",origin:"https://checkout.invalid",
   async open(order){
     assert.equal(order.amount,"990");
     assert.equal(order.offer,"single-test");
@@ -206,7 +206,7 @@ try{
   await pool.query("INSERT INTO commercial.pass_group(id,code,name,quantity_rule,active) VALUES($1,'SINGLE','Single','one',true)",[group]);
   await pool.query("INSERT INTO commercial.offer_version(id,pass_group_id,revision,amount_minor,currency,billing_period,eligible_count,effective_from,state) VALUES($1,$2,1,990,'BRL','monthly',1,now(),'active')",[offer,group]);
   await pool.query("INSERT INTO commercial.offer_universe_eligibility(offer_version_id,universe_id,available) SELECT $1,id,true FROM catalog_universe WHERE code='doramas'",[offer]);
-  await pool.query("INSERT INTO commercial.provider_offer_mapping(offer_version_id,provider,provider_namespace,provider_offer_id,sync_state) VALUES($1,'synthetic',$2,'single-test','synced')",[offer,namespace]);
+  await pool.query("INSERT INTO commercial.provider_offer_mapping(offer_version_id,provider,provider_namespace,provider_offer_id,sync_state) VALUES($1,'mercado-pago',$2,'single-test','synced')",[offer,checkout.context]);
   const request={kind:"checkout",offer,amount:"990",revision:1,requestId:randomUUID()};
   assert.equal((await call(page,"serviceChange",{...request,amount:"1"})).status,409);
   assert.equal((await call(page,"serviceChange",{...request,accountId:other})).status,400);
@@ -304,10 +304,10 @@ try{
   assert.equal(revision.revision,2);
   const activate={op:"activateOffer",id:revision.id,revision:2,reason:draft.reason};
   assert.equal((await operator(activate)).status,409);
-  await pool.query("INSERT INTO commercial.provider_offer_mapping(offer_version_id,provider,provider_namespace,provider_offer_id,sync_state) VALUES($1,'synthetic','different','other','synced')",[revision.id]);
+  await pool.query("INSERT INTO commercial.provider_offer_mapping(offer_version_id,provider,provider_namespace,provider_offer_id,sync_state) VALUES($1,'mercado-pago','different','other','synced')",[revision.id]);
   assert.equal((await operator(activate)).status,409);
   assert.equal((await call(buyer,"service",{view:"offers"})).data.items[0].id,offer);
-  await pool.query("UPDATE commercial.provider_offer_mapping SET provider_namespace=$2 WHERE offer_version_id=$1",[revision.id,namespace]);
+  await pool.query("UPDATE commercial.provider_offer_mapping SET provider_namespace=$2 WHERE offer_version_id=$1",[revision.id,checkout.context]);
   const results=await Promise.all([operator(activate),operator(activate)]);
   assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
   assert.equal((await call(buyer,"service",{view:"offers"})).data.items[0].id,revision.id);

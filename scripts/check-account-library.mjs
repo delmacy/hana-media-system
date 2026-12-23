@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { once } from "node:events";
-import { randomUUID } from "node:crypto";
+import { createHmac,randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { applyVerifiedPayment, authorEpisodeRights, createCheckoutIntent, createPublicationPlan, publishProgressiveEpisode, recordPendingPayment } from "@hana/database";
+import { receiveMercadoPagoWebhook } from "../apps/api/dist/http/mercado-pago-webhook.js";
+import { authorEpisodeRights, createPublicationPlan, publishProgressiveEpisode } from "@hana/database";
 
 const context={scope:"synthetic-web-playback",territory:"ZZ",channel:"synthetic-web"};
 const workId=randomUUID(),seasonId=randomUUID(),episodeId=randomUUID();
@@ -83,27 +84,36 @@ export async function exercise({page,remote,outsider,origin,account,other,firstI
     await createPublicationPlan(pool, { ...actor, id: ids.plan, workId: ids.work, mode: "progressive", expectedEpisodeIds: [ids.episode], operationKey: `synthetic-playback-${suffix}` });
     assert.equal(await publishProgressiveEpisode(pool, { ...actor, planId: ids.plan, episodeId: ids.episode, rights: context }), true);
 
-    await pool.query("INSERT INTO commercial.pass_group(id, code, name, quantity_rule) VALUES ($1, $2, 'Synthetic playback pass', 'one pass')", [ids.passGroup, `P${suffix.replaceAll("-", "").slice(0, 30).toUpperCase()}`]);
-    await pool.query(`INSERT INTO commercial.offer_version(id, pass_group_id, revision, amount_minor, currency, billing_period, eligible_count, effective_from, state)
-      VALUES ($1, $2, 1, 990, 'BRL', 'single-pass', 1, now(), 'test')`, [ids.offer, ids.passGroup]);
-    await pool.query("INSERT INTO commercial.offer_universe_eligibility(offer_version_id, universe_id, available) VALUES ($1, $2, true)", [ids.offer, canonicalUniverseId]);
-    const intent = await createCheckoutIntent(pool, {
-      accountId: ids.accountA, offerVersionId: ids.offer, amountMinor: 990, currency: "BRL",
-      orderKey: `synthetic-playback-${suffix}`, provider: "synthetic", providerContext: `test:${suffix}`,
-      providerIntentRef: `intent-${suffix}`,
-    });
-    intentIds.push(intent.id);
-    const proofStart = clockTime;
-    const proof = {
-      confirmedAt: proofStart.toISOString(), universeId: canonicalUniverseId,
-      periodStartsAt: proofStart.toISOString(), periodEndsAt: new Date(proofStart.getTime() + 300_000).toISOString(),
-    };
-    const inbox = await recordPendingPayment(pool, {
-      checkoutIntentId: intent.id, provider: "synthetic", providerContext: `test:${suffix}`,
-      eventKey: `event-${suffix}`, providerPaymentRef: `payment-${suffix}`, proof,
-    });
-    await applyVerifiedPayment(pool, { checkoutIntentId: intent.id, inboxEventId: inbox.id }, () => true);
-
+    await pool.query("INSERT INTO commercial.pass_group(id,code,name,quantity_rule,active) VALUES($1,'SINGLE','Single','one',true)",[ids.passGroup]);
+    await pool.query(`INSERT INTO commercial.offer_version(id,pass_group_id,revision,amount_minor,currency,billing_period,eligible_count,effective_from,state)
+      VALUES ($1,$2,1,990,'BRL','monthly',1,now(),'active')`,[ids.offer,ids.passGroup]);
+    await pool.query("INSERT INTO commercial.offer_universe_eligibility(offer_version_id,universe_id,available) VALUES($1,$2,true)",[ids.offer,canonicalUniverseId]);
+    await pool.query(`INSERT INTO commercial.provider_offer_mapping(offer_version_id,provider,provider_namespace,provider_offer_id,sync_state)
+      VALUES($1,'mercado-pago','sandbox','single-test','synced')`,[ids.offer]);
+    await page.goto(origin+"/conta/planos");
+    await page.getByLabel("Confirmo a oferta e o valor apresentados.").check();
+    await button(page,"Preparar pagamento").click();
+    const checkout=new URL(await link(page,"Continuar no provedor").getAttribute("href"));
+    assert.equal(checkout.origin,"https://checkout.invalid");
+    const order=(await pool.query("SELECT id,order_key FROM commercial.checkout_intent WHERE account_id=$1 AND offer_version_id=$2",[account,ids.offer])).rows[0];
+    intentIds.push(order.id);
+    assert.equal(checkout.pathname,"/"+order.id);
+    await page.goto(origin+"/conta/assinatura/retorno?status=paid");
+    await page.getByText(/Aguardando confirmação/).waitFor();
+    assert.equal((await request(page,"resume",{workId,episodeId})).status,403);
+    const key=randomUUID();
+    Object.assign(process.env,{HANA_MERCADO_PAGO_CONTEXT:"sandbox",MERCADOPAGO_USER_ID:"42",
+      HANA_MERCADO_PAGO_ACCESS_TOKEN:"synthetic",HANA_MERCADO_PAGO_WEBHOOK_SECRET:key});
+    const ts=Math.floor(Date.now()/1000);
+    const signature=createHmac("sha256",key).update("id:1201;request-id:req;ts:"+ts+";").digest("hex");
+    const resource={id:1201,collector_id:42,live_mode:false,status:"approved",date_approved:new Date().toISOString(),
+      transaction_amount:9.90,currency_id:"BRL",external_reference:order.order_key,
+      metadata:{hana_account_id:account,hana_offer_version_id:ids.offer,hana_checkout_intent_id:order.id}};
+    const callback=()=>receiveMercadoPagoWebhook(pool,{type:"payment",data:{id:1201}},
+      {signature:"ts="+ts+",v1="+signature,requestId:"req"},async()=>resource);
+    assert.equal((await callback()).applied.alreadyApplied,false);
+    assert.equal((await callback()).applied.alreadyApplied,true);
+    await remote.setViewportSize({width:390,height:844});
     assert.equal((await request(outsider,"resume",{workId,episodeId})).status,403);
     await page.goto(origin+"/conta/assinatura");
     await page.getByLabel("Solicitar alteração").selectOption("renewal-stop");
@@ -161,6 +171,10 @@ export async function exercise({page,remote,outsider,origin,account,other,firstI
     await page.getByText("Ainda não há obras aqui.").waitFor();
     assert.equal((await request(remote,"library",{mode:"saved",cursor:""})).data.items.length,0);
     assert.equal((await request(outsider,"library",{mode:"history",cursor:""})).data.items.length,0);
+    await pool.query("UPDATE commercial.entitlement SET state='expired' WHERE account_id=$1 AND subscription_id IN (SELECT id FROM commercial.subscription WHERE checkout_intent_id=$2)",[account,order.id]);
+    assert.equal((await request(remote,"resume",{workId,episodeId})).status,403);
+    console.log("Journey: authenticated checkout, signed synthetic payment, desktop/mobile resume and expired pass passed");
+    await pool.query("UPDATE commercial.entitlement SET state='active' WHERE account_id=$1 AND subscription_id IN (SELECT id FROM commercial.subscription WHERE checkout_intent_id=$2)",[account,order.id]);
     await pool.query("UPDATE content_rights SET status='revoked' WHERE id=$1",[ids.rights]);
     assert.equal((await request(remote,"resume",{workId,episodeId})).status,403);
     assert.equal((await request(remote,"checkpoint",{workId,episodeId,eventId:randomUUID(),sequence:101,revision:0,positionMs:1,completed:false})).status,403);
@@ -178,6 +192,7 @@ export async function exercise({page,remote,outsider,origin,account,other,firstI
         await pool.query("DELETE FROM commercial.payment_transaction WHERE checkout_intent_id = ANY($1::uuid[])", [intentIds]);
         await pool.query("DELETE FROM commercial.payment_inbox WHERE checkout_intent_id = ANY($1::uuid[])", [intentIds]);
         await pool.query("DELETE FROM commercial.checkout_intent WHERE id = ANY($1::uuid[])", [intentIds]);
+        await pool.query("DELETE FROM commercial.provider_offer_mapping WHERE offer_version_id=$1",[ids.offer]);
         await pool.query("DELETE FROM commercial.offer_universe_eligibility WHERE offer_version_id = $1", [ids.offer]);
         await pool.query("DELETE FROM commercial.offer_version WHERE id = $1", [ids.offer]);
         await pool.query("DELETE FROM commercial.pass_group WHERE id = $1", [ids.passGroup]);

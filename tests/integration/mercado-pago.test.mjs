@@ -5,6 +5,7 @@ import test from "node:test";
 import { outcomes } from "../mercado-pago/cases.mjs";
 import { Client, Pool } from "pg";
 import { createApi } from "../../apps/api/dist/main.js";
+import { reconcileMercadoPagoOrder } from "../../apps/api/dist/http/mercado-pago-webhook.js";
 import { configuredMercadoPagoCheckout } from "../../apps/api/dist/mercado-pago-checkout.js";
 import { authorEpisodeRights, createPublicationPlan, migratePostgres, publishProgressiveEpisode } from "@hana/database";
 
@@ -74,7 +75,7 @@ test("Checkout Pro grants one pass after a verified payment and protects playbac
     ...Object.fromEntries(["NOTIFICATION","SUCCESS","FAILURE","PENDING"].map(k => ["HANA_MERCADO_PAGO_" + k + "_URL", "https://example.test/" + k])) });
 
   const http = globalThis.fetch;
-  let resource, preference, pool, app;
+  let resource, preference, pool, app, recoverySearch;
   const sandboxUrl = "https://sandbox.mercadopago.com.br/checkout/v1/redirect?pref_id=demo";
   t.mock.method(globalThis, "fetch", async (url, opts) => {
     if (String(url).startsWith("http://127.0.0.1:")) return http(url, opts);
@@ -86,7 +87,12 @@ test("Checkout Pro grants one pass after a verified payment and protects playbac
       assert.equal(opts.headers["X-Idempotency-Key"], "hana:" + body.metadata.hana_checkout_intent_id);
       return Response.json({ id: "demo", init_point: "https://www.mercadopago.com", sandbox_init_point: sandboxUrl });
     }
-    assert.equal(url, "https://api.mercadopago.com/v1/payments/1201");
+    if (String(url).startsWith("https://api.mercadopago.com/v1/payments/search?")) {
+      assert.equal(new URL(url).searchParams.get("external_reference"),preference.external_reference);
+      assert.equal(opts.headers.Authorization,"Bearer synthetic-test");
+      return Response.json(recoverySearch);
+    }
+    assert.equal(url, "https://api.mercadopago.com/v1/payments/"+(recoverySearch?.results?.[0]?.id??1201));
     return Response.json(resource);
   });
 
@@ -162,8 +168,54 @@ test("Checkout Pro grants one pass after a verified payment and protects playbac
     for (const table of ["payment_inbox","payment_transaction","subscription","entitlement","payment_audit","outbox"]) {
       assert.equal((await pool.query("SELECT * FROM commercial." + table)).rowCount, 1, table);
     }
+    await t.test("verified financial exceptions create a single review per fact, never a second grant",async()=>{
+      for (const adjustment of [{status:"in_mediation"},{status:"charged_back"},
+        {status:"approved",transaction_amount_refunded:2.50},{status:"refunded",transaction_amount_refunded:9.90}]) {
+        resource={...payment,...adjustment};
+        assert.equal((await (await callback()).json()).review,true);
+        assert.equal((await (await callback()).json()).review,true);
+      }
+      resource={...payment,status:"refunded",collector_id:400};
+      assert.equal((await callback()).status,400);
+      const events=await pool.query("SELECT details FROM commercial.payment_audit WHERE action='payment.review.required'");
+      assert.equal(events.rowCount,4);
+      assert.ok(events.rows.some(row=>row.details.refundMinor===250));
+      assert.equal((await pool.query("SELECT FROM commercial.entitlement")).rowCount,1);
+    });
     await pool.query("UPDATE commercial.entitlement SET state='revoked' WHERE account_id=$1", [account]);
     await verifyAccess(app, ownerToken, episode, false);
+    resource=payment;
+    assert.equal((await (await callback()).json()).applied.alreadyApplied,true);
+    await verifyAccess(app, ownerToken, episode, false);
+    await t.test("a missing notification is recovered only from a unique, verified seller resource",async()=>{
+      preference=undefined;
+      const next=await http(base+"/api/v1/web-identity/serviceChange",{
+        method:"POST",headers:{"x-hana-web-key":key,Authorization:"Bearer "+outsiderToken,"Content-Type":"application/json"},
+        body:JSON.stringify({kind:"checkout",offer,requestId:randomUUID(),amount:"990",revision:1})
+      });
+      assert.equal(next.status,200);
+      const id=(await next.json()).protocol;
+      const recover=()=>reconcileMercadoPagoOrder(pool,id);
+      recoverySearch={paging:{total:0},results:[]};
+      assert.equal((await recover()).outcome,"waiting");
+      recoverySearch={paging:{total:2},results:[{id:1201},{id:1202}]};
+      assert.equal((await recover()).outcome,"review");
+      recoverySearch={paging:{total:1},results:[{id:1201,status:"approved"}]};
+      await assert.rejects(recover(),{status:400});
+      // Use a fresh payment ID. The old one is already bound to a different order.
+      recoverySearch={paging:{total:1},results:[{id:1301,status:"approved"}]};
+      resource={...payment,id:1301,metadata:preference.metadata,external_reference:preference.external_reference,
+        status:"pending",date_approved:new Date().toISOString()};
+      assert.equal((await recover()).outcome,"waiting");
+      await verifyAccess(app,outsiderToken,episode,false);
+      resource={...resource,status:"approved",transaction_amount:1};
+      await assert.rejects(recover(),{status:400});
+      resource={...resource,transaction_amount:9.90};
+      assert.equal((await recover()).outcome,"applied");
+      assert.equal((await recover()).outcome,"unchanged");
+      await verifyAccess(app,outsiderToken,episode,true);
+      assert.equal((await pool.query("SELECT FROM commercial.entitlement WHERE account_id=$1",[other])).rowCount,1);
+    });
   } finally {
     await app?.close();
     await pool?.end();

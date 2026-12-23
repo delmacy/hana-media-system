@@ -56,7 +56,9 @@ const reports:Record<string,string>={
   schedule:`SELECT p.work_id,p.mode,p.id AS plan_id,p.revision,p.state AS plan_state,i.id,i.episode_id,i.state,i.scheduled_at,i.published_at FROM publication_item i
     JOIN publication_plan p ON p.id=i.plan_id ORDER BY i.scheduled_at DESC NULLS LAST,i.id`,
   reconciliation:`SELECT o.id,o.account_id,o.amount_minor,o.currency,o.status,o.created_at,
-    CASE WHEN o.status='paid' AND p.id IS NULL THEN 'Sem transação'
+    CASE WHEN EXISTS(SELECT FROM commercial.payment_audit a WHERE a.target_id=o.id
+                AND a.target_type='checkout_intent' AND a.action='payment.review.required') THEN 'Revisão do provedor'
+         WHEN o.status='paid' AND p.id IS NULL THEN 'Sem transação'
          WHEN p.id IS NOT NULL AND (o.status<>'paid' OR o.amount_minor<>p.amount_minor OR o.currency<>p.currency) THEN 'Divergência'
          WHEN o.status='pending' THEN 'Aguardando provedor' ELSE 'Conferido' END AS reconciliation
     FROM commercial.checkout_intent o LEFT JOIN commercial.payment_transaction p ON p.checkout_intent_id=o.id
@@ -81,7 +83,7 @@ const pending:Record<string,[string,string]>={
   rights:["Licenças que vencem em até 30 dias","status='valid' AND valid_to>now() AND valid_to<=now()+interval '30 days'"],
   schedule:["Estreias aguardando liberação","state='scheduled' AND scheduled_at<=now()"],
   requests:["Solicitações abertas","status='open'"],
-  reconciliation:["Divergências financeiras","reconciliation IN ('Sem transação','Divergência')"]
+  reconciliation:["Divergências financeiras","reconciliation IN ('Sem transação','Divergência','Revisão do provedor')"]
 };
 function pendingQuery(op:string){return "SELECT * FROM ("+reports[op]+") items WHERE "+pending[op][1];}
 export async function tasks(c:PoolClient,grants:string[]){
