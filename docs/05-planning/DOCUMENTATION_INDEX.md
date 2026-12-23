@@ -8,6 +8,7 @@ Comece pelo [marco da Sprint 001](https://github.com/delmacy/hana-media-system/m
 | Qual a sequência? | [Plano de implementação](IMPLEMENTATION_PLAN.md), [reconciliação](MVP_01_RECONCILIATION.md) e [tarefas](sprints/SPRINT-001/TASKS.md) | Planejador |
 | Qual é o WBS das etapas faltantes? | [WBS de prontidão para produção](WBS_PRODUCTION_READINESS.md) | Planejador + Product Manager após GATE-WBS |
 | Qual é o nível de tarefas do WBS? | [WBS de tarefas de prontidão](WBS_EXECUTION_TASKS.md) | Planejador + Product Manager após GATE-WBS |
+| O que concluir antes de conectar os provedores? | [Plano modular de DEV, homologação e produção](MVP_MODULAR_DEV.md) | Planejamento e responsáveis pelos módulos |
 | Qual é a ordem das sprints sem bloqueios? | [Sequenciamento das sprints](SPRINT_SEQUENCE.md) | Planejador + Product Manager após GATE-WBS |
 | Como configurar o sandbox do Mercado Pago? | [Configuração do sandbox Mercado Pago](../03-engineering/MERCADO_PAGO_SANDBOX.md) | Backend/Integrações após GATE-COMMERCIAL |
 | Quem pode executar? | [Governança](AGENT_GOVERNANCE.md), [perfis](AGENT_OPERATING_MODEL.md), [limites](SPECIALIST_BOUNDARIES.md) e [pacote](WORK_PACKET_TEMPLATE.md) | Coordenador |
