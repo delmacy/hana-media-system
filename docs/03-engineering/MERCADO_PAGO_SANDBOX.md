@@ -42,6 +42,8 @@ npm run test:mp:sandbox -- FUND master
 
 Cada execução consulta o vendedor de teste brasileiro, cria uma preferência avulsa de R$ 9,90 e abre um perfil temporário do navegador. Selecione cartão de crédito ou débito conforme a bandeira. O teste aguarda até 90 segundos e preenche os campos reconhecidos com dados fictícios do painel **Developers → Cartões de teste**. O padrão é `APRO master`. Também há `visa`, `amex` e `elo` (débito pré-pago). Use apenas uma conta de comprador de teste se o provedor pedir identificação.
 
+O comando mostra a etapa atual com o prefixo `[HANA]`. Em caso de erro, compartilhe apenas a etapa e a mensagem de diagnóstico. O link de checkout e o arquivo `.env` devem permanecer privados. Mantenha a janela aberta durante o preenchimento. O teste ignora quadros internos removidos ao trocar de formulário e interrompe a execução se a janela fechar ou sair do sandbox.
+
 | Código do titular | Resultado a simular |
 |---|---|
 | APRO | Aprovação |
