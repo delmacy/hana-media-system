@@ -82,7 +82,7 @@ function expired(){
 }
 function publicResult(action:string,data:Record<string,unknown>) {
   // Whitelist projections. Never relay upstream headers, errors or arbitrary JSON.
-  if(action==="methods" && typeof data.whatsapp==="boolean")return reply({whatsapp:data.whatsapp,telegram:data.telegram===true});
+  if(action==="methods" && typeof data.whatsapp==="boolean")return reply({whatsapp:data.whatsapp,registration:data.registration===true,telegram:data.telegram===true});
   if(action==="challenge" && data.accepted===true && typeof data.challengeId==="string" && uuid.test(data.challengeId)){
     const result=reply({accepted:true});
     result.cookies.set(challenge,data.challengeId,{...cookie,sameSite:"strict",maxAge:300});
@@ -140,6 +140,10 @@ export async function gateway(request:NextRequest,action:string,library=false) {
   if(operator && (process.env.HANA_OPERATIONS_ENABLED!=="1"||typeof body.op!=="string"))return reject(404);
   const keys=action==="telegram"?["initData"]:action==="challenge"?["phone"]:action==="verify"?["phone","code"]:action==="revoke"?["sessionId"]:[];
   if((action==="challenge"||action==="verify")&&Object.hasOwn(body,"linkTelegram"))keys.push("linkTelegram");
+  if((action==="challenge"||action==="verify")&&Object.hasOwn(body,"intent")){
+    if(body.intent!=="register" || Object.hasOwn(body,"linkTelegram"))return reject(400);
+    keys.push("intent");
+  }
   if(!operator && !service && (isOperation(action)?!validKeys(action,body):Object.keys(body).length!==keys.length || keys.some(k=>typeof body[k]!=="string")))return reject(400);
   const internal:Record<string,string>={"Content-Type":"application/json","X-Hana-Web-Key":secret};
   const previous=request.cookies.get(context)?.value;

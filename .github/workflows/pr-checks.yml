@@ -49,8 +49,8 @@ jobs:
         run: node scripts/check-cinema-build.mjs
       - name: Verify HANA agent routing and packet constraints
         run: node --test scripts/validate-agent-packet.test.mjs
-      - name: Verify Mercado Pago checkout, activation and playback with synthetic responses
-        run: NODE_ENV=test node --test tests/integration/mercado-pago.test.mjs
+      - name: Verify offline DEV scenarios, Mercado Pago checkout, activation and playback
+        run: NODE_ENV=test npm run test:dev
       - run: npm test
       - run: npm run test:components
       - name: Install isolated browser for integrated identity

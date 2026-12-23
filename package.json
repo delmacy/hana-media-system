@@ -16,6 +16,7 @@
     "test": "npm run test --workspaces --if-present",
     "test:components": "npm run test:components --workspace @hana/web",
     "typecheck:e2e": "tsc --noEmit -p tests/e2e/tsconfig.json",
+    "test:dev": "node --import ./tests/dev/loopback-only.mjs --test tests/dev/*.test.mjs tests/integration/mercado-pago.test.mjs",
     "test:mp": "node --test tests/mercado-pago/checkout.test.mjs",
     "test:mp:sandbox": "node tests/mercado-pago/sandbox.mjs",
     "test:e2e": "playwright test",

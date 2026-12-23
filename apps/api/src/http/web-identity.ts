@@ -17,6 +17,7 @@ import { consumerGrants, listSessions, permits, revokeSessions } from "../web-se
 
 export type WebLogin = {
   readonly namespace:string;
+  readonly registration?:boolean;
   readonly service:Pick<IdentityLoginService,"requestChallenge"|"verifyChallenge">;
 };
 import { PlaybackAuthorizationService, PlaybackModule, type SyntheticPlaybackRouteConfig } from "./playback";
@@ -100,7 +101,7 @@ class WebIdentityController implements OnModuleDestroy {
       if(req.headers.authorization!==undefined)throw new BadRequestException();
       if(action==="methods"){
         fields(input);
-        return {whatsapp:!!login,telegram:process.env.HANA_TELEGRAM_ENABLED==="1"&&!!process.env.HANA_TELEGRAM_BOT_TOKEN};
+        return {whatsapp:!!login,registration:login?.registration===true,telegram:process.env.HANA_TELEGRAM_ENABLED==="1"&&!!process.env.HANA_TELEGRAM_BOT_TOKEN};
       }
       if(action==="telegram"){
         fields(input,"initData");
@@ -110,12 +111,15 @@ class WebIdentityController implements OnModuleDestroy {
       }
       if(!login)throw new ServiceUnavailableException();
       const link=Object.hasOwn(input,"linkTelegram");
-      const identity={...identify(input,login.namespace,req),...(link?{telegramLink:configuredTelegram(input.linkTelegram,at)}:{})};
+      const register=Object.hasOwn(input,"intent");
+      if(register && (input.intent!=="register" || link || !login.registration))throw new BadRequestException();
+      const extra=register?["intent"]:link?["linkTelegram"]:[];
+      const identity={...identify(input,login.namespace,req),...(register?{register:true as const}:{}),...(link?{telegramLink:configuredTelegram(input.linkTelegram,at)}:{})};
       if(action==="challenge"){
-        fields(input,"phone",...(link?["linkTelegram"]:[]));
+        fields(input,"phone",...extra);
         return login.service.requestChallenge(identity,at);
       }
-      fields(input,"phone","challengeId","code",...(link?["linkTelegram"]:[]));
+      fields(input,"phone","challengeId","code",...extra);
       const {challengeId,code}=input;
       if(typeof challengeId!=="string" || !isHanaId(challengeId) || typeof code!=="string" || !/^\d{6}$/.test(code))
         throw new BadRequestException();
