@@ -42,7 +42,9 @@ npm run test:mp:sandbox -- FUND master
 
 Cada execução consulta o vendedor de teste brasileiro, cria uma preferência avulsa de R$ 9,90 e abre um perfil temporário do navegador. Selecione cartão de crédito ou débito conforme a bandeira. O teste aguarda até 90 segundos e preenche os campos reconhecidos com dados fictícios do painel **Developers → Cartões de teste**. O padrão é `APRO master`. Também há `visa`, `amex` e `elo` (débito pré-pago). Use apenas uma conta de comprador de teste se o provedor pedir identificação.
 
-O comando mostra a etapa atual com o prefixo `[HANA]`. Em caso de erro, compartilhe apenas a etapa e a mensagem de diagnóstico. O link de checkout e o arquivo `.env` devem permanecer privados. Mantenha a janela aberta durante o preenchimento. O teste ignora quadros internos removidos ao trocar de formulário e interrompe a execução se a janela fechar ou sair do sandbox.
+O comando mostra a etapa atual com o prefixo `[HANA]`. Em caso de erro, compartilhe apenas a etapa e a mensagem de diagnóstico. O link de checkout e o arquivo `.env` devem permanecer privados. Se o checkout abrir outra aba ou janela no mesmo perfil temporário, mantenha aberta a aba do cartão. O teste acompanha a mudança mesmo que a aba inicial feche. Aguarde a mensagem `[HANA] Preenchimento na nova aba do Checkout Pro`. O prazo de 90 segundos vale para a sessão inteira.
+
+O teste só preenche páginas de checkout no domínio brasileiro de sandbox. Ignora abas de outros domínios, links com outro identificador de preferência e quadros removidos pelo provedor. Cada aba precisa identificar o cartão de teste antes do preenchimento do CPF. Fechar todas as abas do checkout antes da conclusão interrompe o teste.
 
 | Código do titular | Resultado a simular |
 |---|---|

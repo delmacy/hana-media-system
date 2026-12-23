@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { chromium } from "@playwright/test";
-import { sandboxFailure, sandboxPreference } from "./sandbox.mjs";
+import { checkoutPage, sandboxFailure, sandboxPreference } from "./sandbox.mjs";
 import { testCard } from "./cards.mjs";
 import { outcomes } from "./cases.mjs";
-import { checkoutUrl, fillCheckout, sandbox } from "./checkout.mjs";
+import { checkoutUrl, fillCheckout, followCheckout, sandbox } from "./checkout.mjs";
 
 const link = sandbox + "/checkout/v1/redirect?pref_id=demo";
 const secure = "https://secure-fields.mercadopago.com";
@@ -143,5 +143,74 @@ test("offline Brazilian checkout", async t => {
     await page.goto("https://example.test/");
     await assert.rejects(fillCheckout(page, "APRO", "master", 0), /saiu do sandbox/);
     assert.equal(await page.locator("input").first().inputValue(), "");
+  });
+});
+
+test("Checkout Pro opens a separate tab", async t => {
+  const browser = await chromium.launch({ channel: process.platform === "win32" ? "msedge" : undefined });
+  t.after(() => browser.close());
+
+  async function start(t) {
+    const initial = await checkoutPage(browser);
+    const context = initial.context();
+    t.after(() => context.close());
+    // A popup's first navigation must be intercepted on the whole context.
+    await context.route("**/*", route => route.fulfill({
+      contentType: "text/html; charset=utf-8",
+      body: route.request().url() === link
+        ? '<a href="/checkout/v1/card" target="_blank">Cartão</a>'
+        : '<form><input autocomplete="cc-number"><input autocomplete="cc-name"><input autocomplete="cc-exp">' +
+          '<input autocomplete="cc-csc"><input aria-label="CPF"><button>Pagar</button></form>' +
+          '<script>document.onsubmit = e => { e.preventDefault(); window.submitted = true; }</script>',
+    }));
+    await initial.goto(link);
+    return initial;
+  }
+
+  for (const close of [false, true]) {
+    await t.test("fills the popup when the opener " + (close ? "closes" : "remains open"), async t => {
+      const initial = await start(t);
+      const steps = [];
+      const filling = followCheckout(initial, "APRO", "master", 10_000, { link, report: step => steps.push(step) });
+      const opened = initial.context().waitForEvent("page");
+      await initial.getByText("Cartão").click();
+      const popup = await opened;
+      if (close) await initial.close();
+      const result = await filling;
+      assert.ok(result.page === popup);
+      assert.deepEqual(result.missing, []);
+      assert.equal(steps.length, 1);
+      assert.equal(await popup.locator('[autocomplete="cc-name"]').inputValue(), "APRO");
+      assert.equal(await popup.evaluate(() => window.submitted), undefined);
+    });
+  }
+
+  await t.test("waits for a blank popup after the opener closes", async t => {
+    const initial = await start(t);
+    const popup = await initial.context().newPage();
+    await initial.close();
+    const filling = followCheckout(initial, "CONT", "visa", 10_000, { link });
+    await popup.goto(sandbox + "/checkout/v1/card?pref_id=demo");
+    const result = await filling;
+    assert.ok(result.page === popup);
+    assert.deepEqual(result.missing, []);
+    assert.equal(await popup.locator('[autocomplete="cc-name"]').inputValue(), "CONT");
+    await popup.close();
+    await assert.rejects(followCheckout(initial, "CONT", "visa", 0, { link }), /sem outra aba/);
+  });
+
+  await t.test("ignores login, production and different preference windows", async t => {
+    const initial = await start(t);
+    for (const url of [sandbox + "/login", "https://www.mercadopago.com.br/checkout/v1/card", link + "2"]) {
+      const other = await initial.context().newPage();
+      await other.goto(url);
+    }
+    const result = await followCheckout(initial, "APRO", "master", 0, { link, report: () => assert.fail() });
+    assert.deepEqual(result.missing, Object.keys(testCard()));
+    for (const other of initial.context().pages().slice(1)) {
+      assert.equal(await other.locator("input").first().inputValue(), "");
+    }
+    await initial.close();
+    await assert.rejects(followCheckout(initial, "APRO", "master", 0, { link }), /não foi reconhecida/);
   });
 });
