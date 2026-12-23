@@ -20,7 +20,7 @@ export function Player({work:w,playback}:{work:Work;playback?:Playback}) {
   const [panel,show]=useState("");
   const [locked,lock]=useState(false);
   const [playing,play]=useState(false);
-  const [muted,mute]=useState(false);
+  const [muted,mute]=useState(playback?.settings.muted??false);
   const [duration,length]=useState(0);
   const [pos,position]=useState(0);
   const [speed,rate]=useState(playback?.settings.speed??1);
@@ -72,7 +72,7 @@ export function Player({work:w,playback}:{work:Work;playback?:Playback}) {
   const v=()=>video.current!;
   return <div className="theater" ref={root}>
     {sync.warning && <div className="syncState" role="alert">{sync.warning} <button className="pill" onClick={()=>window.location.reload()}>Recarregar</button></div>}
-    <video ref={video} autoPlay={screen.auto} playsInline preload="metadata" style={{filter:"brightness("+light+"%)"}}
+    <video ref={video} muted={muted} crossOrigin={playback?.access.captionsPtBr?"anonymous":undefined} autoPlay={screen.auto} playsInline preload="metadata" style={{filter:"brightness("+light+"%)"}}
       src={playback?.access.source || local || "/api/dev/player-fixture?asset=video"}
       onLoadedMetadata={()=>{
         fail(false);length(v().duration);v().playbackRate=speed;
@@ -87,6 +87,7 @@ export function Player({work:w,playback}:{work:Work;playback?:Playback}) {
         if(duration && !v().ended && v().currentTime>0) progress(Math.min(99,Math.floor(100*v().currentTime/duration)));
       }}
       onEnded={async()=>{progress(100);hide(false);if(await sync.flush(true) && !local && autoplay && next)watch(w,next.id,true);}}>
+      {playback?.access.captionsPtBr && <track kind="captions" src={playback.access.captionsPtBr} srcLang="pt-BR" label="Português" default={captions}/>}
       {!playback && !local && <track kind="captions" src="/api/dev/player-fixture?asset=captions" srcLang="pt-BR" label="Português" default={viewer.captions}/>}
     </video>
     {!locked && <Gesture video={video} light={light} volume={volume} adjust={adjust} brightness={brightness}
@@ -106,7 +107,7 @@ export function Player({work:w,playback}:{work:Work;playback?:Playback}) {
           <div><small>{time(pos)}</small><input aria-label="Posição" min={0} max={duration} step=".01" type="range" value={pos}
             onChange={e=>v().currentTime=+e.target.value}/><small>{time(duration)}</small></div>
           <div>
-            <button aria-label="Som" aria-pressed={!muted} onClick={()=>{v().muted=!muted;mute(!muted);}}>{muted?<VolumeX/>:<Volume2/>}</button>
+            <button aria-label="Som" aria-pressed={!muted} disabled={sync.saving} onClick={()=>{v().muted=!muted;mute(!muted);if(playback)void sync.change({muted:!muted});}}>{muted?<VolumeX/>:<Volume2/>}</button>
             <button aria-label="Episódios" onClick={()=>show("Episódios")}><ListVideo/></button>
             <button aria-label="Próximo episódio" disabled={!next} onClick={()=>watch(w,next.id)}><SkipForward/></button>
             <button aria-label="Configurações" onClick={()=>show("Configurações")}><Settings/></button>

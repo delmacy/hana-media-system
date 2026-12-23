@@ -201,6 +201,7 @@ export type LocalMediaGatewayOptions = {
   readonly signingSecret: string;
   readonly environment: ProviderEnvironment;
   readonly maximumTicketLifetimeSeconds?: number;
+  readonly playerOrigin?: string;
 };
 
 /** Local DEV/CI gateway; the caller must perform SQL rights, publication and entitlement checks before issuing a ticket. */
@@ -209,6 +210,7 @@ export class LocalMediaGateway {
   private readonly storageRoot: string;
   private readonly secret: Buffer;
   private readonly maximumTicketLifetimeSeconds: number;
+  private readonly playerOrigin?: string;
 
   constructor(options: LocalMediaGatewayOptions) {
     if (options.environment === "production" || process.env.NODE_ENV === "production") throw new Error("Local media gateway is forbidden in production");
@@ -218,6 +220,12 @@ export class LocalMediaGateway {
     this.storageRoot = options.storageRoot;
     this.secret = Buffer.from(options.signingSecret);
     this.maximumTicketLifetimeSeconds = lifetime;
+    if(options.playerOrigin!==undefined){
+      const origin=new URL(options.playerOrigin);
+      if(origin.origin!==options.playerOrigin || origin.protocol!=="http:" ||
+          !["localhost","127.0.0.1","[::1]"].includes(origin.hostname)) throw Error("Expected local player origin");
+      this.playerOrigin=origin.origin;
+    }
   }
 
   async start(port = 0, host = "127.0.0.1"): Promise<string> {
@@ -294,6 +302,10 @@ export class LocalMediaGateway {
       const contentType = kind === "episode-video" ? "video/mp4" : "text/vtt; charset=utf-8";
       const headers: Record<string, string | number> = { "Accept-Ranges": "bytes", "Cache-Control": "private, no-store", "Content-Length": end - start + 1, "Content-Type": contentType, "X-Content-Type-Options": "nosniff" };
       if (status === 206) headers["Content-Range"] = `bytes ${start}-${end}/${metadata.size}`;
+      if(this.playerOrigin && request.headers.origin===this.playerOrigin) {
+        headers["Access-Control-Allow-Origin"]=this.playerOrigin;
+        headers["Vary"]="Origin";
+      }
       response.writeHead(status, headers);
       if (request.method === "HEAD") { response.end(); return; }
       createReadStream(filePath, { start, end }).on("error", () => { if (!response.headersSent) fail(); else response.destroy(); }).pipe(response);

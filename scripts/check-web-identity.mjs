@@ -47,7 +47,8 @@ const vault=await mkdtemp(join(tmpdir(),"hana-test-"));
 process.env.HANA_OPERATOR_CREDENTIALS_FILE=join(vault,"credentials.json");
 process.env.HANA_OPERATOR_API_SECRET=adminSecret;
 const adminOrigin="http://localhost:3198";
-const media=await fixture();
+const origin="http://127.0.0.1:3198";
+const media=await fixture(origin);
 const offer=randomUUID(),group=randomUUID();
 const checkout={provider:"mercado-pago",context:"sandbox",origin:"https://checkout.invalid",
   async open(order){
@@ -59,7 +60,6 @@ const app=await createApi({checkout,webLogin,delivery:media.delivery,syntheticPl
 const account=randomUUID(),other=randomUUID(),universe=randomUUID();
 let browserCookie;
 const phone="+15550100001";
-const origin="http://127.0.0.1:3198";
 const bundle=new URL("../apps/web/.next/standalone/",import.meta.url);
 const cwd=existsSync(new URL("apps/web/server.js",bundle))?new URL("apps/web/",bundle):bundle;
 const browser=await chromium.launch();

@@ -872,6 +872,10 @@ const relationalMigrations = [{
     (state IN ('approved', 'rejected', 'importing', 'imported') AND reviewed_by IS NOT NULL AND review_reason IS NOT NULL)
     OR (state IN ('discovered', 'needs_review', 'expired') AND reviewed_by IS NULL AND review_reason IS NULL)
   );`,
+}, {
+  version: 29,
+  source: "preserve consumer mute preference on resume",
+  sql: `ALTER TABLE engagement.preferences ADD COLUMN muted BOOLEAN NOT NULL DEFAULT false;`,
 }];
 
 export type PostgreSqlMigrationRecord = { readonly version: number; readonly checksum: string };

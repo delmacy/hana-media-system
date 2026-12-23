@@ -14,10 +14,10 @@ export type LibraryAction=keyof typeof inputs;
 export function libraryAction(action:string):action is LibraryAction{return Object.hasOwn(inputs,action);}
 
 // Implemented by the media delivery adapter. A reservation alone is never a signed URL.
-export type Delivery=(actor:LibraryActor,episodeId:string,expiresAt:Date)=>Promise<string|null>;
+export type Delivery=(actor:LibraryActor,episodeId:string,expiresAt:Date)=>Promise<string|{video:string;captionsPtBr:string}|null>;
 export async function serveLibrary(pool:Pool,actor:LibraryActor,action:LibraryAction,
   input:Record<string,unknown>,delivery:Delivery|null,authorize?:(episodeId:string)=>Promise<void>,revalidate?:(episodeId:string)=>Promise<Date>){
-  const expected=inputs[action];
+  const expected=action==="settings" && Object.hasOwn(input,"muted")?[...inputs.settings,"muted"]:inputs[action];
   if(expected.length!==Object.keys(input).length || expected.some(k=>!Object.hasOwn(input,k)))throw new BadRequestException();
   for(const key of ["workId","episodeId","eventId"]){
     if(Object.hasOwn(input,key) && (typeof input[key]!=="string"||!isHanaId(input[key])))throw new BadRequestException();
@@ -34,7 +34,7 @@ export async function serveLibrary(pool:Pool,actor:LibraryActor,action:LibraryAc
       case "forget":return await forgetWork(pool,accountId,workId,input.revision as number);
       case "preferences":return await preferences(pool,accountId);
       case "settings":return await patchPreferences(pool,accountId,{
-        captions:input.captions as boolean,autoplay:input.autoplay as boolean,
+        muted:input.muted as boolean|undefined,captions:input.captions as boolean,autoplay:input.autoplay as boolean,
         revision:input.revision as number,speed:input.speed as number});
       case "checkpoint":
         if(!revalidate)throw new ForbiddenException();
@@ -59,7 +59,8 @@ export async function serveLibrary(pool:Pool,actor:LibraryActor,action:LibraryAc
         if(expiresAt.getTime()<=Date.now())throw new ForbiddenException();
         const source=await delivery?.(actor,episodeId,expiresAt);
         if(!source)throw new ServiceUnavailableException();
-        return {...resume,expiresAt,source};
+        return typeof source==="string"?{...resume,expiresAt,source}:
+          {...resume,expiresAt,source:source.video,captionsPtBr:source.captionsPtBr};
       }
     }
   }catch(error){
