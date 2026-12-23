@@ -1,3 +1,4 @@
+import { singleTerms } from "./commercial-manager";
 import {createCheckoutIntent} from "@hana/database";
 import {isHanaId} from "@hana/contracts";
 import { ServiceUnavailableException, BadRequestException, ConflictException, UnauthorizedException } from "@nestjs/common";
@@ -14,10 +15,11 @@ const offers=`SELECT v.id,v.amount_minor::text AS amount,v.currency,v.billing_pe
         FROM commercial.offer_version v JOIN commercial.pass_group g ON v.pass_group_id=g.id
         JOIN commercial.offer_universe_eligibility e ON v.id=e.offer_version_id
         JOIN catalog_universe u ON u.id=e.universe_id
-        WHERE g.active AND g.code='SINGLE' AND v.state='active' AND e.available AND u.code='doramas' AND u.status='active'
-        AND u.visibility='public' AND v.effective_from<=now() AND (v.effective_to IS NULL OR v.effective_to>now())
-        AND v.eligible_count=1 AND v.currency='BRL' AND EXISTS(SELECT FROM commercial.provider_offer_mapping m
-          WHERE m.offer_version_id=v.id AND m.sync_state='synced')
+        WHERE ${singleTerms} AND v.state='active'
+        AND v.effective_from<=statement_timestamp() AND (v.effective_to IS NULL OR v.effective_to>statement_timestamp())
+        AND EXISTS(SELECT FROM commercial.provider_offer_mapping m
+          WHERE m.offer_version_id=v.id AND m.sync_state='synced'
+          AND ($1::text IS NULL OR (m.provider=$1 AND m.provider_namespace=$2)))
         ORDER BY v.effective_from DESC,v.revision DESC LIMIT 1`;
 async function prepareCheckout(pool:Pool,id:string,input:Record<string,unknown>,adapter:Pick<HostedCheckout,"provider"|"context">):Promise<CheckoutOrder>{
   fields(input,["kind","offer","requestId","amount","revision"]);
@@ -27,7 +29,7 @@ async function prepareCheckout(pool:Pool,id:string,input:Record<string,unknown>,
   try{
     await c.query("BEGIN");
     await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))",["checkout:"+id]);
-    const current=(await c.query(`SELECT o.*,m.provider_offer_id FROM (`+offers+`) o JOIN commercial.provider_offer_mapping m
+    const current=(await c.query(`SELECT o.*,m.provider_offer_id FROM (`+offers+` FOR SHARE OF v,e,g,u) o JOIN commercial.provider_offer_mapping m
       ON m.offer_version_id=o.id AND m.provider=$1 AND m.provider_namespace=$2 AND m.sync_state='synced' FOR SHARE OF m`,
       [adapter.provider,adapter.context])).rows[0];
     if(!current||current.id!==input.offer||current.amount!==input.amount||current.revision!==input.revision)throw new ConflictException();
@@ -75,7 +77,7 @@ export async function serveAccount(pool:Pool,actor:ConsumerSessionPrincipal,acti
       return {items:r.rows};
     }
     if(input.view==="offers"){
-      const r=await pool.query(offers);
+      const r=await pool.query(offers,[adapter?.provider,adapter?.context]);
       const available=adapter&&r.rows[0]&&await pool.query("SELECT 1 FROM commercial.provider_offer_mapping WHERE offer_version_id=$1 AND provider=$2 AND provider_namespace=$3 AND sync_state='synced'",[r.rows[0].id,adapter.provider,adapter.context]);
       return {items:r.rows.map(row=>({...row,checkoutReady:available?.rowCount?1:0}))};
     }

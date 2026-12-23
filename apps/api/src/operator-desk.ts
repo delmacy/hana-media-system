@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, NotFoundException, ServiceUnava
 import type { Pool, PoolClient } from "pg";
 import { isHanaId } from "@hana/contracts";
 import { authorEpisodeRights, createPublicationPlan, publishPlan, suspendPublicationItem, publishProgressiveEpisode, revokeEpisodeRights, reviewMetadataCandidate, authorWorkUniverse, saveEditorialShelf, replaceEditorialShelfItems, authorCatalogSnapshot, saveStagePlacement, projectPendingCatalogEvents } from "@hana/database";
+import { changeOffer, listOffers, type CheckoutContext } from "./commercial-manager";
 import { details } from "./editorial-details";
 import { approveTransfer } from "./media-queue";
 import neo4j from "neo4j-driver";
@@ -14,7 +15,9 @@ const scopes:Record<string,string>={
   approveMedia:"quality:write",gaps:"media:read",orphans:"media:read",queue:"media:read",resources:"media:read",enqueue:"media:write",pause:"media:write",resume:"media:write",retry:"media:write",
   shelves:"curation:read",shelf:"curation:write",compose:"curation:write",rights:"curation:read",schedule:"curation:read",
   stage:"curation:read",placement:"curation:write",
+  suspendCustomer:"accounts:write",restoreCustomer:"accounts:write",
   customers:"support:read",customer:"support:read",requests:"support:read",close:"support:write",revoke:"support:write",
+  draftOffer:"finance:write",activateOffer:"finance:write",closeOffer:"finance:write",
   reconciliation:"finance:read",offers:"finance:read",payments:"finance:read",subscriptions:"finance:read",audit:"audit:read"
 };
 export const scopeFor=(op:string)=>Object.hasOwn(scopes,op)?scopes[op]:undefined;
@@ -65,7 +68,6 @@ const reports:Record<string,string>={
   queue:`SELECT q.id,q.episode_id,q.filename,q.status,q.attempt,q.revision,q.created_at,i.media_kind,i.error_code,i.asset_id,a.version,a.provider,a.size_bytes AS bytes FROM operations.ingest q LEFT JOIN ingestion_item i ON q.id=i.id LEFT JOIN media_asset a ON a.id=i.asset_id ORDER BY q.created_at DESC,q.id`,
   stage:`SELECT id,universe_id,work_id,position,state,revision,starts_at,ends_at FROM editorial_stage_placement ORDER BY universe_id,position,id`,
   requests:`SELECT id,account_id,kind,description,status,created_at FROM operations.request ORDER BY (status='open') DESC,created_at DESC,id`,
-  offers:`SELECT id,revision,amount_minor,currency,billing_period,state,effective_from,effective_to FROM commercial.offer_version ORDER BY effective_from DESC,id`,
   payments:`SELECT id,account_id,checkout_intent_id,amount_minor,currency,provider,confirmed_at FROM commercial.payment_transaction ORDER BY confirmed_at DESC,id`,
   subscriptions:`SELECT id,account_id,offer_version_id,state,period_starts_at,period_ends_at FROM commercial.subscription ORDER BY created_at DESC,id`,
   audit:`SELECT id,actor,action,target,reason,occurred_at FROM operations.audit ORDER BY id DESC`
@@ -90,8 +92,10 @@ export async function tasks(c:PoolClient,grants:string[]){
   }
   return {rows};
 }
-export async function handleDesk(pool:Pool,c:PoolClient,op:string,input:Input,actor:string,target:string|null,reason:string){
+export async function handleDesk(pool:Pool,c:PoolClient,op:string,input:Input,actor:string,target:string|null,reason:string,checkout:CheckoutContext=null,grants:readonly string[]=[]){
   const offset=integer(input.offset??0);
+  if(op==="offers")return listOffers(c,checkout,offset);
+  if(["draftOffer","activateOffer","closeOffer"].includes(op))return changeOffer(c,op,uuid(target),input,checkout);
   const q=typeof input.q==="string"?input.q.trim().slice(0,100):"";
   if(op==="audit"&&q){
     const rows=await c.query(`SELECT id,actor,action,target,reason,occurred_at FROM operations.audit
@@ -132,7 +136,37 @@ export async function handleDesk(pool:Pool,c:PoolClient,op:string,input:Input,ac
     const links=await c.query("SELECT provider,status,verified_at FROM identity.external_identities WHERE account_id=$1 AND verified_at IS NOT NULL",[id]);
     const passes=await c.query("SELECT state,period_starts_at,period_ends_at FROM commercial.entitlement WHERE account_id=$1 ORDER BY period_ends_at DESC LIMIT 20",[id]);
     const tickets=await c.query("SELECT id AS protocol,kind,status,created_at FROM operations.request WHERE account_id=$1 ORDER BY created_at DESC LIMIT 25",[id]);
-    return {rows:[...sessions.rows,...links.rows,...passes.rows,...tickets.rows]};
+    const account=await c.query("SELECT status AS account_state FROM identity.accounts WHERE id=$1",[id]);
+    if(!account.rowCount)throw new NotFoundException();
+    const orders=grants.includes("finance:read") ? (await c.query(
+      `SELECT o.id AS checkout_intent_id, o.amount_minor, o.currency, o.status, o.created_at,
+        v.revision, p.confirmed_at, e.state AS access_state, e.period_ends_at
+       FROM commercial.checkout_intent o JOIN commercial.offer_version v ON v.id=o.offer_version_id
+       LEFT JOIN commercial.payment_transaction p ON p.checkout_intent_id=o.id
+       LEFT JOIN commercial.subscription s ON s.payment_transaction_id=p.id AND s.account_id=o.account_id
+       LEFT JOIN commercial.entitlement e ON e.subscription_id=s.id AND e.account_id=o.account_id
+       WHERE o.account_id=$1 ORDER BY o.created_at DESC,o.id LIMIT 25`,[id])).rows : [];
+    return {rows:[...account.rows,...sessions.rows,...links.rows,...passes.rows,...orders,...tickets.rows]};
+  }
+  if(op==="suspendCustomer"||op==="restoreCustomer"){
+    if(actor===target)throw new ConflictException();
+    const suspend=op==="suspendCustomer";
+    // Only release suspensions issued through this desk. Never lift an unrelated lock.
+    const account=await c.query(`UPDATE identity.accounts a SET status=$2,updated_at=clock_timestamp()
+      WHERE a.id=$1 AND a.status=$3 AND NOT EXISTS(SELECT FROM operations.operators WHERE account_id=a.id)
+        AND NOT EXISTS(SELECT FROM identity.catalog_editor WHERE account_id=a.id)
+        AND NOT EXISTS(SELECT FROM identity.sessions WHERE account_id=a.id AND session_kind='admin')`,
+      [target,suspend?"support-suspended":"active",suspend?"active":"support-suspended"]);
+    if(!account.rowCount)throw new ConflictException();
+    if(suspend){
+      await c.query(`UPDATE identity.sessions SET revoked_at=clock_timestamp()
+        WHERE account_id=$1 AND session_kind='consumer' AND revoked_at IS NULL`,[target]);
+      await c.query(`UPDATE access.playback_session SET revoked_at=clock_timestamp()
+        WHERE consumer_session_id IN (SELECT id FROM identity.sessions WHERE account_id=$1 AND session_kind='consumer')
+        AND revoked_at IS NULL`,[target]);
+      await c.query("UPDATE identity.auth_challenges SET consumed_at=clock_timestamp() WHERE account_id=$1 AND consumed_at IS NULL",[target]);
+    }
+    return {affected:1};
   }
   if(op==="revoke"){
     const session=input.session===undefined?null:uuid(input.session);
