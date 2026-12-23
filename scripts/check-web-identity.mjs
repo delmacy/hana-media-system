@@ -287,7 +287,9 @@ try{
   assert.equal((await operator(draft)).status,403);
   await pool.query("UPDATE operations.operators SET grants=grants||ARRAY['finance:read'] WHERE account_id=$1",[other]);
   assert.equal((await operator(draft)).status,403);
-  assert.equal((await inspectBuyer()).find(row=>row.checkout_intent_id)?.checkout_intent_id,repeat.data.protocol);
+  const inspected=(await inspectBuyer()).find(row=>row.checkout_intent_id===repeat.data.protocol);
+  assert.equal(inspected?.checkout_intent_id,repeat.data.protocol);
+  assert.equal(inspected.access_review,"Aguardando confirmação do provedor");
   await pool.query("UPDATE operations.operators SET grants=grants||ARRAY['finance:write'] WHERE account_id=$1",[other]);
   assert.equal((await operator({...draft,price:"0,00"})).status,400);
   assert.equal((await operator({...draft,currency:"USD"})).status,400);

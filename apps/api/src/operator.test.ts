@@ -158,7 +158,17 @@ test("one use MFA, isolated roles, recent proof, revocation and transaction audi
     assert.equal((await pool.query("SELECT status FROM content_rights WHERE id=$1",[license])).rows[0].status,"revoked");
     const data={id:client,reason:"Synthetic operator test",all:true};
     await assert.rejects(run("revoke",data));
+    await assert.rejects(run("openSupport",data),{status:403});
     await pool.query("UPDATE operations.operators SET grants=array_append(grants,'support:write') WHERE account_id=$1",[actor]);
+    const issue={id:client,reason:"Pedido sem acesso"};
+    assert.deepEqual(await run("openSupport",issue),{affected:1});
+    await assert.rejects(run("openSupport",issue),{status:409});
+    const opened=await run("customer",{id:client}) as {rows:{protocol?:string}[]};
+    const ticket=opened.rows.find(row=>row.protocol)?.protocol;
+    assert.ok(ticket);
+    assert.deepEqual(await run("close",{id:ticket,reason:"Conferência de acesso concluída"}),{affected:1});
+    await assert.rejects(run("close",{id:ticket,reason:issue.reason}),{status:409});
+    assert.equal((await pool.query("SELECT FROM operations.audit WHERE target=$1 AND action IN ('support.opened','close')",[ticket])).rowCount,2);
     await assert.rejects(run("revoke",{...data,all:false}));
     await assert.rejects(run("revoke",{...data,reason:""}));
     assert.deepEqual(await run("revoke",data),{affected:1});
