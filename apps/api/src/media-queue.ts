@@ -5,7 +5,7 @@ import type { Pool,PoolClient } from "pg";
 type Transfer={job:string;revision:number}&(
   {outcome:"failed";code:"interrupted"|"integrity"|"format"|"provider"}|
   {outcome:"verified";assetId:string;provider:string;namespace:string;externalId:string;bytes:number;
-    checksum:string;durationMs?:number}
+    checksum:string;durationMs?:number;locale?:string}
 );
 
 // Only the trusted transfer adapter reports an integrity-checked result. Never bind this to HTTP.
@@ -15,7 +15,7 @@ export async function reportTransfer(pool:Pool,receipt:Transfer){
   try{
     await c.query("BEGIN");
     const work=await c.query(`SELECT q.episode_id,i.media_kind FROM operations.ingest q JOIN ingestion_item i ON i.id=q.id
-      WHERE q.id=$1 AND q.status='queued' AND q.revision=$2 FOR UPDATE OF q,i`,[receipt.job,receipt.revision]);
+      WHERE q.id=$1 AND q.status='queued' AND q.revision=$2 AND i.expected_episode=q.episode_id AND i.state='queued' FOR UPDATE OF q,i`,[receipt.job,receipt.revision]);
     const job=work.rows[0];
     if(!job)throw new ConflictException();
     if(receipt.outcome==="failed"){
@@ -25,13 +25,17 @@ export async function reportTransfer(pool:Pool,receipt:Transfer){
       if(!Number.isSafeInteger(receipt.bytes)||receipt.bytes<1||!/^[0-9a-f]{64}$/.test(receipt.checksum)||
         [receipt.provider,receipt.namespace,receipt.externalId].some(x=>!x.trim()||x.length>240)||
         (job.media_kind==="episode-video"&&(!Number.isSafeInteger(receipt.durationMs)||!receipt.durationMs||receipt.durationMs<1)))throw new TypeError("Invalid transfer");
-      await c.query("SELECT episode_id FROM catalog_episode_ref WHERE episode_id=$1 FOR UPDATE",[job.episode_id]);
+      if (receipt.locale !== undefined && (job.media_kind !== "subtitle" || !/^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/.test(receipt.locale))) throw new TypeError("Invalid subtitle locale");
+      const active=await c.query(`SELECT e.episode_id FROM catalog_episode_ref e JOIN catalog_season_ref s USING(season_id)
+        JOIN catalog_work_ref w USING(work_id) WHERE e.episode_id=$1 AND e.tombstoned_at IS NULL
+        AND s.tombstoned_at IS NULL AND w.tombstoned_at IS NULL FOR UPDATE OF e FOR SHARE OF s,w`,[job.episode_id]);
+      if(!active.rowCount)throw new ConflictException();
       await c.query(`INSERT INTO media_asset(id,episode_id,media_kind,provider,provider_namespace,external_id,
         status,size_bytes,duration_ms,version,is_active) SELECT $1,$2,$3,$4,$5,$6,'review',$7,$8,coalesce(max(version),0)+1,false
         FROM media_asset WHERE episode_id=$2 AND media_kind=$3`,[receipt.assetId,job.episode_id,job.media_kind,receipt.provider,
         receipt.namespace,receipt.externalId,receipt.bytes,receipt.durationMs??null]);
-      await c.query("UPDATE ingestion_item SET asset_id=$2,state='review',checksum_sha256=$3,error_code=NULL,updated_at=now() WHERE id=$1",
-        [receipt.job,receipt.assetId,receipt.checksum]);
+      await c.query("UPDATE ingestion_item SET asset_id=$2,state='review',checksum_sha256=$3,locale=coalesce($4,locale),error_code=NULL,updated_at=now() WHERE id=$1",
+        [receipt.job,receipt.assetId,receipt.checksum,receipt.locale]);
       await c.query("UPDATE operations.ingest SET status='review',revision=revision+1 WHERE id=$1",[receipt.job]);
     }
     await c.query("COMMIT");

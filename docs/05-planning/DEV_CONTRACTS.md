@@ -73,3 +73,15 @@ Na origem administrativa, abrir **Ofertas** na operação com MFA. A consulta ex
 A ficha de atendimento exige `support:read` e é auditada. A consulta de pedidos da conta requer também `finance:read`. Nenhuma ação de atendimento altera uma transação financeira. Para suspender e reativar clientes, conceder separadamente `accounts:write` a um operador autorizado. As duas ações exigem MFA recente e motivo.
 
 Suspender revoga sessões de consumo, reservas de reprodução e desafios da conta. Reativar permite somente novo login. Não altera vigência, vínculo ou histórico. A ação não abrange operadores, editores administrativos, a própria conta ou bloqueios impostos por outros mecanismos. A recuperação excepcional e a troca de número aguardam as decisões de A01.
+
+## B04 e C03 · Fila de mídia isolada
+
+A [árvore persistente e o lote de 50 obras](../../apps/api/src/admin-catalog.test.ts) usam IDs estáveis, tipo e gênero. Repetir o mesmo lote mantém as associações. Uma revisão divergente retorna conflito por item. Os registros do Bunny ficam inativos até a revisão da mídia e da licença.
+
+O comando `npm run worker:dev -- manifesto.json entrada armazenamento` inicia o [processamento local](../../scripts/dev-media-worker.mjs) após o build. Usar somente `NODE_ENV=test`, `APP_ENV=test`, conexão local com o banco descartável `hana_test`, diretórios existentes e distintos, mídia sintética e FFprobe no PATH. O processo padrão permanece sem efeito externo. O worker de DEV acompanha uma lista fixa de tarefas até SIGINT ou SIGTERM. Para modificar o manifesto, reiniciar o processo.
+
+O manifesto segue o [contrato de ingestão](../../packages/integrations/src/ingestion.ts) com `schemaVersion` 1. Cada elemento de `items` exige `clientItemId` igual ao UUID da tarefa enfileirada pelo operador, `episodeId`, `fileName`, `sizeBytes` e `checksumSha256`. Usar `kind` igual a `episode-video` para MP4 ou `subtitle` para WebVTT com `locale`. O arquivo precisa corresponder à tarefa, ao episódio e ao manifesto. Outras categorias da árvore não recebem conversão automática.
+
+O lock da conexão é liberado em caso de queda. A revisão da tarefa impede confirmação obsoleta depois de pausar ou repetir. Após reinício, uma cópia já concluída só é aceita depois de verificar de novo o tamanho e a integridade. Arquivo inválido fica em falha na fila. Corrigir a origem, revisar eventual cópia divergente e repetir só a tarefa afetada. O vídeo ou legenda validado fica inativo em revisão. Não há envio ao Bunny nem publicação automática.
+
+O [ensaio de concorrência e retomada](../../tests/integration/media-worker.test.mjs) gera vídeo e legenda sintéticos, interrompe o fluxo antes do recibo e testa duas execuções, episódio divergente, alteração de conteúdo, seleção de falhas e repetição sem duplicação.
