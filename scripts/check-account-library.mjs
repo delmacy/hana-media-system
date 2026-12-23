@@ -18,12 +18,15 @@ const work={id:workId,slug:"obra-biblioteca",title:"Minha obra de teste",seasons
 
 // The browser downloads the repository's synthetic clip directly from this loopback fixture.
 // Only catalog metadata and the media origin are stubbed. All private data uses Nest and SQL.
-export async function fixture(){
+export async function fixture(playerOrigin){
   const sourceRoot=dirname(fileURLToPath(new URL("../apps/web/features/playback/fixtures/synthetic-sample.mp4",import.meta.url)));
   const storageRoot=await mkdtemp(join(tmpdir(),"hana-playback-"));
   const staged=await stageLocalMediaFile({sourceRoot,storageRoot,assetId,fileName:"synthetic-sample.mp4",kind:"episode-video"});
   const asset=await publishLocalMediaFile(storageRoot,assetId,staged.objectRef,"episode-video");
-  const gateway=new LocalMediaGateway({storageRoot,environment:"test",signingSecret:randomUUID()});
+  const subtitleId=randomUUID();
+  const text=await stageLocalMediaFile({sourceRoot,storageRoot,assetId:subtitleId,fileName:"synthetic-sample.pt-BR.vtt",kind:"subtitle"});
+  const captions=await publishLocalMediaFile(storageRoot,subtitleId,text.objectRef,"subtitle");
+  const gateway=new LocalMediaGateway({storageRoot,playerOrigin,environment:"test",signingSecret:randomUUID()});
   const mediaOrigin=await gateway.start();
   const server=createServer((req,res)=>{
     const path=req.url.split("?")[0];
@@ -41,7 +44,9 @@ export async function fixture(){
   const base="http://127.0.0.1:"+server.address().port;
   return {base,mediaOrigin,policy:{rights:context,validityMs:120000,slotLimit:3},
     close:async()=>{server.close();await gateway.close();await rm(storageRoot,{recursive:true,force:true});},
-    delivery:async(_,id,expiresAt)=>id===episodeId?mediaOrigin+gateway.issueTicket(asset,expiresAt):null};
+    delivery:async(_,id,expiresAt)=>id===episodeId?{
+      video:mediaOrigin+gateway.issueTicket(asset,expiresAt),
+      captionsPtBr:mediaOrigin+gateway.issueTicket(captions,expiresAt)}:null};
 }
 async function request(page,action,body={}){
   return page.evaluate(async({action,body})=>{
@@ -156,6 +161,13 @@ export async function exercise({page,remote,outsider,origin,account,other,firstI
     assert.ok(seconds>0 && seconds<=120);
     ticket.searchParams.set("expires",String(Math.floor(Date.now()/1000)+240));
     assert.equal((await fetch(ticket)).status,404);
+    const vtt=await page.locator("video track").evaluate(t=>t.src);
+    assert.equal(new URL(vtt).origin,mediaOrigin);
+    assert.equal((await fetch(vtt.split("?")[0])).status,404);
+    const forbidden=await fetch(vtt,{headers:{Origin:"https://wrong.invalid"}});
+    assert.equal(forbidden.headers.get("access-control-allow-origin"),null);
+    await Promise.all([waitFor(page,"settings"),button(page,"Som").click()]);
+    assert.equal((await request(outsider,"preferences")).data.muted,false);
     const target=Math.floor(duration*0.42);
     await Promise.all([waitFor(page,"checkpoint"),page.locator("video").evaluate((video,ms)=>{video.currentTime=ms/1000;},target)]);
     await button(remote,"Continuar").click();await link(remote,"Continuar assistindo").click();
@@ -164,12 +176,17 @@ export async function exercise({page,remote,outsider,origin,account,other,firstI
     await button(remote,"Configurações").click();
     assert.equal(await remote.getByLabel("Legendas").isChecked(),false);
     assert.equal(await remote.getByLabel("Próximo automático").isChecked(),false);
+    assert.equal(await remote.locator("video").evaluate(v=>v.muted),true);
+    await Promise.all([waitFor(remote,"settings"),remote.getByLabel("Legendas").click()]);
+    await remote.waitForFunction(()=>document.querySelector("video")?.textTracks[0]?.cues?.length>0);
+    assert.equal((await request(remote,"preferences")).data.captions,true);
     await button(remote,"Fechar").click();
     await Promise.all([waitFor(remote,"checkpoint"),remote.locator("video").evaluate((v,ms)=>{v.currentTime=ms/2000;},target)]);
     await Promise.all([waitFor(page,"checkpoint",409),page.locator("video").evaluate(v=>{v.currentTime=v.duration*.75;})]);
     await page.getByText(/Outro aparelho atualizou/).waitFor();
     await button(page,"Recarregar").click();
     await page.waitForFunction(ms=>Math.abs(document.querySelector("video")?.currentTime*1000-ms/2)<30,target);
+    await page.waitForFunction(()=>document.querySelector("video")?.textTracks[0]?.mode==="showing");
     const reservations=await pool.query("SELECT DISTINCT consumer_session_id FROM access.playback_session WHERE episode_id=$1 AND account_id=$2",[episodeId,account]);
     assert.deepEqual(new Set(reservations.rows.map(row=>row.consumer_session_id)),new Set([firstId,secondId]));
     console.log("Library: exact resume, rewind and stale browser rejection passed");

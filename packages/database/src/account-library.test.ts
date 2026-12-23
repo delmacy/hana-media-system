@@ -78,6 +78,11 @@ test("upgrade, favorites, resume, replay, concurrent writes and history removal 
     await patchPreferences(pool,accountId,p);
     await assert.rejects(patchPreferences(pool,accountId,p),fails(409));
     assert.equal((await preferences(pool,other)).speed,1);
+    await patchPreferences(pool,accountId,{...p,muted:true,revision:1});
+    await patchPreferences(pool,accountId,{...p,revision:2});
+    assert.equal((await preferences(pool,accountId)).muted,true);
+    assert.equal((await preferences(pool,other)).muted,false);
+    await assert.rejects(patchPreferences(pool,accountId,{...p,muted:1 as unknown as boolean,revision:3}),fails(400));
     await pool.query("UPDATE identity.sessions SET revoked_at=now() WHERE id=$1",[remote.sessionId]);
     await assert.rejects(resumeEpisode(pool,remote,workId,episodeId),fails(403));
     await pool.query("UPDATE access.playback_session SET revoked_at=now() WHERE account_id=$1",[accountId]);

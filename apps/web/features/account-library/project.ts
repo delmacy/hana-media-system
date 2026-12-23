@@ -23,7 +23,8 @@ function marker(value:unknown):Marker{
   return {episodeId:id(value.episodeId),positionMs,durationMs,completed:bool(value.completed),updatedAt:date(value.updatedAt)};
 }
 export function validKeys(op:Operation,body:Record<string,unknown>){
-  return Object.keys(body).length===keys[op].length && keys[op].every(k=>Object.hasOwn(body,k));
+  const extra=op==="settings"&&Object.hasOwn(body,"muted")?1:0;
+  return Object.keys(body).length===keys[op].length+extra && keys[op].every(k=>Object.hasOwn(body,k));
 }
 export async function project(op:Operation,data:Record<string,unknown>){
   switch(op){
@@ -51,7 +52,7 @@ export async function project(op:Operation,data:Record<string,unknown>){
     case "forget":case "checkpoint":return {revision:n(data.revision)};
     case "preferences":case "settings":
       requireField(typeof data.speed==="number" && speeds.includes(data.speed));
-      return {autoplay:bool(data.autoplay),captions:bool(data.captions),speed:data.speed,revision:n(data.revision)};
+      return {muted:data.muted===undefined?false:bool(data.muted),autoplay:bool(data.autoplay),captions:bool(data.captions),speed:data.speed,revision:n(data.revision)};
     case "resume":{
       requireField(typeof data.source==="string");
       const url=new URL(data.source);
@@ -59,7 +60,14 @@ export async function project(op:Operation,data:Record<string,unknown>){
       const local=url.protocol==="http:" && ["127.0.0.1","localhost","[::1]"].includes(url.hostname);
       requireField(url.origin===process.env.HANA_MEDIA_ORIGIN && (url.protocol==="https:" || local) && !url.username && !url.password
         && Date.parse(expiresAt)>Date.now() && durationMs>positionMs);
-      return {source:url.href,expiresAt,durationMs,positionMs,revision:n(data.revision)};
+      let captionsPtBr:string|undefined;
+      if(data.captionsPtBr!==undefined){
+        requireField(typeof data.captionsPtBr==="string");
+        const track=new URL(data.captionsPtBr);
+        requireField(track.origin===url.origin && track.protocol===url.protocol && !track.username && !track.password);
+        captionsPtBr=track.href;
+      }
+      return {source:url.href,captionsPtBr,expiresAt,durationMs,positionMs,revision:n(data.revision)};
     }
   }
 }

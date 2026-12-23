@@ -2,7 +2,7 @@ import {afterEach,describe,expect,it,vi} from "vitest";
 import {act,renderHook} from "@testing-library/react";
 import {createWriter,useSync,type Playback} from "../features/account-library/sync";
 import {isOperation} from "../features/account-library/types";
-import {validKeys} from "../features/account-library/project";
+import {project,validKeys} from "../features/account-library/project";
 
 const playback:Playback={
   workId:"11111111-1111-4111-8111-111111111111",episodeId:"22222222-2222-4222-8222-222222222222",
@@ -97,4 +97,16 @@ describe("Progresso privado",()=>{
     expect(validKeys("checkpoint",{...body,durationMs:9999})).toBe(false);
     expect(validKeys("checkpoint",{...body,updatedAt:0})).toBe(false);
   });
+});
+
+it("aceita legendas apenas da origem de vídeo autorizada",async()=>{
+  vi.stubEnv("HANA_MEDIA_ORIGIN","https://media.invalid");
+  try{
+    const data={...playback.access,expiresAt:new Date(Date.now()+60000).toISOString(),source:"https://media.invalid/clip.mp4"};
+    const captionsPtBr="https://media.invalid/clip.vtt";
+    await expect(project("resume",{...data,captionsPtBr})).resolves.toMatchObject({captionsPtBr});
+    for(const bad of ["https://wrong.invalid/clip.vtt","https://name@media.invalid/clip.vtt","http://media.invalid/clip.vtt"]){
+      await expect(project("resume",{...data,captionsPtBr:bad})).rejects.toThrow();
+    }
+  }finally{vi.unstubAllEnvs();}
 });

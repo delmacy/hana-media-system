@@ -3,7 +3,7 @@ import { parseHanaId } from "@hana/contracts";
 
 export type LibraryActor={accountId:string;sessionId:string};
 export type LibraryMode="saved"|"history"|"continue"|"finished";
-export type ViewingPreferences={autoplay:boolean;captions:boolean;speed:number;revision:number};
+export type ViewingPreferences={muted?:boolean;autoplay:boolean;captions:boolean;speed:number;revision:number};
 export type Checkpoint={
   workId:string;episodeId:string;revision:number;positionMs:number;
   completed:boolean;eventId:string;sequence:number;
@@ -20,20 +20,20 @@ export function validateCheckpoint(p:Checkpoint){
      !validRevision(p.revision)||!validRevision(p.sequence)||!p.sequence)throw new LibraryFailure(400);
 }
 export async function preferences(pool:Pool,accountId:string):Promise<ViewingPreferences>{
-  const r=await pool.query("SELECT autoplay,captions,speed::float8,revision FROM engagement.preferences WHERE account_id=$1",[accountId]);
-  return r.rows[0]??{autoplay:true,captions:true,speed:1,revision:0};
+  const r=await pool.query("SELECT muted,autoplay,captions,speed::float8,revision FROM engagement.preferences WHERE account_id=$1",[accountId]);
+  return r.rows[0]??{muted:false,autoplay:true,captions:true,speed:1,revision:0};
 }
 export async function patchPreferences(pool:Pool,accountId:string,p:ViewingPreferences):Promise<ViewingPreferences>{
-  if(!validRevision(p.revision)||typeof p.autoplay!=="boolean"||typeof p.captions!=="boolean"||
+  if((p.muted!==undefined && typeof p.muted!=="boolean")||!validRevision(p.revision)||typeof p.autoplay!=="boolean"||typeof p.captions!=="boolean"||
     ![0.5,0.75,1,1.25,1.5,2].includes(p.speed))throw new LibraryFailure(400);
-  const params=[accountId,p.autoplay,p.captions,p.speed];
+  const params=[accountId,p.autoplay,p.captions,p.speed,p.muted??null];
   const result=p.revision===0?
-    await pool.query(`INSERT INTO engagement.preferences(account_id,autoplay,captions,speed,revision)
-      VALUES($1,$2,$3,$4,1) ON CONFLICT DO NOTHING`,params):
-    await pool.query(`UPDATE engagement.preferences SET autoplay=$2,captions=$3,speed=$4,revision=revision+1
-      WHERE account_id=$1 AND revision=$5`,[...params,p.revision]);
+    await pool.query(`INSERT INTO engagement.preferences(account_id,autoplay,captions,speed,muted,revision)
+      VALUES($1,$2,$3,$4,COALESCE($5,false),1) ON CONFLICT DO NOTHING RETURNING muted`,params):
+    await pool.query(`UPDATE engagement.preferences SET autoplay=$2,captions=$3,speed=$4,muted=COALESCE($5,muted),revision=revision+1
+      WHERE account_id=$1 AND revision=$6 RETURNING muted`,[...params,p.revision]);
   if(!result.rowCount)throw new LibraryFailure(409);
-  return {...p,revision:p.revision+1};
+  return {...p,muted:result.rows[0].muted,revision:p.revision+1};
 }
 
 export async function favorite(pool:Pool,accountId:string,workId:string,saved:boolean){

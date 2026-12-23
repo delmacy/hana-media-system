@@ -125,8 +125,8 @@ test("PostgreSQL disposable database proves fresh, invalid history, v16 failure 
 
 test("PostgreSQL fresh migration and repeat upgrade are idempotent", { skip: !process.env.DATABASE_URL }, async () => {
   assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!, 1), [1]);
-  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28]);
-  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28]);
+  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29]);
+  assert.deepEqual(await migratePostgres(process.env.DATABASE_URL!), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29]);
 });
 
 test("media model separates editorial placement from normalized technical renditions", { skip: !process.env.DATABASE_URL }, async () => {
@@ -189,8 +189,8 @@ test("PostgreSQL disposable database upgrades from v17, rolls back failed v18, a
 
       await client.query(`DROP TRIGGER ${triggerName} ON hana_schema_migrations`);
       await client.query(`DROP FUNCTION public.${functionName}()`);
-      assert.deepEqual(await migratePostgres(databaseUrl.toString()), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28]);
-      assert.deepEqual(await migratePostgres(databaseUrl.toString()), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28]);
+      assert.deepEqual(await migratePostgres(databaseUrl.toString()), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29]);
+      assert.deepEqual(await migratePostgres(databaseUrl.toString()), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29]);
       const recorded = await client.query("SELECT version, checksum FROM hana_schema_migrations WHERE version = 18");
       assert.deepEqual(recorded.rows, [{ version: 18, checksum: postgresMigrationChecksum(18) }]);
       assert.equal((await client.query("SELECT to_regclass('access.playback_session') AS playback_session")).rows[0].playback_session, "access.playback_session");
@@ -517,6 +517,11 @@ test("v21 operations upgrade preserves v20 preferences and admin grants", {skip:
     assert.deepEqual(await migratePostgres(url.href,21),expected);
     assert.deepEqual((await client.query("SELECT version,checksum FROM hana_schema_migrations WHERE version<=20 ORDER BY version")).rows,before);
     assert.equal((await client.query("SELECT speed FROM engagement.preferences WHERE account_id=$1",[account])).rows[0].speed,"1.25");
+    await migratePostgres(url.href,28);
+    const upgraded=await migratePostgres(url.href,29);
+    assert.equal(upgraded.at(-1),29);
+    assert.deepEqual((await client.query("SELECT muted,captions,speed FROM engagement.preferences WHERE account_id=$1",[account])).rows[0],
+      {muted:false,captions:false,speed:"1.25"});
     assert.equal((await client.query("SELECT account_id FROM identity.catalog_editor WHERE account_id=$1",[account])).rowCount,1);
   }finally{await client.end();await admin.query(`DROP DATABASE ${name}`);await admin.end();}
 });
@@ -631,7 +636,7 @@ test("Bunny bindings upgrade v23 atomically, preserve catalog and replay without
     await migratePostgres(url.href);
     await client.query("INSERT INTO catalog_bunny_library(environment,library_id,revision) VALUES('production','12345',1)");
     await client.query("INSERT INTO catalog_bunny_collection(work_id,environment,collection_id,revision) VALUES($1,'production',$2,1)",[work,collection]);
-    assert.deepEqual(await migratePostgres(url.href),Array.from({length:28},(_,i)=>i+1));
+    assert.deepEqual(await migratePostgres(url.href),Array.from({length:29},(_,i)=>i+1));
     assert.deepEqual((await client.query("SELECT version,checksum FROM hana_schema_migrations WHERE version<=23 ORDER BY version")).rows,before);
     assert.equal((await client.query("SELECT collection_id FROM catalog_bunny_collection WHERE work_id=$1",[work])).rows[0].collection_id,collection);
     assert.equal(Number((await client.query("SELECT source_revision FROM catalog_work_ref WHERE work_id=$1",[work])).rows[0].source_revision),3);
