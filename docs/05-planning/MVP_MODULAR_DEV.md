@@ -4,6 +4,8 @@
 
 Base [2167804](https://github.com/delmacy/hana-media-system/commit/216780402779632c56a204b11adb10b41a247d45) · [Escopo aprovado](../01-product/MVP_SCOPE.md) · [WBS](WBS_EXECUTION_TASKS.md) · [Sprints](SPRINT_SEQUENCE.md) · [Integrações](MVP_INTEGRACOES_CANAIS.md)
 
+[Execução por tarefa e evidências](DEV_PROGRESS.md) · [Preparação de homologação](../04-infrastructure/STAGING_REHEARSAL.md)
+
 **Meta de DEV** — Um cliente de teste entra, escolhe o Single Pass Doramas, paga em simulação, assiste, retoma em outro dispositivo e perde o acesso quando a vigência termina. O operador consegue explicar cada decisão, tratar falhas e recuperar o sistema sem duplicar pagamentos ou permissões.
 
 ## Como executar
@@ -36,8 +38,8 @@ Consulte os [contratos, cenários e critérios operacionais de D1 e B01](DEV_CON
 | Tema | Base para trabalhar agora | Decisão que exige registro |
 | --- | --- | --- |
 | Comercial | Uma compra avulsa de um mês no Checkout Pro. Manter apenas Single Pass Doramas contratável. | Produto e financeiro definem renovação manual ou recorrente, vigência, tolerância, cancelamento, reativação, estorno e contestação. Recorrência exige fluxo próprio e homologação antes de ser oferecida. |
-| Conta | Reaproveitar login, sessão e MFA existentes. Simular o código de uso único. | Identidade e segurança definem prova de titularidade, troca de número, recuperação, retenção e limites de sessão. |
-| Consumo | Testar políticas parametrizadas e expiração com relógio controlado. | Produto e segurança fixam simultaneidade, dispositivos e prazo da autorização. Sem regra válida, negar acesso protegido. |
+| Conta | Reaproveitar login, sessão e MFA existentes. Simular o código de uso único. | E-mail verificado opcional aprovado. Definir troca de telefone, recuperação excepcional e retenção. Sessão de consumidor com 90 dias de inatividade e máximo de 180 dias. |
+| Consumo | Testar políticas parametrizadas e expiração com relógio controlado. | Até três reproduções simultâneas por conta e sem limite rígido de dispositivos cadastrados, conforme a [decisão de identidade](../03-engineering/IDENTITY_AND_ACCESS.md). Falta homologar o prazo do ticket e a troca de telas. Sem regra válida, negar acesso protegido. |
 | Degustação | Preparar cenário opcional com dois episódios gratuitos e um protegido, sem duplicar mídia. Manter desligado por padrão. | Produto e direitos definem visitante ou conta, território, janela e seleção por obra. A [amostra futura](backlog/BUNNY_WORK_COLLECTIONS.md) não bloqueia o MVP. |
 | Meios e canais | Cartão e boleto apareceram no sandbox consultado. Pix não apareceu na lista desse vendedor. | Conferir meios e compra como convidado por conta e canal. Não prometer Pix, ausência de login ou compra dentro do aplicativo sem evidência e permissão do canal. |
 
