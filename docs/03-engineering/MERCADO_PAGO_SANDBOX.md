@@ -108,3 +108,12 @@ O teste automatizado em `tests/integration/mercado-pago.test.mjs` usa PostgreSQL
 - [Checkout Pro](https://www.mercadopago.com.br/developers/pt/docs/checkout-pro/overview)
 - [Notificações de pagamento](https://www.mercadopago.com.br/developers/pt/docs/checkout-pro/payment-notifications)
 - [Credenciais](https://www.mercadopago.com.br/developers/pt/docs/your-integrations/credentials)
+
+## Recuperação e jornada de DEV · PLN-007 D01, E01 e E02
+
+O [comando interno de conciliação](../../apps/api/src/http/mercado-pago-webhook.ts) recebe o UUID de um pedido HANA pendente de sandbox. Não existe rota pública para dispará-lo. A busca do vendedor por referência externa identifica um candidato. Sem resultado, a consulta aguarda. Resultado múltiplo ou incompleto exige revisão. Apenas uma nova leitura autenticada do recurso individual, correspondente ao pedido, permite aplicar a mesma validação do webhook. Pedido já processado não é reaplicado. O ensaio intercepta ambas as consultas no processo de teste e bloqueia TCP externo.
+
+Pagamento já confirmado com indicação de reembolso, mediação ou contestação gera um registro de revisão por fato verificado e aparece nas divergências do painel financeiro. Vendedor, ambiente, referência, moeda, valor, conta, oferta e ID da transação precisam coincidir. O evento não apaga fatos contábeis, cria outro passe ou reativa acesso revogado. A política de efeito financeiro, prazos e retirada de acesso por estorno continua pendente de decisão. A execução periódica e a validação no provedor externo ainda não estão ativas.
+
+- `NODE_ENV=test npm run test:dev` cobre aprovação, pendências, recusas, duplicação, notificação perdida, resultado ambíguo e revisão financeira com PostgreSQL local.
+- Após o build, executar `node scripts/check-cinema-build.mjs` e `NODE_ENV=test node scripts/check-web-identity.mjs` com bancos descartáveis. Na jornada integrada, o cliente autenticado cria o pedido pelo navegador. O retorno sem confirmação não concede acesso. O handler recebe uma notificação assinada localmente com resposta sintética do vendedor, autoriza uma única vez e permite retomar a reprodução no segundo dispositivo. Expiração simulada e retirada de licença impedem acesso subsequente.
