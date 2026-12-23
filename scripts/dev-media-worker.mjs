@@ -9,6 +9,7 @@ import { pathToFileURL } from "node:url";
 import { Pool } from "pg";
 import { stageLocalMediaFile, validateIngestionManifest } from "@hana/integrations";
 import { reportTransfer } from "../apps/api/dist/media-queue.js";
+import { runScheduledPublication, schedulingAvailable } from "../apps/api/dist/dev-schedule.js";
 import { runQueue } from "../apps/worker/dist/queue.js";
 
 function assertDev() {
@@ -105,7 +106,11 @@ async function main() {
   const stop=new AbortController();
   for(const event of ["SIGINT","SIGTERM"])process.once(event,()=>stop.abort());
   try {
-    await runQueue(signal=>mediaCycle(pool,manifest,sourceRoot,storageRoot,signal),stop.signal,
+    await runQueue(async signal=>{
+      const media=await mediaCycle(pool,manifest,sourceRoot,storageRoot,signal);
+      if(signal.aborted || !schedulingAvailable())return media;
+      return media+await runScheduledPublication(pool);
+    },stop.signal,
       event=>console.log(JSON.stringify({worker:"dev-media",event})));
   } finally { await pool.end(); }
 }

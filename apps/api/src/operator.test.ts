@@ -5,6 +5,7 @@ import { Pool } from "pg";
 import neo4j from "neo4j-driver";
 import { migrateGraph,readEditorialCuration,migratePostgres } from "@hana/database";
 import { afterVerifiedMfa,operate } from "./operator";
+import {runScheduledPublication} from "./dev-schedule";
 import {reportTransfer} from "./media-queue";
 import {scopeFor} from "./operator-desk";
 
@@ -23,6 +24,7 @@ test("one use MFA, isolated roles, recent proof, revocation and transaction audi
   const graph=GRAPH_URI&&GRAPH_USER&&GRAPH_PASSWORD?neo4j.driver(GRAPH_URI,neo4j.auth.basic(GRAPH_USER,GRAPH_PASSWORD)):null;
   const universe=randomUUID(),shelf=randomUUID(),placement=randomUUID();
   const home=async()=>readEditorialCuration(pool,graph!,universe,{scope:"streaming",territory:"BR",channel:"web"});
+  const scheduled=randomUUID(),expired=randomUUID();
   const plan=randomUUID(),asset=randomUUID(),license=randomUUID();
   const before={...process.env};
   const work=randomUUID(),season=randomUUID(),episode=randomUUID();
@@ -132,6 +134,26 @@ test("one use MFA, isolated roles, recent proof, revocation and transaction audi
       assert.equal((await home()).stage.length,0);
       assert.equal((await home()).shelves[0].items.length,0);
     }
+    Object.assign(process.env,{NODE_ENV:"test",APP_ENV:"test",HANA_DEV_SCHEDULER:"1"});
+    const due=new Date(Date.now()+20000), later=new Date(Date.now()+120000);
+    for(const [id,at] of [[scheduled,due],[expired,later]] as const){
+      const entry={...publication,id,workId:work,mode:"scheduled",count:1,scheduledAt:at.toISOString()};
+      await run("plan",entry);
+      assert.equal(await runScheduledPublication(pool,at),0);
+      await run("confirmSchedule",{id,revision:1,reason:file.reason});
+      await assert.rejects(run("confirmSchedule",{id,revision:1,reason:file.reason}),{status:409});
+      if(id===scheduled){
+        assert.equal(await runScheduledPublication(pool,new Date(+at-1)),0);
+        const executions=await Promise.all([runScheduledPublication(pool,at),runScheduledPublication(pool,at)]);
+        assert.deepEqual(executions.sort(),[0,1]);
+        assert.equal((await pool.query("SELECT FROM publication_event WHERE plan_id=$1 AND action='publication.plan.published'",[id])).rowCount,1);
+      }else{
+        assert.equal(await runScheduledPublication(pool,at),1);
+        assert.equal((await pool.query("SELECT state FROM publication_plan WHERE id=$1",[id])).rows[0].state,"blocked");
+        assert.equal((await pool.query("SELECT FROM publication_item WHERE plan_id=$1 AND published_at IS NOT NULL",[id])).rowCount,0);
+        assert.equal(await runScheduledPublication(pool,at),0);
+      }
+    }
     await run("withdrawRights",{id:license,reason:file.reason});
     assert.equal((await pool.query("SELECT status FROM content_rights WHERE id=$1",[license])).rows[0].status,"revoked");
     const data={id:client,reason:"Synthetic operator test",all:true};
@@ -185,9 +207,9 @@ test("one use MFA, isolated roles, recent proof, revocation and transaction audi
     await pool.query("DELETE FROM catalog_universe WHERE id=$1",[universe]);
     await pool.query("DELETE FROM catalog_admin_audit WHERE actor_id=$1",[actor]);
     await pool.query("DELETE FROM catalog_work_editorial WHERE work_id=$1",[work]);
-    await pool.query("DELETE FROM publication_event WHERE plan_id=$1",[plan]);
-    await pool.query("DELETE FROM publication_item WHERE plan_id=$1",[plan]);
-    await pool.query("DELETE FROM publication_plan WHERE id=$1",[plan]);
+    await pool.query("DELETE FROM publication_event WHERE plan_id IN ($1,$2,$3)",[plan,scheduled,expired]);
+    await pool.query("DELETE FROM publication_item WHERE plan_id IN ($1,$2,$3)",[plan,scheduled,expired]);
+    await pool.query("DELETE FROM publication_plan WHERE id IN ($1,$2,$3)",[plan,scheduled,expired]);
     await pool.query("DELETE FROM ingestion_item WHERE expected_episode=$1",[episode]);
     await pool.query("DELETE FROM ingestion_batch WHERE created_by=$1",[actor]);
     await pool.query("DELETE FROM media_validation WHERE asset_id=$1",[asset]);

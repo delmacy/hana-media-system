@@ -85,3 +85,11 @@ O manifesto segue o [contrato de ingestão](../../packages/integrations/src/inge
 O lock da conexão é liberado em caso de queda. A revisão da tarefa impede confirmação obsoleta depois de pausar ou repetir. Após reinício, uma cópia já concluída só é aceita depois de verificar de novo o tamanho e a integridade. Arquivo inválido fica em falha na fila. Corrigir a origem, revisar eventual cópia divergente e repetir só a tarefa afetada. O vídeo ou legenda validado fica inativo em revisão. Não há envio ao Bunny nem publicação automática.
 
 O [ensaio de concorrência e retomada](../../tests/integration/media-worker.test.mjs) gera vídeo e legenda sintéticos, interrompe o fluxo antes do recibo e testa duas execuções, episódio divergente, alteração de conteúdo, seleção de falhas e repetição sem duplicação.
+
+## D02 · Calendário em DEV
+
+Para ensaiar agendamentos, habilitar `HANA_DEV_SCHEDULER=1` na API de teste e no worker de DEV, usando o mesmo escopo, território e canal de direitos (`HANA_CATALOG_SCOPE`, `HANA_CATALOG_TERRITORY` e `HANA_CATALOG_CHANNEL`). Exige `NODE_ENV=test` e é indisponível em produção.
+
+Agendar no painel mantém a liberação manual até um operador com permissão `release:write` confirmar a revisão por MFA recente. A confirmação fixa episódio, mídia ativa, data UTC e contexto. A fila revalida autorização do operador, versão, integridade do plano, mídia e licença no instante da execução. A primeira pendência bloqueada impede avançar agendamentos posteriores da mesma obra. Revisar o plano e a licença, liberar manualmente quando elegível ou suspender o item e criar um novo plano. A fila não concede direitos. O agendamento de DEV não ativa um agendador em produção.
+
+O [teste de operação](../../apps/api/src/operator.test.ts) simula o instante anterior, o horário exato em dois executores e uma tentativa após expiração de licença. Os fluxos integral e progressivo preservam a validação transacional de direitos.
