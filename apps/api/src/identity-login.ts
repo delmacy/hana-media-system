@@ -15,6 +15,7 @@ export type LoginChannelIdentity = {
   readonly recipient: string;
   readonly telegramLink?: TelegramProof;
   readonly register?: true;
+  readonly emailProof?: "recover" | { readonly accountId: string; readonly sessionId: string };
   /** Stable opaque bucket from trusted server context; never a raw/client-controlled IP or unique request ID. */
   readonly requestContext: string;
 };
@@ -59,15 +60,22 @@ function reference(serverKey: Uint8Array, identity: LoginChannelIdentity): strin
 }
 
 function purposeOf(identity: LoginChannelIdentity) {
+  if (identity.emailProof) return identity.emailProof === "recover" ? "email-recover" : "email-enroll";
   return identity.register ? "register" : identity.telegramLink ? "telegram-link" : "login";
 }
 
 function proofDigest(serverKey: Uint8Array, challengeId: string, code: string,identity:LoginChannelIdentity): Buffer {
-  return hmac(serverKey, "hana:identity-challenge:v1", JSON.stringify([challengeId,code,identity.requestContext,identity.telegramLink?.digest.toString("hex")??purposeOf(identity)]));
+  return hmac(serverKey, "hana:identity-challenge:v1", JSON.stringify([challengeId,code,identity.requestContext,identity.telegramLink?.digest.toString("hex")??purposeOf(identity),
+    ...(typeof identity.emailProof==="object" ? [identity.emailProof.accountId,identity.emailProof.sessionId] : [])]));
 }
 
 function matchesDigest(stored: Buffer, provided: Buffer): boolean {
   return stored.byteLength === provided.byteLength && timingSafeEqual(stored, provided);
+}
+
+export function validPreviewEmail(value: unknown): value is string {
+  return typeof value === "string" && value.length <= 254 &&
+    /^[a-z0-9._%+-]{1,64}@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(value);
 }
 
 export class IdentityLoginService {
@@ -123,7 +131,7 @@ export class IdentityLoginService {
       await c.query("BEGIN");
       if(this.policy.replacePrevious){
         await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))",[targetRef]);
-        await c.query("UPDATE identity.auth_challenges SET consumed_at=$2 WHERE target_ref=$1 AND purpose IN ('login','telegram-link','register') AND consumed_at IS NULL",[targetRef,now]);
+        await c.query("UPDATE identity.auth_challenges SET consumed_at=$2 WHERE target_ref=$1 AND purpose IN ('login','telegram-link','register','email-recover','email-enroll') AND consumed_at IS NULL",[targetRef,now]);
       }
       await c.query(
         `INSERT INTO identity.auth_challenges(id,account_id,purpose,target_ref,secret_digest,expires_at)
@@ -158,7 +166,7 @@ export class IdentityLoginService {
     try {
       await client.query("BEGIN");
       // Take locks in the same order as resend. Two valid proofs must never create two accounts.
-      if (identity.register) {
+      if (identity.register || identity.emailProof) {
         await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [targetRef]);
       }
       const result = await client.query<ChallengeRow>(
@@ -183,6 +191,42 @@ export class IdentityLoginService {
       }
 
       let accountId = challenge.account_id;
+      if (identity.emailProof) {
+        const proof = identity.emailProof;
+        const owner = proof === "recover" ? accountId : proof.accountId;
+        const eligible = await client.query(
+          `SELECT a.id FROM identity.accounts a WHERE a.id=$1 AND a.status='active'
+             AND NOT EXISTS (SELECT FROM operations.operators WHERE account_id=a.id)
+             AND NOT EXISTS (SELECT FROM identity.catalog_editor WHERE account_id=a.id)
+             AND NOT EXISTS (SELECT FROM identity.sessions WHERE account_id=a.id AND session_kind='admin')
+           FOR UPDATE`, [owner]);
+        if (!eligible.rowCount || (proof !== "recover" && accountId)) {
+          await client.query("UPDATE identity.auth_challenges SET consumed_at=$2 WHERE id=$1", [identity.challengeId,now]);
+          await client.query("COMMIT");
+          return null;
+        }
+        if (proof !== "recover") {
+          // Never replace a prior binding. A recent authenticated session and new email proof are both required.
+          const bound = await client.query(
+            `WITH recent AS (
+              SELECT id FROM identity.sessions WHERE account_id=$1 AND id=$2 AND session_kind='consumer'
+                AND revoked_at IS NULL AND expires_at>$3 AND created_at BETWEEN $3::timestamptz - interval '5 minutes' AND $3
+              FOR UPDATE
+            ) INSERT INTO identity.external_identities(account_id,provider,provider_namespace,subject,status,verified_at)
+              SELECT $1,'email',$4,$5,'active',$3 FROM recent WHERE NOT EXISTS (
+                SELECT FROM identity.external_identities WHERE provider='email'
+                  AND (account_id=$1 OR (provider_namespace=$4 AND subject=$5))
+              ) ON CONFLICT DO NOTHING`,
+            [owner,proof.sessionId,now,identity.namespace,identity.subject]);
+          if (!bound.rowCount) {
+            await client.query("UPDATE identity.auth_challenges SET consumed_at=$2 WHERE id=$1",[identity.challengeId,now]);
+            await client.query("COMMIT");
+            return null;
+          }
+          accountId = owner;
+          await client.query("UPDATE identity.auth_challenges SET account_id=$2 WHERE id=$1",[identity.challengeId,owner]);
+        }
+      }
       if (identity.register && !accountId) {
         // Retired, suspended and unverified bindings require separate recovery.
         const created = await client.query<{ id: string }>(
@@ -219,6 +263,22 @@ export class IdentityLoginService {
         return null;
       }
 
+      if (identity.emailProof) {
+        const recovery = identity.emailProof === "recover";
+        await client.query(
+          `UPDATE identity.sessions SET revoked_at=$2 WHERE account_id=$1 AND session_kind='consumer'
+             AND revoked_at IS NULL AND ($3::uuid IS NULL OR id=$3)`,
+          [accountId,now,recovery ? null : identity.emailProof.sessionId]);
+        await client.query(
+          `UPDATE access.playback_session SET revoked_at=$2 WHERE revoked_at IS NULL AND consumer_session_id IN (
+             SELECT id FROM identity.sessions WHERE account_id=$1 AND session_kind='consumer' AND revoked_at IS NOT NULL
+           )`, [accountId,now]);
+        if (recovery) await client.query(
+          "UPDATE identity.auth_challenges SET consumed_at=$2 WHERE account_id=$1 AND consumed_at IS NULL", [accountId,now]);
+        await client.query(
+          "INSERT INTO operations.audit(actor,action,target,reason) VALUES($1,$2,$1,'verified-email-proof')",
+          [accountId,purposeOf(identity)]);
+      }
       if(identity.telegramLink){
         const proof=identity.telegramLink;
         await consumeTelegram(client,proof);
@@ -252,6 +312,13 @@ export class IdentityLoginService {
   }
 
   private validateIdentity(identity: LoginChannelIdentity): void {
+    if (identity.provider === "email" || identity.emailProof) {
+      if (!identity.emailProof || identity.provider !== "email" || this.channelName !== "mock" ||
+          !this.policy.previewRegistration || identity.register || identity.telegramLink ||
+          identity.subject !== identity.recipient || !validPreviewEmail(identity.subject)) {
+        throw new TypeError("Email proof unavailable");
+      }
+    }
     if (identity.register && (!this.policy.previewRegistration || identity.telegramLink ||
         identity.provider !== "whatsapp" || identity.subject !== identity.recipient ||
         !/^\+[1-9]\d{7,14}$/.test(identity.subject))) {

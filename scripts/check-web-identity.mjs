@@ -421,7 +421,35 @@ try{
   registeredAccount=created.rows[0]?.account_id;
   assert.equal(created.rowCount,1);
   assert.equal((await call(signup,"session")).data.kind,"consumer");
+  const email="account-"+randomUUID()+"@example.invalid";
+  async function proveEmail(page,title){
+    await page.getByText(title,{exact:true}).click();
+    await page.getByLabel("E-mail de recuperação").fill(email);
+    await btn(page,"Solicitar código por e-mail").click();
+    await page.getByLabel("Código do e-mail").waitFor();
+    const proof=channel.messages.at(-1);
+    assert.equal(proof.recipient,email);
+    await page.getByLabel("Código do e-mail").fill(proof.message.slice(-6));
+    await btn(page,"Confirmar e-mail").click();
+  }
+  const emailBody={intent:"enroll",email};
+  const recovered=await browser.newPage();
+  recovered.setDefaultTimeout(8000);
+  await recovered.goto(origin+"/login");
+  assert.equal((await call(recovered,"challenge",emailBody)).status,401);
+  await proveEmail(signup,"Adicionar e-mail de recuperação");
+  await signup.getByText("E-mail de recuperação confirmado.").waitFor();
+  assert.equal((await pool.query("SELECT account_id FROM identity.external_identities WHERE provider='email' AND subject=$1 AND verified_at IS NOT NULL",[email])).rows[0]?.account_id,registeredAccount);
+  // Begin a second independent test window for this disposable namespace.
+  await pool.query("DELETE FROM identity.rate_limits WHERE scope=$1",[namespace+":request:target"]);
+  await proveEmail(recovered,"Recuperar acesso por e-mail");
+  await recovered.waitForURL(origin+"/conta");
+  assert.equal((await call(recovered,"session")).data.kind,"consumer");
+  assert.equal((await call(signup,"session")).status,401);
+  assert.equal((await pool.query("SELECT FROM operations.audit WHERE actor=$1 AND action IN ('email-enroll','email-recover') AND target=$1",[registeredAccount])).rowCount,2);
+  await recovered.close();
   await signup.close();
+  console.log("Email: verified enrollment, same-account recovery, session rotation and audit passed");
   console.log("Registration: explicit purpose, normalized phone and verified consumer session passed");
   console.log("WebView: client login, safe destination and session reuse passed");
   await pool.query("DELETE FROM identity.delivery_event WHERE provider_ref=$1",[ref]);
@@ -439,7 +467,7 @@ try{
   await pool.query("DELETE FROM commercial.offer_universe_eligibility WHERE offer_version_id IN (SELECT id FROM commercial.offer_version WHERE pass_group_id=$1)",[group]);
   await pool.query("DELETE FROM commercial.offer_version WHERE pass_group_id=$1",[group]);
   await pool.query("DELETE FROM commercial.pass_group WHERE id=$1",[group]);
-  await pool.query("DELETE FROM operations.audit WHERE actor=$1",[other]);
+  await pool.query("DELETE FROM operations.audit WHERE actor IN ($1,$2)",[other,registeredAccount]);
   for(const table of ["sessions","devices","auth_challenges","external_identities"]){
     await pool.query("DELETE FROM identity."+table+" WHERE account_id IN ($1,$2,$3)",[account,other,registeredAccount]);
   }

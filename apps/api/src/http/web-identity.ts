@@ -11,7 +11,7 @@ import { timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { Pool } from "pg";
 import { isHanaId } from "@hana/contracts";
-import type { LoginChannelIdentity, IdentityLoginService } from "../identity-login";
+import { validPreviewEmail, type LoginChannelIdentity, type IdentityLoginService } from "../identity-login";
 import { resolveConsumerSession } from "../session-consumer";
 import { consumerGrants, listSessions, permits, revokeSessions } from "../web-sessions";
 
@@ -98,7 +98,8 @@ class WebIdentityController implements OnModuleDestroy {
     }
     if(action==="methods" || action==="challenge" || action==="verify" || action==="telegram"){
       const login=this.login??this.cloud;
-      if(req.headers.authorization!==undefined)throw new BadRequestException();
+      const email=(action==="challenge" || action==="verify") && (input.intent==="recover" || input.intent==="enroll");
+      if(req.headers.authorization!==undefined && !(email && input.intent==="enroll"))throw new BadRequestException();
       if(action==="methods"){
         fields(input);
         return {whatsapp:!!login,registration:login?.registration===true,telegram:process.env.HANA_TELEGRAM_ENABLED==="1"&&!!process.env.HANA_TELEGRAM_BOT_TOKEN};
@@ -111,15 +112,25 @@ class WebIdentityController implements OnModuleDestroy {
       }
       if(!login)throw new ServiceUnavailableException();
       const link=Object.hasOwn(input,"linkTelegram");
-      const register=Object.hasOwn(input,"intent");
+      const register=!email && Object.hasOwn(input,"intent");
       if(register && (input.intent!=="register" || link || !login.registration))throw new BadRequestException();
-      const extra=register?["intent"]:link?["linkTelegram"]:[];
-      const identity={...identify(input,login.namespace,req),...(register?{register:true as const}:{}),...(link?{telegramLink:configuredTelegram(input.linkTelegram,at)}:{})};
+      const extra=register||email?["intent"]:link?["linkTelegram"]:[];
+      let identity:LoginChannelIdentity;
+      if(email){
+        const context=req.headers["x-hana-context"];
+        if(!login.registration || link || !validPreviewEmail(input.email) ||
+            typeof context!=="string" || !/^[a-zA-Z0-9_-]{43}$/.test(context))throw new BadRequestException();
+        const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??"")?.[1];
+        const proof=input.intent==="recover"?"recover":token && await resolveConsumerSession(this.pool,token,at);
+        if(!proof)throw new UnauthorizedException();
+        identity={provider:"email",namespace:login.namespace,subject:input.email,recipient:input.email,
+          emailProof:proof,requestContext:context};
+      }else identity={...identify(input,login.namespace,req),...(register?{register:true as const}:{}),...(link?{telegramLink:configuredTelegram(input.linkTelegram,at)}:{})};
       if(action==="challenge"){
-        fields(input,"phone",...extra);
+        fields(input,email?"email":"phone",...extra);
         return login.service.requestChallenge(identity,at);
       }
-      fields(input,"phone","challengeId","code",...extra);
+      fields(input,email?"email":"phone","challengeId","code",...extra);
       const {challengeId,code}=input;
       if(typeof challengeId!=="string" || !isHanaId(challengeId) || typeof code!=="string" || !/^\d{6}$/.test(code))
         throw new BadRequestException();
