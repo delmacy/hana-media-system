@@ -10,13 +10,13 @@ const reply = (data:unknown,status=200) => Response.json(data,{status,headers})
 const bytes = (s:string)=>new TextEncoder().encode(s)
 
 Deno.serve(async req=>{
-  if (!/^-100[1-9]\d+$/.test(channel) || secret.length<32) return reply(null,503)
+  if (!/^-100[1-9]\d+$/.test(channel)) return reply(null,503)
   const path = new URL(req.url).pathname
   const read = req.method==="GET" && path.endsWith("/catalog")
   if (!read) {
     if (req.method!=="POST" || !path.endsWith("/telegram")) return reply(null,404)
     const supplied = req.headers.get("X-Telegram-Bot-Api-Secret-Token") || ""
-    if (bytes(supplied).length!==bytes(secret).length || !timingSafeEqual(bytes(supplied),bytes(secret))) return reply(null,403)
+    if (secret.length<32 || bytes(supplied).length!==bytes(secret).length || !timingSafeEqual(bytes(supplied),bytes(secret))) return reply(null,403)
   }
   const key = env("SUPABASE_SERVICE_ROLE_KEY") || JSON.parse(env("SUPABASE_SECRET_KEYS")||"{}").default
   const db = createClient(env("SUPABASE_URL"),key,{auth:{persistSession:false}})
@@ -31,6 +31,7 @@ Deno.serve(async req=>{
       if (!data?.length) break
       rows.push(...data)
       last=data[data.length-1].message_id
+      if(data.length<500)break
     }
     const seen=new Set()
     return reply(rows.reverse().filter(row=>{

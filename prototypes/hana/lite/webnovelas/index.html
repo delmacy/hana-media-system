@@ -111,7 +111,7 @@ const demo=[
  ]
 ].map(([title,genre,country,n,synopsis],i)=>({title,genre,country,n,synopsis,i}))
 // Set only to the public READ endpoint after connecting the test channel.
-const catalogEndpoint = ''
+const catalogEndpoint = 'https://djwpiyqkptssmosgftmk.supabase.co/functions/v1/hana-lite/catalog'
 let works=demo
 let main=document.querySelector('main'),nav=document.querySelector('nav'),dlg=document.querySelector('dialog'),pop=[6,7,8,9,10,11,2,0,1,5,3,4],trend=works.map(w=>w.i),fav=new Set(JSON.parse(localStorage.hanaNovelaList||'[]'))
 let mode='',genre='Todos'
@@ -182,14 +182,20 @@ async function refreshCatalog(){
   try{
     const response=await fetch(catalogEndpoint,{cache:'no-store',signal:AbortSignal.timeout(10000)})
     if(!response.ok)throw Error()
-    const next=parseCatalog(await response.json());if(dlg.open)return;works=next
+    const next=parseCatalog(await response.json());if(dlg.open)return
+    if(!next.length && works===demo){
+      status.textContent='Prévia · Obras fictícias até a chegada do primeiro capítulo'
+      return
+    }
+    if(works===demo){mode='';genre='Todos';q.placeholder='Buscar webnovela'}
+    works=next
     render()
     status.textContent='HANA · Webnovelas'
-  }catch{status.textContent='Não foi possível atualizar. Nova tentativa em 30 segundos.'}
+  }catch{status.textContent=(works===demo?'Prévia · Obras fictícias. ':'')+'Catálogo indisponível. Nova tentativa em 30 segundos.'}
 }
 if(catalogEndpoint){
-  works=[];q.placeholder='Buscar webnovela';document.querySelector('footer').textContent='Atualizando catálogo…'
-  refreshCatalog();setInterval(refreshCatalog,30000)
+  render();document.querySelector('footer').textContent='Prévia · Consultando o catálogo…'
+  dlg.addEventListener('close',refreshCatalog);refreshCatalog();setInterval(refreshCatalog,30000)
   document.addEventListener('visibilitychange',refreshCatalog)
 }else render()
 window.Telegram?.WebApp?.ready();
