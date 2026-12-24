@@ -121,7 +121,10 @@ jobs:
           mkdir -p _site/assets/fonts
           cp prototypes/hana/assets/fonts/*.ttf prototypes/hana/assets/fonts/*-OFL.txt prototypes/hana/assets/fonts/manifest.json _site/assets/fonts/
           mkdir -p _site/lite
-          cp prototypes/hana/lite/{index.html,tokens.css,capas.webp} _site/lite/
+          cp prototypes/hana/lite/tokens.css _site/lite/
+          sed 's|<head>|<head><base href="./webnovelas/">|' prototypes/hana/lite/webnovelas/index.html > _site/lite/index.html
+          grep -q 'webnovela\.' _site/lite/index.html
+          ! grep -qi 'doramas' _site/lite/index.html
           mkdir -p _site/lite/webnovelas
           cp prototypes/hana/lite/webnovelas/{index.html,capas.webp} _site/lite/webnovelas/
           touch _site/.nojekyll
