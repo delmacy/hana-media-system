@@ -27,8 +27,9 @@ const mock=(outcome)=>{
   return q
  }}
  let handler
- const Deno={env:{get:k=>({HANA_SOURCES:allowed.join(','),HANA_ADMIN_KEY:'a'.repeat(32),HANA_BOT_TOKEN:'fake',HANA_CHANNEL_ID:'-10090000000',SUPABASE_SERVICE_ROLE_KEY:'fake'}[k])},serve:f=>handler=f}
+ const Deno={env:{get:k=>({HANA_SOURCES:allowed.join(',')+',interactive-examples.mdn.mozilla.net',HANA_ADMIN_KEY:'a'.repeat(32),HANA_BOT_TOKEN:'fake',HANA_CHANNEL_ID:'-10090000000',SUPABASE_SERVICE_ROLE_KEY:'fake'}[k])},serve:f=>handler=f}
  const fetch=async(url,options)=>{
+  if(url==='https://interactive-examples.mdn.mozilla.net/pages/tabbed/video.html')return new Response('<div id="html-editor"><pre><code>&lt;video>&lt;source src="/media/cc0-videos/flower.mp4"/>&lt;/video></code></pre></div>',{headers:{'Content-Type':'text/html'}})
   if(options.method==='HEAD')return new Response(null,{headers:{'Content-Type':'video/mp4','Content-Length':outcome==='large'?'40000000':'1000'}})
   if(url.endsWith('/getMe'))return Response.json({ok:true,result:{id:2,username:'HanaMedia_bot'}})
   if(url.endsWith('/getChatMember'))return Response.json({ok:true,result:{can_post_messages:true}})
@@ -46,4 +47,7 @@ for(const [scenario,expected] of [['ok','published'],['timeout','review'],['larg
  assert.equal(m.row.status,expected)
  assert.equal(m.saved.length,scenario==='ok'?1:0)
 }
+const m=mock('ok')
+const response=await m.handler(new Request('https://example.org/preview',{method:'POST',headers:{'x-hana-admin':'a'.repeat(32)},body:JSON.stringify({source:'https://interactive-examples.mdn.mozilla.net/pages/tabbed/video.html'})}))
+assert.deepEqual((await response.json()).links,['https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4'])
 console.log('Import gateway checks passed.')
