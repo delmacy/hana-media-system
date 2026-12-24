@@ -1,3 +1,5 @@
+Veja [Importação na nuvem](GATEWAY.md) para publicar pelo painel sem computador ligado. As instruções abaixo são opcionais para a entrada direta pelo canal.
+
 # HANA Lite · Canal de teste
 
 O catálogo expõe publicamente o título, o código da obra, o número do capítulo e o link interno da mensagem marcada. O Telegram controla a reprodução no canal privado. Este protótipo não copia vídeos, não gera convites e não processa pagamentos.

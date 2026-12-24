@@ -25,7 +25,7 @@ Deno.serve(async req=>{
     const rows = []
     let last=0
     for (;;) {
-      const {data,error}=await table().select("message_id,slug,number,title,url")
+      const {data,error}=await db.from("hana_lite_feed").select("message_id,slug,number,title,url,summary,tags,auto_tags")
         .eq("channel",channel).gt("message_id",last).order("message_id").limit(500)
       if (error) return reply(null,503)
       if (!data?.length) break
@@ -38,7 +38,7 @@ Deno.serve(async req=>{
       const id=row.slug+":"+row.number
       if(seen.has(id))return false
       seen.add(id);return true
-    }).map(({slug,number,title,url})=>({slug,number,title,url})))
+    }).map(({slug,number,title,url,summary,tags,auto_tags})=>({slug,number,title,url,summary,tags:[...new Set([...(tags||[]),...(auto_tags||[])])]})))
   }
   const row = parse(await req.json().catch(()=>({})) || {},channel)
   if (!row) return reply(true)
