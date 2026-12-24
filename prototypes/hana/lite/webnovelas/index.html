@@ -1,0 +1,144 @@
+<!doctype html><html lang=pt-BR><head><meta charset=utf-8><script src="https://telegram.org/js/telegram-web-app.js?65"></script><meta name=viewport content="width=device-width,initial-scale=1"><title>HANA Lite | Webnovelas</title><link rel=stylesheet href=../tokens.css>
+<style>
+@font-face{font-family:"HANA Lobster";src:url("../../assets/fonts/lobster.ttf") format("truetype");font-style:normal;font-weight:400;font-display:swap}
+
+@font-face{font-family:"HANA Montserrat";src:url("../../assets/fonts/montserrat.ttf") format("truetype");font-style:normal;font-weight:100 900;font-display:swap}
+@font-face{font-family:"HANA Inter";src:url("../../assets/fonts/inter.ttf") format("truetype");font-style:normal;font-weight:100 900;font-display:swap}
+
+*{box-sizing:border-box}body{--vio:#ffda65;margin:auto;background:radial-gradient(ellipse 75% 380px at 35% 0,#302213,transparent),#100f0e;color:#faf8ff;font:14px 'HANA Inter',sans-serif;max-width:1440px;padding:0 4vw 36px}button,input,a{color:inherit;font:inherit}button,a{cursor:pointer;background:none;border:0;padding:0;text-decoration:none}button:hover,a:hover{color:var(--vio)}svg{width:20px;height:20px;flex:none}header,.line,button,a,label,nav{display:flex;align-items:center;gap:9px}header,.line{justify-content:space-between}header{padding:24px 0 18px;flex-wrap:wrap;gap:18px}.vbrand{font:800 26px 'HANA Montserrat',sans-serif;letter-spacing:-1.5px}.vbrand i{font:400 31px 'HANA Lobster',serif;color:var(--vio);letter-spacing:0}label,input{background:#ffffff0a;border:1px solid #ffffff20;border-radius:14px;padding:0 15px;height:46px;width:100%;color:#bbb5ca}label{max-width:560px;flex:1}label:focus-within{border-color:var(--vio)}label input{background:none;border:0;outline:none;min-width:0;padding:0;color:white}input::placeholder{color:#aca6bc}nav,.rail{overflow:auto;scrollbar-width:none}nav button,#saved,.action,.ep{padding:10px 17px;white-space:nowrap;border-radius:30px;background:#ffffff0b;border:1px solid #ffffff12;font-weight:550;font-size:13px}nav button.on,#saved.on,.action,.ep.on{color:#20162e;background:var(--vio)}.line{margin:30px 0 15px}h2{font:700 22px 'HANA Montserrat',sans-serif;letter-spacing:-.8px;display:flex;gap:9px;align-items:center;margin:0}h2 svg{color:var(--vio);width:24px;height:24px}.line button{color:var(--vio);font-size:13px;gap:2px}.rail{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:18px;scroll-snap-type:x proximity}.card{display:block;text-align:left;min-width:0;scroll-snap-align:start}.pic{position:relative;display:block;aspect-ratio:3/4;border-radius:15px;background-image:linear-gradient(transparent 55%,#090714ad),url(capas.webp);background-size:100% 100%,410% 307%;background-position:center,var(--pos);box-shadow:inset 0 0 0 1px #ffffff12;overflow:hidden}.card:hover .pic{box-shadow:inset 0 0 0 2px var(--vio)}.pic strong{position:absolute;bottom:-9px;left:8px;font:900 italic clamp(52px,5vw,78px) 'HANA Montserrat',sans-serif;letter-spacing:-5px;text-shadow:0 2px 15px #0007;color:white}.count{position:absolute;bottom:10px;right:9px;display:flex;align-items:center;gap:4px;font-size:12px;font-weight:600;color:white}.count svg{width:15px}.card b{display:block;margin:11px 0 5px;font-size:16px;letter-spacing:-.45px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}small,footer,p{color:#aca6ba;font-size:13px}footer{text-align:center;margin-top:36px}dialog{background:#1e1c19;color:white;border:1px solid #ffffff1a;border-radius:24px;width:min(450px,96vw);padding:22px}dialog::backdrop{background:#06050bd9;backdrop-filter:blur(6px)}.intro{display:flex;gap:16px;align-items:center}.intro .pic{width:27%;flex:none}h3{font-size:22px;margin:8px 0}.close{position:absolute;right:13px;top:13px;padding:6px}.eps{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}.ep,.action{justify-content:center;padding:11px 0;border-radius:11px}.action{width:100%;margin:16px 0 0;font-size:15px}p{line-height:1.5}details{margin-top:16px;color:var(--vio);font-size:13px}summary{cursor:pointer}#bind{margin-top:10px}#bind button{padding:12px 0}.empty{padding:48px 0;text-align:center}.empty button{margin:auto;color:var(--vio)}
+@media(max-width:960px){.rail{grid-template-columns:repeat(4,minmax(0,1fr))}.rail:not(.grid){grid-template-columns:repeat(6,22%)}}
+@media(max-width:720px){header{gap:14px;padding:15px 0 12px}label{order:3;flex:100%;max-width:none}.rail:not(.grid),nav{margin-right:-4vw;padding-right:4vw}.rail:not(.grid){grid-template-columns:repeat(6,36%)}.rail{gap:12px;grid-template-columns:repeat(3,minmax(0,1fr))}.card b{font-size:14px;margin:8px 0 4px}small,.count{font-size:11px}.pic{border-radius:12px}.pic strong{font-size:44px;bottom:-4px;left:5px}.count{right:6px;bottom:6px}h2{font-size:18px}.line{margin:23px 0 12px}nav button,#saved{padding:8px 13px}.vbrand{font-size:22px}.vbrand i{font-size:27px}.grid .count{display:none}.grid small{font-size:10px}.grid .pic strong{font-size:36px}}
+.universe{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:650;color:#c4afff;padding:9px 0}.universe:after{content:"›";font-size:18px}@media(max-width:720px){header{gap:10px}#saved{font-size:0;gap:0;padding:9px}.universe{margin-left:auto}.vbrand{font-size:20px}}@media(max-width:360px){.universe{font-size:11px}}.chap,.ranges{display:flex;align-items:center;justify-content:space-between;gap:5px;margin:14px 0}.ranges .ep{flex:1;padding:7px 1px;font-size:12px}.ranges .on{background:#ffda6520;border-color:#ffda65;color:#ffda65}.intro h3{padding-right:10px}.intro p,dialog p{color:#ccc5b9}.card small{color:#bdb6ac}dialog{max-height:93dvh;overscroll-behavior:contain}.card b{font-size:clamp(14px,1.17vw,17px)}.vbrand{gap:2px}.pic strong{letter-spacing:-3px}@media(max-width:400px){.vbrand{font-size:18px}.vbrand i{font-size:24px}header{gap:6px}dialog{padding:16px}.ep{padding:9px 0}.line h2{font-size:17px}}@media(max-width:345px){.vbrand{font-size:16px}.vbrand i{font-size:20px}.card small{font-size:10px}}</style></head><body>
+<header><button class=vbrand onclick="reset()">webnovela.<i>hana.</i></button><label id=bar><input id=q placeholder="Buscar título, gênero ou país" type=search aria-label=Buscar></label><a class=universe href="../">Doramas</a><button aria-label="Minha lista" id=saved>Minha lista</button></header><nav></nav><main></main><footer>Prévia do HANA · Obras e métricas fictícias</footer><dialog></dialog>
+<script>
+function normalize(value) {
+  return value.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().trim();
+}
+function matches(w, query) {
+  const text = normalize([w.title, w.country, w.genre, ...(w.cast || [])].join(" "));
+  return normalize(query).split(/\s+/).every(token => text.includes(token));
+}
+
+</script>
+<script>
+const icon=d=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="'+d+'"/></svg>',bookmark=icon('M6 3h12v18l-6-4-6 4Z'),eye=icon('M2 12Q12 -3 22 12Q12 27 2 12M15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0'),plane=icon('M2 11L22 3l-4 18-7-5-3 3v-5l9-7-7 8'),fire=icon('M12 2c1 6-8 8-8 13a8 7 0 0 0 16 0c0-4-2-6-3-7q0 3-2 4 1-7-3-10ZM12 14q-6 7 0 8 6-1 0-8Z'),chart=icon('M4 19V12M12 19V4M20 19V8'),arrow=icon('M9 6l6 6-6 6')
+bar.insertAdjacentHTML('afterbegin',icon('M17 10a7 7 0 1 1-14 0a7 7 0 0 1 14 0M15 15l6 6'))
+saved.insertAdjacentHTML('afterbegin',bookmark)
+const works=[
+ [
+  "Contrato de Paixão",
+  "Romance",
+  "Brasil",
+  60,
+  "Lia aceita fingir um noivado por trinta dias. Na primeira festa, reconhece no noivo o homem que arruinou a empresa da família."
+ ],
+ [
+  "A Noiva Desaparecida",
+  "Suspense",
+  "China",
+  48,
+  "Horas antes do casamento, Mei recebe uma foto do noivo em outra cerimônia. Ela deixa uma pista no buquê e desaparece."
+ ],
+ [
+  "Terra de Desejos",
+  "Romance",
+  "Brasil",
+  72,
+  "Uma veterinária volta ao interior para vender a fazenda do pai. O único comprador é o peão que ela abandonou no altar."
+ ],
+ [
+  "Dona do Jogo",
+  "Vingança",
+  "Brasil",
+  55,
+  "Dez anos depois de perder a herança, Elisa volta ao casarão como a nova dona do banco que pode tomar tudo dos irmãos."
+ ],
+ [
+  "O Chefe Secreto",
+  "Comédia",
+  "China",
+  40,
+  "O novo estagiário é o dono da empresa. A única pessoa que sabe disso é a colega que o ensina a usar a copiadora."
+ ],
+ [
+  "Minha Outra Vida",
+  "Suspense",
+  "México",
+  64,
+  "Ao procurar a irmã gêmea, Inês encontra um apartamento repleto de fotos de uma vida que parece ser a sua."
+ ],
+ [
+  "Férias de Mentira",
+  "Comédia",
+  "Brasil",
+  36,
+  "Dois desconhecidos fingem ser recém-casados para salvar uma reserva de hotel. A família inteira da moça aparece no café da manhã."
+ ],
+ [
+  "A Última Concubina",
+  "Histórico",
+  "China",
+  80,
+  "Uma bordadeira se infiltra na corte para descobrir quem enviou uma sentença de morte escondida no manto imperial."
+ ],
+ [
+  "Herança de Sangue",
+  "Drama",
+  "Brasil",
+  50,
+  "A matriarca de uma vinícola reúne os filhos para anunciar a sucessão e apresenta uma herdeira que ninguém conhecia."
+ ],
+ [
+  "Irmãos Rivais",
+  "Drama",
+  "México",
+  42,
+  "Um advogado precisa defender o irmão que jurou nunca mais ver. A principal testemunha é o pai dos dois."
+ ],
+ [
+  "Acerto de Contas",
+  "Vingança",
+  "Coreia do Sul",
+  56,
+  "Uma entregadora encontra o celular do golpista que levou as economias da mãe. A próxima vítima já está a caminho."
+ ],
+ [
+  "Sim, Outra Vez",
+  "Romance",
+  "Brasil",
+  30,
+  "No dia do divórcio, um casal descobre que o casamento nunca foi registrado. A família decide organizar outra festa."
+ ]
+].map(([title,genre,country,n,synopsis],i)=>({title,genre,country,n,synopsis,i}))
+const main=document.querySelector('main'),nav=document.querySelector('nav'),dlg=document.querySelector('dialog'),pop=[6,7,8,9,10,11,2,0,1,5,3,4],trend=works.map(w=>w.i),fav=new Set(JSON.parse(localStorage.hanaNovelaList||'[]'))
+let mode='',genre='Todos'
+function reset(m=''){mode=m;genre='Todos';q.value='';render();scrollTo(0,0)}
+saved.onclick=()=>reset(mode==='Minha lista'?'':'Minha lista')
+q.oninput=()=>{mode='';render()}
+const art=i=>'<span class=pic style="--pos:'+((i%4)*33+0.5)+'% '+(Math.floor(i/4)*49+1)+'%;">'
+function render(){
+saved.classList.toggle('on',mode==='Minha lista')
+nav.innerHTML=['Todos','Romance','Suspense','Comédia','Histórico','Vingança','Drama'].map(g=>'<button class="'+(g===genre?'on':'')+'" onclick="genre=this.textContent;render()">'+g+'</button>').join('')
+function shelf(name,ids,symbol,grid=false){
+let cells=ids.filter(i=>(genre==='Todos'||works[i].genre===genre)&&matches(works[i],q.value)).map(i=>{
+let w=works[i],r=ids.indexOf(i),rank=name==='Em alta'||name==='Mais assistidos'
+return '<button class=card onclick="openWork('+i+')">'+art(i)+(rank?'<strong>'+(r+1)+'</strong><span class=count>'+eye+ (ids===trend?[18.4,16.2,14.7,12.8,10.5,9.6,8,7,6,5,4,3][r]:124-r*8).toString().replace('.',',')+' mil</span>':'')+'</span><b>'+w.title+'</b><small>'+w.genre+' · '+w.n+' cap.</small></button>'})
+if(!cells.length)return ''
+return '<div class=line><h2>'+symbol+name+'</h2><button onclick="reset(this.dataset.mode)" data-mode="'+(grid?'':name)+'">'+(grid?'Início':'Ver todos')+arrow+'</button></div><div class="rail '+(grid?'grid':'')+'">'+(grid?cells:cells.slice(0,6)).join('')+'</div>'}
+main.innerHTML=(mode||q.value||genre!=='Todos'?shelf(mode||'Resultados',mode==='Minha lista'?[...fav]:mode==='Mais assistidos'?pop:trend,mode==='Minha lista'?bookmark:'',true):shelf('Em alta',trend,fire)+shelf('Mais assistidos',pop,chart))||'<div class=empty><p>'+(mode==='Minha lista'&&!fav.size?'Salve uma obra na ficha para encontrá-la aqui.':'Nenhuma obra encontrada.')+'</p><button onclick="reset()">Voltar ao catálogo</button></div>'
+}
+function openWork(i,e=1){
+let w=works[i],key='hanaNovelaCap'+i+'_'+e,url=localStorage.getItem(key)||''
+dlg.innerHTML='<button aria-label=Fechar class=close onclick="dlg.close()">'+icon('M5 5L19 19M5 19L19 5')+'</button><div class=intro>'+art(i)+'</span><div><small>'+w.country+' · '+w.genre+'</small><h3>'+w.title+'</h3><button id=saveWork>'+bookmark+(fav.has(i)?'Remover da lista':'Salvar na lista')+'</button></div></div><p>'+w.synopsis+'</p><div class=chap><b>'+w.n+' capítulos</b><small>1–3 min por capítulo</small></div><div class=ranges>'+Array.from({length:Math.ceil(w.n/20)},(_,j)=>'<button class="ep '+(Math.floor((e-1)/20)===j?'on':'')+'" onclick="openWork('+i+','+(20*j+1)+')">'+(20*j+1)+'–'+Math.min(20*j+20,w.n)+'</button>').join('')+'</div><div class=eps>'+Array.from({length:w.n},(_,j)=>Math.floor(j/20)===Math.floor((e-1)/20)?'<button class="ep '+(e===j+1?'on':'')+'" onclick="openWork('+i+','+(j+1)+')">'+String(j+1).padStart(2,'0')+'</button>':'').join('')+'</div><button class=action id=watch>'+plane+'Abrir capítulo '+e+' no Telegram</button><details><summary>'+(url?'Editar link do capítulo':'Prévia · Vincular publicação do Telegram')+'</summary><form id=bind><p>Cole o link da mensagem do capítulo '+e+'. Ele fica salvo apenas neste navegador.</p><input aria-label="Link da publicação" placeholder="https://t.me/c/…/…" required><button>Salvar link</button></form></details>'
+let form=dlg.querySelector('form'),field=form.querySelector('input'),details=dlg.querySelector('details')
+field.value=url
+field.oninput=()=>field.setCustomValidity('')
+form.onsubmit=ev=>{ev.preventDefault();let link=field.value.trim().split('?')[0];if(!/^https:\/\/t\.me\/(?:c\/\d+|[a-zA-Z][a-zA-Z0-9_]*)\/(?:\d+\/)?\d+$/.test(link)){field.setCustomValidity('Use o link de uma publicação em https://t.me/');field.reportValidity();return}localStorage.setItem(key,link);openWork(i,e)}
+dlg.querySelector('#watch').onclick=()=>{if(!url){details.open=true;field.focus();return}if(window.Telegram?.WebApp?.initData && window.Telegram.WebApp.openTelegramLink)Telegram.WebApp.openTelegramLink(url);else window.open(url,'_blank','noopener,noreferrer')}
+dlg.querySelector('#saveWork').onclick=()=>{fav.has(i)?fav.delete(i):fav.add(i);localStorage.hanaNovelaList=JSON.stringify([...fav]);render();openWork(i,e)}
+if(!dlg.open){dlg.showModal();dlg.scrollTop=0}
+}
+dlg.onclick=e=>{if(e.target===dlg&& !dlg.getBoundingClientRect().containsPoint){let r=dlg.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dlg.close()}}
+render()
+window.Telegram?.WebApp?.ready();
+</script></body></html>
