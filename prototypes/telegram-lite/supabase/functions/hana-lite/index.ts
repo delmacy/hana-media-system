@@ -1,0 +1,48 @@
+import { parse } from "./parse.mjs"
+import { createClient } from "npm:@supabase/supabase-js@2"
+import { timingSafeEqual } from "node:crypto"
+
+const env = (key:string) => Deno.env.get(key) || ""
+const channel = env("HANA_CHANNEL_ID")
+const secret = env("HANA_WEBHOOK_SECRET")
+const headers = {"Access-Control-Allow-Origin":"*", "Cache-Control":"no-store"}
+const reply = (data:unknown,status=200) => Response.json(data,{status,headers})
+const bytes = (s:string)=>new TextEncoder().encode(s)
+
+Deno.serve(async req=>{
+  if (!/^-100[1-9]\d+$/.test(channel) || secret.length<32) return reply(null,503)
+  const path = new URL(req.url).pathname
+  const read = req.method==="GET" && path.endsWith("/catalog")
+  if (!read) {
+    if (req.method!=="POST" || !path.endsWith("/telegram")) return reply(null,404)
+    const supplied = req.headers.get("X-Telegram-Bot-Api-Secret-Token") || ""
+    if (bytes(supplied).length!==bytes(secret).length || !timingSafeEqual(bytes(supplied),bytes(secret))) return reply(null,403)
+  }
+  const key = env("SUPABASE_SERVICE_ROLE_KEY") || JSON.parse(env("SUPABASE_SECRET_KEYS")||"{}").default
+  const db = createClient(env("SUPABASE_URL"),key,{auth:{persistSession:false}})
+  const table = () => db.from("hana_lite_chapters")
+  if (read) {
+    const rows = []
+    let last=0
+    for (;;) {
+      const {data,error}=await table().select("message_id,slug,number,title,url")
+        .eq("channel",channel).gt("message_id",last).order("message_id").limit(500)
+      if (error) return reply(null,503)
+      if (!data?.length) break
+      rows.push(...data)
+      last=data[data.length-1].message_id
+    }
+    const seen=new Set()
+    return reply(rows.reverse().filter(row=>{
+      const id=row.slug+":"+row.number
+      if(seen.has(id))return false
+      seen.add(id);return true
+    }).map(({slug,number,title,url})=>({slug,number,title,url})))
+  }
+  const row = parse(await req.json().catch(()=>({})) || {},channel)
+  if (!row) return reply(true)
+  const result = row.remove
+    ? await table().delete().eq("channel",channel).eq("message_id",row.remove)
+    : await table().upsert({...row,channel},{onConflict:"channel,message_id"})
+  return result.error ? reply(null,503) : reply(true)
+})
