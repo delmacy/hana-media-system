@@ -148,13 +148,16 @@ dlg.onclick=e=>{if(e.target===dlg&& !dlg.getBoundingClientRect().containsPoint){
 function renderChannel(){
   saved.classList.toggle('on',mode==='Minha lista')
   nav.replaceChildren()
-  const results=works.filter(w=>(!mode||fav.has(w.slug))&&matches(w,q.value))
+  const genres=[...new Set(works.flatMap(w=>w.labels))]
+  if(!genres.includes(genre))genre='Todos'
+  if(genres.length)for(const g of ['Todos',...genres]){const b=document.createElement('button');b.textContent=g;b.className=genre===g?'on':'';b.onclick=()=>{genre=g;render()};nav.append(b)}
+  const results=works.filter(w=>(!mode||fav.has(w.slug))&&(genre==='Todos'||w.labels.includes(genre))&&matches(w,q.value))
   main.innerHTML='<div class=line><h2>'+ (mode|| (q.value?'Resultados':'Últimas atualizações'))+'</h2></div>'+
     (results.length?'<div class="rail grid">'+results.map(w=>'<button class=card onclick="openWork('+w.i+')">'+art(w.i)+'</span><b>'+escapeText(w.title)+'</b><small>'+w.chapters.length+' cap.</small></button>').join('')+'</div>':'<div class=empty><p>'+(works.length?'Nenhum título encontrado.':'Nenhum capítulo publicado ainda.')+'</p></div>')
 }
 function showChapters(i){
   const w=works[i]
-  dlg.innerHTML='<button aria-label=Fechar class=close onclick="dlg.close()">'+icon('M5 5L19 19M5 19L19 5')+'</button><div class=intro>'+art(i)+'</span><div><h3>'+escapeText(w.title)+'</h3><button id=saveWork>'+bookmark+(fav.has(w.slug)?'Remover da lista':'Salvar na lista')+'</button></div></div><p>Escolha um capítulo para abrir no Telegram.</p><div class=eps></div>'
+  dlg.innerHTML='<button aria-label=Fechar class=close onclick="dlg.close()">'+icon('M5 5L19 19M5 19L19 5')+'</button><div class=intro>'+art(i)+'</span><div><h3>'+escapeText(w.title)+'</h3><button id=saveWork>'+bookmark+(fav.has(w.slug)?'Remover da lista':'Salvar na lista')+'</button></div></div><p>'+escapeText(w.summary)+'</p><small>'+escapeText(w.labels.join(' · '))+'</small><p>Escolha um capítulo para abrir no Telegram.</p><div class=eps></div>'
   dlg.querySelector('#saveWork').onclick=()=>{
     if(fav.has(w.slug))fav.delete(w.slug);else fav.add(w.slug)
     localStorage.hanaNovelaList=JSON.stringify([...fav]);render();showChapters(i)
@@ -171,7 +174,7 @@ function parseCatalog(rows){
   const map=new Map()
   for(const row of rows){
     if(!/^[a-z0-9_-]{1,48}$/.test(row.slug)||!Number.isSafeInteger(row.number)||row.number<1||!/^https:\/\/t\.me\/c\/\d+\/\d+$/.test(row.url))continue
-    if(!map.has(row.slug))map.set(row.slug,{slug:row.slug,title:row.title,genre:'',country:'',i:map.size,chapters:[]})
+    if(!map.has(row.slug))map.set(row.slug,{slug:row.slug,title:row.title,genre:Array.isArray(row.tags)?row.tags.join(' '):'',labels:Array.isArray(row.tags)?row.tags:[],summary:row.summary||'',country:'',i:map.size,chapters:[]})
     map.get(row.slug).chapters.push(row)
   }
   return [...map.values()].map(w=>({...w,chapters:w.chapters.sort((a,b)=>a.number-b.number)}))

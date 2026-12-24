@@ -1,0 +1,81 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>HANA · Importar webnovelas</title>
+<style>
+@font-face{font-family:Inter;src:url(../../assets/fonts/inter.ttf)}@font-face{font-family:Lob;src:url(../../assets/fonts/lobster.ttf)}
+*{box-sizing:border-box}body{margin:auto;max-width:1150px;padding:0 4vw 60px;background:radial-gradient(900px 480px at 28% 0,#302316,transparent),#100f11;color:#faf6ee;font:14px Inter,sans-serif;--gold:#ffda65}
+header,.row,.head{display:flex;align-items:center;justify-content:space-between;gap:12px}header{padding:24px 0;border-bottom:1px solid #fff2}strong{font:32px Lob;color:var(--gold)}small,p,output{font-size:13px;color:#c2bab0;line-height:1.55}header small{margin-left:10px}a{color:var(--gold);text-decoration:none}h1{font-size:clamp(25px,4vw,36px);letter-spacing:-1.2px;margin:34px 0 6px}h2{font-size:17px;margin:0}p{margin:6px 0 20px}.layout{display:grid;grid-template-columns:1.4fr 1fr;gap:20px;align-items:start}article{background:#1b191b;border:1px solid #ffffff17;border-radius:18px;padding:21px;margin-bottom:14px}label{display:block;margin:14px 0 6px;font-weight:550;font-size:13px}button,input,textarea{font:inherit;color:inherit;border-radius:10px;padding:12px;border:1px solid #fff2;background:#121114;min-width:0}textarea,input{width:100%;outline-color:#ffda65}textarea{resize:vertical;line-height:1.5}button{background:#302d2c;font-size:13px;font-weight:650;white-space:nowrap;cursor:pointer}button:hover{border-color:var(--gold)}button:disabled{opacity:.5;cursor:wait}.main{background:var(--gold);color:#251904;width:100%;font-size:15px;margin:14px 0 0}output{display:block;color:var(--gold);overflow-wrap:anywhere;margin-top:9px}.row>div{flex:1;min-width:0}.entry{padding:16px 0;border-bottom:1px solid #fff1;overflow-wrap:anywhere}.entry small{display:block;margin-top:6px}.entry b{color:var(--gold);font-size:12px}#permit{width:18px;height:18px;vertical-align:middle;accent-color:var(--gold)}.hint{margin:12px 0 0}.pill{font-size:11px;background:#ffda6516;color:var(--gold);padding:6px 10px;border-radius:20px}.head{flex-wrap:wrap}#queue{max-height:600px;overflow:auto}
+@media(max-width:780px){.layout{display:flex;flex-direction:column}form,aside{width:100%}article{padding:15px}.row{gap:6px}header small{font-size:11px}input,textarea{font-size:16px}}
+</style></head><body>
+<header><div><strong>hana.</strong><small>Estúdio · Webnovelas</small></div><a href="../">Ver catálogo ↗</a></header>
+<h1>Importar capítulos</h1><p>Revise os dados da obra e envie os capítulos para o canal de teste.</p>
+<article><div class="head"><h2>Acesso administrativo</h2><span class=pill id=session>Desconectado</span></div>
+<label for=pass>Chave do painel</label><div class=row><input type=password autocomplete=off id=pass placeholder="Chave administrativa do HANA"><button id=connect>Conectar</button></div><output id=statusBox role=status></output></article>
+<div class=layout><form id=editor>
+<article><h2>1. Fonte e dados da obra</h2>
+<label for=source>Página da obra ou link de uma publicação</label>
+<div class=row><input type=url id=source required placeholder="https://" maxlength=2048><button type=button id=preview>Buscar dados</button></div>
+<output id=previewMsg></output>
+<label for=nameField>Título em português</label><input id=nameField maxlength=120 required>
+<div class=row><div><label for=slug>Código da série</label><input id=slug required maxlength=48 pattern="[a-z0-9_\-]+" placeholder="minha-serie"></div><div><label for=first>Capítulo inicial</label><input id=first type=number min=1 max=9999 required value=1></div></div>
+<label for=description>Sinopse em português</label><textarea rows=3 id=description maxlength=1500></textarea>
+<label for=tags>Tags manuais</label><input id=tags placeholder="Romance, Família" maxlength=350><p class=hint>Separe com vírgulas. A revisão semanal preserva suas escolhas.</p></article>
+<article><h2>2. Vídeos em ordem de publicação</h2><label for=links>Um endereço por capítulo</label><textarea rows=4 id=links required placeholder="Cole links MP4 ou de mensagens do Telegram"></textarea><small id=count>0 capítulos</small>
+<label for=license>Referência da licença ou autorização</label><input id=license required minlength=4 maxlength=300 placeholder="Ex.: CC BY 4.0 e URL da licença">
+<label for=credit>Créditos que aparecerão no canal</label><input id=credit required maxlength=500 placeholder="Autor, fonte, licença e alterações">
+<label><input type=checkbox id=permit required> Verifiquei os direitos de publicação, inclusive para uso comercial.</label>
+<button class=main id=publish>Enviar à fila do Telegram</button><output id=result role=status></output></article>
+</form><aside><article><div class=head><h2>Fila de publicação</h2><button id=reload>Atualizar</button></div><div id=queue><p class=hint>Conecte-se para acompanhar os capítulos.</p></div></article>
+<article><h2>Como funciona</h2><p class=hint>O servidor processa a fila mesmo com esta tela fechada. Cada capítulo aparece no catálogo depois da confirmação do Telegram.</p><p class=hint>O botão Buscar dados apenas preenche o formulário. Revise título, sinopse, links e créditos antes do envio.</p><p class=hint>Use endereços estáveis, sem senhas ou tokens. Os domínios e canais devem estar habilitados no servidor.</p></article></aside></div>
+<script>
+const api='https://djwpiyqkptssmosgftmk.supabase.co/functions/v1/hana-gateway', $=id=>document.getElementById(id)
+let key='',timer
+async function call(action,body={}){
+ if(!key)throw Error('Conecte-se ao painel primeiro.')
+ const r=await fetch(api+'/'+action,{method:'POST',headers:{'Content-Type':'application/json','x-hana-admin':key},body:JSON.stringify(body),referrerPolicy:'no-referrer',redirect:'error'})
+ const data=await r.json()
+ if(!r.ok)throw Error(data.error||'Não foi possível completar a operação.')
+ return data
+}
+function code(){ $('slug').value=$('nameField').value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,48).replace(/^-|-$/g,'') }
+$('nameField').onchange=()=>{if(!$('slug').value)code()}
+const urls=()=>$('links').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)
+function count(){let n=urls().length,f=Number($('first').value);$('count').textContent=n?n+' capítulo(s) · '+f+' a '+(f+n-1):'0 capítulos'}
+$('first').oninput=$('links').oninput=count
+const states={pending:'Na fila',working:'Verificando',sending:'Enviando',published:'Publicado',failed:'Falhou',review:'Conferir no canal'}
+async function refresh(){
+ const data=await call('list')
+ $('statusBox').textContent=data.ready?'Telegram configurado · '+data.sources.join(', '):'Configuração pendente no Supabase. '+data.missing.join(', ')
+ $('queue').replaceChildren()
+ if(!data.rows.length)$('queue').textContent='Nenhum capítulo na fila.'
+ for(const job of data.rows){
+ const el=document.createElement('div');el.className='entry'
+ const s=document.createElement('b');s.textContent=states[job.status]
+ const t=document.createElement('small');t.textContent=[job.note,...new Set([...job.tags,...job.auto_tags])].filter(Boolean).join(' · ')
+ el.append(s,document.createElement('br'),job.title+' · Cap. '+job.number,t);$('queue').append(el)
+ }
+}
+function report(e){$('statusBox').textContent=e.message}
+$('connect').onclick=async()=>{
+ if(timer){clearInterval(timer);timer=null;key='';$('session').textContent='Desconectado';$('connect').textContent='Conectar';$('queue').replaceChildren();$('statusBox').textContent='';$('pass').disabled=false;return}
+ key=$('pass').value.trim();$('pass').value=''
+ try{await refresh();$('session').textContent='Conectado';$('connect').textContent='Sair';$('pass').disabled=true;timer=setInterval(()=>{if(!document.hidden)refresh().catch(report)},30000)}catch(e){key='';report(e)}
+}
+$('reload').onclick=()=>refresh().catch(report)
+$('preview').onclick=async()=>{
+ $('preview').disabled=true;$('previewMsg').textContent='Lendo fonte…'
+ try{
+ const d=await call('preview',{source:$('source').value})
+ if(d.title&&!$('nameField').value){$('nameField').value=d.title;code()}
+ if(!$('description').value)$('description').value=d.summary||''
+ if(!$('links').value)$('links').value=d.links.join('\n')
+ count();$('previewMsg').textContent=d.links.length?'Confira os links e a ordem dos capítulos.':'Sem vídeo MP4 direto. Informe os links autorizados abaixo.'
+ }catch(e){$('previewMsg').textContent=e.message}finally{$('preview').disabled=false}
+}
+$('editor').onsubmit=async ev=>{
+ ev.preventDefault();$('publish').disabled=true
+ try{
+ const payload=Object.fromEntries(['source','slug','first','tags','license','credit'].map(id=>[id,$(id).value.trim()]))
+ const d=await call('enqueue',{...payload,title:$('nameField').value.trim(),summary:$('description').value.trim(),links:urls(),permit:$('permit').checked})
+ $('result').textContent=d.count+' capítulo(s) na fila.';$('permit').checked=false;$('links').value='';$('first').value=Number(payload.first)+d.count;count();await refresh()
+ }catch(e){$('result').textContent=e.message}finally{$('publish').disabled=false}
+}
+</script></body></html>

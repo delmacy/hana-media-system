@@ -127,6 +127,8 @@ jobs:
           ! grep -qi 'doramas' _site/lite/index.html
           mkdir -p _site/lite/webnovelas
           cp prototypes/hana/lite/webnovelas/{index.html,capas.webp} _site/lite/webnovelas/
+          mkdir -p _site/lite/admin
+          cp prototypes/hana/lite/admin/index.html _site/lite/admin/
           touch _site/.nojekyll
           test "$(find _site -maxdepth 1 -name '*.html' | wc -l)" -eq 15
       - name: Upload static site
