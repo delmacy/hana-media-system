@@ -12,8 +12,11 @@ const send=(data,status=200)=>Response.json(data,{status,headers:cors})
 const hash=v=>createHash('sha256').update(v).digest()
 const db=createClient(env("SUPABASE_URL"),env("SUPABASE_SERVICE_ROLE_KEY")||JSON.parse(env("SUPABASE_SECRET_KEYS")||"{}").default,{auth:{persistSession:false}})
 async function read(q){const {data,error}=await q;if(error)throw Error('database');return data}
-async function preview(source){
- const src=locate(source,allowed)
+const samplePage='https://interactive-examples.mdn.mozilla.net/pages/tabbed/video.html'
+const sampleVideo='https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4'
+const sampleHosts=['interactive-examples.mdn.mozilla.net']
+async function preview(source,hosts=allowed){
+ const src=locate(source,hosts)
  if(src.mp4||src.from)return {links:[src.url]}
  const r=await fetch(src.url,{redirect:'manual',headers:{Accept:'text/html'},signal:AbortSignal.timeout(9000)})
  check(r.ok&&r.headers.get('content-type')?.includes('text/html'),'Página HTML não disponível. Use a URL final pública.')
@@ -23,7 +26,13 @@ async function preview(source){
   n+=chunk.length;check(n<=1500000,'Página maior que 1,5 MB.')
   html+=dec.decode(chunk,{stream:true})
  }
- return extract(load(html+dec.decode()),src,allowed)
+ const doc=load(html+dec.decode())
+ if(src.url===samplePage){
+  const fragment=doc('#html-editor pre code').first().text()
+  const data=extract(fragment?load(fragment):doc,src,hosts)
+  return {...data,title:'Flor ao vento',links:data.links.filter(url=>url===sampleVideo)}
+ }
+ return extract(doc,src,hosts)
 }
 async function telegram(method,args){
  const response=await fetch('https://api.telegram.org/bot'+token+'/'+method,{method:'POST',redirect:'error',headers:{'content-type':'application/json'},body:JSON.stringify(args),signal:AbortSignal.timeout(32000)})
@@ -78,11 +87,21 @@ Deno.serve(async req=>{
   if(req.method==='OPTIONS')return new Response(null,{headers:cors})
   if(req.method!=='POST')return send({error:'Use POST.'},405)
   const route=new URL(req.url).pathname.split('/').pop()
-  if(route==='run'){
+  if(route==='run'||route==='preflight'){
    const ticket=req.headers.get('x-hana-ticket')||''
    if(!/^[a-f0-9-]{36}$/.test(ticket))return send({},403)
    const ok=await read(db.from('hana_ticks').delete().eq('ticket',ticket).gt('valid_until',new Date().toISOString()).select('ticket'))
    if(!ok.length)return send({},403)
+   if(route==='preflight'){
+    const data=await preview(samplePage,sampleHosts)
+    check(data.links.length===1,'MP4 de demonstração não encontrado na MDN.')
+    const h=await fetch(data.links[0],{method:'HEAD',redirect:'manual',signal:AbortSignal.timeout(8000)})
+    const size=Number(h.headers.get('content-length'))
+    const type=h.headers.get('content-type')
+    check(h.ok&&type?.startsWith('video/mp4')&&size>0&&size<=20000000,'Origem MP4 indisponível.')
+    const bot=token?await checkBot().then(()=> 'ok',e=>e instanceof Problem?e.message:'Falha ao consultar Telegram'):'HANA_BOT_TOKEN ausente'
+    return send({data,size,type,bot,testChannel:!!dest,adminConfigured:admin.length>=32,sourcesConfigured:!!allowed.length})
+   }
    await run();return send({ok:true})
   }
   if(admin.length<32)return send({error:'Configure HANA_ADMIN_KEY no Supabase com 32 ou mais caracteres.'},503)
