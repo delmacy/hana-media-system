@@ -1,10 +1,10 @@
 import { parse } from "./parse.mjs"
 import { createClient } from "npm:@supabase/supabase-js@2"
-import { timingSafeEqual } from "node:crypto"
+import { createHash, timingSafeEqual } from "node:crypto"
 
 const env = (key:string) => Deno.env.get(key) || ""
 const channel = env("HANA_CHANNEL_ID")
-const secret = env("HANA_WEBHOOK_SECRET")
+const fingerprint = env("HANA_WEBHOOK_SHA256") || (env("HANA_WEBHOOK_SECRET").length>=32 ? createHash("sha256").update(env("HANA_WEBHOOK_SECRET")).digest("hex") : "")
 const headers = {"Access-Control-Allow-Origin":"*", "Cache-Control":"no-store"}
 const reply = (data:unknown,status=200) => Response.json(data,{status,headers})
 const bytes = (s:string)=>new TextEncoder().encode(s)
@@ -16,7 +16,7 @@ Deno.serve(async req=>{
   if (!read) {
     if (req.method!=="POST" || !path.endsWith("/telegram")) return reply(null,404)
     const supplied = req.headers.get("X-Telegram-Bot-Api-Secret-Token") || ""
-    if (secret.length<32 || bytes(supplied).length!==bytes(secret).length || !timingSafeEqual(bytes(supplied),bytes(secret))) return reply(null,403)
+    if (!supplied || !/^[a-f0-9]{64}$/.test(fingerprint) || !timingSafeEqual(bytes(createHash("sha256").update(supplied).digest("hex")),bytes(fingerprint))) return reply(null,403)
   }
   const key = env("SUPABASE_SERVICE_ROLE_KEY") || JSON.parse(env("SUPABASE_SECRET_KEYS")||"{}").default
   const db = createClient(env("SUPABASE_URL"),key,{auth:{persistSession:false}})

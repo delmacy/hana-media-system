@@ -2,7 +2,13 @@
 
 O catálogo expõe publicamente o título, o código da obra, o número do capítulo e o link interno da mensagem marcada. O Telegram controla a reprodução no canal privado. Este protótipo não copia vídeos, não gera convites e não processa pagamentos.
 
-## Vincular
+## Ativação local no piloto
+
+O piloto já tem banco e função. No Windows configurado, execute `%LOCALAPPDATA%\\HANA-Lite\\Ativar.cmd` através de Win + R após adicionar o bot ao canal. A chave do webhook fica protegida pelo Windows no perfil local. O token do bot é solicitado na janela local e usado apenas para chamadas à API do Telegram.
+
+O deploy do piloto usa o identificador do canal e a impressão SHA-256 da chave configurados durante a implantação. Para reimplantar a partir deste diretório, defina HANA_CHANNEL_ID e HANA_WEBHOOK_SHA256 nos segredos da função antes do deploy. Uma nova chave exige registrar novamente o webhook. Não substitua um webhook ativo sem confirmar quem o utiliza.
+
+## Configuração de um projeto novo
 
 1. No Telegram Desktop abra **teste_channel → Gerenciar canal → Administradores → Adicionar administrador**. Selecione **@HanaMedia_bot**. Mantenha apenas os privilégios mínimos. Não é necessário autorizar convites, exclusão de mensagens ou alterações do canal.
 2. Para um canal privado com link de mensagem `https://t.me/c/1234567890/45`, use `-1001234567890` como HANA_CHANNEL_ID. Não use o link de convite. O receptor só processa um canal por vez.
@@ -21,7 +27,7 @@ try {
 }
 ```
 
-6. Publique um **vídeo de teste autorizado** no canal. Uma mensagem por capítulo. Use a legenda de duas linhas abaixo. Confira o registro em /catalog e só então configure a constante `catalogEndpoint` de `prototypes/hana/lite/webnovelas/index.html` com a URL pública terminada em /catalog. Publique a alteração na branch do laboratório. A entrada /lite/ usa o mesmo arquivo. Os exemplos saem de tela quando a URL está configurada.
+6. Publique um **vídeo de teste autorizado** no canal. Uma mensagem por capítulo. Use a legenda de duas linhas abaixo. Confira o registro em /catalog e só então configure a constante `catalogEndpoint` de `prototypes/hana/lite/webnovelas/index.html` com a URL pública terminada em /catalog. Publique a alteração na branch do laboratório. A entrada /lite/ usa o mesmo arquivo. Os exemplos dão lugar ao catálogo quando a API traz o primeiro capítulo.
 
 ```text
 #hana casamento 01

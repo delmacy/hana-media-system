@@ -1,6 +1,6 @@
 import {stripTypeScriptTypes} from 'node:module'
 import {readFileSync} from 'node:fs'
-import {timingSafeEqual} from 'node:crypto'
+import {createHash,timingSafeEqual} from 'node:crypto'
 import {parse} from './supabase/functions/hana-lite/parse.mjs'
 import assert from 'node:assert/strict'
 const secret='x'.repeat(64)
