@@ -120,6 +120,8 @@ jobs:
           cp prototypes/hana/assets/media/*.webp _site/assets/media/
           mkdir -p _site/assets/fonts
           cp prototypes/hana/assets/fonts/*.ttf prototypes/hana/assets/fonts/*-OFL.txt prototypes/hana/assets/fonts/manifest.json _site/assets/fonts/
+          mkdir -p _site/lite
+          cp prototypes/hana/lite/{index.html,tokens.css,capas.webp} _site/lite/
           touch _site/.nojekyll
           test "$(find _site -maxdepth 1 -name '*.html' | wc -l)" -eq 15
       - name: Upload static site
