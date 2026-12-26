@@ -1,4 +1,4 @@
-import { parse } from "./parse.mjs"
+import { parse, describe } from "./parse.mjs"
 import { createClient } from "npm:@supabase/supabase-js@2"
 import { createHash, timingSafeEqual } from "node:crypto"
 
@@ -20,18 +20,44 @@ async function bot(method:string,body={}) {
   if(!data.ok)throw Error("Telegram unavailable")
   return data.result
 }
+import jpeg from "npm:jpeg-js@0.4.4"
+
+// Fit the whole poster inside the 3:4 catalog frame without stretching titles.
+function poster(input:Uint8Array){
+  const source=jpeg.decode(input,{useTArray:true,maxResolutionInMP:4,maxMemoryUsageInMB:64})
+  const width=360,height=480,data=Buffer.alloc(width*height*4)
+  const ratio=Math.min(width/source.width,height/source.height)
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+    const sy=Math.floor((y-height/2)/ratio+source.height/2)
+    const sx=Math.floor((x-width/2)/ratio+source.width/2)
+    const offset=(y*width+x)*4
+    const inside=sx>=0&&sx<source.width&&sy>=0&&sy<source.height
+    for(let c=0;c<3;c++)data[offset+c]=inside?source.data[(sy*source.width+sx)*4+c]:22
+    data[offset+3]=255
+  }
+  return jpeg.encode({width,height,data},88).data
+}
 Deno.serve(async req=>{
   if (!/^-100[1-9]\d+$/.test(channel)) return reply(null,503)
   const path = new URL(req.url).pathname
   const read = req.method==="GET" && path.endsWith("/catalog")
   const image=req.method==="GET" && path.match(/\/covers\/([1-9]\d{0,12})\/([a-f0-9]{64})\.jpg$/)
+  const track=req.method==="POST" && path.endsWith("/open")
   const supplied=req.headers.get("X-Telegram-Bot-Api-Secret-Token")||""
-  if (!read && !image) {
+  if (!read && !image && !track) {
     if (req.method!=="POST" || !["/telegram","/configure","/check","/cover"].some(p=>path.endsWith(p))) return reply(null,404)
     if (fingerprint.length!==64 || !supplied || !timingSafeEqual(bytes(createHash("sha256").update(supplied).digest("hex")),bytes(fingerprint))) return reply(null,403)
   }
   const key = env("SUPABASE_SERVICE_ROLE_KEY") || JSON.parse(env("SUPABASE_SECRET_KEYS")||"{}").default
   const db = createClient(env("SUPABASE_URL"),key,{auth:{persistSession:false}})
+  if(track){
+    if(req.headers.get("origin")!=="https://delmacy.github.io"||Number(req.headers.get("content-length")||999)>180)return reply(null,403)
+    const {slug,visitor}=await req.json().catch(()=>({}))||{}
+    if(!/^[a-z0-9_-]{1,48}$/.test(slug||"")||!/^([a-f0-9-]{36})$/.test(visitor||""))return reply(false,400)
+    const fingerprint=createHash("sha256").update(token+":"+slug+":"+visitor).digest("hex")
+    const {error}=await db.rpc("hana_record_open",{ch:channel,work:slug,fingerprint})
+    return reply(!error,error?503:200)
+  }
   const table = () => db.from("hana_lite_chapters")
   const covers=()=>db.from("hana_lite_covers")
   if(image){
@@ -42,6 +68,10 @@ Deno.serve(async req=>{
   async function save(id:number,jpg:Uint8Array,origin:string){
     if(jpg.length>300000||jpg[0]!==255||jpg[1]!==216||jpg[2]!==255)return false
     const digest=createHash("sha256").update(jpg).digest("hex")
+    if(origin==="telegram"){
+      const {error}=await covers().update({digest,jpeg:Buffer.from(jpg).toString("base64")}).eq("channel",channel).eq("message_id",id).eq("origin","telegram")
+      if(error)return false
+    }
     const {error}=await covers().upsert({channel,message_id:id,digest,jpeg:Buffer.from(jpg).toString("base64"),origin},
       {onConflict:"channel,message_id",ignoreDuplicates:origin==="telegram"})
     return !error
@@ -69,7 +99,7 @@ Deno.serve(async req=>{
     const rows = []
     let last=0
     for (;;) {
-      const {data,error}=await db.from("hana_lite_feed").select("message_id,slug,number,title,url,summary,tags,auto_tags")
+      const {data,error}=await db.from("hana_lite_feed").select("message_id,slug,number,title,url,summary,tags,auto_tags,duration_s,source_views,source_age_days,source_sampled,opens7,opens30")
         .eq("channel",channel).gt("message_id",last).order("message_id").limit(500)
       if (error) return reply(null,503)
       if (!data?.length) break
@@ -85,29 +115,39 @@ Deno.serve(async req=>{
       const id=row.slug+":"+row.number
       if(seen.has(id))return false
       seen.add(id);return true
-    }).map(({cover,slug,number,title,url,summary,tags,auto_tags})=>({cover,slug,number,title,url,summary,tags:[...new Set([...(tags||[]),...(auto_tags||[])])]})))
+    }).map(({message_id,auto_tags,tags,...item})=>({...item,tags:[...new Set([...(tags||[]),...(auto_tags||[])])]})))
   }
   const update=await req.json().catch(()=>({})) || {}
   const row = parse(update,channel)
   if (!row) return reply(true)
+  const msg=update.channel_post??update.edited_channel_post
+  let extras={}
+  if(!row.remove){
+    const {suggestions,...detail}=describe(msg,row.title)
+    const {data:previous,error}=await table().select("editorial_tags,slug,editorial").eq("channel",channel).eq("message_id",row.message_id).maybeSingle()
+    if(error)return reply(false,503)
+    const same=previous?.slug===row.slug
+    extras={...detail,genres:detail.genres??(same&&previous?.editorial_tags?null:suggestions),
+      ...(!same&&previous?{editorial:null,editorial_tags:null,source_views:null,source_age_days:null,source_sampled:null}:{})}
+  }
   const result = row.remove
     ? await table().delete().eq("channel",channel).eq("message_id",row.remove)
-    : await table().upsert({...row,channel},{onConflict:"channel,message_id"})
+    : await table().upsert({...row,...extras,channel},{onConflict:"channel,message_id"})
   if(result.error)return reply(null,503)
   if(!row.remove){
-    const msg=update.channel_post??update.edited_channel_post
     const media=msg.video??msg.document
-    const options=[...(media.cover||[])].reverse().concat(media.thumbnail||[])
-    for(const photo of options){
-      if(!photo.file_id||photo.file_size>300000)continue
+    const options=[...(media.cover||[])].reverse().concat([...(msg.reply_to_message?.photo||[])].reverse(),media.thumbnail||[])
+    const {data:existing}=await covers().select("origin").eq("channel",channel).eq("message_id",row.message_id).maybeSingle()
+    if(existing?.origin==="curated"||existing&&!(media.cover?.length||msg.reply_to_message?.photo?.length))return reply(true)
+    for(const photo of options.slice(0,8)){
+      if(!photo.file_id||photo.file_size>2000000)continue
       try{
         const f=await bot("getFile",{file_id:photo.file_id})
-        if(!f.file_path||f.file_size>300000)continue
+        if(!f.file_path||f.file_size>2000000)continue
         const res=await fetch("https://api.telegram.org/file/bot"+token+"/"+f.file_path,{redirect:"error",signal:AbortSignal.timeout(6000)})
-        if(res.ok&&await save(row.message_id,new Uint8Array(await res.arrayBuffer()),"telegram"))break
+        if(res.ok&&await save(row.message_id,poster(new Uint8Array(await res.arrayBuffer())),"telegram"))break
       }catch{continue}
     }
   }
   return reply(true)
 })
-
