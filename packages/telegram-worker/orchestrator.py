@@ -47,6 +47,7 @@ class Coordinator(Protocol):
     async def claim(self) -> Job | None: ...
     async def progress(self, job: Job, progress: Progress) -> bool: ...
     async def begin(self, job: Job) -> bool: ...
+    async def authorize(self, job: Job) -> bool: ...
     async def record(self, job: Job, message: int) -> bool: ...
     async def confirm(self, job: Job, proof: Proof) -> bool: ...
     async def fail(self, job: Job, code: str, wait_seconds: int) -> str | None: ...
@@ -75,12 +76,13 @@ class Adapter(Protocol):
 class Worker:
     def __init__(self, coordinator: Coordinator, adapter: Adapter, max_jobs: int = 1,
                  buffer_budget: int = 300 * 1024 * 1024,
-                 heartbeat_seconds: float = 15.0):
-        if not 1 <= max_jobs <= 20 or buffer_budget < 0 or not 0 < heartbeat_seconds <= 30:
+                 heartbeat_seconds: float = 15.0, publish_wait_seconds: float = 900.0):
+        if not 1 <= max_jobs <= 20 or buffer_budget < 0 or not 0 < heartbeat_seconds <= 30 or publish_wait_seconds <= 0:
             raise ValueError("invalid worker configuration")
         self.coordinator, self.adapter = coordinator, adapter
         self.max_jobs, self.buffer_budget = max_jobs, buffer_budget
         self.heartbeat_seconds = heartbeat_seconds
+        self.publish_wait_seconds = publish_wait_seconds
         self.tasks: dict[asyncio.Task, Job] = {}
 
     async def run_job(self, job: Job) -> None:
@@ -114,7 +116,10 @@ class Worker:
             if job.route == "relay" and (current.downloaded != job.expected_bytes or current.uploaded != job.expected_bytes):
                 raise TransferError("INCOMPLETE_STAGING")
             # Wait for destination serialization, while pulse maintains the lease.
+            deadline = asyncio.get_running_loop().time() + self.publish_wait_seconds
             while True:
+                if asyncio.get_running_loop().time() >= deadline:
+                    raise TransferError("PUBLISH_GATE_TIMEOUT")
                 await self.adapter.assert_permitted(job)
                 if await self.coordinator.begin(job):
                     break
@@ -125,6 +130,8 @@ class Worker:
             # The coordinator commits the publishing state before any external send.
             # An exception after this point is quarantined by SQL, not re-sent.
             await self.adapter.assert_permitted(job)
+            if not await self.coordinator.authorize(job):
+                raise TransferError("FINAL_AUTHORIZATION_LOST")
             message = await self.adapter.publish(job)
             if not await self.coordinator.record(job, message):
                 raise TransferError("PUBLICATION_ACK_LOST")
@@ -199,8 +206,8 @@ class Worker:
 class PostgresCoordinator:
     """Trusted server process only. Requires psycopg 3; never distribute DSN to clients/PCs.
 
-    Each RPC runs in an independent committed transaction. The future remote
-    worker API must authenticate a worker and bind its identity server-side.
+    Each RPC runs in an independent committed transaction. The G3 remote
+    API authenticates a worker and binds its identity server-side.
     """
     def __init__(self, dsn: str, worker_id: UUID):
         self.dsn, self.worker_id = dsn, worker_id
@@ -231,6 +238,9 @@ class PostgresCoordinator:
 
     async def begin(self, job: Job) -> bool:
         return bool((await self._call("select hana_gateway.begin_transfer_publish(%s,%s,%s)", self._key(job)))[0])
+
+    async def authorize(self, job: Job) -> bool:
+        return bool((await self._call("select hana_gateway.authorize_transfer_send(%s,%s,%s)", self._key(job)))[0])
 
     async def record(self, job: Job, message: int) -> bool:
         return bool((await self._call("select hana_gateway.record_transfer_publication(%s,%s,%s,%s)",

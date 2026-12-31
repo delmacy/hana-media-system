@@ -21,6 +21,8 @@ class FakeCoordinator:
     async def begin(self, j):
         self.events.append(("begin", j.job_id))
         return True
+    async def authorize(self, j):
+        return self.permission
     async def record(self, j, message):
         self.events.append(("record", j.job_id))
         return True

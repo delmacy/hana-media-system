@@ -6,3 +6,7 @@ Aceite: preservar código próprio e migrações sanitizados; nenhuma credencial
 
 
 Implementação G2: [ORCHESTRATOR.md](ORCHESTRATOR.md). Validação local: 6 testes worker + 2 HANA Lite e sintaxe Python/JS. PostgreSQL isolado e claims concorrentes configurados no CI; aceite depende do resultado. Adapter real, endpoint remoto, deploy e homologação de mídia permanecem fora desta entrega.
+
+## TG-G3
+
+Base 95542abd666c68d797ca9c105d29ee620f193ad3; escopo API privada autenticada, atribuição de canais ao worker, adapter oficial da ponte e testes mock-first. Critérios: isolamento cross-worker, credencial revogável, role restrita, claims grant-aware, publicação após gate durável, integridade relay, concorrência limitada. [Contrato e roteiro](WORKER_INTEGRATION.md). Local: 19 testes Python aprovados; integração PostgreSQL e construtores Telethon via CI. Fora do escopo: ativação do PC, acervo real, produção e merge.

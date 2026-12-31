@@ -41,3 +41,7 @@ FLOOD_WAIT: uma pausa persistente global conserva o maior prazo informado; nenhu
 3. Adapter autorizado da ponte: confirmar API compatível com staging, backpressure físico, prova de integridade, retomada e falha simulada; jamais contornar proteção de conteúdo.
 4. Homologar em ambiente isolado com mídia própria e dois canais de teste explicitamente autorizados; medir 2, 5 e 10 concorrentes.
 5. Somente após aprovação: migration G2 no Supabase ativo, iniciar worker PC em modo conservador; VPS após 5–6 canais validados.
+
+## Evolução G3
+
+O [pacote G3](WORKER_INTEGRATION.md) implementa API autenticada, role SQL restrita, grants origem/destino por worker, verificação final antes do envio e adapter Telethon mock-first. O G2 permanece como base; o G3 deve ser aplicado em staging antes de executar a API/worker. Homologação de envio real ainda é pendente.

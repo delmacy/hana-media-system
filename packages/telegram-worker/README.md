@@ -8,3 +8,7 @@ Em Windows, criar venv em `legacy`, instalar `requirements.txt`, executar `pytho
 ## G2
 
 `orchestrator.py`: ciclo de vida assíncrono, protocolo de staging/publicação autorizado, cliente PostgreSQL server-only (psycopg 3), sem adapter real ativado. Executar `python -m unittest discover -s packages/telegram-worker -p 'test_*.py' -v` da raiz. Consulte [G2](../../docs/telegram-gateway/ORCHESTRATOR.md).
+
+## G3 — integração da ponte
+
+API privada em `worker_api.py`, cliente `remote_coordinator.py`, adapter oficial `bridge_adapter.py` e runner `run_bridge_worker.py`. Veja [contrato, segurança e homologação G3](../../docs/telegram-gateway/WORKER_INTEGRATION.md). O worker não recebe DSN ou service_role. A execução real está desativada por padrão e precisa de staging, sessões e canais próprios autorizados.
