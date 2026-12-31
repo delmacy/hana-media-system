@@ -1,0 +1,50 @@
+name: Telegram gateway isolated tests
+on:
+  push:
+    branches: ['feature/hana-telegram-gateway']
+  pull_request:
+    paths:
+      - 'supabase/**'
+      - 'packages/telegram-worker/**'
+      - 'apps/hana-lite/**'
+      - 'apps/telegram-gateway/**'
+      - '.github/workflows/telegram-gateway-ci.yml'
+permissions:
+  contents: read
+jobs:
+  gateway:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: disposable-gateway-test
+          POSTGRES_DB: hana_gateway_test
+        options: >-
+          --health-cmd "pg_isready -U postgres -d hana_gateway_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+        ports:
+          - 5432:5432
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: disposable-gateway-test
+      PGDATABASE: hana_gateway_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: PostgreSQL isolated roles and migrations
+        run: |
+          psql -v ON_ERROR_STOP=1 -c "CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN BYPASSRLS;"
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261231122417_hana_gateway_channel_provider_registry_v1.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/registry_v1.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261231130000_hana_gateway_transfer_orchestrator_v1.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/orchestrator_v1.sql
+          python supabase/tests/concurrent_claims.py
+      - name: Worker and extension offline
+        run: |
+          python -m compileall -q packages/telegram-worker
+          python -m unittest discover -s packages/telegram-worker -p 'test_*.py' -v
+          for f in apps/telegram-gateway/extension/*.js; do node --check "$f"; done
+          node --test apps/hana-lite/legacy/catalog.test.mjs apps/hana-lite/legacy/live.test.mjs
