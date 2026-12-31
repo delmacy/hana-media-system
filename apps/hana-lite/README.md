@@ -1,0 +1,3 @@
+# HANA Lite — snapshot de catálogo
+
+Versão legada recuperada do PC, não um novo deploy. O HTML, Edge Function, parser, testes e histórico das seis migrações anteriores foram centralizados. O endpoint real, a origem CORS específica, fontes/arte externa e dados privados não foram publicados. Configure `HANA_CATALOG_ENDPOINT` no frontend e `HANA_WEB_ORIGIN` no runtime de backend em homologação; a vitrine sem endpoint é somente demonstração fictícia. O catálogo/direitos de acesso precisam de validação antes de produção. Os arquivos `.sql.reference` são acervo histórico e não pertencem à cadeia de migrações do Gateway; não execute os agendamentos antigos. Testes offline: `node legacy/live.test.mjs` e `node legacy/catalog.test.mjs`.

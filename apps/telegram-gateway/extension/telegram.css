@@ -1,0 +1,4 @@
+button[data-hana-down]{position:absolute;z-index:6;right:8px;bottom:38px;display:block;border:1px solid #ffdc744d;border-radius:20px;background:#191614ef;color:#ffdc74;font:700 12px/1.5 system-ui;padding:6px 11px;cursor:pointer;box-shadow:0 2px 9px #0004}
+button[data-hana-down]:hover{background:#ffdc74;color:#191614}
+#hana-down-note{position:fixed;z-index:2147483647;bottom:60px;left:50%;transform:translateX(-50%);max-width:90vw;padding:14px 20px;border-radius:14px;background:#181615;color:#ffe39b;box-shadow:0 4px 20px #0004;font:500 14px/1.45 system-ui}
+button[data-hana-queue]{position:absolute;z-index:6;right:100px;bottom:38px;display:block;border:1px solid #ffdc744d;border-radius:20px;background:#191614ef;color:#ffdc74;font:700 12px/1.5 system-ui;padding:6px 11px;cursor:pointer;box-shadow:0 2px 9px #0004}

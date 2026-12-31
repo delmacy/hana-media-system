@@ -1,0 +1,48 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HANA · Ponte</title>
+<style>
+*{box-sizing:border-box}body{background:#111113;color:#faf9f6;max-width:930px;margin:4vh auto;padding:18px;font:15px/1.55 system-ui}header,nav,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between}strong{font-size:34px;letter-spacing:-2px}em,a,#warn{color:#ffdc74}small,p{color:#b7b5bd}section{background:#1d1d21;border:1px solid #343438;border-radius:18px;padding:20px;margin:20px 0}textarea,button{background:#303037;color:inherit;border:none;font:inherit;border-radius:10px;padding:10px 15px}textarea{display:block;width:100%;margin:6px 0 12px;background:#121216;border:1px solid #414147}button{cursor:pointer;font-weight:600}button:hover{filter:brightness(1.18)}button:disabled{opacity:.5;cursor:auto}.go{background:#ffdc74;color:#181510}.row{border-top:1px solid #33333a;padding:16px 0}.row div{flex:1;min-width:200px;overflow-wrap:anywhere}progress{width:100%;accent-color:#ffdc74}h2{margin:4px 0;font-size:19px}a{text-decoration:none}#warn{position:sticky;top:0;background:#111113}
+</style>
+<header><strong>hana<em>.</em> <small> / Ponte</small></strong><span id="account"></span></header>
+<p>Telegram → teste_channel · 5744532897 · Webnovelas</p>
+<section><h2>Adicionar vídeos</h2><p>Uma mensagem por linha. Use o mesmo título para todos os episódios da obra. Episódio padrão 1.</p>
+<textarea rows="4" id="lines" placeholder="https://t.me/c/1234567890/42 | Nome da obra | 1"></textarea>
+<textarea rows="2" id="desc" placeholder="Sinopse e gêneros opcionais para uma única mensagem"></textarea>
+<nav><button class="go" id="add">+ Adicionar à fila</button><small>Somente material autorizado · MP4 até 2.000 MiB</small></nav></section>
+<div id="warn" role="alert"></div>
+<nav><h2 id="count">Fila</h2><button class="go" id="start">Iniciar envios</button><button id="pause">Pausar após o atual</button></nav>
+<p id="status"></p><div id="list"></div>
+<script nonce="TOKEN_HERE">
+const $=id=>document.getElementById(id),params=new URLSearchParams(location.hash.slice(1));
+if(params.has('src')){$('lines').value=params.get('src')+' | '+(params.get('title')||'').replace(/[\r\n|]/g,' ').slice(0,120)+' | 1';history.replaceState(null,'','/')}
+function node(parent,tag,txt){const n=document.createElement(tag);n.textContent=txt;parent.append(n);return n}
+const mb=x=>(x/1048576).toFixed(1);
+let seq=0;
+async function refresh(op,id){
+ const n=++seq;
+ try{
+ const r=await fetch('/fila',{headers:{'X-Hana':'TOKEN_HERE','Content-Type':'application/json'},method:op?'POST':'GET',body:op?JSON.stringify({op,id,lines:$('lines').value,desc:$('desc').value}):undefined});
+ const d=await r.json();if(d.error){$('warn').textContent=d.error;return}
+ if(op){$('warn').textContent='';if(op==='add')$('lines').value=$('desc').value=''}
+ if(n!==seq)return;
+ $('account').textContent=d.ready?'● Sessão salva':'○ Abra Conectar Telegram.cmd';
+ $('start').disabled=!d.ready||d.running||!d.jobs.some(x=>x.status==='fila');
+ $('pause').disabled=!d.running;
+ $('status').textContent=d.running?'Fila ativa · envio simultâneo à leitura':'Fila pausada · o envio atual, se houver, termina normalmente';
+ $('count').textContent='Fila · '+d.jobs.filter(x=>x.status==='fila').length;
+ const list=$('list');list.replaceChildren();
+ for(const j of d.jobs){
+ const row=node(list,'div','');row.className='row';const box=node(row,'div','');
+ node(box,'b',j.title+' · Ep. '+j.ep);node(box,'br','');node(box,'small',j.status+' '+j.note+' · ');
+ const a=node(box,'a','Origem ↗');a.href='https://t.me/'+j.peer+'/'+j.mid;a.target='_blank';a.rel='noreferrer';
+ if(j.link){const l=node(row,'a','Ver no canal ↗');l.href=j.link;l.target='_blank';l.rel='noreferrer'}
+ const p=d.live;
+ if(p.id===j.id&&p.size)for(const [key,label] of [['down','Recebido'],['up','Confirmado']]){
+ node(box,'p',label+' · '+mb(p[key])+' / '+mb(p.size)+' MiB · '+mb(p[key]/Math.max(.1,p.elapsed))+' MiB/s');const bar=node(box,'progress','');bar.max=p.size;bar.value=p[key]}
+ if(j.status==='erro')node(row,'button','Recolocar').onclick=()=>refresh('retry',j.id);
+ if(['erro','fila','revisar'].includes(j.status))node(row,'button','Remover').onclick=()=>{if(confirm('Remover da fila local? Se o envio ficou incerto, confira o canal antes de repetir.'))refresh('remove',j.id)}
+ }
+ }catch{$('warn').textContent='Sem conexão. Abra a ponte e recarregue esta página.'}
+}
+$('add').onclick=()=>refresh('add');$('pause').onclick=()=>refresh('pause');$('start').onclick=()=>{if(confirm('Publicar a fila e os itens adicionados enquanto estiver ativa no canal privado de teste configurado? Confirme que tem autorização de republicação.'))refresh('start')};
+refresh();setInterval(()=>refresh(),1600);
+</script></html>
