@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+.env.*
+*.session
+*.session-journal
+*.dpapi
+*.hana-worker.lock
+*.token
+worker-credentials*.json
+*.sqlite

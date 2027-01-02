@@ -1,0 +1,3 @@
+# HANA Telegram Gateway
+
+Experimento HANA Lite aprovado pelo responsável do projeto, separado do MVP web-first/Bunny/Neo4j. Não altera a arquitetura ou contratos canônicos do HANA principal. O módulo usa um PostgreSQL/Supabase privado para coordenar mídia autorizada em canais Telegram; não armazena vídeo no banco. O código HANA Down 1.1.0 usa somente a opção nativa de download quando disponível e bloqueia mensagens com marcas de proteção. A transferência da ponte legada não representa integração de produção. Consulte [plano](../../docs/telegram-gateway/PLAN.md), [registro](../../docs/telegram-gateway/REGISTRY.md) e [worker](../../packages/telegram-worker/README.md).

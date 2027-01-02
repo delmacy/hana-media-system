@@ -1,0 +1,8 @@
+conta.dpapi
+*.dpapi
+*.sqlite
+*.sqlite-*
+*.log
+.env
+.venv/
+__pycache__/
