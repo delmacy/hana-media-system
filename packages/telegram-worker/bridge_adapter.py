@@ -11,7 +11,7 @@ import math
 import secrets
 import time
 from dataclasses import dataclass
-from typing import Any, AsyncIterator, Protocol
+from typing import Any, AsyncIterator, Callable, Protocol
 
 from orchestrator import Job, Progress, Proof, Report, TransferError
 
@@ -39,10 +39,24 @@ class Upload:
 
 
 @dataclass
+class TransferMetrics:
+    downloaded: int = 0
+    acknowledged: int = 0
+    payload_peak: int = 0
+    first_ack_seconds: float | None = None
+    first_ack_downloaded: int | None = None
+    staging_seconds: float = 0.0
+    verification_bytes: int = 0
+    verification_seconds: float = 0.0
+    integrity_verified: bool = False
+
+
+@dataclass
 class Attempt:
     media: Media
     upload: Upload | None = None
     sent: bool = False
+    metrics: TransferMetrics | None = None
 
 
 class Transport(Protocol):
@@ -61,11 +75,13 @@ async def close_iterator(iterator):
 
 
 class BridgeAdapter:
-    def __init__(self, transport: Transport, sources: set[str], destinations: set[str], *, part_size=PART):
+    def __init__(self, transport: Transport, sources: set[str], destinations: set[str], *, part_size=PART,
+                 telemetry: Callable[[str, TransferMetrics], None] | None = None):
         if not sources or not destinations or sources & destinations or part_size <= 0:
             raise ValueError("separate source/destination allowlists required")
         self.transport, self.sources, self.destinations = transport, frozenset(sources), frozenset(destinations)
         self.part_size = part_size
+        self.telemetry = telemetry
         self.attempts: dict[tuple, Attempt] = {}
 
     def _key(self, job):
@@ -88,7 +104,8 @@ class BridgeAdapter:
         if old:
             old.media=media
         else:
-            self.attempts[key]=Attempt(media)
+            metrics = TransferMetrics() if self.telemetry is not None else None
+            self.attempts[key]=Attempt(media, metrics=metrics)
 
     async def prepare(self, job, report: Report):
         state=self.attempts[self._key(job)]
@@ -105,6 +122,8 @@ class BridgeAdapter:
         md5=hashlib.md5(usedforsecurity=False) if not big else None
         sha=hashlib.sha256()
         down=up=peak=index=0
+        metrics=state.metrics
+        started=time.monotonic()
         pending: set[asyncio.Task]=set()
         iterator=self.transport.chunks(state.media.message)
         last=0.0
@@ -118,6 +137,11 @@ class BridgeAdapter:
 
         async def save(i, data):
             await self.transport.save_part(fid,i,total,big,data)
+            if metrics is not None:
+                metrics.acknowledged += len(data)
+                if metrics.first_ack_seconds is None:
+                    metrics.first_ack_seconds = time.monotonic()-started
+                    metrics.first_ack_downloaded = down
             return len(data)
 
         async def drain():
@@ -156,6 +180,10 @@ class BridgeAdapter:
         finally:
             for task in pending: task.cancel()
             await asyncio.gather(*pending,return_exceptions=True)
+            if metrics is not None:
+                metrics.downloaded = down
+                metrics.payload_peak = peak
+                metrics.staging_seconds = time.monotonic()-started
             await close_iterator(iterator)
 
     async def publish(self, job):
@@ -172,6 +200,18 @@ class BridgeAdapter:
 
     async def verify(self, job, message):
         state=self.attempts[self._key(job)]
+        metrics=state.metrics
+        started=time.monotonic()
+        try:
+            proof=await self._verify(job,state,message)
+            if metrics is not None:
+                metrics.integrity_verified = True
+            return proof
+        finally:
+            if metrics is not None:
+                metrics.verification_seconds = time.monotonic()-started
+
+    async def _verify(self, job, state, message):
         dest=await self.transport.read_destination(job,state.media,message)
         if dest.size!=job.expected_bytes:
             raise TransferError("INTEGRITY_FAILED")
@@ -186,6 +226,8 @@ class BridgeAdapter:
                 if not data or len(data)>self.part_size:
                     raise TransferError("INTEGRITY_FAILED")
                 size+=len(data)
+                if state.metrics is not None:
+                    state.metrics.verification_bytes = size
                 if size>job.expected_bytes:
                     raise TransferError("INTEGRITY_FAILED")
                 sha.update(data)
@@ -197,7 +239,9 @@ class BridgeAdapter:
         return Proof(size,digest,f"telegram-sha256-verified:message:{message}:document:{dest.document_id}")
 
     async def release(self, job):
-        self.attempts.pop(self._key(job),None)
+        state=self.attempts.pop(self._key(job),None)
+        if state is not None and state.metrics is not None and self.telemetry is not None:
+            self.telemetry(job.route,state.metrics)
 
 
 class TelethonTransport:

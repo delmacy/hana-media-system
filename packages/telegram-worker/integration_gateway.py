@@ -113,6 +113,48 @@ async def main():
                 enabled(wids[0],dst,True)
                 assert await co.claim() is None, "quarantined destination still admits new work"
                 check(ids[3],"queued")
+
+                # G4: resolve the revoked job, then simulate loss of the worker
+                # before sending and again after sending but before recording.
+                with psycopg.connect(DSN) as db:
+                    assert db.execute("select hana_gateway.reconcile_transfer(%s,'cancelled','synthetic grant revoked')",
+                                      (ids[2],)).fetchone()[0] == "cancelled"
+                stale = await co.claim()
+                assert stale.job_id == ids[3] and await co.progress(stale, Progress())
+
+                def expire():
+                    with psycopg.connect(DSN) as db:
+                        db.execute("update hana_gateway.transfer_jobs set lease_until=now()-interval '1 second' where id=%s",
+                                   (ids[3],))
+                        assert db.execute("select hana_gateway.reap_transfers()").fetchone()[0] == 1
+
+                expire()
+                check(ids[3], "retry_wait")
+                with psycopg.connect(DSN) as db:
+                    db.execute("update hana_gateway.transfer_jobs set available_at=now() where id=%s", (ids[3],))
+                restarted = RemoteCoordinator(base, tokens[0], session, local_test=True)
+                assert await restarted.touch()
+                retry = await restarted.claim()
+                assert retry.job_id == stale.job_id and retry.token != stale.token
+                assert not await co.progress(stale, Progress())
+                assert await restarted.progress(retry, Progress())
+                await adapter.assert_permitted(retry)
+                assert await restarted.begin(retry) and await restarted.authorize(retry)
+                message = await adapter.publish(retry)
+                await adapter.release(retry)
+                expire()
+                check(ids[3], "reconcile_required")
+                assert not await restarted.record(retry, message)
+                assert await co.claim() is None
+                document, observed = t.posted[message]
+                assert document == 111 and observed == DATA
+                with psycopg.connect(DSN) as db:
+                    result = db.execute("select hana_gateway.reconcile_transfer(%s,'confirmed','synthetic destination checked',%s,%s)",
+                                        (ids[3], message, len(observed))).fetchone()[0]
+                    assert result == "published"
+                check(ids[3], "published")
+                assert await restarted.claim() is None and t.sends == 3
+                print("G4 recovery passed: fresh lease, stale worker rejected, lost ACK quarantined, one send reconciled.")
         finally:
             await runner.cleanup()
     print("G3 E2E passed: real scoped PostgreSQL, HTTP worker scopes, direct + relay, verified hash, grant revocation, quarantine; zero Telegram calls.")

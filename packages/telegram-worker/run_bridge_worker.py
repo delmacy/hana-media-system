@@ -1,11 +1,13 @@
 """Explicit opt-in PC/VPS worker; no Supabase/DB secrets on this machine."""
 from __future__ import annotations
 import asyncio
+import json
 import logging
 import os
 import re
 import sys
 from contextlib import contextmanager
+from dataclasses import asdict
 from pathlib import Path
 
 import aiohttp
@@ -15,6 +17,32 @@ from remote_coordinator import RemoteCoordinator
 
 CHAT=re.compile(r"^-100[1-9][0-9]{0,18}$")
 LOG=logging.getLogger("hana.bridge")
+
+
+def process_peak_rss_bytes():
+    if sys.platform == "win32":
+        import win32api
+        import win32process
+        return win32process.GetProcessMemoryInfo(win32api.GetCurrentProcess())["PeakWorkingSetSize"]
+    import resource
+    unit = 1 if sys.platform == "darwin" else 1024
+    return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * unit
+
+
+def log_transfer_metrics(route, metrics):
+    data = asdict(metrics)
+    for name, length, elapsed in (
+        ("download_Bps", metrics.downloaded, metrics.staging_seconds),
+        ("upload_ack_Bps", metrics.acknowledged, metrics.staging_seconds),
+        ("verification_Bps", metrics.verification_bytes, metrics.verification_seconds),
+    ):
+        data[name] = round(length / elapsed, 1) if elapsed > 0 else None
+    try:
+        data["process_peak_rss_bytes"] = process_peak_rss_bytes()
+    except Exception:
+        data["process_peak_rss_bytes"] = None
+    data["route"] = route
+    LOG.info("transfer_metrics %s", json.dumps(data, separators=(",", ":")))
 
 
 def allowlist(name):
@@ -90,7 +118,8 @@ async def run():
         async with aiohttp.ClientSession(trust_env=False) as session:
             co=RemoteCoordinator(os.environ["HANA_GATEWAY_URL"],token,session,
                                  local_test=os.environ.get("HANA_GATEWAY_LOCAL_TEST")=="1")
-            worker=Worker(co, BridgeAdapter(TelethonTransport(client),sources,destinations),
+            worker=Worker(co, BridgeAdapter(TelethonTransport(client),sources,destinations,
+                                            telemetry=log_transfer_metrics),
                           max_jobs=max_jobs,buffer_budget=budget)
             try:
                 if not await co.touch():
