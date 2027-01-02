@@ -68,7 +68,7 @@ async function main(args, setStage) {
     setStage("verificação da conta vendedora de teste");
     await verifySandboxSeller(config);
     setStage("conciliação do pagamento verificado");
-    const result = await reconcileMercadoPagoOrder(pool, orderId);
+    const result = await reconcileMercadoPagoOrder(pool, orderId, process.env.HANA_MP_SANDBOX_PREFERENCE_ID);
     return result.outcome;
   } finally {
     await pool.end();

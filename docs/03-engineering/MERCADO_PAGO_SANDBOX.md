@@ -141,3 +141,9 @@ O [adaptador de teste](../../scripts/fin01-join.mjs) recebe um pedido de entrada
 ```bash
 { echo 'PREPARE fin01(uuid,text,text) AS'; cat scripts/fin01-eligibility.sql tests/fin01-eligibility.sql; } | psql -X -v ON_ERROR_STOP=1 -d fin01_test
 ```
+
+### FIN-01 — compra entre contas de teste
+
+Na homologação de R$ 9,90, o Checkout Pro retornou `live_mode=true` para uma compra simulada entre contas de teste. O webhook continua recusando esse caso em sandbox. Para conciliar localmente, preserve o identificador da preferência original do checkout e forneça-o na variável de ambiente `HANA_MP_SANDBOX_PREFERENCE_ID` somente durante a execução do comando de conciliação. Não registre a URL ou o identificador no Git.
+
+A verificação exige `NODE_ENV=test`, `APP_ENV=test`, banco local de laboratório e contexto sandbox. O servidor confere na API do Mercado Pago a conta vendedora de teste, os dados do comprador de teste, o descritor simulado, a preferência, a ordem comercial e o pagamento aprovado. Em caso de divergência, investigue sem repetir o pagamento. A conciliação manual não valida a entrega de notificações HTTPS.
