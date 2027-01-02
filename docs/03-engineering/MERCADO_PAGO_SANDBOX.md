@@ -117,3 +117,33 @@ Pagamento já confirmado com indicação de reembolso, mediação ou contestaç�
 
 - `NODE_ENV=test npm run test:dev` cobre aprovação, pendências, recusas, duplicação, notificação perdida, resultado ambíguo e revisão financeira com PostgreSQL local.
 - Após o build, executar `node scripts/check-cinema-build.mjs` e `NODE_ENV=test node scripts/check-web-identity.mjs` com bancos descartáveis. Na jornada integrada, o cliente autenticado cria o pedido pelo navegador. O retorno sem confirmação não concede acesso. O handler recebe uma notificação assinada localmente com resposta sintética do vendedor, autoriza uma única vez e permite retomar a reprodução no segundo dispositivo. Expiração simulada e retirada de licença impedem acesso subsequente.
+
+## FIN-01 · Conciliação manual e elegibilidade para canal de teste
+
+Crie o pedido pela rota autenticada do HANA conforme a etapa 3. Use o UUID de `protocol` da resposta. A preferência avulsa do preenchimento de cartão não substitui esse pedido. Confira que o comprador também é uma conta de teste. Nunca use cartões salvos de uma conta pessoal.
+
+Após compilar a API e suas dependências, configure o PostgreSQL local isolado e o vendedor de teste. Na raiz do projeto, execute o comando abaixo substituindo o argumento pelo UUID.
+
+```sh
+node --env-file=.env scripts/reconcile-mercado-pago-sandbox.mjs UUID_DO_PEDIDO
+```
+
+O comando consulta o vendedor e só encaminha pedidos pendentes de 990 centavos em BRL no sandbox. `waiting` mantém o acesso bloqueado. `review` exige análise da divergência. `applied` indica que a API processou o resultado. `unchanged` indica que o pedido já saiu de pendente. Nenhuma dessas respostas isoladamente autoriza a entrada em um canal. A validação de entrega e assinatura do webhook é independente da conciliação por consulta.
+
+O [adaptador de teste](../../scripts/fin01-join.mjs) recebe um pedido de entrada já autenticado e um canal configurado pelo servidor. A [consulta de elegibilidade](../../scripts/fin01-eligibility.sql) confere o usuário numérico, namespace do bot, conta, pedido, transação, passe vigente e ausência de revisão financeira. O adaptador confere associação antes e depois da aprovação. Falhas de rede e estado ambíguo exigem reconciliação. O adaptador ainda não está ligado a um receptor de eventos real, nem implementa remoção após expiração ou exclusão mútua entre workers.
+
+### Regressão
+
+- `node --test scripts/reconcile-mercado-pago-sandbox.test.mjs` testa o comando isoladamente.
+- `npm run test:dev` com banco descartável exercita o checkout e os efeitos do pagamento. O transporte do Mercado Pago e a associação ao canal são simulados.
+- Para testar as negativas de SQL em um banco descartável **vazio** chamado `fin01_test` com as migrações aplicadas, use o comando abaixo na raiz do projeto em Bash. A transação das fixtures termina em rollback.
+
+```bash
+{ echo 'PREPARE fin01(uuid,text,text) AS'; cat scripts/fin01-eligibility.sql tests/fin01-eligibility.sql; } | psql -X -v ON_ERROR_STOP=1 -d fin01_test
+```
+
+### FIN-01 — compra entre contas de teste
+
+Na homologação de R$ 9,90, o Checkout Pro retornou `live_mode=true` para uma compra simulada entre contas de teste. O webhook continua recusando esse caso em sandbox. Para conciliar localmente, preserve o identificador da preferência original do checkout e forneça-o na variável de ambiente `HANA_MP_SANDBOX_PREFERENCE_ID` somente durante a execução do comando de conciliação. Não registre a URL ou o identificador no Git.
+
+A verificação exige `NODE_ENV=test`, `APP_ENV=test`, banco local de laboratório e contexto sandbox. O servidor confere na API do Mercado Pago a conta vendedora de teste, os dados do comprador de teste, o descritor simulado, a preferência, a ordem comercial e o pagamento aprovado. Em caso de divergência, investigue sem repetir o pagamento. A conciliação manual não valida a entrega de notificações HTTPS.

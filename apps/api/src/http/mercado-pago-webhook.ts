@@ -40,12 +40,12 @@ function paymentId(body: WebhookBody): string {
   return value;
 }
 
-async function readSellerApi(path: string, accessToken: string): Promise<Record<string,unknown>> {
+async function readSellerApi(path: string, accessToken: string, fromRoot = false): Promise<Record<string,unknown>> {
   const base = (process.env.HANA_MERCADO_PAGO_API_BASE_URL ?? "https://api.mercadopago.com").replace(/\/$/, "");
   if (base !== "https://api.mercadopago.com") throw new ServiceUnavailableException("Use the official Mercado Pago API origin.");
   let response: Response;
   try {
-    response = await fetch(`${base}/v1/payments/${path}`, {
+    response = await fetch(`${base}${fromRoot ? "/" : "/v1/payments/"}${path}`, {
       headers: { Authorization: `Bearer ${accessToken}`, Accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(10_000),
     });
   } catch {
@@ -65,8 +65,58 @@ async function fetchPayment(id: string, token: string): Promise<MercadoPagoPayme
   return readSellerApi(encodeURIComponent(id),token);
 }
 
+// Checkout Pro can report live_mode=true for a payment between two test
+// accounts. Only the local FIN-01 recovery command may supply the original
+// preference. Never infer the environment from an event, email or label alone.
+const laboratoryProof = Symbol("verified-test-accounts");
+
+async function verifyLaboratoryPayment(pool: Pool, payment: MercadoPagoPaymentResource,
+  preference: string, token: string, seller: string, reference: string, orderId: string) {
+  const db = URL.parse(process.env.DATABASE_URL ?? "");
+  if (process.env.NODE_ENV !== "test" || process.env.APP_ENV !== "test" ||
+      !db || !["127.0.0.1","localhost","[::1]"].includes(db.hostname) || db.search || db.hash ||
+      !/^\/(fin01_test|hana_mp_contract_[a-f0-9]{32})$/.test(db.pathname) ||
+      !/^[a-zA-Z0-9_-]{1,160}$/.test(preference) ||
+      (await pool.query("SELECT current_database() AS name")).rows[0].name !== db.pathname.slice(1))
+    throw new BadRequestException();
+
+  const p = payment as MercadoPagoPaymentResource & {
+    order?: { id?: string; type?: string }; payer?: { id?: string; email?: string };
+    statement_descriptor?: string; status_detail?: string; installments?: number;
+  };
+  if (p.live_mode !== true || p.status !== "approved" || p.status_detail !== "accredited" ||
+      p.statement_descriptor !== "Mercadopago*fake" || p.transaction_amount !== 9.9 ||
+      p.currency_id !== "BRL" || p.transaction_amount_refunded !== 0 || p.installments !== 1 ||
+      String(p.collector_id) !== seller || p.order?.type !== "mercadopago" ||
+      !/^[1-9]\d*$/.test(String(p.order.id)) || !/^[1-9]\d*$/.test(String(p.payer?.id)) ||
+      String(p.payer?.id) === seller || !/@testuser\.com$/i.test(p.payer?.email ?? ""))
+    throw new BadRequestException();
+
+  const [me, checkout, merchant] = await Promise.all([
+    readSellerApi("users/me",token,true),
+    readSellerApi("checkout/preferences/"+preference,token,true),
+    readSellerApi("merchant_orders/"+p.order.id,token,true),
+  ]);
+  const item = Array.isArray(checkout.items) && checkout.items.length === 1 ? checkout.items[0] : null;
+  const paid = Array.isArray(merchant.payments) && merchant.payments.length === 1 ? merchant.payments[0] : null;
+  if (String(me.id) !== seller || me.site_id !== "MLB" ||
+      (me.test_data as {test_user?:boolean})?.test_user !== true ||
+      checkout.id !== preference || String(checkout.collector_id) !== seller || checkout.site_id !== "MLB" ||
+      checkout.external_reference !== reference ||
+      (checkout.metadata as {hana_checkout_intent_id?:string})?.hana_checkout_intent_id !== orderId ||
+      checkout.sandbox_init_point !== "https://sandbox.mercadopago.com.br/checkout/v1/redirect?pref_id="+preference ||
+      item?.quantity !== 1 || item.currency_id !== "BRL" || item.unit_price !== 9.9 ||
+      String(merchant.id) !== String(p.order.id) || merchant.preference_id !== preference ||
+      merchant.external_reference !== reference || merchant.status !== "closed" ||
+      merchant.paid_amount !== 9.9 || merchant.total_amount !== 9.9 ||
+      String((merchant.collector as {id?:number})?.id) !== seller ||
+      String((merchant.payer as {id?:number})?.id) !== String(p.payer?.id) ||
+      String(paid?.id) !== String(p.id) || paid.status !== "approved")
+    throw new BadRequestException();
+}
+
 /** Internal recovery command, never an HTTP endpoint. A search result only identifies a candidate. */
-export async function reconcileMercadoPagoOrder(pool: Pool, orderId: string) {
+export async function reconcileMercadoPagoOrder(pool: Pool, orderId: string, laboratoryPreference?: string) {
   if (!isHanaId(orderId) || process.env.PAYMENT_PROVIDER !== "mercado-pago" ||
       process.env.HANA_MERCADO_PAGO_CONTEXT !== "sandbox" ||
       process.env.APP_ENV === "production" || process.env.NODE_ENV === "production") throw new ServiceUnavailableException();
@@ -86,7 +136,13 @@ export async function reconcileMercadoPagoOrder(pool: Pool, orderId: string) {
   if (String(resource.id)!==id || resource.external_reference!==order.orderKey ||
       (resource.metadata as Record<string,unknown>|undefined)?.hana_checkout_intent_id!==order.id) throw new BadRequestException();
   if (resource.status !== "approved") return { outcome:"waiting" as const };
-  const result = await settleMercadoPago(pool,resource,"sandbox",configured("MERCADOPAGO_USER_ID"));
+  const seller = configured("MERCADOPAGO_USER_ID");
+  let proof: typeof laboratoryProof | undefined;
+  if (resource.live_mode === true && laboratoryPreference) {
+    await verifyLaboratoryPayment(pool,resource,laboratoryPreference,token,seller,order.orderKey,order.id);
+    proof = laboratoryProof;
+  }
+  const result = await settleMercadoPago(pool,resource,"sandbox",seller,proof);
   return { outcome:"applied" as const, result };
 }
 
@@ -103,8 +159,9 @@ export async function receiveMercadoPagoWebhook(pool: Pool, body: WebhookBody, h
 }
 
 /** Internal only. Supply a resource retrieved from the trusted seller API. */
-async function settleMercadoPago(pool: Pool, resource: MercadoPagoPaymentResource, context: string, seller: string) {
-  if (!["sandbox","production"].includes(context) || resource.live_mode !== (context === "production") ||
+async function settleMercadoPago(pool: Pool, resource: MercadoPagoPaymentResource, context: string, seller: string, proof?: typeof laboratoryProof) {
+  const accountTest = context === "sandbox" && proof === laboratoryProof;
+  if (!["sandbox","production"].includes(context) || resource.live_mode !== (context === "production" || accountTest) ||
       !/^[1-9]\d+$/.test(seller) || String(resource.collector_id) !== seller ||
       (context === "sandbox" && (process.env.APP_ENV === "production" || process.env.NODE_ENV === "production")))
     throw new BadRequestException();

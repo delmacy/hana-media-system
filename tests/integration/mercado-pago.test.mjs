@@ -1,4 +1,5 @@
 // Network calls to the provider are stubbed. The Nest routes, session, SQL and playback policy are real.
+import { handleSandboxJoin } from "../../scripts/fin01-join.mjs";
 import assert from "node:assert/strict";
 import { createHash, randomBytes, randomUUID, createHmac } from "node:crypto";
 import test from "node:test";
@@ -75,7 +76,7 @@ test("Checkout Pro grants one pass after a verified payment and protects playbac
     ...Object.fromEntries(["NOTIFICATION","SUCCESS","FAILURE","PENDING"].map(k => ["HANA_MERCADO_PAGO_" + k + "_URL", "https://example.test/" + k])) });
 
   const http = globalThis.fetch;
-  let resource, preference, pool, app, recoverySearch;
+  let resource, preference, pool, app, recoverySearch, lab;
   const sandboxUrl = "https://sandbox.mercadopago.com.br/checkout/v1/redirect?pref_id=demo";
   t.mock.method(globalThis, "fetch", async (url, opts) => {
     if (String(url).startsWith("http://127.0.0.1:")) return http(url, opts);
@@ -92,6 +93,7 @@ test("Checkout Pro grants one pass after a verified payment and protects playbac
       assert.equal(opts.headers.Authorization,"Bearer synthetic-test");
       return Response.json(recoverySearch);
     }
+    if (lab?.[url]) return Response.json(lab[url]);
     assert.equal(url, "https://api.mercadopago.com/v1/payments/"+(recoverySearch?.results?.[0]?.id??1201));
     return Response.json(resource);
   });
@@ -133,6 +135,20 @@ test("Checkout Pro grants one pass after a verified payment and protects playbac
     assert.equal(preference.metadata.hana_offer_version_id, offer);
     assert.ok(!("payer" in preference) && !("purpose" in preference) && !("payment_methods" in preference));
     assert.ok(preference.external_reference);
+    // A verified test identity, independent from the seller and the owner of the channel.
+    await pool.query(`INSERT INTO identity.external_identities
+      (account_id, provider, provider_namespace, subject, status, verified_at)
+      VALUES ($1,'telegram','bot:100','200','active',now())`, [account]);
+    const members = new Set();
+    let approvals = 0;
+    const channel = {
+      id: "-1001234567890", botId: "100", environment: "test",
+      isMember: async id => members.has(id),
+      approve: async id => { approvals++; members.add(id); },
+    };
+    const requestJoin = (userId = "200", channelId = channel.id) =>
+      handleSandboxJoin(pool, result.protocol, channel, { userId, channelId });
+    assert.equal(await requestJoin(), "denied");
     const payment = { id: 1201, collector_id: 42, live_mode: false, status: "approved", date_approved: new Date().toISOString(),
       metadata: preference.metadata, external_reference: preference.external_reference, transaction_amount: 9.90,
       currency_id: "BRL", transaction_amount_refunded: 0 };
@@ -147,6 +163,7 @@ test("Checkout Pro grants one pass after a verified payment and protects playbac
         assert.equal(response.status, 200);
         assert.equal((await response.json()).activated, false);
         await verifyAccess(app, ownerToken, episode, false);
+        assert.equal(await requestJoin(), "denied");
       });
     }
     for (const patch of [{ id: 111 }, { collector_id: 43 }, { live_mode: true }, { currency_id: "USD" },
@@ -165,6 +182,14 @@ test("Checkout Pro grants one pass after a verified payment and protects playbac
     assert.equal((await checkout()).status, 409);
     await verifyAccess(app, ownerToken, episode, true);
     await verifyAccess(app, outsiderToken, episode, false);
+    await t.test("FIN-01 binds a verified order to one test channel and Telegram identity", async () => {
+      assert.equal(await requestJoin("201"), "denied");
+      assert.equal(await requestJoin("200", "-1001234567891"), "denied");
+      assert.equal(approvals, 0);
+      assert.equal(await requestJoin(), "approved");
+      assert.equal(await requestJoin(), "already-member");
+      assert.equal(approvals, 1);
+    });
     for (const table of ["payment_inbox","payment_transaction","subscription","entitlement","payment_audit","outbox"]) {
       assert.equal((await pool.query("SELECT * FROM commercial." + table)).rowCount, 1, table);
     }
@@ -177,6 +202,8 @@ test("Checkout Pro grants one pass after a verified payment and protects playbac
       }
       resource={...payment,status:"refunded",collector_id:400};
       assert.equal((await callback()).status,400);
+      assert.equal(await requestJoin(), "denied");
+      assert.equal(approvals, 1);
       const events=await pool.query("SELECT details FROM commercial.payment_audit WHERE action='payment.review.required'");
       assert.equal(events.rowCount,4);
       assert.ok(events.rows.some(row=>row.details.refundMinor===250));
@@ -215,6 +242,54 @@ test("Checkout Pro grants one pass after a verified payment and protects playbac
       assert.equal((await recover()).outcome,"unchanged");
       await verifyAccess(app,outsiderToken,episode,true);
       assert.equal((await pool.query("SELECT FROM commercial.entitlement WHERE account_id=$1",[other])).rowCount,1);
+    });
+    await t.test("local recovery requires provider-attested test accounts and the original preference", async()=>{
+      const oldEnv=process.env.APP_ENV;
+      process.env.APP_ENV="test";
+      try {
+        preference=undefined;
+        const buyer=randomUUID();
+        await pool.query("INSERT INTO identity.accounts(id,status) VALUES ($1,'active')",[buyer]);
+        const token=await session(pool,buyer);
+        const response=await http(base+"/api/v1/web-identity/serviceChange",{
+          method:"POST",headers:{"x-hana-web-key":key,Authorization:"Bearer "+token,"Content-Type":"application/json"},
+          body:JSON.stringify({kind:"checkout",offer,requestId:randomUUID(),amount:"990",revision:1})
+        });
+        const id=(await response.json()).protocol;
+        recoverySearch={paging:{total:1},results:[{id:1401}]};
+        resource={...payment,id:1401,live_mode:true,status_detail:"accredited",installments:1,
+          metadata:preference.metadata,external_reference:preference.external_reference,
+          date_approved:new Date().toISOString(),order:{type:"mercadopago",id:99},
+          statement_descriptor:"Mercadopago*fake",payer:{id:"55",email:"synthetic@testuser.com"}};
+        const me={id:42,site_id:"MLB",test_data:{test_user:false}};
+        const merchant={id:99,status:"closed",collector:{id:42},payer:{id:55},external_reference:preference.external_reference,
+          preference_id:"demo",payments:[{id:1401,status:"approved"}],paid_amount:9.9,total_amount:9.9};
+        lab={
+          "https://api.mercadopago.com/users/me":me,
+          "https://api.mercadopago.com/checkout/preferences/demo":{...preference,id:"demo",collector_id:42,site_id:"MLB",sandbox_init_point:sandboxUrl},
+          "https://api.mercadopago.com/merchant_orders/99":merchant
+        };
+        const recover=()=>reconcileMercadoPagoOrder(pool,id,"demo");
+        await assert.rejects(reconcileMercadoPagoOrder(pool,id),{status:400});
+        await assert.rejects(recover(),{status:400});
+        me.test_data.test_user=true;
+        merchant.preference_id="other";
+        await assert.rejects(recover(),{status:400});
+        merchant.preference_id="demo";
+        merchant.payer.id=56;
+        await assert.rejects(recover(),{status:400});
+        merchant.payer.id=55;
+        process.env.APP_ENV="development";
+        await assert.rejects(recover(),{status:400});
+        process.env.APP_ENV="test";
+        await verifyAccess(app,token,episode,false);
+        assert.equal((await recover()).outcome,"applied");
+        assert.equal((await recover()).outcome,"unchanged");
+        await verifyAccess(app,token,episode,true);
+      } finally {
+        if(oldEnv===undefined) delete process.env.APP_ENV;
+        else process.env.APP_ENV=oldEnv;
+      }
     });
   } finally {
     await app?.close();
