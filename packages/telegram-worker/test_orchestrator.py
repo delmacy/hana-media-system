@@ -65,6 +65,20 @@ class OrchestrationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(events, ["progress", "progress", "begin", "send", "record", "confirm"])
         self.assertEqual(a.releases, [j.job_id])
 
+    async def test_busy_destination_does_not_repeat_telegram_inspection(self):
+        from unittest.mock import AsyncMock
+        co = FakeCoordinator()
+        adapter = FakeAdapter(co)
+        co.begin = AsyncMock(side_effect=[False, False, True])
+        adapter.assert_permitted = AsyncMock(side_effect=[
+            None, None, TransferError("PLATFORM_BLOCKED")
+        ])
+        await Worker(co, adapter, heartbeat_seconds=0.01).run_job(job())
+        self.assertEqual(co.begin.await_count, 3)
+        self.assertEqual(adapter.assert_permitted.await_count, 3)
+        self.assertFalse(any(e[0] == "send" for e in co.events))
+        self.assertEqual(co.events[-1][2], "PLATFORM_BLOCKED")
+
     async def test_ambiguous_send_not_repeated(self):
         j = job()
         co = FakeCoordinator()

@@ -116,11 +116,13 @@ class Worker:
             if job.route == "relay" and (current.downloaded != job.expected_bytes or current.uploaded != job.expected_bytes):
                 raise TransferError("INCOMPLETE_STAGING")
             # Wait for destination serialization, while pulse maintains the lease.
+            await self.adapter.assert_permitted(job)
             deadline = asyncio.get_running_loop().time() + self.publish_wait_seconds
             while True:
                 if asyncio.get_running_loop().time() >= deadline:
                     raise TransferError("PUBLISH_GATE_TIMEOUT")
-                await self.adapter.assert_permitted(job)
+                # Waiting on another publication only requires a database check.
+                # Reinspect Telegram after admission, immediately before sending.
                 if await self.coordinator.begin(job):
                     break
                 await asyncio.sleep(min(2, self.heartbeat_seconds))

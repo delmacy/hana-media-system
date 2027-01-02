@@ -260,7 +260,7 @@ class TelethonTransport:
             raise TransferError("FLOOD_WAIT",remaining)
 
     def _translate(self, exc):
-        if isinstance(exc,self.errors.FloodWaitError):
+        if isinstance(exc, (self.errors.FloodWaitError, self.errors.FloodPremiumWaitError)):
             wait=max(1,int(exc.seconds))
             self.flood_until=max(self.flood_until,time.monotonic()+wait)
             return TransferError("FLOOD_WAIT",wait)
@@ -332,7 +332,14 @@ class TelethonTransport:
                 except Exception as exc:
                     raise self._translate(exc) from None
                 yield data
-        finally:
+        except BaseException:
+            # Telethon can fail before its iterator has a sender to close.
+            try:
+                await close_iterator(iterator)
+            except Exception:
+                pass
+            raise
+        else:
             await close_iterator(iterator)
 
     async def save_part(self, file_id,index,total,big,data):
@@ -347,11 +354,16 @@ class TelethonTransport:
 
     def _message_id(self, updates, job):
         random_id=self._random_id(job)
-        mappings=[x.id for x in getattr(updates,"updates",[]) if isinstance(x,self.T.UpdateMessageID) and x.random_id==random_id]
+        if isinstance(updates, self.T.UpdateShort):
+            entries = (updates.update,)
+        else:
+            entries = getattr(updates, "updates", ())
+        mappings = {entry.id for entry in entries
+                    if isinstance(entry, self.T.UpdateMessageID) and entry.random_id == random_id}
         # Updates may not include the mapping; fail closed rather than guessing a message.
-        if len(set(mappings))!=1:
+        if len(mappings) != 1:
             raise TransferError("PUBLICATION_ACK_LOST")
-        return int(mappings[0])
+        return int(mappings.pop())
 
     async def forward(self, job, media):
         src=await self._call(lambda:self.client.get_input_entity(media.source))
