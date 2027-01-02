@@ -1,4 +1,5 @@
 // Network calls to the provider are stubbed. The Nest routes, session, SQL and playback policy are real.
+import { handleSandboxJoin } from "../../scripts/fin01-join.mjs";
 import assert from "node:assert/strict";
 import { createHash, randomBytes, randomUUID, createHmac } from "node:crypto";
 import test from "node:test";
@@ -133,6 +134,20 @@ test("Checkout Pro grants one pass after a verified payment and protects playbac
     assert.equal(preference.metadata.hana_offer_version_id, offer);
     assert.ok(!("payer" in preference) && !("purpose" in preference) && !("payment_methods" in preference));
     assert.ok(preference.external_reference);
+    // A verified test identity, independent from the seller and the owner of the channel.
+    await pool.query(`INSERT INTO identity.external_identities
+      (account_id, provider, provider_namespace, subject, status, verified_at)
+      VALUES ($1,'telegram','bot:100','200','active',now())`, [account]);
+    const members = new Set();
+    let approvals = 0;
+    const channel = {
+      id: "-1001234567890", botId: "100", environment: "test",
+      isMember: async id => members.has(id),
+      approve: async id => { approvals++; members.add(id); },
+    };
+    const requestJoin = (userId = "200", channelId = channel.id) =>
+      handleSandboxJoin(pool, result.protocol, channel, { userId, channelId });
+    assert.equal(await requestJoin(), "denied");
     const payment = { id: 1201, collector_id: 42, live_mode: false, status: "approved", date_approved: new Date().toISOString(),
       metadata: preference.metadata, external_reference: preference.external_reference, transaction_amount: 9.90,
       currency_id: "BRL", transaction_amount_refunded: 0 };
@@ -147,6 +162,7 @@ test("Checkout Pro grants one pass after a verified payment and protects playbac
         assert.equal(response.status, 200);
         assert.equal((await response.json()).activated, false);
         await verifyAccess(app, ownerToken, episode, false);
+        assert.equal(await requestJoin(), "denied");
       });
     }
     for (const patch of [{ id: 111 }, { collector_id: 43 }, { live_mode: true }, { currency_id: "USD" },
@@ -165,6 +181,14 @@ test("Checkout Pro grants one pass after a verified payment and protects playbac
     assert.equal((await checkout()).status, 409);
     await verifyAccess(app, ownerToken, episode, true);
     await verifyAccess(app, outsiderToken, episode, false);
+    await t.test("FIN-01 binds a verified order to one test channel and Telegram identity", async () => {
+      assert.equal(await requestJoin("201"), "denied");
+      assert.equal(await requestJoin("200", "-1001234567891"), "denied");
+      assert.equal(approvals, 0);
+      assert.equal(await requestJoin(), "approved");
+      assert.equal(await requestJoin(), "already-member");
+      assert.equal(approvals, 1);
+    });
     for (const table of ["payment_inbox","payment_transaction","subscription","entitlement","payment_audit","outbox"]) {
       assert.equal((await pool.query("SELECT * FROM commercial." + table)).rowCount, 1, table);
     }
@@ -177,6 +201,8 @@ test("Checkout Pro grants one pass after a verified payment and protects playbac
       }
       resource={...payment,status:"refunded",collector_id:400};
       assert.equal((await callback()).status,400);
+      assert.equal(await requestJoin(), "denied");
+      assert.equal(approvals, 1);
       const events=await pool.query("SELECT details FROM commercial.payment_audit WHERE action='payment.review.required'");
       assert.equal(events.rowCount,4);
       assert.ok(events.rows.some(row=>row.details.refundMinor===250));
