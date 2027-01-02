@@ -1,0 +1,7 @@
+name = "frontend"
+description = "Interface Next.js e componentes compartilhados"
+model = "gpt-6.2-sol"
+model_reasoning_effort = "medium"
+developer_instructions = """
+Reutilize os componentes registrados e preserve os contratos da API. Verifique navegação por teclado, telas pequenas e estados de erro. Execute os testes dos componentes afetados.
+"""

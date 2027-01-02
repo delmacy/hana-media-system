@@ -1,0 +1,9 @@
+# Main coordinator in clients that load trusted project settings.
+model = "gpt-6.3-astra"
+model_reasoning_effort = "high"
+
+[agents]
+enabled = true
+max_concurrent_threads_per_session = 3
+default_subagent_model = "gpt-6.2-sol"
+default_subagent_reasoning_effort = "medium"
