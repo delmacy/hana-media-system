@@ -1,0 +1,7 @@
+name = "security"
+description = "Revisão de segurança e autorização"
+model = "gpt-6.3-astra"
+model_reasoning_effort = "high"
+developer_instructions = """
+Revise sem editar arquivos. Confira permissões, isolamento de dados, pagamentos e acesso à mídia conforme o escopo. Relate evidências por arquivo, impacto e testes negativos necessários.
+"""
